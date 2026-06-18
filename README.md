@@ -109,12 +109,34 @@ On Apple Silicon, the Scorpio image runs under x86 emulation and the first start
 
 ### Keycloak
 
-Keycloak settings are read from `.env` (see `KEYCLOAK_*` in `.env.example`).
+OAuth2 / OpenID Connect identity provider for local development.
 
-Run a local Keycloak dev instance:
+| Variable | Default |
+| --- | --- |
+| Admin console | http://localhost:8080 |
+| Admin user / password | `admin` / `admin` |
 
 ```bash
-make keycloak
+make keycloak.up
+make keycloak.logs
+make keycloak.down
 ```
 
-Admin console: http://localhost:8080 (or the host/port from your `.env`)
+### Superset
+
+Dashboards and analytics UI. Uses its own Postgres and Redis services.
+
+| Variable | Default |
+| --- | --- |
+| UI | http://localhost:8088 |
+| Admin user / password | `admin` / `admin` |
+| Metadata DB port (host) | `5435` |
+
+```bash
+make superset.up      # first run runs superset-init (migrations + examples)
+make superset.logs
+make superset.down
+```
+
+On first start, wait for `geotwin-superset-init` to complete before the UI is ready. Set `SUPERSET_LOAD_EXAMPLES=yes` in `.env` to load sample dashboards (requires more memory).
+

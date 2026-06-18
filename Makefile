@@ -24,16 +24,27 @@ SCORPIO_DB_USER ?= ngb
 SCORPIO_DB_PASSWORD ?= ngb
 SCORPIO_DB ?= ngb
 
+SUPERSET_PORT ?= 8088
+SUPERSET_TAG ?= latest-dev
+SUPERSET_DB_PORT ?= 5435
+SUPERSET_DB ?= superset
+SUPERSET_DB_USER ?= superset
+SUPERSET_DB_PASSWORD ?= superset
+SUPERSET_ADMIN_PASSWORD ?= admin
+SUPERSET_LOAD_EXAMPLES ?= no
+
 ifneq (,$(wildcard .env))
 include .env
 export
 endif
 
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
+SUPERSET_SERVICES := superset-db superset-redis superset-init superset superset-worker superset-worker-beat
 
 .PHONY: help env postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
-	infra.up infra.down infra.logs keycloak
+	keycloak.up keycloak.down keycloak.logs superset.up superset.down superset.logs \
+	infra.up infra.down infra.logs
 
 help: ## Show this help message
 	@grep -h -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -83,14 +94,23 @@ scorpio.down: ## Stop Scorpio broker stack
 scorpio.logs: ## Tail Scorpio broker logs
 	$(COMPOSE) logs -f scorpio
 
-superset: ## Fetch apache superset
-	git clone --depth=1  https://github.com/apache/superset.git docker/superset
+keycloak.up: ## Start Keycloak dev server
+	$(COMPOSE) up -d keycloak
 
-superset.up: ## Start Superset
-	cd docker/superset && docker compose -f docker-compose-non-dev.yml up
+keycloak.down: ## Stop Keycloak
+	$(COMPOSE) stop keycloak
 
-superset.down: ## Start Superset
-	cd docker/superset && docker compose -f docker-compose-non-dev.yml down
+keycloak.logs: ## Tail Keycloak logs
+	$(COMPOSE) logs -f keycloak
+
+superset.up: ## Start Superset (db, redis, app, workers)
+	$(COMPOSE) up -d $(SUPERSET_SERVICES)
+
+superset.down: ## Stop Superset stack
+	$(COMPOSE) stop superset superset-worker superset-worker-beat superset-redis superset-db
+
+superset.logs: ## Tail Superset app logs
+	$(COMPOSE) logs -f superset
 
 infra.up: env ## Start Postgres, Garage, and Scorpio
 	$(COMPOSE) up -d postgres garage scorpio-db scorpio
@@ -101,10 +121,3 @@ infra.down: ## Stop Postgres, Garage, and Scorpio
 
 infra.logs: ## Tail Postgres, Garage, and Scorpio logs
 	$(COMPOSE) logs -f postgres garage scorpio
-
-keycloak: ## Run Keycloak dev server (foreground)
-	docker run --rm \
-		-p $(KEYCLOAK_BIND_HOST):$(KEYCLOAK_PORT):8080 \
-		-e KC_BOOTSTRAP_ADMIN_USERNAME=$(KEYCLOAK_ADMIN_USERNAME) \
-		-e KC_BOOTSTRAP_ADMIN_PASSWORD=$(KEYCLOAK_ADMIN_PASSWORD) \
-		$(KEYCLOAK_IMAGE) start-dev
