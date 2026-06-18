@@ -20,5 +20,31 @@ services:
       retries: 5
       start_period: 30s
 
+  garage:
+    image: dxflrs/garage:${GARAGE_VERSION:-v2.3.0}
+    container_name: geotwin-garage
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    restart: unless-stopped
+    environment:
+      GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_ACCESS_KEY:-GKgeotwindevaccesskey01}
+      GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_SECRET_KEY:-change_me_garage_secret_key_32_chars_min}
+      GARAGE_DEFAULT_BUCKET: ${GARAGE_BUCKET:-geotwin-media}
+    ports:
+      - "${GARAGE_PORT:-3900}:3900"
+      - "${GARAGE_WEB_PORT:-3902}:3902"
+      - "${GARAGE_ADMIN_PORT:-3903}:3903"
+    volumes:
+      - ./docker/garage/garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
 volumes:
   postgres_data:
+  garage_meta:
+  garage_data:

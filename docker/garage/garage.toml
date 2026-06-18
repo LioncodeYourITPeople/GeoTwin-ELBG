@@ -1,0 +1,29 @@
+# Dev single-node Garage configuration for Docker Compose.
+# Change rpc_secret and admin tokens before any non-local deployment.
+
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "garage:3901"
+# Must be exactly 64 hex chars (32 bytes). Generate with: openssl rand -hex 32
+rpc_secret = "911f39e5e008f9d4a098d9537e1a95644831559f1e848385e2ce73ce6166265f"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"
+
+[s3_web]
+bind_addr = "[::]:3902"
+root_domain = ".web.garage.localhost"
+index = "index.html"
+
+[admin]
+api_bind_addr = "[::]:3903"
+# Generate with: openssl rand -base64 32
+admin_token = "4HEz68+BqsehVf5kFmSGjUrSU+myIINpqQ85dtBmRNY="
+metrics_token = "KC1nia+1McagKALxe/Wv0tMzMGZwh28SKvBW3kBzuIg="

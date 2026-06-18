@@ -8,23 +8,33 @@ Local Digital Twin platform for smart and sustainable communities.
 
 - Docker and Docker Compose
 - GNU Make (optional, for convenience targets)
+- Python 3 (for `make garage.setup`)
 
-### Postgres
+### Setup
 
 Copy the example env file and adjust values if needed:
 
 ```bash
 cp .env.example .env
+# or: make env
 ```
 
-Start Postgres (ParadeDB with TimescaleDB, `pg_trgm`, and `postgres_fdw`):
+Start infrastructure (Postgres + Garage):
 
 ```bash
-make postgres-up
-# or: docker compose up -d postgres
+make infra.up
 ```
 
-Connection defaults:
+Or start services individually:
+
+```bash
+make postgres.up
+make garage.up
+```
+
+### Postgres
+
+ParadeDB with TimescaleDB, `pg_trgm`, and `postgres_fdw`.
 
 | Variable | Default |
 | --- | --- |
@@ -34,14 +44,38 @@ Connection defaults:
 | Password | `geotwin` |
 | Database | `geotwin` |
 
-Other useful targets:
+Useful targets:
 
 ```bash
-make postgres-logs    # follow logs
-make postgres-build   # rebuild image after Dockerfile changes
-make postgres-reset   # stop and remove persisted data volume
-make postgres-down    # stop containers
+make postgres.logs    # follow logs
+make postgres.build   # rebuild image after Dockerfile changes
+make postgres.reset   # stop and remove persisted data volume
+make postgres.down    # stop container
 ```
+
+### Garage
+
+S3-compatible object storage for local development.
+
+| Endpoint | URL |
+| --- | --- |
+| S3 API | http://localhost:3900 |
+| Web (public objects) | http://localhost:3902 |
+| Admin API | http://localhost:3903 |
+
+After starting Garage, enable public read on the media bucket:
+
+```bash
+make garage.setup
+```
+
+Then add to `/etc/hosts` for direct browser URLs:
+
+```
+127.0.0.1 geotwin-media.web.garage.localhost
+```
+
+See `GARAGE_*` variables in `.env.example` for bucket name, access keys, and ports.
 
 ### Keycloak
 
