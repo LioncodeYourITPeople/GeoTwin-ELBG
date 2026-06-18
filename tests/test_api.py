@@ -7,7 +7,9 @@ def test_health_check():
     client = TestClient(app)
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    payload = response.json()
+    assert payload["status"] == "ok"
+    assert payload["database"] in {"ok", "unavailable"}
 
 
 def test_me_requires_authentication():

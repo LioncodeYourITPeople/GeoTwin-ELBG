@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from db.session import ping_database
+
 from app.core.config import get_settings
 from app.routers.me import router as me_router
 
@@ -35,4 +37,10 @@ app.include_router(me_router, prefix="/api", tags=["user"])
 
 @app.get("/health")
 async def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+    payload: dict[str, str] = {"status": "ok"}
+    try:
+        await ping_database()
+        payload["database"] = "ok"
+    except Exception:
+        payload["database"] = "unavailable"
+    return payload

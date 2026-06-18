@@ -3,8 +3,16 @@ VENV_DIR := .venv
 PYTHON := $(VENV_DIR)/bin/python
 PIP := $(VENV_DIR)/bin/pip
 UVICORN := $(VENV_DIR)/bin/uvicorn
+ALEMBIC := $(VENV_DIR)/bin/alembic
 REST_DIR := rest
+DB_DIR := db
 BACKEND_PORT ?= 8000
+
+POSTGRES_USER ?= geotwin
+POSTGRES_PASSWORD ?= geotwin
+POSTGRES_DB ?= geotwin
+POSTGRES_PORT ?= 5432
+LOCAL_DATABASE_URL ?= postgresql+asyncpg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)
 
 KEYCLOAK_BIND_HOST ?= 127.0.0.1
 KEYCLOAK_PORT ?= 8080
@@ -47,7 +55,7 @@ endif
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
 SUPERSET_SERVICES := superset-db superset-redis superset-init superset superset-worker superset-worker-beat
 
-.PHONY: help env sourceme install install.dev test dev.backend postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test db.check migrate migrate.revision dev.backend postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.down keycloak.logs superset.up superset.down superset.logs \
 	infra.up infra.down infra.logs
@@ -63,7 +71,7 @@ env: ## Copy .env.example to .env if missing
 sourceme: ## Print the command to activate the shared Python environment
 	@echo "source scripts/sourceme"
 
-$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt rest/requirements.txt
+$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt db/requirements.txt rest/requirements.txt
 	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
 	$$PY -m venv $(VENV_DIR)
 	$(PIP) install --upgrade pip
@@ -76,6 +84,24 @@ install.dev: install ## Install dev/test dependencies
 
 test: install.dev ## Run Python tests
 	$(PYTHON) -m pytest tests/
+
+db.check: env install ## Verify Postgres connectivity
+	PYTHONPATH=$(CURDIR) \
+	DATABASE_URL=$(LOCAL_DATABASE_URL) \
+	$(PYTHON) $(CURDIR)/scripts/check_db.py
+
+migrate: env install ## Apply Alembic migrations to local Postgres
+	cd $(DB_DIR) && \
+	PYTHONPATH=$(CURDIR) \
+	DATABASE_URL=$(LOCAL_DATABASE_URL) \
+	$(CURDIR)/$(ALEMBIC) upgrade head
+
+migrate.revision: env install ## Create a new Alembic revision (MSG="description")
+	@test -n "$(MSG)" || (echo 'Usage: make migrate.revision MSG="add users table"' && exit 1)
+	cd $(DB_DIR) && \
+	PYTHONPATH=$(CURDIR) \
+	DATABASE_URL=$(LOCAL_DATABASE_URL) \
+	$(CURDIR)/$(ALEMBIC) revision --autogenerate -m "$(MSG)"
 
 dev.backend: install ## Run the REST API with auto-reload
 	cd $(REST_DIR) && \

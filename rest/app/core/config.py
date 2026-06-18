@@ -11,10 +11,6 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    database_url: str = Field(
-        default="postgresql+asyncpg://geotwin:geotwin@localhost:5432/geotwin",
-        validation_alias="DATABASE_URL",
-    )
     cors_origins: str = Field(
         default="http://localhost:3000",
         validation_alias="CORS_ORIGINS",

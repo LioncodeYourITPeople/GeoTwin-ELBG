@@ -33,7 +33,7 @@ REPO_ROOT="$(cd "${SOURCEME_DIR}/.." && pwd)"
 VENV_DIR="${REPO_ROOT}/.venv"
 
 # Top-level importable packages (e.g. import auth).
-PYTHON_PACKAGES=(auth)
+PYTHON_PACKAGES=(auth db)
 
 # Modules whose application code lives in a nested package tree.
 # rest/ hosts the FastAPI app under app.*, so rest/ must be on PYTHONPATH.
