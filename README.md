@@ -42,6 +42,14 @@ Start infrastructure (Postgres + Garage + Scorpio):
 make infra.up
 ```
 
+Start the REST API (after `source scripts/sourceme` or `make install`):
+
+```bash
+make dev.backend
+```
+
+API: http://localhost:8000 — docs at http://localhost:8000/docs
+
 Or start services individually:
 
 ```bash
@@ -156,4 +164,21 @@ make superset.down
 ```
 
 On first start, wait for `geotwin-superset-init` to complete before the UI is ready. Set `SUPERSET_LOAD_EXAMPLES=yes` in `.env` to load sample dashboards (requires more memory).
+
+### REST API
+
+FastAPI backend for GeoTwin services. Uses the shared `auth` module for Keycloak JWT validation.
+
+| Endpoint | Auth | Description |
+| --- | --- | --- |
+| `GET /health` | Public | Health check |
+| `GET /api/me` | Bearer JWT | Current user profile + roles |
+| `GET /docs` | Public | OpenAPI UI |
+
+```bash
+make dev.backend
+make keycloak.up   # required for protected routes
+```
+
+Protected routes expect `Authorization: Bearer <access_token>` from Keycloak.
 

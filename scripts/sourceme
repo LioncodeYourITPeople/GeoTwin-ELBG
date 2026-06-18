@@ -36,7 +36,8 @@ VENV_DIR="${REPO_ROOT}/.venv"
 PYTHON_PACKAGES=(auth)
 
 # Modules whose application code lives in a nested package tree.
-PYTHON_APP_MODULES=()
+# rest/ hosts the FastAPI app under app.*, so rest/ must be on PYTHONPATH.
+PYTHON_APP_MODULES=(rest)
 
 if command -v python3.12 >/dev/null 2>&1; then
   PYTHON_BIN="python3.12"
