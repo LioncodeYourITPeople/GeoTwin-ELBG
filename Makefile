@@ -59,6 +59,15 @@ garage.logs: ## Tail Garage logs
 garage.setup: env ## Allow public read on the Garage media bucket (direct object URLs)
 	python3 $(CURDIR)/scripts/garage_setup.py
 
+superset: ## Fetch apache superset
+	git clone --depth=1  https://github.com/apache/superset.git docker/superset
+
+superset.up: ## Start Superset
+	cd docker/superset && docker compose -f docker-compose-non-dev.yml up
+
+superset.down: ## Start Superset
+	cd docker/superset && docker compose -f docker-compose-non-dev.yml down
+
 infra.up: env ## Start Postgres and Garage
 	$(COMPOSE) up -d postgres garage
 
