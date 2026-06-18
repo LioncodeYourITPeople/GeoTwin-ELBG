@@ -1,4 +1,7 @@
 COMPOSE := docker compose
+VENV_DIR := .venv
+PYTHON := $(VENV_DIR)/bin/python
+PIP := $(VENV_DIR)/bin/pip
 
 KEYCLOAK_BIND_HOST ?= 127.0.0.1
 KEYCLOAK_PORT ?= 8080
@@ -41,7 +44,7 @@ endif
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
 SUPERSET_SERVICES := superset-db superset-redis superset-init superset superset-worker superset-worker-beat
 
-.PHONY: help env postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.down keycloak.logs superset.up superset.down superset.logs \
 	infra.up infra.down infra.logs
@@ -53,6 +56,23 @@ help: ## Show this help message
 env: ## Copy .env.example to .env if missing
 	@test -f .env || cp .env.example .env
 	@echo ".env is ready (edit credentials before starting services)."
+
+sourceme: ## Print the command to activate the shared Python environment
+	@echo "source scripts/sourceme"
+
+$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt
+	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
+	$$PY -m venv $(VENV_DIR)
+	$(PIP) install --upgrade pip
+	$(PIP) install -r requirements.txt
+
+install: $(VENV_DIR)/bin/activate ## Create venv and install Python dependencies
+
+install.dev: install ## Install dev/test dependencies
+	$(PIP) install -r requirements-dev.txt
+
+test: install.dev ## Run Python tests
+	$(PYTHON) -m pytest tests/
 
 postgres.up: ## Start Postgres (ParadeDB + TimescaleDB)
 	$(COMPOSE) up -d postgres
@@ -78,8 +98,8 @@ garage.down: ## Stop Garage
 garage.logs: ## Tail Garage logs
 	$(COMPOSE) logs -f garage
 
-garage.setup: env ## Allow public read on the Garage media bucket (direct object URLs)
-	python3 $(CURDIR)/scripts/garage_setup.py
+garage.setup: env install ## Allow public read on the Garage media bucket (direct object URLs)
+	$(PYTHON) $(CURDIR)/scripts/garage_setup
 
 scorpio.up: ## Start Scorpio NGSI-LD broker (PostGIS, no Kafka)
 	$(COMPOSE) up -d scorpio-db scorpio

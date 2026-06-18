@@ -8,7 +8,7 @@ Local Digital Twin platform for smart and sustainable communities.
 
 - Docker and Docker Compose
 - GNU Make (optional, for convenience targets)
-- Python 3 (for `make garage.setup`)
+- Python 3.11 or 3.12
 
 ### Setup
 
@@ -17,6 +17,23 @@ Copy the example env file and adjust values if needed:
 ```bash
 cp .env.example .env
 # or: make env
+```
+
+Activate the Python environment (creates `.venv`, installs deps, loads `.env`):
+
+```bash
+source scripts/sourceme
+# or: make sourceme   # prints the command above
+```
+
+Add a module's dependencies in `<module>/requirements.txt`, then reference it from the root `requirements.txt` with `-r <module>/requirements.txt`.
+
+Install without sourcing (e.g. CI):
+
+```bash
+make install      # runtime dependencies
+make install.dev  # includes pytest
+make test
 ```
 
 Start infrastructure (Postgres + Garage + Scorpio):

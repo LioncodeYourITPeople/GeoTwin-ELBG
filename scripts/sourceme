@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# NOTE: Source this file to start developing.
+#   source scripts/sourceme
+
+_sourceme_self() {
+  if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
+    echo "${BASH_SOURCE[0]}"
+  elif [[ -n "${ZSH_VERSION:-}" ]]; then
+    echo "${(%):-%x}"
+  else
+    echo "$0"
+  fi
+}
+
+if [[ -n "${BASH_VERSION:-}" ]] && [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+  echo "Source this script instead of executing it:"
+  echo "  source scripts/sourceme"
+  exit 1
+elif [[ -n "${ZSH_VERSION:-}" ]] && [[ "${ZSH_EVAL_CONTEXT:-}" != *:file* ]]; then
+  echo "Source this script instead of executing it:"
+  echo "  source scripts/sourceme"
+  return 1 2>/dev/null || exit 1
+fi
+
+_sourceme_fail() {
+  echo "[ERROR] $*" >&2
+  return 1 2>/dev/null || exit 1
+}
+
+SOURCEME_PATH="$(_sourceme_self)"
+SOURCEME_DIR="$(cd "$(dirname "${SOURCEME_PATH}")" && pwd)"
+REPO_ROOT="$(cd "${SOURCEME_DIR}/.." && pwd)"
+VENV_DIR="${REPO_ROOT}/.venv"
+
+# Top-level importable packages (e.g. import auth).
+PYTHON_PACKAGES=(auth)
+
+# Modules whose application code lives in a nested package tree.
+PYTHON_APP_MODULES=()
+
+if command -v python3.12 >/dev/null 2>&1; then
+  PYTHON_BIN="python3.12"
+elif command -v python3.11 >/dev/null 2>&1; then
+  PYTHON_BIN="python3.11"
+else
+  _sourceme_fail "Python 3.11 or 3.12 is required."
+fi
+
+if [[ ! -d "${VENV_DIR}" ]]; then
+  echo "[sourceme] Creating virtual environment at ${VENV_DIR}"
+  "${PYTHON_BIN}" -m venv "${VENV_DIR}" || _sourceme_fail "Failed to create virtual environment."
+fi
+
+# shellcheck disable=SC1091
+source "${VENV_DIR}/bin/activate" || _sourceme_fail "Failed to activate virtual environment."
+
+if [[ ! -f "${REPO_ROOT}/requirements.txt" ]]; then
+  _sourceme_fail "Missing ${REPO_ROOT}/requirements.txt"
+fi
+
+echo "[sourceme] Installing Python dependencies"
+pip install --upgrade pip >/dev/null
+pip install -r "${REPO_ROOT}/requirements.txt"
+
+if [[ "${SOURCEME_DEV:-}" == "1" ]]; then
+  if [[ -f "${REPO_ROOT}/requirements-dev.txt" ]]; then
+    echo "[sourceme] Installing dev dependencies"
+    pip install -r "${REPO_ROOT}/requirements-dev.txt"
+  fi
+fi
+
+# Load shared environment variables when present.
+if [[ -f "${REPO_ROOT}/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "${REPO_ROOT}/.env"
+  set +a
+fi
+
+# Docker Compose hostnames -> localhost for tools running on the host.
+if [[ -n "${DATABASE_URL:-}" && "${DATABASE_URL}" == *"@postgres:"* ]]; then
+  export DATABASE_URL="${DATABASE_URL/@postgres:/@localhost:}"
+fi
+
+if [[ -n "${GARAGE_S3_ENDPOINT:-}" && "${GARAGE_S3_ENDPOINT}" == *"//garage:"* ]]; then
+  export GARAGE_S3_ENDPOINT="${GARAGE_S3_ENDPOINT//garage:/localhost:}"
+fi
+
+if [[ -n "${KEYCLOAK_URL:-}" && "${KEYCLOAK_URL}" == *"//keycloak:"* ]]; then
+  export KEYCLOAK_URL="${KEYCLOAK_URL//keycloak:/localhost:}"
+fi
+
+pythonpath_entries=("${REPO_ROOT}")
+for module in "${PYTHON_APP_MODULES[@]}"; do
+  pythonpath_entries+=("${REPO_ROOT}/${module}")
+done
+
+export GEOTWIN_ROOT="${REPO_ROOT}"
+export PYTHONPATH="$(IFS=:; echo "${pythonpath_entries[*]}")${PYTHONPATH:+:${PYTHONPATH}}"
+
+echo "[sourceme] Active venv: ${VENV_DIR}"
+echo "[sourceme] PYTHONPATH: ${PYTHONPATH}"
+echo "[sourceme] Python modules: ${PYTHON_PACKAGES[*]} ${PYTHON_APP_MODULES[*]}"

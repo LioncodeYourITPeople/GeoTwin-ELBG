@@ -1,0 +1,69 @@
+from functools import lru_cache
+from typing import Any
+
+import jwt
+from jwt import PyJWKClient
+
+from auth.config import AuthSettings, get_auth_settings
+from auth.exceptions import AuthenticationError
+from auth.models import user_from_token
+
+
+class KeycloakVerifier:
+    """Validate Keycloak-issued JWT access tokens."""
+
+    def __init__(self, settings: AuthSettings | None = None):
+        self.settings = settings or get_auth_settings()
+        self._jwks_client = PyJWKClient(
+            self.settings.jwks_url,
+            cache_keys=True,
+            lifespan=300,
+        )
+
+    def verify_token(self, token: str) -> dict[str, Any]:
+        if not token or not token.strip():
+            raise AuthenticationError("Missing access token")
+
+        try:
+            signing_key = self._jwks_client.get_signing_key_from_jwt(token)
+            payload = jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=["RS256", "RS384", "RS512", "ES256", "ES384", "ES512"],
+                issuer=self.settings.issuer,
+                audience=self._audience(),
+                options={
+                    "verify_signature": True,
+                    "verify_exp": True,
+                    "verify_iss": True,
+                    "verify_aud": self.settings.keycloak_verify_audience,
+                },
+            )
+        except jwt.ExpiredSignatureError as exc:
+            raise AuthenticationError("Access token has expired") from exc
+        except jwt.InvalidTokenError as exc:
+            raise AuthenticationError("Invalid access token") from exc
+
+        self._validate_authorized_party(payload)
+        return payload
+
+    def authenticate(self, token: str):
+        from auth.models import User
+
+        payload = self.verify_token(token)
+        return user_from_token(payload, client_id=self.settings.keycloak_client_id)
+
+    def _audience(self) -> str | None:
+        if not self.settings.keycloak_verify_audience:
+            return None
+        return self.settings.keycloak_audience or self.settings.keycloak_client_id
+
+    def _validate_authorized_party(self, payload: dict[str, Any]) -> None:
+        azp = payload.get("azp")
+        if azp and azp != self.settings.keycloak_client_id:
+            raise AuthenticationError("Token was not issued for this client")
+
+
+@lru_cache
+def get_verifier() -> KeycloakVerifier:
+    return KeycloakVerifier()
