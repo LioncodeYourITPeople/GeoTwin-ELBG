@@ -19,7 +19,7 @@ cp .env.example .env
 # or: make env
 ```
 
-Start infrastructure (Postgres + Garage):
+Start infrastructure (Postgres + Garage + Scorpio):
 
 ```bash
 make infra.up
@@ -30,6 +30,7 @@ Or start services individually:
 ```bash
 make postgres.up
 make garage.up
+make scorpio.up
 ```
 
 ### Postgres
@@ -76,6 +77,35 @@ Then add to `/etc/hosts` for direct browser URLs:
 ```
 
 See `GARAGE_*` variables in `.env.example` for bucket name, access keys, and ports.
+
+### Scorpio (NGSI-LD context broker)
+
+FIWARE-compatible context broker for NGSI-LD entities. Uses a dedicated PostGIS database (separate from the main `geotwin` Postgres).
+
+| Variable | Default |
+| --- | --- |
+| NGSI-LD API | http://localhost:9090 |
+| PostGIS host | `localhost` |
+| PostGIS port | `5434` |
+| PostGIS user / password / db | `ngb` / `ngb` / `ngb` |
+
+Useful targets:
+
+```bash
+make scorpio.up          # local dev (no Kafka, lighter)
+make scorpio.up.kafka    # full stack with Kafka
+make scorpio.logs        # follow broker logs
+make scorpio.down        # stop broker stack
+```
+
+Quick health check (a `400` JSON response means the broker is up):
+
+```bash
+curl -s -H 'Accept: application/ld+json' \
+  'http://localhost:9090/ngsi-ld/v1/entities?type=Test'
+```
+
+On Apple Silicon, the Scorpio image runs under x86 emulation and the first startup can take a few minutes.
 
 ### Keycloak
 

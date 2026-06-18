@@ -1,0 +1,34 @@
+# Optional Kafka overlay for Scorpio (merge with root docker-compose.yml).
+# Usage: docker compose -f docker-compose.yml -f docker/scorpio/compose.kafka.yml up -d
+
+services:
+  scorpio-kafka:
+    image: apache/kafka:${SCORPIO_KAFKA_VERSION:-3.8.1}
+    container_name: geotwin-scorpio-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://scorpio-kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LOG_RETENTION_MS: 10000
+      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 5000
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+
+  scorpio:
+    image: scorpiobroker/all-in-one-runner:java-kafka-latest
+    environment:
+      DBHOST: scorpio-db
+      BUSHOST: scorpio-kafka
+    depends_on:
+      scorpio-db:
+        condition: service_healthy
+      scorpio-kafka:
+        condition: service_started

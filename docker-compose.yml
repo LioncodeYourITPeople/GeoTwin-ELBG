@@ -44,7 +44,39 @@ services:
       retries: 5
       start_period: 15s
 
+  scorpio-db:
+    image: postgis/postgis:16-3.4
+    container_name: geotwin-scorpio-db
+    restart: unless-stopped
+    ports:
+      - "${SCORPIO_DB_PORT:-5434}:5432"
+    environment:
+      POSTGRES_USER: ${SCORPIO_DB_USER:-ngb}
+      POSTGRES_PASSWORD: ${SCORPIO_DB_PASSWORD:-ngb}
+      POSTGRES_DB: ${SCORPIO_DB:-ngb}
+    volumes:
+      - scorpio_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  scorpio:
+    image: ${SCORPIO_IMAGE:-scorpiobroker/all-in-one-runner:java-latest}
+    container_name: geotwin-scorpio
+    restart: unless-stopped
+    ports:
+      - "${SCORPIO_PORT:-9090}:9090"
+    environment:
+      DBHOST: scorpio-db
+    depends_on:
+      scorpio-db:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   garage_meta:
   garage_data:
+  scorpio_db_data:

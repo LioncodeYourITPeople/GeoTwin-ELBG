@@ -16,13 +16,24 @@ GARAGE_REGION ?= garage
 GARAGE_BUCKET ?= geotwin-media
 GARAGE_CONTAINER ?= geotwin-garage
 
+SCORPIO_PORT ?= 9090
+SCORPIO_IMAGE ?= scorpiobroker/all-in-one-runner:java-latest
+SCORPIO_KAFKA_VERSION ?= 3.8.1
+SCORPIO_DB_PORT ?= 5434
+SCORPIO_DB_USER ?= ngb
+SCORPIO_DB_PASSWORD ?= ngb
+SCORPIO_DB ?= ngb
+
 ifneq (,$(wildcard .env))
 include .env
 export
 endif
 
+SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
+
 .PHONY: help env postgres.up postgres.down postgres.logs postgres.build postgres.reset \
-	garage.up garage.down garage.logs garage.setup infra.up infra.down infra.logs keycloak
+	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
+	infra.up infra.down infra.logs keycloak
 
 help: ## Show this help message
 	@grep -h -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -59,6 +70,19 @@ garage.logs: ## Tail Garage logs
 garage.setup: env ## Allow public read on the Garage media bucket (direct object URLs)
 	python3 $(CURDIR)/scripts/garage_setup.py
 
+scorpio.up: ## Start Scorpio NGSI-LD broker (PostGIS, no Kafka)
+	$(COMPOSE) up -d scorpio-db scorpio
+
+scorpio.up.kafka: ## Start Scorpio with Kafka (scaling-ready stack)
+	$(COMPOSE) $(SCORPIO_COMPOSE_KAFKA) up -d scorpio-db scorpio-kafka scorpio
+
+scorpio.down: ## Stop Scorpio broker stack
+	-$(COMPOSE) $(SCORPIO_COMPOSE_KAFKA) stop scorpio scorpio-kafka scorpio-db
+	$(COMPOSE) stop scorpio scorpio-db
+
+scorpio.logs: ## Tail Scorpio broker logs
+	$(COMPOSE) logs -f scorpio
+
 superset: ## Fetch apache superset
 	git clone --depth=1  https://github.com/apache/superset.git docker/superset
 
@@ -68,14 +92,15 @@ superset.up: ## Start Superset
 superset.down: ## Start Superset
 	cd docker/superset && docker compose -f docker-compose-non-dev.yml down
 
-infra.up: env ## Start Postgres and Garage
-	$(COMPOSE) up -d postgres garage
+infra.up: env ## Start Postgres, Garage, and Scorpio
+	$(COMPOSE) up -d postgres garage scorpio-db scorpio
 
-infra.down: ## Stop Postgres and Garage
-	$(COMPOSE) stop postgres garage
+infra.down: ## Stop Postgres, Garage, and Scorpio
+	-$(COMPOSE) $(SCORPIO_COMPOSE_KAFKA) stop scorpio scorpio-kafka scorpio-db
+	$(COMPOSE) stop postgres garage scorpio scorpio-db
 
-infra.logs: ## Tail Postgres and Garage logs
-	$(COMPOSE) logs -f postgres garage
+infra.logs: ## Tail Postgres, Garage, and Scorpio logs
+	$(COMPOSE) logs -f postgres garage scorpio
 
 keycloak: ## Run Keycloak dev server (foreground)
 	docker run --rm \
