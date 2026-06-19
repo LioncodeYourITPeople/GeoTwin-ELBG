@@ -17,6 +17,20 @@ class SourceClientSettings(BaseSettings):
     timeout: float = Field(default=30.0)
 
 
+class HttpRetrySettings(BaseSettings):
+    """Transient HTTP retry policy for external API clients."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    max_attempts: int = Field(default=3, validation_alias="SOURCES_HTTP_MAX_RETRIES")
+    base_delay: float = Field(default=1.0, validation_alias="SOURCES_HTTP_RETRY_BASE_DELAY")
+    max_delay: float = Field(default=30.0, validation_alias="SOURCES_HTTP_RETRY_MAX_DELAY")
+
+
 class CamsSettings(SourceClientSettings):
     api_url: str = Field(
         default="https://ads.atmosphere.copernicus.eu/api",
@@ -150,3 +164,8 @@ def get_copernicus_settings() -> CopernicusSettings:
 @lru_cache
 def get_openeo_settings() -> OpenEoSettings:
     return OpenEoSettings()
+
+
+@lru_cache
+def get_http_retry_settings() -> HttpRetrySettings:
+    return HttpRetrySettings()

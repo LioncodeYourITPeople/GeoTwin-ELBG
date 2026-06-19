@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,26 +17,36 @@ from pipelines.config import get_pipeline_settings
 
 @dataclass(frozen=True)
 class LoadResult:
-    entity_id: str
+    entity_id: str | None
     scorpio: bool
     timescale: bool
     garage_key: str | None
 
 
-def _sidecar_key(entity: dict[str, Any], prefix: str) -> str:
+def _sidecar_key(
+    prefix: str,
+    *,
+    local_id: str,
+    timestamp: str | None = None,
+) -> str:
+    safe_timestamp = (timestamp or datetime.now(UTC).isoformat()).replace(":", "-")
+    return f"{prefix.rstrip('/')}/{local_id}/{safe_timestamp}.json"
+
+
+def _entity_sidecar_key(entity: dict[str, Any], prefix: str) -> str:
     entity_id = entity["id"]
     local_id = entity_id.rsplit(":", maxsplit=1)[-1]
     observed = entity.get("dateObserved", {})
     timestamp = observed.get("value", "unknown") if isinstance(observed, dict) else "unknown"
-    safe_timestamp = str(timestamp).replace(":", "-")
-    return f"{prefix.rstrip('/')}/{local_id}/{safe_timestamp}.json"
+    return _sidecar_key(prefix, local_id=local_id, timestamp=str(timestamp))
 
 
 async def _load_entity_async(
     entity: dict[str, Any],
     session: AsyncSession,
+    *,
+    sidecar_prefix: str,
 ) -> LoadResult:
-    settings = get_pipeline_settings()
     entity_id = entity["id"]
     scorpio_loaded = False
     timescale_loaded = False
@@ -49,7 +60,7 @@ async def _load_entity_async(
     timescale_loaded = True
 
     if garage_is_configured():
-        key = _sidecar_key(entity, settings.cams_sidecar_prefix)
+        key = _entity_sidecar_key(entity, sidecar_prefix)
         payload = json.dumps(entity, indent=2, sort_keys=True).encode("utf-8")
         await upload_object(key, payload, "application/json")
         garage_key = key
@@ -62,8 +73,29 @@ async def _load_entity_async(
     )
 
 
-def load_air_quality_entity(entity: dict[str, Any]) -> LoadResult:
-    """Bonobo load node: upsert to Scorpio, historize, upload JSON sidecar."""
+async def _load_sidecar_async(
+    payload: dict[str, Any],
+    *,
+    prefix: str,
+    local_id: str,
+) -> LoadResult:
+    garage_key: str | None = None
+    if garage_is_configured():
+        key = _sidecar_key(prefix, local_id=local_id)
+        body = json.dumps(payload, indent=2, sort_keys=True).encode("utf-8")
+        await upload_object(key, body, "application/json")
+        garage_key = key
+
+    return LoadResult(
+        entity_id=None,
+        scorpio=False,
+        timescale=False,
+        garage_key=garage_key,
+    )
+
+
+def load_entity(entity: dict[str, Any], *, sidecar_prefix: str) -> LoadResult:
+    """Bonobo load node: upsert NGSI-LD entity to Scorpio, historize, upload sidecar."""
     settings = get_pipeline_settings()
     if settings.dry_run:
         return LoadResult(
@@ -73,5 +105,26 @@ def load_air_quality_entity(entity: dict[str, Any]) -> LoadResult:
             garage_key=None,
         )
     return run_pipeline_async(
-        lambda session: _load_entity_async(entity, session),
+        lambda session: _load_entity_async(entity, session, sidecar_prefix=sidecar_prefix),
+    )
+
+
+def load_air_quality_entity(entity: dict[str, Any]) -> LoadResult:
+    """Load AirQualityObserved entities from the CAMS pipeline."""
+    settings = get_pipeline_settings()
+    return load_entity(entity, sidecar_prefix=settings.cams_sidecar_prefix)
+
+
+def load_eea_entity(entity: dict[str, Any]) -> LoadResult:
+    settings = get_pipeline_settings()
+    return load_entity(entity, sidecar_prefix=settings.eea_sidecar_prefix)
+
+
+def load_sidecar(payload: dict[str, Any], *, prefix: str, local_id: str) -> LoadResult:
+    """Bonobo load node: upload a JSON sidecar to Garage (no Scorpio write)."""
+    settings = get_pipeline_settings()
+    if settings.dry_run:
+        return LoadResult(entity_id=None, scorpio=False, timescale=False, garage_key=None)
+    return run_pipeline_async(
+        lambda _session: _load_sidecar_async(payload, prefix=prefix, local_id=local_id),
     )

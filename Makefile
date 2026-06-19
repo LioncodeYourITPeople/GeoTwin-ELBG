@@ -52,7 +52,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 .PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
-	pipelines.demo pipelines.sentinel \
+	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel \
 	infra.up infra.down infra.logs
 
 help: ## Show this help message
@@ -147,9 +147,27 @@ pipelines.demo: env install ## Run CAMS demo Bonobo pipeline (requires infra.up 
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run cams_demo
 
-pipelines.sentinel: env install ## Run Sentinel/openEO stub pipeline
+pipelines.all: env install ## Run all ingestion Bonobo pipelines
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m pipelines.run sentinel_openeo
+	$(PYTHON) -m pipelines.run all
+
+pipelines.cams: pipelines.demo ## Alias for CAMS pipeline
+
+pipelines.eea: env install ## Run EEA reference station pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run eea_stations
+
+pipelines.osm: env install ## Run OSM road network pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run osm_roads
+
+pipelines.eurostat: env install ## Run Eurostat context pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run eurostat_context
+
+pipelines.sentinel: env install ## Run Sentinel STAC catalog pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run sentinel_catalog
 
 backup.postgres: env ## Dump geotwin Postgres to storage/backups/postgres/
 	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh

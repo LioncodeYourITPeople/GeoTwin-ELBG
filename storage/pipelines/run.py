@@ -10,28 +10,45 @@ import pipelines._compat  # noqa: F401 — Bonobo on Python 3.12
 import bonobo
 
 from pipelines.graphs.cams_demo import get_cams_demo_graph
-from pipelines.graphs.sentinel_openeo import get_sentinel_openeo_graph
+from pipelines.graphs.eea_stations import get_eea_stations_graph
+from pipelines.graphs.eurostat_context import get_eurostat_context_graph
+from pipelines.graphs.osm_roads import get_osm_roads_graph
+from pipelines.graphs.sentinel_catalog import get_sentinel_catalog_graph
 
 GRAPH_BUILDERS: dict[str, Callable[[], bonobo.Graph]] = {
     "cams_demo": get_cams_demo_graph,
-    "sentinel_openeo": get_sentinel_openeo_graph,
+    "eea_stations": get_eea_stations_graph,
+    "osm_roads": get_osm_roads_graph,
+    "eurostat_context": get_eurostat_context_graph,
+    "sentinel_catalog": get_sentinel_catalog_graph,
+    "sentinel_openeo": get_sentinel_catalog_graph,
 }
+
+ALL_GRAPHS = (
+    "cams_demo",
+    "eea_stations",
+    "osm_roads",
+    "eurostat_context",
+    "sentinel_catalog",
+)
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run GeoTwin Bonobo ETL graphs")
     parser.add_argument(
         "graph",
-        choices=sorted(GRAPH_BUILDERS.keys()),
-        help="Pipeline graph to execute",
+        choices=sorted(set(GRAPH_BUILDERS.keys()) | {"all"}),
+        help="Pipeline graph to execute (or 'all' to run every ingestion graph)",
     )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    graph = GRAPH_BUILDERS[args.graph]()
-    bonobo.run(graph)
+    graphs = ALL_GRAPHS if args.graph == "all" else (args.graph,)
+    for name in graphs:
+        graph = GRAPH_BUILDERS[name]()
+        bonobo.run(graph)
     return 0
 
 

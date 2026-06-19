@@ -1,0 +1,150 @@
+# Σχεδίαση NiFi flows ανά πηγή
+
+Αυτό το έγγραφο αντιστοιχίζει τα **Apache NiFi processors** που θα χρησιμοποιούνταν σε production flows με την **υπάρχουσα υλοποίηση Bonobo** στο `storage/pipelines/`. Κάθε NiFi flow αντιστοιχεί σε ένα Bonobo graph με ίδια λογική E→T→L.
+
+## Κοινό template flow
+
+```mermaid
+flowchart LR
+  SCHED[GenerateFlowFile / Cron-Driven]
+  EX[InvokeHTTP / ExecuteScript]
+  RT[RetryFlowFile]
+  TR[ExecuteScript Transform]
+  VAL[ValidateRecord / RouteOnAttribute]
+  LD[InvokeHTTP Scorpio / PutS3Object Garage]
+  ERR[LogAttribute + PutEmail / DLQ]
+
+  SCHED --> EX
+  EX -->|failure| RT
+  RT --> EX
+  EX --> TR
+  TR --> VAL
+  VAL -->|valid| LD
+  VAL -->|invalid| ERR
+  LD -->|failure| RT
+```
+
+| NiFi processor | Bonobo αντίστοιχο | Ρόλος |
+| --- | --- | --- |
+| `GenerateFlowFile` / Cron | K8s CronJob `schedule` | Έναρξη ροής |
+| `InvokeHTTP` | `sources/*/service.py` | Κλήση εξωτερικού API |
+| `RetryFlowFile` | `sources/retry.py` + K8s `backoffLimit` | Επανάληψη σε transient σφάλματα |
+| `ExecuteScript` (Python) | `pipelines/nodes/transform*.py` | Καθαρισμός, mapping NGSI-LD |
+| `InvokeHTTP` (POST entity) | `broker/service.py` `upsert_entity` | Scorpio Context Broker |
+| `PutS3Object` | `files/service.py` `upload_object` | Garage sidecar / COG |
+| `RouteOnAttribute` | `PIPELINES_DRY_RUN`, validation | Δρομολόγηση / dry-run |
+
+---
+
+## 1. Copernicus CAMS (ατμοσφαιρική ρύπανση)
+
+**Bonobo graph:** `cams_demo`
+
+| Βήμα | NiFi processor | Λεπτομέρειες |
+| --- | --- | --- |
+| Extract | `InvokeHTTP` POST `/retrieve` | ADS API — υποβολή NetCDF zip job |
+| Poll | `InvokeHTTP` GET `/retrieve/{id}` + `Wait` | `PIPELINES_CAMS_POLL_INTERVAL` / `TIMEOUT` |
+| Download | `FetchFile` / `InvokeHTTP` GET | Λήψη zip, αποσυμπίεση |
+| Transform | `ExecuteScript` | `parse_pilot_observations` → `AirQualityObserved` |
+| Load Scorpio | `InvokeHTTP` POST `/ngsi-ld/v1/entities` | Upsert entity |
+| Load TS | `PutDatabaseRecord` / sidecar callback | Historization μέσω subscription ή direct write |
+| Load Garage | `PutS3Object` | `pipelines/cams/{local_id}/{timestamp}.json` |
+
+**Προγραμματισμός:** κάθε 6 ώρες (CronJob `geotwin-ingest-cams`).
+
+**Retries:** HTTP 429/5xx → `RetryFlowFile` (max 3, exponential backoff 1s→30s). ADS task timeout → alert + επόμενο schedule.
+
+---
+
+## 2. Sentinel-2 / Sentinel-5P (δορυφορικά)
+
+**Bonobo graph:** `sentinel_catalog` (φάση 1: STAC metadata)
+
+| Βήμα | NiFi processor | Λεπτομέρειες |
+| --- | --- | --- |
+| Auth | `InvokeHTTP` OAuth2 client credentials | CDSE token |
+| Search S2 | `InvokeHTTP` POST STAC `/search` | `sentinel-2-l2a`, pilot bbox |
+| Search S5P | `InvokeHTTP` POST STAC `/search` | `sentinel-5p`, pilot bbox |
+| Transform | `ExecuteScript` | STAC item → JSON sidecar |
+| Load Garage | `PutS3Object` | `pipelines/sentinel/{collection}/{item_id}.json` |
+
+**Φάση 2 (μελλοντική — openEO):**
+
+| Βήμα | NiFi processor |
+| --- | --- |
+| Submit job | `InvokeHTTP` POST openEO `/batch_jobs` |
+| Poll | `InvokeHTTP` GET job status |
+| Download COG | `FetchFile` από signed URL |
+| Load | `PutS3Object` `pipelines/sentinel/cog/` |
+
+**Προγραμματισμός:** κάθε 12 ώρες.
+
+---
+
+## 3. EEA (περιβαλλοντικοί δείκτες / σταθμοί αναφοράς)
+
+**Bonobo graph:** `eea_stations`
+
+| Βήμα | NiFi processor | Λεπτομέρειες |
+| --- | --- | --- |
+| List countries | `InvokeHTTP` GET `/Country` | GR, BG |
+| List stations | `InvokeHTTP` POST `/City/GetCountryCitySpos` | dataset air quality |
+| Filter | `RouteOnAttribute` / `ExecuteScript` | Φιλτράρισμα σε pilot bbox |
+| Transform | `ExecuteScript` | → `PointOfInterest` (`facilityType: monitoring_station`) |
+| Load | `InvokeHTTP` Scorpio + `PutS3Object` | Entity + sidecar |
+
+**Προγραμματισμός:** καθημερινά 02:30 UTC.
+
+**Σημείωση:** Το τρέχον downloads API επιστρέφει κυρίως metadata σταθμών· μετρήσεις σε πραγματικό χρόνο θα προστεθούν όταν διαθέσιμες.
+
+---
+
+## 4. OpenStreetMap (χωρικά δεδομένα)
+
+**Bonobo graph:** `osm_roads`
+
+| Βήμα | NiFi processor | Λεπτομέρειες |
+| --- | --- | --- |
+| Overpass query | `InvokeHTTP` POST Overpass API | `way["highway"]` σε pilot bbox |
+| Transform | `ExecuteScript` | Αθροίσματα ανά `highway` type, road count |
+| Load | `PutS3Object` | `pipelines/osm/osm-roads-{region}/` |
+
+**Προγραμματισμός:** εβδομαδιαία (Κυριακή 03:00 UTC) — OSM αλλάζει αργά.
+
+**Rate limiting:** Υποχρεωτικό `User-Agent` (`OSM_USER_AGENT`), backoff σε 429.
+
+---
+
+## 5. EUROSTAT (στατιστικά)
+
+**Bonobo graph:** `eurostat_context`
+
+| Βήμα | NiFi processor | Λεπτομέρειες |
+| --- | --- | --- |
+| Fetch | `InvokeHTTP` GET JSON-stat `/data/{dataset}` | `demo_r_pjangrp3`, φίλτρο `geo=EL|BG` |
+| Transform | `ExecuteScript` | Demographic context sidecar |
+| Load | `PutS3Object` | `pipelines/eurostat/eurostat-{region}/` |
+
+**Προγραμματισμός:** μηνιαία (1η του μήνα).
+
+---
+
+## Error handling matrix
+
+| Σφάλμα | NiFi αντίδραση | Bonobo / K8s αντίδραση |
+| --- | --- | --- |
+| HTTP 401/403 | Stop flow, alert | `SourceNotConfiguredError` — fix credentials |
+| HTTP 404 | Route to failure | `SourceNotFoundError` — no retry |
+| HTTP 429/5xx | `RetryFlowFile` | `sources/retry.py` exponential backoff |
+| Transform validation | Route to DLQ | `NGSI_STRICT_VALIDATION` (broker callback) |
+| Scorpio conflict 409 | Update entity | `BrokerConflictError` retry upsert |
+| Job timeout (CAMS) | Alert + next schedule | `PIPELINES_CAMS_POLL_TIMEOUT` |
+
+## Εγκατάσταση NiFi (προαιρετική)
+
+Για teams που προτιμούν visual flow design:
+
+1. Deploy Apache NiFi στο Kubernetes (Helm chart `apache-nifi`).
+2. Χρησιμοποιήστε `ExecuteScript` (Python) που καλεί τα ίδια modules (`sources.*`, `broker.*`).
+3. Μοιραστείτε credentials μέσω NiFi Parameter Contexts (ίδιες με `geotwin-secrets`).
+4. Τα Bonobo graphs παραμένουν reference implementation και unit-test surface.

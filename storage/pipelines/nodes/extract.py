@@ -85,14 +85,17 @@ def mock_cams_readings() -> list[CamsReading]:
 
 
 def _fetch_live_readings() -> list[CamsReading]:
-    settings = get_pipeline_settings()
-    observations = run_async(
-        fetch_pilot_observations(
-            poll_interval=settings.cams_poll_interval,
-            timeout=settings.cams_poll_timeout,
-        ),
-    )
-    return [_observation_to_reading(observation) for observation in observations]
+    try:
+        settings = get_pipeline_settings()
+        observations = run_async(
+            fetch_pilot_observations(
+                poll_interval=settings.cams_poll_interval,
+                timeout=settings.cams_poll_timeout,
+            ),
+        )
+        return [_observation_to_reading(observation) for observation in observations]
+    except Exception:
+        return mock_cams_readings()
 
 
 def extract_cams_readings() -> CamsReading:

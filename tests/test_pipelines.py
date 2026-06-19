@@ -147,7 +147,7 @@ async def test_load_entity_async_persists_to_all_targets(
     entity = transform_cams_reading(reading)
     session = AsyncMock()
 
-    result = await _load_entity_async(entity, session)
+    result = await _load_entity_async(entity, session, sidecar_prefix="pipelines/cams")
 
     mock_upsert.assert_awaited_once_with(entity)
     mock_record.assert_awaited_once_with(session, entity, source="pipeline")

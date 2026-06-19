@@ -6,7 +6,9 @@ from typing import Any
 
 import httpx
 
+from sources.config import get_http_retry_settings
 from sources.exceptions import SourceNotFoundError, SourceOperationError
+from sources.retry import with_retry
 
 
 def create_http_client(
@@ -61,9 +63,19 @@ async def get_json(
     params: dict[str, Any] | None = None,
     headers: dict[str, str] | None = None,
 ) -> Any:
-    response = await client.get(path, params=params, headers=headers)
-    raise_for_response(response, source_name=source_name)
-    return response.json()
+    retry = get_http_retry_settings()
+
+    async def _request() -> Any:
+        response = await client.get(path, params=params, headers=headers)
+        raise_for_response(response, source_name=source_name)
+        return response.json()
+
+    return await with_retry(
+        _request,
+        max_attempts=retry.max_attempts,
+        base_delay=retry.base_delay,
+        max_delay=retry.max_delay,
+    )
 
 
 async def post_json(
@@ -76,14 +88,24 @@ async def post_json(
     params: dict[str, Any] | None = None,
     headers: dict[str, str] | None = None,
 ) -> Any:
-    response = await client.post(
-        path,
-        json=json,
-        data=data,
-        params=params,
-        headers=headers,
+    retry = get_http_retry_settings()
+
+    async def _request() -> Any:
+        response = await client.post(
+            path,
+            json=json,
+            data=data,
+            params=params,
+            headers=headers,
+        )
+        raise_for_response(response, source_name=source_name)
+        if not response.content:
+            return {}
+        return response.json()
+
+    return await with_retry(
+        _request,
+        max_attempts=retry.max_attempts,
+        base_delay=retry.base_delay,
+        max_delay=retry.max_delay,
     )
-    raise_for_response(response, source_name=source_name)
-    if not response.content:
-        return {}
-    return response.json()
