@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-import { SESSION_COOKIE } from "@/lib/session";
+import { refreshAccessToken } from "@/lib/keycloak-token";
+import {
+  buildSession,
+  isSessionExpired,
+  parseSessionCookie,
+  SESSION_COOKIE,
+  sessionCookieOptions,
+  shouldRefreshSession,
+} from "@/lib/session-core";
 
 const PUBLIC_PATHS = ["/login", "/signup"];
 
@@ -14,18 +22,45 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
-export function middleware(request: NextRequest) {
+function loginRedirect(request: NextRequest, pathname: string): NextResponse {
+  const loginUrl = new URL("/login", request.url);
+  loginUrl.searchParams.set("next", pathname);
+  const response = NextResponse.redirect(loginUrl);
+  response.cookies.delete(SESSION_COOKIE);
+  return response;
+}
+
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
+  const raw = request.cookies.get(SESSION_COOKIE)?.value;
+  const session = raw ? parseSessionCookie(raw) : null;
 
   if (isPublicPath(pathname)) {
     return NextResponse.next();
   }
 
-  if (!hasSession) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+  if (!session) {
+    return loginRedirect(request, pathname);
+  }
+
+  if (shouldRefreshSession(session)) {
+    try {
+      const tokens = await refreshAccessToken(session.refreshToken!);
+      const refreshed = buildSession(tokens);
+      const response = NextResponse.next();
+      response.cookies.set(
+        SESSION_COOKIE,
+        JSON.stringify(refreshed),
+        sessionCookieOptions(),
+      );
+      return response;
+    } catch {
+      return loginRedirect(request, pathname);
+    }
+  }
+
+  if (isSessionExpired(session)) {
+    return loginRedirect(request, pathname);
   }
 
   return NextResponse.next();

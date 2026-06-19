@@ -29,7 +29,7 @@ On first run, `make dev.dashboard` copies `dashboard/.env.example` to `dashboard
 
 - **Sign in** — password grant against Keycloak (`geotwin-dashboard` client).
 - **Sign up** — creates a user via the Keycloak Admin API, then signs in.
-- Session is stored in an httpOnly cookie (`geotwin_session`).
+- Session is stored in an httpOnly cookie (`geotwin_session`) for up to 7 days. Access tokens are refreshed automatically while the Keycloak SSO session remains valid.
 
 ## Keycloak requirements
 

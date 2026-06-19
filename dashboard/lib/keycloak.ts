@@ -1,9 +1,9 @@
 import "server-only";
 
-export type KeycloakConfig = {
-  url: string;
-  realm: string;
-  clientId: string;
+import { getKeycloakPublicConfig } from "@/lib/keycloak-config";
+import { refreshAccessToken as refreshTokens } from "@/lib/keycloak-token";
+
+export type KeycloakConfig = ReturnType<typeof getKeycloakPublicConfig> & {
   adminUsername: string;
   adminPassword: string;
 };
@@ -23,16 +23,8 @@ export type KeycloakUserInfo = {
 };
 
 export function getKeycloakConfig(): KeycloakConfig {
-  const url =
-    process.env.KEYCLOAK_URL ??
-    process.env.NEXT_PUBLIC_KEYCLOAK_URL ??
-    "http://127.0.0.1:8080";
-
   return {
-    url: url.replace(/\/$/, ""),
-    realm: process.env.NEXT_PUBLIC_KEYCLOAK_REALM ?? "geotwin",
-    clientId:
-      process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID ?? "geotwin-dashboard",
+    ...getKeycloakPublicConfig(),
     adminUsername: process.env.KEYCLOAK_ADMIN_USERNAME ?? "admin",
     adminPassword: process.env.KEYCLOAK_ADMIN_PASSWORD ?? "admin",
   };
@@ -125,6 +117,12 @@ export async function loginWithPassword(
   }
 
   return (await response.json()) as KeycloakTokens;
+}
+
+export async function refreshAccessToken(
+  refreshToken: string,
+): Promise<KeycloakTokens> {
+  return refreshTokens(refreshToken, getKeycloakConfig());
 }
 
 export async function fetchUserInfo(

@@ -10,7 +10,6 @@ from sources.config import (
     get_copernicus_settings,
     get_eea_settings,
     get_eurostat_settings,
-    get_openeo_settings,
     get_osm_settings,
 )
 from sources.copernicus.service import copernicus_is_configured, ping_copernicus
@@ -18,7 +17,6 @@ from sources.eea.service import eea_is_configured, ping_eea
 from sources.eurostat.service import eurostat_is_configured, ping_eurostat
 from sources.exceptions import SourceError
 from sources.models import SourceHealth
-from sources.openeo.service import openeo_is_configured, ping_openeo
 from sources.osm.service import osm_is_configured, ping_osm
 from sources.registry import external_api_sources
 
@@ -31,7 +29,6 @@ _EXTERNAL_API_CHECKS: dict[str, tuple[IsConfiguredFn, PingFn | None]] = {
     "eurostat": (eurostat_is_configured, ping_eurostat),
     "osm": (osm_is_configured, ping_osm),
     "copernicus-dataspace": (copernicus_is_configured, ping_copernicus),
-    "openeo": (openeo_is_configured, ping_openeo),
 }
 
 
@@ -108,4 +105,3 @@ def clear_settings_cache() -> None:
     get_eurostat_settings.cache_clear()
     get_osm_settings.cache_clear()
     get_copernicus_settings.cache_clear()
-    get_openeo_settings.cache_clear()

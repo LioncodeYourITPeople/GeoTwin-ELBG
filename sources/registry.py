@@ -146,15 +146,6 @@ REFERENCES: tuple[SourceReference, ...] = (
         description="ML lifecycle tracking for LSTM and RF models.",
     ),
     SourceReference(
-        id="openeo",
-        name="openEO",
-        url="https://openeo.org/",
-        category=SourceCategory.PROCESSING,
-        kind=SourceKind.EXTERNAL_API,
-        client_module="sources.openeo",
-        description="Cloud geospatial processing API (Copernicus backend).",
-    ),
-    SourceReference(
         id="salib",
         name="SALib",
         url="https://salib.readthedocs.io/en/latest/index.html#",

@@ -84,6 +84,16 @@ else
   echo "[keycloak_setup] Realm ${REALM} already exists"
 fi
 
+configure_realm_sessions() {
+  echo "[keycloak_setup] Configuring realm session lifespans (7 days)"
+  curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${REALM}" \
+    "${auth_header[@]}" \
+    -d '{"accessTokenLifespan":1800,"ssoSessionIdleTimeout":604800,"ssoSessionMaxLifespan":604800}' \
+    >/dev/null
+}
+
+configure_realm_sessions
+
 client_id_for() {
   local client_id="$1"
   curl -fsS "${KEYCLOAK_URL}/admin/realms/${REALM}/clients?clientId=${client_id}" \
@@ -105,7 +115,7 @@ print(json.dumps({
   "name": "${client_id}",
   "enabled": True,
   "publicClient": True,
-  "directAccessGrantsEnabled": ${direct_access},
+  "directAccessGrantsEnabled": json.loads("${direct_access}"),
   "standardFlowEnabled": True,
   "redirectUris": ["http://localhost:3000/*"],
   "webOrigins": ["http://localhost:3000", "+"],

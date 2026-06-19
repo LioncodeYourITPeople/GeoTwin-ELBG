@@ -222,7 +222,7 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
         <CardHeader>
           <CardTitle>External data sources</CardTitle>
           <CardDescription>
-            Copernicus, EEA, Eurostat, OSM, and openEO data providers
+            Copernicus, EEA, Eurostat, and OSM data providers
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-0">

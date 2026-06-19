@@ -4,15 +4,24 @@ import { cookies } from "next/headers";
 
 import type { KeycloakUserInfo } from "@/lib/keycloak";
 import { fetchUserInfo } from "@/lib/keycloak";
+import { refreshAccessToken } from "@/lib/keycloak-token";
 import { userFromAccessToken } from "@/lib/access-token";
+import {
+  buildSession,
+  isSessionExpired,
+  parseSessionCookie,
+  SESSION_COOKIE,
+  sessionCookieOptions,
+  shouldRefreshSession,
+  type SessionData,
+} from "@/lib/session-core";
 
-export const SESSION_COOKIE = "geotwin_session";
-
-export type SessionData = {
-  accessToken: string;
-  refreshToken?: string;
-  expiresAt: number;
-};
+export {
+  SESSION_COOKIE,
+  buildSession,
+  sessionCookieOptions,
+  type SessionData,
+} from "@/lib/session-core";
 
 export type AuthUser = {
   sub: string;
@@ -21,16 +30,20 @@ export type AuthUser = {
   username: string | null;
 };
 
-const ONE_WEEK_SECONDS = 60 * 60 * 24 * 7;
+async function refreshSession(session: SessionData): Promise<SessionData | null> {
+  if (!session.refreshToken) {
+    return isSessionExpired(session) ? null : session;
+  }
 
-export function sessionCookieOptions(maxAge = ONE_WEEK_SECONDS) {
-  return {
-    httpOnly: true,
-    sameSite: "lax" as const,
-    path: "/",
-    maxAge,
-    secure: process.env.NODE_ENV === "production",
-  };
+  try {
+    const tokens = await refreshAccessToken(session.refreshToken);
+    const refreshed = buildSession(tokens);
+    await setSessionCookie(refreshed);
+    return refreshed;
+  } catch {
+    await clearSessionCookie();
+    return null;
+  }
 }
 
 export async function getSession(): Promise<SessionData | null> {
@@ -40,15 +53,20 @@ export async function getSession(): Promise<SessionData | null> {
     return null;
   }
 
-  try {
-    const session = JSON.parse(raw) as SessionData;
-    if (session.expiresAt <= Date.now()) {
-      return null;
-    }
-    return session;
-  } catch {
+  const session = parseSessionCookie(raw);
+  if (!session) {
     return null;
   }
+
+  if (shouldRefreshSession(session)) {
+    return refreshSession(session);
+  }
+
+  if (isSessionExpired(session)) {
+    return null;
+  }
+
+  return session;
 }
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
@@ -77,19 +95,6 @@ export function mapUserInfo(userInfo: KeycloakUserInfo): AuthUser {
     email: userInfo.email ?? null,
     name: userInfo.name ?? null,
     username: userInfo.preferred_username ?? null,
-  };
-}
-
-export function buildSession(tokens: {
-  access_token: string;
-  refresh_token?: string;
-  expires_in: number;
-}): SessionData {
-  const expiresAt = Date.now() + tokens.expires_in * 1000 - 30_000;
-  return {
-    accessToken: tokens.access_token,
-    refreshToken: tokens.refresh_token,
-    expiresAt,
   };
 }
 

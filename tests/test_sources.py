@@ -40,7 +40,6 @@ def test_registry_covers_all_reference_categories() -> None:
         "eurostat",
         "osm",
         "copernicus-dataspace",
-        "openeo",
     }
     assert get_reference("ckan") is not None
     assert get_reference("ckan").kind == SourceKind.INFRASTRUCTURE

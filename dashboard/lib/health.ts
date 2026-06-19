@@ -54,11 +54,6 @@ const SOURCE_FALLBACKS: Record<
     description: "Copernicus Data Space STAC catalog for Sentinel products.",
     url: "https://dataspace.copernicus.eu",
   },
-  openeo: {
-    name: "openEO",
-    description: "Cloud geospatial processing API (Copernicus backend).",
-    url: "https://openeo.org/",
-  },
 };
 
 const HEALTH_TIMEOUT_MS = 8_000;
