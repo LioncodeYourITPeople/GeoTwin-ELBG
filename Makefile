@@ -49,7 +49,7 @@ endif
 
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
 
-.PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel \
@@ -107,6 +107,15 @@ dev.dashboard: env ## Run the Next.js dashboard (http://localhost:3000)
 	@test -f $(DASHBOARD_DIR)/.env.local || cp $(DASHBOARD_DIR)/.env.example $(DASHBOARD_DIR)/.env.local
 	@echo "Ensure Keycloak is ready: make keycloak.wait"
 	cd $(DASHBOARD_DIR) && npm install && npm run dev -- --port $(DASHBOARD_PORT)
+
+dashboard.install: ## Install dashboard npm dependencies (npm ci)
+	cd $(DASHBOARD_DIR) && npm ci
+
+dashboard.lint: dashboard.install ## Lint the Next.js dashboard
+	cd $(DASHBOARD_DIR) && npm run lint
+
+dashboard.build: dashboard.install ## Build the Next.js dashboard for production
+	cd $(DASHBOARD_DIR) && npm run build
 
 postgres.up: ## Start Postgres (ParadeDB + TimescaleDB)
 	$(COMPOSE) up -d postgres

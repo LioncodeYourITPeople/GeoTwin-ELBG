@@ -52,5 +52,11 @@ npm run dev
 Build:
 
 ```bash
+make dashboard.build   # from repo root
+# or
+cd dashboard
+npm ci
 npm run build
 ```
+
+CI runs lint and build on dashboard changes via `.github/workflows/frontend.yml`.
