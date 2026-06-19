@@ -23,7 +23,7 @@
 
 | Όρος | Ορισμός |
 | --- | --- |
-| **RPO** (Recovery Point Objective) | Μέγιστη αceptable απώλεια δεδομένων — χρονικό διάστημα από το τελευταίο αντίγραφο. |
+| **RPO** (Recovery Point Objective) | Μέγιστη αποδεκτή απώλεια δεδομένων — χρονικό διάστημα από το τελευταίο αντίγραφο. |
 | **RTO** (Recovery Time Objective) | Μέγιστος χρόνος μέχρι την επαναφορά κρίσιμων υπηρεσιών. |
 | **Backup** | Σημείο ανάκτησης (dump, snapshot, αντίγραφο αντικειμένων). |
 | **Retention** | Διάρκεια διατήρησης αντιγράφων πριν την αυτόματη διαγραφή. |
@@ -65,6 +65,7 @@
 ### 4.2 Postgres — Scorpio (`geotwin-scorpio-db`)
 
 | **Τι** | NGSI-LD οντότητες, γεωχωρικά δεδομένα broker |
+| --- | --- |
 | **Μέθοδος** | Ξεχωριστό `pg_dump` (PostGIS) |
 | **Συχνότητα** | Ίδια με κύριο Postgres |
 | **Retention** | Ίδια κλιμακωτή πολιτική |
@@ -73,6 +74,7 @@
 ### 4.3 Garage — αντικειμενική αποθήκευση
 
 | **Τι** | Χάρτες, exports, media, reports (`geotwin-media`) |
+| --- | --- |
 | **Μέθοδος** | S3 sync (`aws s3 sync` προς endpoint Garage) ή snapshot volumes `garage_data` + `garage_meta` |
 | **Συχνότητα** | Ημερήσια |
 | **Retention** | 30 ημέρες rolling· μηνιαία για κρίσιμα assets |
@@ -81,6 +83,7 @@
 ### 4.4 Keycloak
 
 | **Τι** | Χρήστες, ρόλοι, clients |
+| --- | --- |
 | **Μέθοδος** | (1) `docker/keycloak/import/geotwin-realm.json` στο Git — baseline· (2) περιοδικό realm export μέσω Admin API / `kc.sh export` σε παραγωγή |
 | **Συχνότητα** | Config: κάθε αλλαγή (Git)· Users: ημερήσια export σε παραγωγή |
 | **Retention** | 30 ημέρες exports· Git history για config |
@@ -89,6 +92,7 @@
 ### 4.5 Ρυθμίσεις & κώδικας
 
 | **Τι** | Repo, `.env`, Docker images |
+| --- | --- |
 | **Μέθοδος** | Git· `.env` σε κρυπτογραφημένο backup (π.χ. age/sops) |
 | **Retention** | Git: αόριστο· secrets backup: 90 ημέρες |
 
