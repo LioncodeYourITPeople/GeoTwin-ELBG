@@ -12,6 +12,7 @@ from files.service import garage_is_configured, ping_garage
 from sources.health import check_all_sources_report
 
 from app.core.config import get_settings
+from app.platform_health import check_platform_dependencies
 from app.routers.me import router as me_router
 from app.routers.ngsi_ld import router as ngsi_ld_router
 
@@ -66,5 +67,8 @@ async def health_check() -> dict[str, Any]:
             payload["scorpio"] = "unavailable"
     else:
         payload["scorpio"] = "not_configured"
+    platforms = await check_platform_dependencies()
+    payload["ckan"] = platforms["ckan"]
+    payload["edc"] = platforms["edc"]
     payload["sources"] = await check_all_sources_report()
     return payload

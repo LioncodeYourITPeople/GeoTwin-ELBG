@@ -121,27 +121,6 @@ class OpenEoSettings(SourceClientSettings):
             self.base_url.strip() and self.client_id and self.client_secret,
         )
 
-
-class CkanSettings(SourceClientSettings):
-    base_url: str | None = Field(default=None, validation_alias="CKAN_BASE_URL")
-    api_key: str | None = Field(default=None, validation_alias="CKAN_API_KEY")
-
-    @computed_field
-    @property
-    def is_configured(self) -> bool:
-        return self.enabled and bool(self.base_url and self.base_url.strip())
-
-
-class EdcSettings(SourceClientSettings):
-    management_url: str | None = Field(default=None, validation_alias="EDC_MANAGEMENT_URL")
-    api_key: str | None = Field(default=None, validation_alias="EDC_API_KEY")
-
-    @computed_field
-    @property
-    def is_configured(self) -> bool:
-        return self.enabled and bool(self.management_url and self.management_url.strip())
-
-
 @lru_cache
 def get_cams_settings() -> CamsSettings:
     return CamsSettings()
@@ -170,13 +149,3 @@ def get_copernicus_settings() -> CopernicusSettings:
 @lru_cache
 def get_openeo_settings() -> OpenEoSettings:
     return OpenEoSettings()
-
-
-@lru_cache
-def get_ckan_settings() -> CkanSettings:
-    return CkanSettings()
-
-
-@lru_cache
-def get_edc_settings() -> EdcSettings:
-    return EdcSettings()

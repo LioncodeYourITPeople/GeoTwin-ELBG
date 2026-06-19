@@ -10,6 +10,8 @@ type BackendHealthResponse = {
   database?: string;
   garage?: string;
   scorpio?: string;
+  ckan?: string;
+  edc?: string;
   sources?: BackendSourceHealth[];
 };
 
@@ -56,16 +58,6 @@ const SOURCE_FALLBACKS: Record<
     name: "openEO",
     description: "Cloud geospatial processing API (Copernicus backend).",
     url: "https://openeo.org/",
-  },
-  ckan: {
-    name: "CKAN",
-    description: "Open data catalog (DCAT-AP metadata repository).",
-    url: "https://ckan.org/",
-  },
-  edc: {
-    name: "Eclipse Dataspace Connector",
-    description: "Cross-border dataspace connector (SIMPL federation).",
-    url: "https://github.com/eclipse-edc/Connector",
   },
 };
 
@@ -229,6 +221,68 @@ function mapSourceHealthList(sources: BackendSourceHealth[] | undefined): Servic
   return sources.map(mapSourceHealth);
 }
 
+function platformServiceChecks(
+  payload: BackendHealthResponse | undefined,
+  unavailableMessage?: string,
+): ServiceCheck[] {
+  const ckanEndpoint =
+    process.env.CKAN_BASE_URL ??
+    process.env.NEXT_PUBLIC_CKAN_BASE_URL ??
+    "CKAN_BASE_URL not set";
+  const edcEndpoint =
+    process.env.EDC_MANAGEMENT_URL ??
+    process.env.NEXT_PUBLIC_EDC_MANAGEMENT_URL ??
+    "EDC_MANAGEMENT_URL not set";
+
+  if (!payload) {
+    const message = unavailableMessage ?? "Check requires a running REST API";
+    return [
+      {
+        id: "ckan",
+        name: "CKAN",
+        description: "Open data catalog (DCAT-AP metadata repository)",
+        status: "unavailable",
+        endpoint: ckanEndpoint,
+        latencyMs: null,
+        message,
+      },
+      {
+        id: "edc",
+        name: "Eclipse Dataspace Connector",
+        description: "Cross-border dataspace connector (SIMPL federation)",
+        status: "unavailable",
+        endpoint: edcEndpoint,
+        latencyMs: null,
+        message,
+      },
+    ];
+  }
+
+  const ckanStatus = mapDependencyStatus(payload.ckan);
+  const edcStatus = mapDependencyStatus(payload.edc);
+
+  return [
+    {
+      id: "ckan",
+      name: "CKAN",
+      description: "Open data catalog (DCAT-AP metadata repository)",
+      status: ckanStatus,
+      endpoint: ckanEndpoint,
+      latencyMs: null,
+      message: dependencyMessage(ckanStatus, payload.ckan),
+    },
+    {
+      id: "edc",
+      name: "Eclipse Dataspace Connector",
+      description: "Cross-border dataspace connector (SIMPL federation)",
+      status: edcStatus,
+      endpoint: edcEndpoint,
+      latencyMs: null,
+      message: dependencyMessage(edcStatus, payload.edc),
+    },
+  ];
+}
+
 async function checkBackendServices(): Promise<{
   services: ServiceCheck[];
   sources: ServiceCheck[];
@@ -273,6 +327,7 @@ async function checkBackendServices(): Promise<{
           message: "Check requires a running REST API",
         },
         scorpioFallback,
+        ...platformServiceChecks(undefined),
       ],
       sources: unavailableSourceChecks("Check requires a running REST API"),
     };
@@ -293,6 +348,7 @@ async function checkBackendServices(): Promise<{
           latencyMs: outcome.latencyMs,
           message: "Health endpoint returned invalid JSON",
         },
+        ...platformServiceChecks(undefined, "Health endpoint returned invalid JSON"),
       ],
       sources: unavailableSourceChecks("Health endpoint returned invalid JSON"),
     };
@@ -350,6 +406,7 @@ async function checkBackendServices(): Promise<{
         message: dependencyMessage(garageStatus, payload.garage),
       },
       scorpioCheck,
+      ...platformServiceChecks(payload),
     ],
     sources: mapSourceHealthList(payload.sources),
   };

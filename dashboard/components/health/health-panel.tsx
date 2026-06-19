@@ -208,7 +208,7 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
         <CardHeader>
           <CardTitle>Platform services</CardTitle>
           <CardDescription>
-            REST API, PostgreSQL, Garage, Scorpio, and Keycloak
+            REST API, PostgreSQL, Garage, Scorpio, Keycloak, CKAN, and EDC
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-0">
@@ -222,7 +222,7 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
         <CardHeader>
           <CardTitle>External data sources</CardTitle>
           <CardDescription>
-            Copernicus, EEA, Eurostat, OSM, openEO, CKAN, and EDC connectivity
+            Copernicus, EEA, Eurostat, OSM, and openEO data providers
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-0">

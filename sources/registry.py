@@ -168,8 +168,7 @@ REFERENCES: tuple[SourceReference, ...] = (
         name="CKAN",
         url="https://ckan.org/",
         category=SourceCategory.SHARING,
-        kind=SourceKind.EXTERNAL_API,
-        client_module="sources.ckan",
+        kind=SourceKind.INFRASTRUCTURE,
         description="Open data catalog (DCAT-AP metadata repository).",
     ),
     SourceReference(
@@ -177,8 +176,7 @@ REFERENCES: tuple[SourceReference, ...] = (
         name="Eclipse Dataspace Connector",
         url="https://github.com/eclipse-edc/Connector",
         category=SourceCategory.SHARING,
-        kind=SourceKind.EXTERNAL_API,
-        client_module="sources.edc",
+        kind=SourceKind.INFRASTRUCTURE,
         description="Cross-border dataspace connector (SIMPL federation).",
     ),
     SourceReference(
@@ -187,7 +185,6 @@ REFERENCES: tuple[SourceReference, ...] = (
         url="https://simpl.org/simpl/platform/",
         category=SourceCategory.SHARING,
         kind=SourceKind.INFRASTRUCTURE,
-        owner_module="edc",
         description="Dataspace platform built on EDC connectors.",
     ),
     # Geospatial & Environment

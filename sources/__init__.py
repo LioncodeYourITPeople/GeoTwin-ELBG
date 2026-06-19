@@ -1,24 +1,23 @@
 """External data source clients for GeoTwin-ELBG.
 
-Implements API access, authentication, and models for external sources
-catalogued in docs/References.md. Hosted infrastructure (Keycloak, Scorpio,
-Garage, PostGIS) lives in sibling modules — see sources.registry.
+Implements API access, authentication, and models for upstream data providers
+catalogued in docs/References.md (CAMS, EEA, Copernicus, OSM, openEO, …).
+
+Hosted platform components (Keycloak, Scorpio, Garage, CKAN, EDC) are catalogued
+in sources.registry for documentation; health checks for CKAN/EDC live in
+rest.app.platform_health.
 """
 
-from sources import cams, ckan, copernicus, edc, eea, eurostat, openeo, osm
+from sources import cams, copernicus, eea, eurostat, openeo, osm
 from sources.config import (
     CamsSettings,
-    CkanSettings,
     CopernicusSettings,
-    EdcSettings,
     EeaSettings,
     EurostatSettings,
     OpenEoSettings,
     OsmSettings,
     get_cams_settings,
-    get_ckan_settings,
     get_copernicus_settings,
-    get_edc_settings,
     get_eea_settings,
     get_eurostat_settings,
     get_openeo_settings,
@@ -51,9 +50,7 @@ from sources.registry import (
 
 __all__ = [
     "CamsSettings",
-    "CkanSettings",
     "CopernicusSettings",
-    "EdcSettings",
     "EeaSettings",
     "EurostatSettings",
     "GeoBBox",
@@ -75,18 +72,14 @@ __all__ = [
     "check_all_sources",
     "check_all_sources_report",
     "check_source",
-    "ckan",
     "clear_settings_cache",
     "configured_sources",
     "copernicus",
-    "edc",
     "eea",
     "eurostat",
     "external_api_sources",
     "get_cams_settings",
-    "get_ckan_settings",
     "get_copernicus_settings",
-    "get_edc_settings",
     "get_eea_settings",
     "get_eurostat_settings",
     "get_openeo_settings",

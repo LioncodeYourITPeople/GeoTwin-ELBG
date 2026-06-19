@@ -41,9 +41,13 @@ def test_registry_covers_all_reference_categories() -> None:
         "osm",
         "copernicus-dataspace",
         "openeo",
-        "ckan",
-        "edc",
     }
+    assert get_reference("ckan") is not None
+    assert get_reference("ckan").kind == SourceKind.INFRASTRUCTURE
+    assert get_reference("ckan").client_module is None
+    assert get_reference("edc") is not None
+    assert get_reference("edc").kind == SourceKind.INFRASTRUCTURE
+    assert get_reference("edc").client_module is None
     assert get_reference("keycloak") is not None
     assert get_reference("keycloak").kind == SourceKind.INFRASTRUCTURE
 
