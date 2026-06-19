@@ -10,28 +10,43 @@ export type SessionData = {
   accessToken: string;
   refreshToken?: string;
   expiresAt: number;
+  rememberMe?: boolean;
 };
 
-export function sessionCookieOptions(maxAge = ONE_WEEK_SECONDS) {
-  return {
+export function sessionCookieOptions(rememberMe = true) {
+  const options = {
     httpOnly: true,
     sameSite: "lax" as const,
     path: "/",
-    maxAge,
     secure: process.env.NODE_ENV === "production",
   };
+
+  if (rememberMe) {
+    return { ...options, maxAge: ONE_WEEK_SECONDS };
+  }
+
+  return options;
 }
 
-export function buildSession(tokens: {
-  access_token: string;
-  refresh_token?: string;
-  expires_in: number;
-}): SessionData {
+export function cookieOptionsForSession(session: SessionData) {
+  return sessionCookieOptions(session.rememberMe ?? true);
+}
+
+export function buildSession(
+  tokens: {
+    access_token: string;
+    refresh_token?: string;
+    expires_in: number;
+  },
+  options?: { rememberMe?: boolean },
+): SessionData {
+  const rememberMe = options?.rememberMe ?? true;
   const expiresAt = Date.now() + tokens.expires_in * 1000 - 30_000;
   return {
     accessToken: tokens.access_token,
-    refreshToken: tokens.refresh_token,
+    refreshToken: rememberMe ? tokens.refresh_token : undefined,
     expiresAt,
+    rememberMe,
   };
 }
 

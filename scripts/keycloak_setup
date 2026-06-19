@@ -85,10 +85,19 @@ else
 fi
 
 configure_realm_sessions() {
-  echo "[keycloak_setup] Configuring realm session lifespans (7 days)"
+  echo "[keycloak_setup] Configuring realm login options and session lifespans"
   curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${REALM}" \
     "${auth_header[@]}" \
-    -d '{"accessTokenLifespan":1800,"ssoSessionIdleTimeout":604800,"ssoSessionMaxLifespan":604800}' \
+    -d '{
+      "accessTokenLifespan": 1800,
+      "ssoSessionIdleTimeout": 1800,
+      "ssoSessionMaxLifespan": 36000,
+      "ssoSessionIdleTimeoutRememberMe": 604800,
+      "ssoSessionMaxLifespanRememberMe": 604800,
+      "rememberMe": true,
+      "resetPasswordAllowed": true,
+      "loginWithEmailAllowed": true
+    }' \
     >/dev/null
 }
 

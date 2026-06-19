@@ -25,7 +25,10 @@ from sources.health import check_all_sources
 
 
 @pytest.fixture(autouse=True)
-def reset_source_settings() -> None:
+def reset_source_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CAMS_API_KEY", "")
+    monkeypatch.setenv("CDSE_CLIENT_ID", "")
+    monkeypatch.setenv("CDSE_CLIENT_SECRET", "")
     clear_settings_cache()
     yield
     clear_settings_cache()
@@ -114,7 +117,14 @@ async def test_cams_list_datasets_with_mock_transport(
         assert request.headers["private-token"] == "test-key"
         return httpx.Response(
             200,
-            json=[{"name": "cams-global-atmospheric-composition-forecasts", "title": "CAMS"}],
+            json={
+                "collections": [
+                    {
+                        "id": "cams-global-atmospheric-composition-forecasts",
+                        "title": "CAMS",
+                    },
+                ],
+            },
         )
 
     transport = httpx.MockTransport(handler)
@@ -147,27 +157,23 @@ async def test_eea_query_air_quality_stations_with_mock_transport(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path.endswith("/query")
+        if request.url.path.endswith("/Country"):
+            return httpx.Response(
+                200,
+                json=[{"countryCode": "GR", "countryName": "Greece"}],
+            )
+        assert request.url.path.endswith("/City/GetCountryCitySpos")
+        assert request.method == "POST"
         return httpx.Response(
             200,
-            json={
-                "features": [
-                    {
-                        "attributes": {
-                            "stationID": "GR001",
-                            "stationName": "Test Station",
-                            "value": 12.5,
-                            "pollutant": "PM2.5",
-                        },
-                        "geometry": {"x": 24.5, "y": 41.2},
-                    },
-                ],
-            },
+            json=[
+                {"pk": 1, "localid": "SPO-GR0001A_00001_100"},
+            ],
         )
 
     transport = httpx.MockTransport(handler)
     client = httpx.AsyncClient(
-        base_url="https://eea.example/arcgis/rest/services",
+        base_url="https://eea.example",
         transport=transport,
     )
     from sources.eea import service as eea_service
@@ -177,14 +183,14 @@ async def test_eea_query_air_quality_stations_with_mock_transport(
     try:
         result = await eea_service.query_air_quality_stations(
             GeoBBox(west=24.0, south=41.0, east=25.0, north=42.0),
+            countries=["GR"],
         )
     finally:
         eea_service.create_http_client = original
         await client.aclose()
 
     assert len(result.stations) == 1
-    assert result.stations[0].station_id == "GR001"
-    assert result.stations[0].value == 12.5
+    assert result.stations[0].station_id == "SPO-GR0001A_00001_100"
 
 
 @pytest.mark.asyncio
@@ -264,11 +270,25 @@ def test_cams_retrieve_request_payload() -> None:
         dataset="cams-global-atmospheric-composition-forecasts",
         variable=["particulate_matter_2.5um"],
         date=["2024-01-01/2024-01-02"],
-        area=[40.0, 23.0, 42.0, 25.0],
+        type=["forecast"],
+        leadtime_hour=["0"],
+        area=[41.7, 23.0, 41.0, 25.0],
     )
     payload = request.to_ads_request()
     assert payload["variable"] == ["particulate_matter_2.5um"]
-    assert payload["area"] == [40.0, 23.0, 42.0, 25.0]
+    assert payload["data_format"] == "netcdf_zip"
+    assert payload["type"] == ["forecast"]
+    assert payload["area"] == [41.7, 23.0, 41.0, 25.0]
+
+
+def test_build_pilot_forecast_request_uses_pilot_bbox() -> None:
+    from sources.cams.models import build_pilot_forecast_request
+
+    request = build_pilot_forecast_request(date="2024-06-01")
+    assert request.dataset == "cams-global-atmospheric-composition-forecasts"
+    assert request.area == [41.7, 23.0, 41.0, 25.0]
+    assert request.type == ["forecast"]
+    assert "particulate_matter_2.5um" in request.variable
 
 
 @pytest.mark.asyncio

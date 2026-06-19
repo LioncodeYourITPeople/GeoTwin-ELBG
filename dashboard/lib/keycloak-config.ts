@@ -21,3 +21,10 @@ export function getKeycloakPublicConfig(): KeycloakPublicConfig {
 export function keycloakTokenUrl(config: KeycloakPublicConfig): string {
   return `${config.url}/realms/${config.realm}/protocol/openid-connect/token`;
 }
+
+export function keycloakForgotPasswordUrl(config: KeycloakPublicConfig): string {
+  const params = new URLSearchParams({
+    client_id: config.clientId,
+  });
+  return `${config.url}/realms/${config.realm}/login-actions/reset-credentials?${params}`;
+}

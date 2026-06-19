@@ -256,3 +256,83 @@ function parseKeycloakError(raw: string): string | null {
     return null;
   }
 }
+
+type KeycloakUserSummary = {
+  id: string;
+};
+
+async function findUserByIdentifier(
+  config: KeycloakConfig,
+  adminToken: string,
+  identifier: string,
+): Promise<KeycloakUserSummary | null> {
+  const base = `${config.url}/admin/realms/${config.realm}/users`;
+  const headers = {
+    Authorization: `Bearer ${adminToken}`,
+  };
+
+  for (const [field, value] of [
+    ["username", identifier],
+    ...(identifier.includes("@") ? [["email", identifier] as const] : []),
+  ]) {
+    const params = new URLSearchParams({
+      [field]: value,
+      exact: "true",
+      max: "1",
+    });
+    const response = await keycloakFetch(`${base}?${params}`, {
+      headers,
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      continue;
+    }
+
+    const users = (await response.json()) as KeycloakUserSummary[];
+    if (users.length > 0) {
+      return users[0];
+    }
+  }
+
+  return null;
+}
+
+export async function requestPasswordReset(
+  identifier: string,
+  redirectUri: string,
+): Promise<void> {
+  const config = getKeycloakConfig();
+  await ensureRealmReady();
+  const adminToken = await getAdminToken(config);
+  const user = await findUserByIdentifier(config, adminToken, identifier.trim());
+
+  if (!user) {
+    return;
+  }
+
+  const params = new URLSearchParams({
+    client_id: config.clientId,
+    redirect_uri: redirectUri,
+  });
+  const response = await keycloakFetch(
+    `${config.url}/admin/realms/${config.realm}/users/${user.id}/execute-actions-email?${params}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(["UPDATE_PASSWORD"]),
+      cache: "no-store",
+    },
+  );
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(
+      parseKeycloakError(detail) ??
+        "Could not send password reset email. Check Keycloak email settings.",
+    );
+  }
+}

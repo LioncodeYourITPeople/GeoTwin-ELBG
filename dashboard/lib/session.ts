@@ -8,6 +8,7 @@ import { refreshAccessToken } from "@/lib/keycloak-token";
 import { userFromAccessToken } from "@/lib/access-token";
 import {
   buildSession,
+  cookieOptionsForSession,
   isSessionExpired,
   parseSessionCookie,
   SESSION_COOKIE,
@@ -37,7 +38,9 @@ async function refreshSession(session: SessionData): Promise<SessionData | null>
 
   try {
     const tokens = await refreshAccessToken(session.refreshToken);
-    const refreshed = buildSession(tokens);
+    const refreshed = buildSession(tokens, {
+      rememberMe: session.rememberMe ?? true,
+    });
     await setSessionCookie(refreshed);
     return refreshed;
   } catch {
@@ -103,7 +106,7 @@ export async function setSessionCookie(session: SessionData): Promise<void> {
   cookieStore.set(
     SESSION_COOKIE,
     JSON.stringify(session),
-    sessionCookieOptions(),
+    cookieOptionsForSession(session),
   );
 }
 

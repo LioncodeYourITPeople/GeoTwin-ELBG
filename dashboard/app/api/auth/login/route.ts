@@ -7,10 +7,12 @@ export async function POST(request: Request) {
   const body = (await request.json()) as {
     username?: string;
     password?: string;
+    rememberMe?: boolean;
   };
 
   const username = body.username?.trim();
   const password = body.password;
+  const rememberMe = body.rememberMe === true;
 
   if (!username || !password) {
     return NextResponse.json(
@@ -21,12 +23,12 @@ export async function POST(request: Request) {
 
   try {
     const tokens = await loginWithPassword(username, password);
-    const session = buildSession(tokens);
+    const session = buildSession(tokens, { rememberMe });
     const response = NextResponse.json({ ok: true });
     response.cookies.set(
       SESSION_COOKIE,
       JSON.stringify(session),
-      sessionCookieOptions(),
+      sessionCookieOptions(rememberMe),
     );
     return response;
   } catch (error) {

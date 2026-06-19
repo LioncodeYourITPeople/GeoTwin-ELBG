@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sources.client import create_http_client, get_json
+from sources.client import create_http_client, get_json, post_json
 from sources.config import EeaSettings, get_eea_settings
 from sources.eea.models import EeaAirQualityStation, EeaQueryResult
 from sources.exceptions import SourceNotConfiguredError
@@ -20,77 +20,70 @@ def _require_configured(settings: EeaSettings) -> None:
         raise SourceNotConfiguredError("EEA is not configured (set EEA_BASE_URL)")
 
 
-def _layer_path(settings: EeaSettings) -> str:
-    return f"/{settings.air_quality_layer.strip('/')}"
-
-
-def _feature_to_station(feature: dict[str, Any]) -> EeaAirQualityStation:
-    attrs = feature.get("attributes") or {}
-    geometry = feature.get("geometry") or {}
-    x = geometry.get("x")
-    y = geometry.get("y")
-    station_id = str(attrs.get("stationID") or attrs.get("station_id") or feature.get("id") or "")
+def _spo_to_station(item: dict[str, Any]) -> EeaAirQualityStation:
+    local_id = str(item.get("localid") or item.get("localId") or "")
+    station_id = local_id or str(item.get("pk") or "")
     return EeaAirQualityStation(
         station_id=station_id,
-        name=attrs.get("stationName") or attrs.get("station_name"),
-        pollutant=attrs.get("pollutant") or attrs.get("Pollutant"),
-        value=_as_float(attrs.get("value") or attrs.get("Value")),
-        unit=attrs.get("unit") or attrs.get("Unit"),
-        observation_time=attrs.get("observationDate") or attrs.get("datetime"),
-        longitude=float(x) if x is not None else None,
-        latitude=float(y) if y is not None else None,
-        attributes=attrs,
+        name=local_id or None,
+        attributes=item,
     )
 
 
-def _as_float(value: Any) -> float | None:
-    if value is None:
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
+async def _resolve_countries(
+    client: Any,
+    *,
+    countries: list[str] | None,
+) -> list[str]:
+    if countries:
+        return countries
+
+    payload = await get_json(client, "/Country", source_name=SOURCE_NAME)
+    if not isinstance(payload, list):
+        return []
+
+    codes: list[str] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        code = item.get("countryCode") or item.get("country_code")
+        if code:
+            codes.append(str(code))
+    return codes
 
 
 async def query_air_quality_stations(
     bbox: GeoBBox,
     *,
+    countries: list[str] | None = None,
     limit: int = 100,
     settings: EeaSettings | None = None,
 ) -> EeaQueryResult:
+    del bbox  # The downloads API lists stations by country, not spatial bbox.
     cfg = settings or get_eea_settings()
     _require_configured(cfg)
 
-    params = {
-        "where": "1=1",
-        "geometry": (
-            f"{bbox.west},{bbox.south},{bbox.east},{bbox.north}"
-        ),
-        "geometryType": "esriGeometryEnvelope",
-        "spatialRel": "esriSpatialRelIntersects",
-        "outFields": "*",
-        "returnGeometry": "true",
-        "f": "json",
-        "resultRecordCount": limit,
-    }
-
     async with create_http_client(base_url=cfg.base_url, timeout=cfg.timeout) as client:
-        payload = await get_json(
+        country_codes = await _resolve_countries(client, countries=countries)
+        payload = await post_json(
             client,
-            f"{_layer_path(cfg)}/query",
+            "/City/GetCountryCitySpos",
             source_name=SOURCE_NAME,
-            params=params,
+            json={
+                "countries": country_codes,
+                "dataset": cfg.default_dataset,
+            },
         )
 
-    features = payload.get("features") if isinstance(payload, dict) else []
+    items = payload if isinstance(payload, list) else []
     stations = [
-        _feature_to_station(feature)
-        for feature in features or []
-        if isinstance(feature, dict)
-    ]
+        _spo_to_station(item)
+        for item in items
+        if isinstance(item, dict)
+    ][:limit]
     return EeaQueryResult(
         stations=stations,
-        exceeded_transfer_limit=bool(payload.get("exceededTransferLimit")),
+        exceeded_transfer_limit=len(items) > limit,
     )
 
 
@@ -99,9 +92,4 @@ async def ping_eea(settings: EeaSettings | None = None) -> None:
     _require_configured(cfg)
 
     async with create_http_client(base_url=cfg.base_url, timeout=cfg.timeout) as client:
-        await get_json(
-            client,
-            f"{_layer_path(cfg)}",
-            source_name=SOURCE_NAME,
-            params={"f": "json"},
-        )
+        await get_json(client, "/Country", source_name=SOURCE_NAME)

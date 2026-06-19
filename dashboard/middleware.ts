@@ -4,14 +4,14 @@ import type { NextRequest } from "next/server";
 import { refreshAccessToken } from "@/lib/keycloak-token";
 import {
   buildSession,
+  cookieOptionsForSession,
   isSessionExpired,
   parseSessionCookie,
   SESSION_COOKIE,
-  sessionCookieOptions,
   shouldRefreshSession,
 } from "@/lib/session-core";
 
-const PUBLIC_PATHS = ["/login", "/signup"];
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password"];
 
 function isPublicPath(pathname: string): boolean {
   return (
@@ -46,12 +46,14 @@ export async function middleware(request: NextRequest) {
   if (shouldRefreshSession(session)) {
     try {
       const tokens = await refreshAccessToken(session.refreshToken!);
-      const refreshed = buildSession(tokens);
+      const refreshed = buildSession(tokens, {
+        rememberMe: session.rememberMe ?? true,
+      });
       const response = NextResponse.next();
       response.cookies.set(
         SESSION_COOKIE,
         JSON.stringify(refreshed),
-        sessionCookieOptions(),
+        cookieOptionsForSession(refreshed),
       );
       return response;
     } catch {

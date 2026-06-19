@@ -1,13 +1,19 @@
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
 from typing import Any
 
-from sources.client import create_http_client, get_json
+from sources.client import create_http_client, get_json, raise_for_response
 from sources.config import EurostatSettings, get_eurostat_settings
 from sources.eurostat.models import EurostatDataset, EurostatObservation
 from sources.exceptions import SourceNotConfiguredError
 
 SOURCE_NAME = "Eurostat"
+_PING_DATASET = "nama_10_gdp"
+_PING_TIME = "2019"
+_SDMX_STRUCTURE_NS = "http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure"
+_SDMX_COMMON_NS = "http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common"
+_XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 
 def eurostat_is_configured(settings: EurostatSettings | None = None) -> bool:
@@ -75,6 +81,30 @@ def _parse_dataset_payload(dataset_code: str, payload: Any) -> EurostatObservati
     )
 
 
+def _parse_sdmx_dataflows(xml_text: str) -> list[dict[str, Any]]:
+    root = ET.fromstring(xml_text)
+    dataflows: list[dict[str, Any]] = []
+    for elem in root.iter(f"{{{_SDMX_STRUCTURE_NS}}}Dataflow"):
+        code = elem.get("id")
+        if not code:
+            continue
+
+        label: str | None = None
+        for name in elem.findall(f"{{{_SDMX_COMMON_NS}}}Name"):
+            if name.get(_XML_LANG) == "en":
+                label = (name.text or "").strip() or None
+                break
+        if label is None:
+            for name in elem.findall(f"{{{_SDMX_COMMON_NS}}}Name"):
+                text = (name.text or "").strip()
+                if text:
+                    label = text
+                    break
+
+        dataflows.append({"id": code, "label": label})
+    return dataflows
+
+
 async def search_datasets(
     query: str,
     *,
@@ -84,19 +114,19 @@ async def search_datasets(
     cfg = settings or get_eurostat_settings()
     _require_configured(cfg)
 
-    async with create_http_client(base_url=cfg.base_url, timeout=cfg.timeout) as client:
-        payload = await get_json(
-            client,
-            "/dataflow/ESTAT/all",
-            source_name=SOURCE_NAME,
-            params={"format": "JSON", "lang": "EN"},
+    async with create_http_client(base_url=cfg.sdmx_base_url, timeout=cfg.timeout) as client:
+        response = await client.get(
+            "/dataflow/ESTAT/all/latest",
+            params={"detail": "allstubs"},
         )
+        raise_for_response(response, source_name=SOURCE_NAME)
+        dataflows = _parse_sdmx_dataflows(response.text)
 
     datasets: list[EurostatDataset] = []
     query_lower = query.lower()
-    for item in _iter_dataflows(payload):
-        code = item.get("id") or item.get("code")
-        label = item.get("label") or item.get("name")
+    for item in dataflows:
+        code = item.get("id")
+        label = item.get("label")
         if not code:
             continue
         haystack = f"{code} {label or ''}".lower()
@@ -105,24 +135,11 @@ async def search_datasets(
                 EurostatDataset(
                     code=str(code),
                     label=str(label) if label else None,
-                    updated=item.get("updated"),
                 ),
             )
         if len(datasets) >= limit:
             break
     return datasets
-
-
-def _iter_dataflows(payload: Any) -> list[dict[str, Any]]:
-    if not isinstance(payload, dict):
-        return []
-    for key in ("dataflows", "dataflow", "data"):
-        value = payload.get(key)
-        if isinstance(value, list):
-            return [item for item in value if isinstance(item, dict)]
-        if isinstance(value, dict):
-            return [value]
-    return []
 
 
 async def ping_eurostat(settings: EurostatSettings | None = None) -> None:
@@ -132,7 +149,11 @@ async def ping_eurostat(settings: EurostatSettings | None = None) -> None:
     async with create_http_client(base_url=cfg.base_url, timeout=cfg.timeout) as client:
         await get_json(
             client,
-            "/dataflow/ESTAT/all",
+            f"/data/{_PING_DATASET}",
             source_name=SOURCE_NAME,
-            params={"format": "JSON", "lang": "EN", "detail": "referencepartial"},
+            params={
+                "format": "JSON",
+                "lang": "EN",
+                "time": _PING_TIME,
+            },
         )

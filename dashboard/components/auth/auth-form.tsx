@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -36,6 +37,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
       body: JSON.stringify({
         username: formData.get("username"),
         password: formData.get("password"),
+        rememberMe: formData.get("rememberMe") === "on",
       }),
     });
 
@@ -128,6 +130,29 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                   required
                   disabled={loading}
                 />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    id="login-remember-me"
+                    name="rememberMe"
+                    type="checkbox"
+                    disabled={loading}
+                    className="size-4 rounded border border-input accent-primary"
+                  />
+                  <Label
+                    htmlFor="login-remember-me"
+                    className="cursor-pointer font-normal"
+                  >
+                    Remember me
+                  </Label>
+                </div>
+                <Link
+                  href="/forgot-password"
+                  className="text-sm text-primary hover:underline"
+                >
+                  Forgot password?
+                </Link>
               </div>
               {error ? (
                 <Alert variant="destructive">

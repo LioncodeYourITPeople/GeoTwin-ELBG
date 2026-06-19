@@ -11,7 +11,9 @@ from pipelines.nodes.transform import transform_cams_reading
 
 
 @pytest.fixture(autouse=True)
-def _clear_pipeline_settings_cache() -> None:
+def _clear_pipeline_settings_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CAMS_API_KEY", "")
+    monkeypatch.setenv("PIPELINES_CAMS_USE_MOCK", "true")
     get_pipeline_settings.cache_clear()
     yield
     get_pipeline_settings.cache_clear()
@@ -29,6 +31,54 @@ def test_extract_cams_readings_yields_all_rows() -> None:
     assert len(rows) == 2
     assert rows[0].local_id == "nestos-aq-001"
     assert rows[1].local_id == "sandanski-aq-001"
+
+
+@patch("pipelines.nodes.extract.fetch_pilot_observations", new_callable=AsyncMock)
+def test_extract_cams_readings_uses_live_source_when_configured(
+    mock_fetch: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import UTC, datetime
+
+    from sources.cams.models import CamsObservation
+
+    monkeypatch.setenv("CAMS_API_KEY", "12345:test-token")
+    monkeypatch.setenv("PIPELINES_CAMS_USE_MOCK", "false")
+    get_pipeline_settings.cache_clear()
+    from sources.health import clear_settings_cache
+
+    clear_settings_cache()
+    mock_fetch.return_value = [
+        CamsObservation(
+            site_id="nestos-aq-001",
+            municipality="Nestos",
+            longitude=24.692,
+            latitude=41.129,
+            pm25=15.0,
+            pm10=20.0,
+            no2=10.0,
+            o3=30.0,
+            so2=4.0,
+            observed_at=datetime.now(UTC),
+        ),
+        CamsObservation(
+            site_id="sandanski-aq-001",
+            municipality="Sandanski",
+            longitude=23.271,
+            latitude=41.567,
+            pm25=16.0,
+            pm10=21.0,
+            no2=11.0,
+            o3=31.0,
+            so2=5.0,
+            observed_at=datetime.now(UTC),
+        ),
+    ]
+
+    rows = list(extract_cams_readings())
+    assert rows[0].pm25 == 15.0
+    assert rows[1].pm25 == 16.0
+    mock_fetch.assert_awaited_once()
 
 
 def test_transform_cams_reading_builds_air_quality_entity() -> None:

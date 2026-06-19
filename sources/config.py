@@ -32,13 +32,10 @@ class CamsSettings(SourceClientSettings):
 
 class EeaSettings(SourceClientSettings):
     base_url: str = Field(
-        default="https://discomap.eea.europa.eu/arcgis/rest/services",
+        default="https://eeadmz1-downloads-api-appservice.azurewebsites.net",
         validation_alias="EEA_BASE_URL",
     )
-    air_quality_layer: str = Field(
-        default="E1a/aggregated/air_quality_E1a/MapServer/0",
-        validation_alias="EEA_AIR_QUALITY_LAYER",
-    )
+    default_dataset: int = Field(default=1, validation_alias="EEA_DEFAULT_DATASET")
 
     @computed_field
     @property
@@ -50,6 +47,10 @@ class EurostatSettings(SourceClientSettings):
     base_url: str = Field(
         default="https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0",
         validation_alias="EUROSTAT_BASE_URL",
+    )
+    sdmx_base_url: str = Field(
+        default="https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1",
+        validation_alias="EUROSTAT_SDMX_BASE_URL",
     )
 
     @computed_field

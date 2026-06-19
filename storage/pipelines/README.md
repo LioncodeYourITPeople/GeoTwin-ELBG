@@ -19,7 +19,13 @@ Located at `storage/pipelines/`; import as `pipelines` (with `storage/` on `PYTH
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PIPELINES_DRY_RUN` | `false` | Skip Scorpio, TimescaleDB, and Garage writes |
+| `PIPELINES_CAMS_USE_MOCK` | `false` | Force mock CAMS readings even when `CAMS_API_KEY` is set |
+| `PIPELINES_CAMS_POLL_INTERVAL` | `10` | Seconds between ADS task status checks |
+| `PIPELINES_CAMS_POLL_TIMEOUT` | `600` | Max seconds to wait for a CAMS download |
 | `PIPELINES_CAMS_SIDECAR_PREFIX` | `pipelines/cams` | Garage key prefix for JSON sidecars |
+| `CAMS_API_KEY` | — | ADS personal access token from [ADS API setup](https://ads.atmosphere.copernicus.eu/how-to-api) (token only, no `uid:` prefix) |
+
+Accept each CAMS dataset's Terms of Use on ADS before API downloads succeed.
 
 Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_URL`, `GARAGE_*`).
 
@@ -27,7 +33,7 @@ Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_U
 
 | Graph | Description |
 | --- | --- |
-| `cams_demo` | Mock CAMS readings → `AirQualityObserved` → Scorpio + TimescaleDB + Garage |
+| `cams_demo` | CAMS ADS forecast extract (or mock fallback) → `AirQualityObserved` → Scorpio + TimescaleDB + Garage |
 | `sentinel_openeo` | Stub — prints not-implemented message |
 
 ## Usage

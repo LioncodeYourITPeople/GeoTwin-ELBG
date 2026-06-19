@@ -1,4 +1,4 @@
-"""CAMS demo ingestion graph: mock extract → NGSI-LD transform → multi-target load."""
+"""CAMS demo ingestion graph: ADS extract → NGSI-LD transform → multi-target load."""
 
 import pipelines._compat  # noqa: F401 — Bonobo on Python 3.12
 import bonobo
