@@ -5,30 +5,64 @@ type AccessTokenClaims = {
   email?: string;
   name?: string;
   preferred_username?: string;
+  realm_access?: { roles?: string[] };
+  resource_access?: Record<string, { roles?: string[] }>;
 };
 
-export function userFromAccessToken(accessToken: string): AuthUser | null {
+function decodePayload(accessToken: string): AccessTokenClaims | null {
   const parts = accessToken.split(".");
   if (parts.length < 2) {
     return null;
   }
 
   try {
-    const payload = JSON.parse(
+    return JSON.parse(
       Buffer.from(parts[1], "base64url").toString("utf8"),
     ) as AccessTokenClaims;
-
-    if (!payload.sub) {
-      return null;
-    }
-
-    return {
-      sub: String(payload.sub),
-      email: payload.email ?? null,
-      name: payload.name ?? null,
-      username: payload.preferred_username ?? null,
-    };
   } catch {
     return null;
   }
+}
+
+export function rolesFromAccessToken(accessToken: string): string[] {
+  const payload = decodePayload(accessToken);
+  if (!payload) {
+    return [];
+  }
+
+  const roles = new Set<string>();
+  for (const role of payload.realm_access?.roles ?? []) {
+    roles.add(role);
+  }
+
+  const clientIds = [
+    process.env.KEYCLOAK_CLIENT_ID,
+    process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID,
+    payload.resource_access ? Object.keys(payload.resource_access) : [],
+  ]
+    .flat()
+    .filter(Boolean) as string[];
+
+  for (const clientId of clientIds) {
+    for (const role of payload.resource_access?.[clientId]?.roles ?? []) {
+      roles.add(role);
+    }
+  }
+
+  return [...roles].sort();
+}
+
+export function userFromAccessToken(accessToken: string): AuthUser | null {
+  const payload = decodePayload(accessToken);
+  if (!payload?.sub) {
+    return null;
+  }
+
+  return {
+    sub: String(payload.sub),
+    email: payload.email ?? null,
+    name: payload.name ?? null,
+    username: payload.preferred_username ?? null,
+    roles: rolesFromAccessToken(accessToken),
+  };
 }

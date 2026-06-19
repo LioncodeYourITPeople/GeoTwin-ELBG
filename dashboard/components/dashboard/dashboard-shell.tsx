@@ -80,17 +80,22 @@ export function DashboardShell({ user }: DashboardShellProps) {
                 Monitor infrastructure and service connectivity
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
               <Link
                 href="/health"
-                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                className="font-medium text-primary underline-offset-4 hover:underline"
               >
-                Open system health dashboard
+                System health dashboard
               </Link>
-              <span className="mx-2 text-muted-foreground">·</span>
+              <Link
+                href="/tests"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                API test pages
+              </Link>
               <Link
                 href="/flow-test"
-                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                className="font-medium text-primary underline-offset-4 hover:underline"
               >
                 NGSI-LD flow test
               </Link>

@@ -44,4 +44,23 @@ export async function backendJson<T>(
   return (await response.json()) as T;
 }
 
+export async function proxyBackendRequest(
+  path: string,
+  init?: RequestInit,
+): Promise<Response> {
+  const session = await getSession();
+  if (!session) {
+    throw new Error("Not authenticated");
+  }
+
+  const headers = new Headers(init?.headers);
+  headers.set("Authorization", `Bearer ${session.accessToken}`);
+
+  return fetch(`${getBackendUrl()}${path}`, {
+    ...init,
+    headers,
+    cache: "no-store",
+  });
+}
+
 export type { SessionData };

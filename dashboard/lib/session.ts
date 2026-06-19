@@ -29,6 +29,7 @@ export type AuthUser = {
   email: string | null;
   name: string | null;
   username: string | null;
+  roles: string[];
 };
 
 async function refreshSession(session: SessionData): Promise<SessionData | null> {
@@ -98,6 +99,7 @@ export function mapUserInfo(userInfo: KeycloakUserInfo): AuthUser {
     email: userInfo.email ?? null,
     name: userInfo.name ?? null,
     username: userInfo.preferred_username ?? null,
+    roles: [],
   };
 }
 
