@@ -1,0 +1,182 @@
+from functools import lru_cache
+
+from pydantic import Field, computed_field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class SourceClientSettings(BaseSettings):
+    """Base settings shared by external API clients."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    enabled: bool = Field(default=True)
+    timeout: float = Field(default=30.0)
+
+
+class CamsSettings(SourceClientSettings):
+    api_url: str = Field(
+        default="https://ads.atmosphere.copernicus.eu/api",
+        validation_alias="CAMS_API_URL",
+    )
+    api_key: str | None = Field(default=None, validation_alias="CAMS_API_KEY")
+
+    @computed_field
+    @property
+    def is_configured(self) -> bool:
+        return self.enabled and bool(self.api_key)
+
+
+class EeaSettings(SourceClientSettings):
+    base_url: str = Field(
+        default="https://discomap.eea.europa.eu/arcgis/rest/services",
+        validation_alias="EEA_BASE_URL",
+    )
+    air_quality_layer: str = Field(
+        default="E1a/aggregated/air_quality_E1a/MapServer/0",
+        validation_alias="EEA_AIR_QUALITY_LAYER",
+    )
+
+    @computed_field
+    @property
+    def is_configured(self) -> bool:
+        return self.enabled and bool(self.base_url.strip())
+
+
+class EurostatSettings(SourceClientSettings):
+    base_url: str = Field(
+        default="https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0",
+        validation_alias="EUROSTAT_BASE_URL",
+    )
+
+    @computed_field
+    @property
+    def is_configured(self) -> bool:
+        return self.enabled and bool(self.base_url.strip())
+
+
+class OsmSettings(SourceClientSettings):
+    overpass_url: str = Field(
+        default="https://overpass-api.de/api/interpreter",
+        validation_alias="OSM_OVERPASS_URL",
+    )
+    nominatim_url: str = Field(
+        default="https://nominatim.openstreetmap.org",
+        validation_alias="OSM_NOMINATIM_URL",
+    )
+    user_agent: str = Field(
+        default="GeoTwin-ELBG/0.1 (local-digital-twin; contact@lioncode.gr)",
+        validation_alias="OSM_USER_AGENT",
+    )
+
+    @computed_field
+    @property
+    def is_configured(self) -> bool:
+        return self.enabled and bool(self.overpass_url.strip() and self.user_agent.strip())
+
+
+class CopernicusSettings(SourceClientSettings):
+    stac_url: str = Field(
+        default="https://catalogue.dataspace.copernicus.eu/stac",
+        validation_alias="CDSE_STAC_URL",
+    )
+    token_url: str = Field(
+        default=(
+            "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/"
+            "protocol/openid-connect/token"
+        ),
+        validation_alias="CDSE_TOKEN_URL",
+    )
+    client_id: str | None = Field(default=None, validation_alias="CDSE_CLIENT_ID")
+    client_secret: str | None = Field(default=None, validation_alias="CDSE_CLIENT_SECRET")
+
+    @computed_field
+    @property
+    def is_configured(self) -> bool:
+        return self.enabled and bool(self.client_id and self.client_secret)
+
+
+class OpenEoSettings(SourceClientSettings):
+    base_url: str = Field(
+        default="https://openeofed.dataspace.copernicus.eu",
+        validation_alias="OPENEO_BASE_URL",
+    )
+    token_url: str = Field(
+        default=(
+            "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/"
+            "protocol/openid-connect/token"
+        ),
+        validation_alias="CDSE_TOKEN_URL",
+    )
+    client_id: str | None = Field(default=None, validation_alias="CDSE_CLIENT_ID")
+    client_secret: str | None = Field(default=None, validation_alias="CDSE_CLIENT_SECRET")
+
+    @computed_field
+    @property
+    def is_configured(self) -> bool:
+        return self.enabled and bool(
+            self.base_url.strip() and self.client_id and self.client_secret,
+        )
+
+
+class CkanSettings(SourceClientSettings):
+    base_url: str | None = Field(default=None, validation_alias="CKAN_BASE_URL")
+    api_key: str | None = Field(default=None, validation_alias="CKAN_API_KEY")
+
+    @computed_field
+    @property
+    def is_configured(self) -> bool:
+        return self.enabled and bool(self.base_url and self.base_url.strip())
+
+
+class EdcSettings(SourceClientSettings):
+    management_url: str | None = Field(default=None, validation_alias="EDC_MANAGEMENT_URL")
+    api_key: str | None = Field(default=None, validation_alias="EDC_API_KEY")
+
+    @computed_field
+    @property
+    def is_configured(self) -> bool:
+        return self.enabled and bool(self.management_url and self.management_url.strip())
+
+
+@lru_cache
+def get_cams_settings() -> CamsSettings:
+    return CamsSettings()
+
+
+@lru_cache
+def get_eea_settings() -> EeaSettings:
+    return EeaSettings()
+
+
+@lru_cache
+def get_eurostat_settings() -> EurostatSettings:
+    return EurostatSettings()
+
+
+@lru_cache
+def get_osm_settings() -> OsmSettings:
+    return OsmSettings()
+
+
+@lru_cache
+def get_copernicus_settings() -> CopernicusSettings:
+    return CopernicusSettings()
+
+
+@lru_cache
+def get_openeo_settings() -> OpenEoSettings:
+    return OpenEoSettings()
+
+
+@lru_cache
+def get_ckan_settings() -> CkanSettings:
+    return CkanSettings()
+
+
+@lru_cache
+def get_edc_settings() -> EdcSettings:
+    return EdcSettings()

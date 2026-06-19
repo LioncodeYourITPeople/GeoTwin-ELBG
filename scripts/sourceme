@@ -34,7 +34,7 @@ VENV_DIR="${REPO_ROOT}/.venv"
 
 # Top-level importable packages (e.g. import auth, import db).
 # db lives under storage/db — storage/ must be on PYTHONPATH.
-PYTHON_PACKAGES=(auth db files broker)
+PYTHON_PACKAGES=(auth db files broker sources)
 
 # Modules whose application code lives in a nested package tree.
 # rest/ hosts the FastAPI app under app.*, so rest/ must be on PYTHONPATH.

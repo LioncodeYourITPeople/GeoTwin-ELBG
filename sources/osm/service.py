@@ -1,0 +1,176 @@
+from __future__ import annotations
+
+from typing import Any
+
+from sources.client import create_http_client, get_json, post_json
+from sources.config import OsmSettings, get_osm_settings
+from sources.exceptions import SourceNotConfiguredError
+from sources.models import GeoBBox
+from sources.osm.models import OsmElement, OsmGeocodeResult, OsmQueryResult
+
+SOURCE_NAME = "OpenStreetMap"
+
+
+def osm_is_configured(settings: OsmSettings | None = None) -> bool:
+    return (settings or get_osm_settings()).is_configured
+
+
+def _require_configured(settings: OsmSettings) -> None:
+    if not settings.is_configured:
+        raise SourceNotConfiguredError(
+            "OpenStreetMap is not configured (set OSM_OVERPASS_URL and OSM_USER_AGENT)",
+        )
+
+
+def _default_headers(settings: OsmSettings) -> dict[str, str]:
+    return {"User-Agent": settings.user_agent}
+
+
+def _element_from_payload(item: dict[str, Any]) -> OsmElement:
+    return OsmElement(
+        element_type=str(item.get("type") or "unknown"),
+        element_id=int(item.get("id") or 0),
+        tags={str(k): str(v) for k, v in (item.get("tags") or {}).items()},
+        latitude=item.get("lat"),
+        longitude=item.get("lon"),
+        nodes=[int(node) for node in item.get("nodes") or [] if node is not None],
+        members=[member for member in item.get("members") or [] if isinstance(member, dict)],
+    )
+
+
+async def overpass_query(
+    query: str,
+    *,
+    settings: OsmSettings | None = None,
+) -> OsmQueryResult:
+    cfg = settings or get_osm_settings()
+    _require_configured(cfg)
+
+    async with create_http_client(timeout=cfg.timeout) as client:
+        payload = await post_json(
+            client,
+            cfg.overpass_url,
+            source_name=SOURCE_NAME,
+            data={"data": query},
+            headers=_default_headers(cfg),
+        )
+
+    elements = [
+        _element_from_payload(item)
+        for item in payload.get("elements") or []
+        if isinstance(item, dict)
+    ]
+    return OsmQueryResult(elements=elements, remark=payload.get("remark"))
+
+
+async def fetch_roads_in_bbox(
+    bbox: GeoBBox,
+    *,
+    settings: OsmSettings | None = None,
+) -> OsmQueryResult:
+    query = f"""
+    [out:json][timeout:25];
+    (
+      way["highway"]({bbox.to_overpass_bbox()});
+    );
+    out body;
+    >;
+    out skel qt;
+    """
+    return await overpass_query(query, settings=settings)
+
+
+async def geocode(
+    query: str,
+    *,
+    limit: int = 5,
+    settings: OsmSettings | None = None,
+) -> list[OsmGeocodeResult]:
+    cfg = settings or get_osm_settings()
+    _require_configured(cfg)
+
+    async with create_http_client(
+        base_url=cfg.nominatim_url,
+        timeout=cfg.timeout,
+        headers=_default_headers(cfg),
+    ) as client:
+        payload = await get_json(
+            client,
+            "/search",
+            source_name=SOURCE_NAME,
+            params={
+                "q": query,
+                "format": "jsonv2",
+                "addressdetails": 1,
+                "limit": limit,
+            },
+        )
+
+    results: list[OsmGeocodeResult] = []
+    for item in payload if isinstance(payload, list) else []:
+        if not isinstance(item, dict):
+            continue
+        lat = item.get("lat")
+        lon = item.get("lon")
+        if lat is None or lon is None:
+            continue
+        results.append(
+            OsmGeocodeResult(
+                display_name=str(item.get("display_name") or ""),
+                latitude=float(lat),
+                longitude=float(lon),
+                place_id=item.get("place_id"),
+                osm_type=item.get("osm_type"),
+                osm_id=item.get("osm_id"),
+                boundingbox=[str(v) for v in item.get("boundingbox") or []],
+                raw=item,
+            ),
+        )
+    return results
+
+
+async def reverse_geocode(
+    latitude: float,
+    longitude: float,
+    *,
+    settings: OsmSettings | None = None,
+) -> OsmGeocodeResult | None:
+    cfg = settings or get_osm_settings()
+    _require_configured(cfg)
+
+    async with create_http_client(
+        base_url=cfg.nominatim_url,
+        timeout=cfg.timeout,
+        headers=_default_headers(cfg),
+    ) as client:
+        payload = await get_json(
+            client,
+            "/reverse",
+            source_name=SOURCE_NAME,
+            params={
+                "lat": latitude,
+                "lon": longitude,
+                "format": "jsonv2",
+            },
+        )
+
+    if not isinstance(payload, dict):
+        return None
+    lat = payload.get("lat")
+    lon = payload.get("lon")
+    if lat is None or lon is None:
+        return None
+    return OsmGeocodeResult(
+        display_name=str(payload.get("display_name") or ""),
+        latitude=float(lat),
+        longitude=float(lon),
+        place_id=payload.get("place_id"),
+        osm_type=payload.get("osm_type"),
+        osm_id=payload.get("osm_id"),
+        boundingbox=[str(v) for v in payload.get("boundingbox") or []],
+        raw=payload,
+    )
+
+
+async def ping_osm(settings: OsmSettings | None = None) -> None:
+    await geocode("Nestos Greece", limit=1, settings=settings)
