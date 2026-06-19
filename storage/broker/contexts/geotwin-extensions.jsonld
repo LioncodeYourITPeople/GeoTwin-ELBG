@@ -1,0 +1,12 @@
+{
+  "@context": {
+    "municipality": "https://geotwin-elbg.example/ns#municipality",
+    "pilotCase": "https://geotwin-elbg.example/ns#pilotCase",
+    "countryCode": "https://geotwin-elbg.example/ns#countryCode",
+    "dataSource": "https://geotwin-elbg.example/ns#dataSource",
+    "isForecast": "https://geotwin-elbg.example/ns#isForecast",
+    "forecastHorizonHours": "https://geotwin-elbg.example/ns#forecastHorizonHours",
+    "vulnerabilityScore": "https://geotwin-elbg.example/ns#vulnerabilityScore",
+    "facilityType": "https://geotwin-elbg.example/ns#facilityType"
+  }
+}

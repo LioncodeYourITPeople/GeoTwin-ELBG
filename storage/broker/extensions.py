@@ -1,0 +1,44 @@
+"""GeoTwin extension terms for FIWARE Smart Data Models."""
+
+from enum import StrEnum
+
+GEOTWIN_NAMESPACE = "https://geotwin-elbg.example/ns#"
+
+GEOTWIN_TERMS: dict[str, str] = {
+    "municipality": f"{GEOTWIN_NAMESPACE}municipality",
+    "pilotCase": f"{GEOTWIN_NAMESPACE}pilotCase",
+    "countryCode": f"{GEOTWIN_NAMESPACE}countryCode",
+    "dataSource": f"{GEOTWIN_NAMESPACE}dataSource",
+    "isForecast": f"{GEOTWIN_NAMESPACE}isForecast",
+    "forecastHorizonHours": f"{GEOTWIN_NAMESPACE}forecastHorizonHours",
+    "vulnerabilityScore": f"{GEOTWIN_NAMESPACE}vulnerabilityScore",
+    "facilityType": f"{GEOTWIN_NAMESPACE}facilityType",
+}
+
+GEOTWIN_EXTENSION_ATTRS = frozenset(GEOTWIN_TERMS.keys())
+
+
+class PilotCase(StrEnum):
+    NESTOS = "nestos"
+    SANDANSKI = "sandanski"
+
+
+class CountryCode(StrEnum):
+    GR = "GR"
+    BG = "BG"
+
+
+class DataSource(StrEnum):
+    CAMS = "CAMS"
+    EEA = "EEA"
+    FORECAST = "forecast"
+    MUNICIPAL = "municipal"
+    IOT = "iot"
+
+
+class FacilityType(StrEnum):
+    SCHOOL = "school"
+    HOSPITAL = "hospital"
+    CARE_HOME = "care_home"
+    PARK = "park"
+    MONITORING_STATION = "monitoring_station"

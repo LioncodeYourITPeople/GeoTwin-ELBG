@@ -35,6 +35,14 @@ class ScorpioSettings(BaseSettings):
         default=None,
         validation_alias="NGSI_NOTIFICATION_SECRET",
     )
+    use_remote_context: bool = Field(
+        default=False,
+        validation_alias="SCORPIO_USE_REMOTE_CONTEXT",
+    )
+    strict_validation: bool = Field(
+        default=False,
+        validation_alias="NGSI_STRICT_VALIDATION",
+    )
 
     @computed_field
     @property

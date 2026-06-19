@@ -1,5 +1,6 @@
 """NGSI-LD context broker routes (Scorpio + Smart Data Models)."""
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -17,6 +18,7 @@ from broker.historization import (
 from broker.schemas import EntityQuery
 from broker.service import broker_is_configured, query_entities
 from broker.smart_models import geotwin_demo_entities
+from broker.validation import validate_entity
 
 from app.dependencies.auth import User, get_current_user
 from app.dependencies.database import get_async_session
@@ -31,6 +33,7 @@ from app.schemas.ngsi_ld import (
 )
 
 router = APIRouter(prefix="/ngsi-ld", tags=["ngsi-ld"])
+logger = logging.getLogger(__name__)
 
 
 def _require_broker() -> None:
@@ -87,8 +90,27 @@ async def receive_notification(
         ) from exc
 
     entities = _extract_notification_entities(payload)
+    settings = get_broker_settings()
     stored = 0
     for entity in entities:
+        result = validate_entity(entity)
+        if result.warnings:
+            logger.warning(
+                "NGSI entity validation warnings for %s: %s",
+                entity.get("id"),
+                result.warnings,
+            )
+        if not result.valid:
+            if settings.strict_validation:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail={"errors": result.errors},
+                )
+            logger.warning(
+                "NGSI entity validation errors for %s: %s",
+                entity.get("id"),
+                result.errors,
+            )
         await record_entity_observation(session, entity, source="notification")
         stored += 1
 

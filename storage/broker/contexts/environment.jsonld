@@ -1,0 +1,15 @@
+{
+  "@context": {
+    "location": "https://uri.fiware.org/ns/dataModel#location",
+    "dateObserved": "https://uri.fiware.org/ns/dataModel#dateObserved",
+    "pm25": "https://uri.fiware.org/ns/dataModel#pm25",
+    "pm10": "https://uri.fiware.org/ns/dataModel#pm10",
+    "no2": "https://uri.fiware.org/ns/dataModel#no2",
+    "o3": "https://uri.fiware.org/ns/dataModel#o3",
+    "so2": "https://uri.fiware.org/ns/dataModel#so2",
+    "airQualityIndex": "https://uri.fiware.org/ns/dataModel#airQualityIndex",
+    "temperature": "https://uri.fiware.org/ns/dataModel#temperature",
+    "relativeHumidity": "https://uri.fiware.org/ns/dataModel#relativeHumidity",
+    "windSpeed": "https://uri.fiware.org/ns/dataModel#windSpeed"
+  }
+}

@@ -1,6 +1,7 @@
 """End-to-end NGSI-LD data flow orchestration for Scorpio."""
 
 import asyncio
+import logging
 import time
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -25,6 +26,9 @@ from broker.service import (
 )
 from broker.smart_models import geotwin_demo_entities
 from broker.subscriptions import geotwin_subscription_payloads
+from broker.validation import validate_entity_or_raise
+
+logger = logging.getLogger(__name__)
 
 
 class FlowStepResult(BaseModel):
@@ -68,6 +72,7 @@ async def _run_step(name: str, coro: Any) -> FlowStepResult:
 async def seed_demo_entities() -> int:
     entities = geotwin_demo_entities()
     for entity in entities:
+        validate_entity_or_raise(entity)
         try:
             await upsert_entity(entity)
         except BrokerConflictError:

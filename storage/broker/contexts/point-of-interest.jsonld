@@ -1,0 +1,7 @@
+{
+  "@context": {
+    "location": "https://uri.fiware.org/ns/dataModel#location",
+    "name": "https://uri.fiware.org/ns/dataModel#name",
+    "category": "https://uri.fiware.org/ns/dataModel#category"
+  }
+}

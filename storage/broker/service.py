@@ -3,8 +3,8 @@ from typing import Any
 import httpx
 
 from broker.client import create_http_client
-from broker.config import ScorpioSettings, get_broker_settings
-from broker.context import ENTITY_TYPE_AIR_QUALITY
+from broker.config import ScorpioSettings, build_json_ld_link_header, get_broker_settings
+from broker.context import CONTEXT_BY_ENTITY_TYPE, ENTITY_TYPE_AIR_QUALITY
 from broker.exceptions import (
     BrokerConflictError,
     BrokerNotConfiguredError,
@@ -79,9 +79,14 @@ async def query_entities(
     cfg = settings or get_broker_settings()
     _require_configured(cfg)
     params = (query or EntityQuery()).to_params()
+    headers: dict[str, str] = {}
+    if cfg.use_remote_context and query and query.type:
+        context_url = CONTEXT_BY_ENTITY_TYPE.get(query.type)
+        if context_url:
+            headers.update(build_json_ld_link_header(context_url))
 
     async with create_http_client(cfg) as client:
-        response = await client.get("/entities", params=params)
+        response = await client.get("/entities", params=params, headers=headers or None)
     _raise_for_response(response)
 
     payload = response.json()

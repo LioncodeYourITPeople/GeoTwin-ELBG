@@ -4,6 +4,12 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from broker.schemas.air_quality import AirQualityObservedEntity
+from broker.schemas.common import NgsiGeoProperty, NgsiProperty
+from broker.schemas.point_of_interest import PointOfInterestEntity
+from broker.schemas.registry import ENTITY_VALIDATORS, get_validator
+from broker.schemas.weather import WeatherObservedEntity
+
 
 class EntityQuery(BaseModel):
     type: str | None = None
@@ -39,3 +45,17 @@ class NgsiEntity(BaseModel):
 
     id: str
     type: str
+
+
+__all__ = [
+    "AirQualityObservedEntity",
+    "ENTITY_VALIDATORS",
+    "EntityQuery",
+    "NgsiEntity",
+    "NgsiGeoProperty",
+    "NgsiProperty",
+    "PointOfInterestEntity",
+    "SubscriptionQuery",
+    "WeatherObservedEntity",
+    "get_validator",
+]
