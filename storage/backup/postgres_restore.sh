@@ -10,7 +10,7 @@ fi
 DUMP_FILE="$1"
 SERVICE="${2:-postgres}"
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${ROOT_DIR}"
 
 if [[ ! -f "${DUMP_FILE}" ]]; then

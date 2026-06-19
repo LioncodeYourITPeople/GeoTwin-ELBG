@@ -2,7 +2,7 @@
 # Archive Garage data + meta Docker volumes to storage/backups/garage/
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${ROOT_DIR}"
 
 PROJECT="${COMPOSE_PROJECT_NAME:-geotwin-elbg}"
