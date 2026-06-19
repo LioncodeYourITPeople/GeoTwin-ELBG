@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from db.session import ping_database
+from files.service import garage_is_configured, ping_garage
 
 from app.core.config import get_settings
 from app.routers.me import router as me_router
@@ -43,4 +44,12 @@ async def health_check() -> dict[str, str]:
         payload["database"] = "ok"
     except Exception:
         payload["database"] = "unavailable"
+    if garage_is_configured():
+        try:
+            await ping_garage()
+            payload["garage"] = "ok"
+        except Exception:
+            payload["garage"] = "unavailable"
+    else:
+        payload["garage"] = "not_configured"
     return payload

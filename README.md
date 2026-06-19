@@ -93,6 +93,7 @@ After starting Garage, enable public read on the media bucket:
 
 ```bash
 make garage.setup
+make garage.check
 ```
 
 Then add to `/etc/hosts` for direct browser URLs:

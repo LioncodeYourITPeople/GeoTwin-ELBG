@@ -1,5 +1,6 @@
 # Aggregated Python dependencies for all modules.
 # Module-specific lists live alongside each package.
 -r auth/requirements.txt
--r db/requirements.txt
+-r storage/db/requirements.txt
+-r storage/files/requirements.txt
 -r rest/requirements.txt

@@ -32,8 +32,9 @@ SOURCEME_DIR="$(cd "$(dirname "${SOURCEME_PATH}")" && pwd)"
 REPO_ROOT="$(cd "${SOURCEME_DIR}/.." && pwd)"
 VENV_DIR="${REPO_ROOT}/.venv"
 
-# Top-level importable packages (e.g. import auth).
-PYTHON_PACKAGES=(auth db)
+# Top-level importable packages (e.g. import auth, import db).
+# db lives under storage/db — storage/ must be on PYTHONPATH.
+PYTHON_PACKAGES=(auth db files)
 
 # Modules whose application code lives in a nested package tree.
 # rest/ hosts the FastAPI app under app.*, so rest/ must be on PYTHONPATH.
@@ -91,7 +92,7 @@ if [[ -n "${KEYCLOAK_URL:-}" && "${KEYCLOAK_URL}" == *"//keycloak:"* ]]; then
   export KEYCLOAK_URL="${KEYCLOAK_URL//keycloak:/localhost:}"
 fi
 
-pythonpath_entries=("${REPO_ROOT}")
+pythonpath_entries=("${REPO_ROOT}" "${REPO_ROOT}/storage")
 for module in "${PYTHON_APP_MODULES[@]}"; do
   pythonpath_entries+=("${REPO_ROOT}/${module}")
 done

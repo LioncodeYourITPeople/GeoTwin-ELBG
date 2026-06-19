@@ -1,6 +1,8 @@
-# db
+# db (under storage/)
 
 Central package for database configuration, ORM models, migrations, and data-layer definitions.
+
+Located at `storage/db/`; import as `db` (with `storage/` on `PYTHONPATH`).
 
 ## Layout
 

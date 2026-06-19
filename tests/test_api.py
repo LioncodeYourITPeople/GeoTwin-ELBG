@@ -10,6 +10,7 @@ def test_health_check():
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["database"] in {"ok", "unavailable"}
+    assert payload["garage"] in {"ok", "unavailable", "not_configured"}
 
 
 def test_me_requires_authentication():

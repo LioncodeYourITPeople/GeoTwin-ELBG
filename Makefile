@@ -5,8 +5,10 @@ PIP := $(VENV_DIR)/bin/pip
 UVICORN := $(VENV_DIR)/bin/uvicorn
 ALEMBIC := $(VENV_DIR)/bin/alembic
 REST_DIR := rest
-DB_DIR := db
+STORAGE_DIR := storage
+DB_DIR := storage/db
 BACKEND_PORT ?= 8000
+PYTHON_LIB_PATH := $(CURDIR):$(CURDIR)/$(STORAGE_DIR):$(CURDIR)/$(REST_DIR)
 DASHBOARD_DIR := dashboard
 DASHBOARD_PORT ?= 3000
 
@@ -58,7 +60,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 COMPOSE_SUPERSET := $(COMPOSE) --profile superset
 SUPERSET_SERVICES := superset-db superset-redis superset-init superset superset-worker superset-worker-beat
 
-.PHONY: help env sourceme install install.dev test db.check migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test db.check garage.check migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.reimport superset.up superset.down superset.logs \
 	infra.up infra.down infra.logs
@@ -74,7 +76,7 @@ env: ## Copy .env.example to .env if missing
 sourceme: ## Print the command to activate the shared Python environment
 	@echo "source scripts/sourceme"
 
-$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt db/requirements.txt rest/requirements.txt
+$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt rest/requirements.txt
 	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
 	$$PY -m venv $(VENV_DIR)
 	$(PIP) install --upgrade pip
@@ -86,29 +88,29 @@ install.dev: install ## Install dev/test dependencies
 	$(PIP) install -r requirements-dev.txt
 
 test: install.dev ## Run Python tests
-	$(PYTHON) -m pytest tests/
+	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m pytest tests/
 
 db.check: env install ## Verify Postgres connectivity
-	PYTHONPATH=$(CURDIR) \
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	DATABASE_URL=$(LOCAL_DATABASE_URL) \
 	$(PYTHON) $(CURDIR)/scripts/check_db.py
 
 migrate: env install ## Apply Alembic migrations to local Postgres
 	cd $(DB_DIR) && \
-	PYTHONPATH=$(CURDIR) \
+	PYTHONPATH=$(CURDIR)/$(STORAGE_DIR) \
 	DATABASE_URL=$(LOCAL_DATABASE_URL) \
 	$(CURDIR)/$(ALEMBIC) upgrade head
 
 migrate.revision: env install ## Create a new Alembic revision (MSG="description")
 	@test -n "$(MSG)" || (echo 'Usage: make migrate.revision MSG="add users table"' && exit 1)
 	cd $(DB_DIR) && \
-	PYTHONPATH=$(CURDIR) \
+	PYTHONPATH=$(CURDIR)/$(STORAGE_DIR) \
 	DATABASE_URL=$(LOCAL_DATABASE_URL) \
 	$(CURDIR)/$(ALEMBIC) revision --autogenerate -m "$(MSG)"
 
 dev.backend: install ## Run the REST API with auto-reload
 	cd $(REST_DIR) && \
-	PYTHONPATH=$(CURDIR):$(CURDIR)/$(REST_DIR) \
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(CURDIR)/$(UVICORN) app.main:app --reload --host 0.0.0.0 --port $(BACKEND_PORT)
 
 dev.dashboard: env ## Run the Next.js dashboard (http://localhost:3000)
@@ -142,6 +144,10 @@ garage.logs: ## Tail Garage logs
 
 garage.setup: env install ## Allow public read on the Garage media bucket (direct object URLs)
 	$(PYTHON) $(CURDIR)/scripts/garage_setup
+
+garage.check: env install ## Verify Garage bucket connectivity
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) $(CURDIR)/scripts/check_garage.py
 
 scorpio.up: ## Start Scorpio NGSI-LD broker (PostGIS, no Kafka)
 	$(COMPOSE) up -d scorpio-db scorpio
