@@ -3,4 +3,5 @@
 -r auth/requirements.txt
 -r storage/db/requirements.txt
 -r storage/files/requirements.txt
+-r storage/broker/requirements.txt
 -r rest/requirements.txt

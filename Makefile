@@ -60,7 +60,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 COMPOSE_SUPERSET := $(COMPOSE) --profile superset
 SUPERSET_SERVICES := superset-db superset-redis superset-init superset superset-worker superset-worker-beat
 
-.PHONY: help env sourceme install install.dev test db.check garage.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.reimport superset.up superset.down superset.logs \
 	infra.up infra.down infra.logs
@@ -76,7 +76,7 @@ env: ## Copy .env.example to .env if missing
 sourceme: ## Print the command to activate the shared Python environment
 	@echo "source scripts/sourceme"
 
-$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt rest/requirements.txt
+$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt rest/requirements.txt
 	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
 	$$PY -m venv $(VENV_DIR)
 	$(PIP) install --upgrade pip
@@ -148,6 +148,10 @@ garage.setup: env install ## Allow public read on the Garage media bucket (direc
 garage.check: env install ## Verify Garage bucket connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/check_garage.py
+
+broker.check: env install ## Verify Scorpio NGSI-LD broker connectivity
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) $(CURDIR)/scripts/check_broker.py
 
 backup.postgres: env ## Dump geotwin Postgres to storage/backups/postgres/
 	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh

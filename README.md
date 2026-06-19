@@ -131,7 +131,10 @@ make scorpio.up          # local dev (no Kafka, lighter)
 make scorpio.up.kafka    # full stack with Kafka
 make scorpio.logs        # follow broker logs
 make scorpio.down        # stop broker stack
+make broker.check        # verify NGSI-LD API from Python (storage/broker)
 ```
+
+Python integration lives in `storage/broker/` (`import broker`). See `storage/broker/README.md`.
 
 Quick health check (a `400` JSON response means the broker is up):
 

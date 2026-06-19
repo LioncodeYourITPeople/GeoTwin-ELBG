@@ -34,7 +34,7 @@ VENV_DIR="${REPO_ROOT}/.venv"
 
 # Top-level importable packages (e.g. import auth, import db).
 # db lives under storage/db — storage/ must be on PYTHONPATH.
-PYTHON_PACKAGES=(auth db files)
+PYTHON_PACKAGES=(auth db files broker)
 
 # Modules whose application code lives in a nested package tree.
 # rest/ hosts the FastAPI app under app.*, so rest/ must be on PYTHONPATH.
@@ -90,6 +90,10 @@ fi
 
 if [[ -n "${KEYCLOAK_URL:-}" && "${KEYCLOAK_URL}" == *"//keycloak:"* ]]; then
   export KEYCLOAK_URL="${KEYCLOAK_URL//keycloak:/localhost:}"
+fi
+
+if [[ -n "${SCORPIO_URL:-}" && "${SCORPIO_URL}" == *"//scorpio:"* ]]; then
+  export SCORPIO_URL="${SCORPIO_URL//scorpio:/localhost:}"
 fi
 
 pythonpath_entries=("${REPO_ROOT}" "${REPO_ROOT}/storage")

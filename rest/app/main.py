@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from db.session import ping_database
+from broker.service import broker_is_configured, ping_broker
 from files.service import garage_is_configured, ping_garage
 
 from app.core.config import get_settings
@@ -52,4 +53,12 @@ async def health_check() -> dict[str, str]:
             payload["garage"] = "unavailable"
     else:
         payload["garage"] = "not_configured"
+    if broker_is_configured():
+        try:
+            await ping_broker()
+            payload["scorpio"] = "ok"
+        except Exception:
+            payload["scorpio"] = "unavailable"
+    else:
+        payload["scorpio"] = "not_configured"
     return payload

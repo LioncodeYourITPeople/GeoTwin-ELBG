@@ -16,10 +16,6 @@ class Settings(BaseSettings):
         validation_alias="CORS_ORIGINS",
     )
     backend_port: int = Field(default=8000, validation_alias="BACKEND_PORT")
-    scorpio_url: str = Field(
-        default="http://localhost:9090",
-        validation_alias="SCORPIO_URL",
-    )
 
     @computed_field
     @property

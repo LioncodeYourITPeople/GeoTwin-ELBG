@@ -1,0 +1,215 @@
+from typing import Any
+
+import httpx
+
+from broker.client import create_http_client
+from broker.config import ScorpioSettings, get_broker_settings
+from broker.exceptions import (
+    BrokerConflictError,
+    BrokerNotConfiguredError,
+    BrokerNotFoundError,
+    BrokerOperationError,
+)
+from broker.schemas import EntityQuery, SubscriptionQuery
+
+
+def broker_is_configured(settings: ScorpioSettings | None = None) -> bool:
+    return (settings or get_broker_settings()).is_configured
+
+
+def _require_configured(settings: ScorpioSettings) -> None:
+    if not settings.is_configured:
+        raise BrokerNotConfiguredError(
+            "Scorpio is not configured (set SCORPIO_URL or disable with SCORPIO_ENABLED=false)",
+        )
+
+
+def _response_detail(response: httpx.Response) -> str:
+    try:
+        payload = response.json()
+        if isinstance(payload, dict):
+            detail = payload.get("title") or payload.get("message") or payload.get("detail")
+            if detail:
+                return str(detail)
+    except ValueError:
+        pass
+    text = response.text.strip()
+    return text or f"HTTP {response.status_code}"
+
+
+def _raise_for_response(response: httpx.Response) -> None:
+    if response.status_code == 404:
+        raise BrokerNotFoundError(_response_detail(response))
+    if response.status_code == 409:
+        raise BrokerConflictError(_response_detail(response))
+    if response.status_code >= 400:
+        raise BrokerOperationError(
+            f"Scorpio request failed ({response.status_code}): {_response_detail(response)}",
+        )
+
+
+async def ping_broker(settings: ScorpioSettings | None = None) -> None:
+    """Verify connectivity to the Scorpio NGSI-LD API."""
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+
+    async with create_http_client(cfg) as client:
+        response = await client.get("/entities", params={"limit": 1})
+    _raise_for_response(response)
+
+
+async def query_entities(
+    query: EntityQuery | None = None,
+    *,
+    settings: ScorpioSettings | None = None,
+) -> list[dict[str, Any]]:
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+    params = (query or EntityQuery()).to_params()
+
+    async with create_http_client(cfg) as client:
+        response = await client.get("/entities", params=params)
+    _raise_for_response(response)
+
+    payload = response.json()
+    if isinstance(payload, list):
+        return payload
+    return []
+
+
+async def get_entity(
+    entity_id: str,
+    *,
+    entity_type: str | None = None,
+    settings: ScorpioSettings | None = None,
+) -> dict[str, Any]:
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+    params = {"type": entity_type} if entity_type else None
+
+    async with create_http_client(cfg) as client:
+        response = await client.get(f"/entities/{entity_id}", params=params)
+    _raise_for_response(response)
+    payload = response.json()
+    if not isinstance(payload, dict):
+        raise BrokerOperationError("Scorpio returned an unexpected entity payload")
+    return payload
+
+
+async def create_entity(
+    entity: dict[str, Any],
+    *,
+    settings: ScorpioSettings | None = None,
+) -> None:
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+
+    async with create_http_client(cfg) as client:
+        response = await client.post(
+            "/entities",
+            json=entity,
+            headers={"Content-Type": "application/ld+json"},
+        )
+    _raise_for_response(response)
+
+
+async def upsert_entity(
+    entity: dict[str, Any],
+    *,
+    settings: ScorpioSettings | None = None,
+) -> None:
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+
+    async with create_http_client(cfg) as client:
+        response = await client.post(
+            "/entityOperations/upsert",
+            json=entity,
+            headers={"Content-Type": "application/ld+json"},
+        )
+    _raise_for_response(response)
+
+
+async def update_entity_attributes(
+    entity_id: str,
+    attributes: dict[str, Any],
+    *,
+    entity_type: str | None = None,
+    settings: ScorpioSettings | None = None,
+) -> None:
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+    params = {"type": entity_type} if entity_type else None
+
+    async with create_http_client(cfg) as client:
+        response = await client.patch(
+            f"/entities/{entity_id}/attrs",
+            params=params,
+            json=attributes,
+            headers={"Content-Type": "application/ld+json"},
+        )
+    _raise_for_response(response)
+
+
+async def delete_entity(
+    entity_id: str,
+    *,
+    entity_type: str | None = None,
+    settings: ScorpioSettings | None = None,
+) -> None:
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+    params = {"type": entity_type} if entity_type else None
+
+    async with create_http_client(cfg) as client:
+        response = await client.delete(f"/entities/{entity_id}", params=params)
+    _raise_for_response(response)
+
+
+async def create_subscription(
+    subscription: dict[str, Any],
+    *,
+    settings: ScorpioSettings | None = None,
+) -> None:
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+
+    async with create_http_client(cfg) as client:
+        response = await client.post(
+            "/subscriptions",
+            json=subscription,
+            headers={"Content-Type": "application/ld+json"},
+        )
+    _raise_for_response(response)
+
+
+async def query_subscriptions(
+    query: SubscriptionQuery | None = None,
+    *,
+    settings: ScorpioSettings | None = None,
+) -> list[dict[str, Any]]:
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+    params = (query or SubscriptionQuery()).to_params()
+
+    async with create_http_client(cfg) as client:
+        response = await client.get("/subscriptions", params=params)
+    _raise_for_response(response)
+
+    payload = response.json()
+    if isinstance(payload, list):
+        return payload
+    return []
+
+
+async def delete_subscription(
+    subscription_id: str,
+    *,
+    settings: ScorpioSettings | None = None,
+) -> None:
+    cfg = settings or get_broker_settings()
+    _require_configured(cfg)
+
+    async with create_http_client(cfg) as client:
+        response = await client.delete(f"/subscriptions/{subscription_id}")
+    _raise_for_response(response)
