@@ -17,6 +17,7 @@ type DashboardHeaderProps = {
 const navItems: NavItem[] = [
   { href: "/", label: "Home" },
   { href: "/health", label: "System health" },
+  { href: "/flow-test", label: "NGSI-LD flow" },
 ];
 
 export function DashboardHeader({ user, activePath = "/" }: DashboardHeaderProps) {

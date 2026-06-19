@@ -33,7 +33,12 @@ class AuthSettings(BaseSettings):
     keycloak_client_id: str = Field(
         default="geotwin-api",
         validation_alias="KEYCLOAK_CLIENT_ID",
-        description="Expected authorized party (azp) for access tokens.",
+        description="Primary client for API role extraction (resource_access).",
+    )
+    keycloak_dashboard_client_id: str = Field(
+        default="geotwin-dashboard",
+        validation_alias="KEYCLOAK_DASHBOARD_CLIENT_ID",
+        description="Dashboard OIDC client; its access tokens are accepted by the API.",
     )
     keycloak_verify_ssl: bool = Field(
         default=True,
@@ -71,6 +76,16 @@ class AuthSettings(BaseSettings):
     @property
     def openid_configuration_url(self) -> str:
         return f"{self.issuer}/.well-known/openid-configuration"
+
+    @computed_field
+    @property
+    def allowed_azp_clients(self) -> frozenset[str]:
+        return frozenset(
+            {
+                self.keycloak_client_id,
+                self.keycloak_dashboard_client_id,
+            },
+        )
 
 
 @lru_cache

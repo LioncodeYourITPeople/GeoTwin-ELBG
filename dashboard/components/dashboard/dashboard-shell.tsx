@@ -87,6 +87,13 @@ export function DashboardShell({ user }: DashboardShellProps) {
               >
                 Open system health dashboard
               </Link>
+              <span className="mx-2 text-muted-foreground">·</span>
+              <Link
+                href="/flow-test"
+                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                NGSI-LD flow test
+              </Link>
             </CardContent>
           </Card>
         </section>

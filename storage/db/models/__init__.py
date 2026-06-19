@@ -1,6 +1,5 @@
 from db.base import Base
 
-# Import models here so Alembic and metadata registration stay in one place.
-# from db.models.example import Example  # noqa: F401
+from db.models.ngsi_history import NgsiObservationHistory
 
-__all__ = ["Base"]
+__all__ = ["Base", "NgsiObservationHistory"]

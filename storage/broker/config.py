@@ -3,6 +3,8 @@ from functools import lru_cache
 from pydantic import Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from broker.context import ETSI_DEFAULT_CONTEXT
+
 
 class ScorpioSettings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -17,10 +19,29 @@ class ScorpioSettings(BaseSettings):
         validation_alias="SCORPIO_URL",
     )
     scorpio_timeout: float = Field(default=10.0, validation_alias="SCORPIO_TIMEOUT")
-    json_ld_context: str | None = Field(
-        default=None,
+    json_ld_context: str = Field(
+        default=ETSI_DEFAULT_CONTEXT,
         validation_alias="SCORPIO_JSON_LD_CONTEXT",
     )
+    backend_public_url: str = Field(
+        default="http://localhost:8000",
+        validation_alias="BACKEND_PUBLIC_URL",
+    )
+    notification_callback_url: str | None = Field(
+        default=None,
+        validation_alias="NGSI_NOTIFICATION_CALLBACK_URL",
+    )
+    notification_secret: str | None = Field(
+        default=None,
+        validation_alias="NGSI_NOTIFICATION_SECRET",
+    )
+
+    @computed_field
+    @property
+    def notification_endpoint(self) -> str:
+        if self.notification_callback_url:
+            return self.notification_callback_url.rstrip("/")
+        return f"{self.backend_public_url.rstrip('/')}/api/ngsi-ld/notifications"
 
     @computed_field
     @property

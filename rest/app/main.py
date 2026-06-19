@@ -10,6 +10,7 @@ from files.service import garage_is_configured, ping_garage
 
 from app.core.config import get_settings
 from app.routers.me import router as me_router
+from app.routers.ngsi_ld import router as ngsi_ld_router
 
 
 @asynccontextmanager
@@ -35,6 +36,7 @@ app.add_middleware(
 )
 
 app.include_router(me_router, prefix="/api", tags=["user"])
+app.include_router(ngsi_ld_router, prefix="/api")
 
 
 @app.get("/health")

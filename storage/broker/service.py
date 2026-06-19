@@ -4,12 +4,14 @@ import httpx
 
 from broker.client import create_http_client
 from broker.config import ScorpioSettings, get_broker_settings
+from broker.context import ENTITY_TYPE_AIR_QUALITY
 from broker.exceptions import (
     BrokerConflictError,
     BrokerNotConfiguredError,
     BrokerNotFoundError,
     BrokerOperationError,
 )
+from broker.json_ld import attach_json_ld_context
 from broker.schemas import EntityQuery, SubscriptionQuery
 
 
@@ -43,8 +45,16 @@ def _raise_for_response(response: httpx.Response) -> None:
     if response.status_code == 409:
         raise BrokerConflictError(_response_detail(response))
     if response.status_code >= 400:
+        detail = _response_detail(response)
+        type_info = ""
+        try:
+            payload = response.json()
+            if isinstance(payload, dict) and payload.get("type"):
+                type_info = f" ({payload['type']})"
+        except ValueError:
+            pass
         raise BrokerOperationError(
-            f"Scorpio request failed ({response.status_code}): {_response_detail(response)}",
+            f"Scorpio request failed ({response.status_code}): {detail}{type_info}",
         )
 
 
@@ -54,7 +64,10 @@ async def ping_broker(settings: ScorpioSettings | None = None) -> None:
     _require_configured(cfg)
 
     async with create_http_client(cfg) as client:
-        response = await client.get("/entities", params={"limit": 1})
+        response = await client.get(
+            "/entities",
+            params={"type": ENTITY_TYPE_AIR_QUALITY, "limit": 1},
+        )
     _raise_for_response(response)
 
 
@@ -103,11 +116,12 @@ async def create_entity(
 ) -> None:
     cfg = settings or get_broker_settings()
     _require_configured(cfg)
+    body = attach_json_ld_context(entity)
 
     async with create_http_client(cfg) as client:
         response = await client.post(
             "/entities",
-            json=entity,
+            json=body,
             headers={"Content-Type": "application/ld+json"},
         )
     _raise_for_response(response)
@@ -120,11 +134,13 @@ async def upsert_entity(
 ) -> None:
     cfg = settings or get_broker_settings()
     _require_configured(cfg)
+    body = attach_json_ld_context(entity)
 
     async with create_http_client(cfg) as client:
         response = await client.post(
             "/entityOperations/upsert",
-            json=entity,
+            params={"options": "update"},
+            json=[body],
             headers={"Content-Type": "application/ld+json"},
         )
     _raise_for_response(response)
@@ -140,12 +156,13 @@ async def update_entity_attributes(
     cfg = settings or get_broker_settings()
     _require_configured(cfg)
     params = {"type": entity_type} if entity_type else None
+    body = attach_json_ld_context(attributes)
 
     async with create_http_client(cfg) as client:
         response = await client.patch(
             f"/entities/{entity_id}/attrs",
             params=params,
-            json=attributes,
+            json=body,
             headers={"Content-Type": "application/ld+json"},
         )
     _raise_for_response(response)
@@ -170,17 +187,23 @@ async def create_subscription(
     subscription: dict[str, Any],
     *,
     settings: ScorpioSettings | None = None,
-) -> None:
+) -> str | None:
     cfg = settings or get_broker_settings()
     _require_configured(cfg)
+    body = attach_json_ld_context(subscription)
 
     async with create_http_client(cfg) as client:
         response = await client.post(
             "/subscriptions",
-            json=subscription,
+            json=body,
             headers={"Content-Type": "application/ld+json"},
         )
     _raise_for_response(response)
+
+    location = response.headers.get("Location")
+    if location:
+        return location.rstrip("/").split("/")[-1]
+    return None
 
 
 async def query_subscriptions(

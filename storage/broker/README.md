@@ -21,7 +21,7 @@ Located at `storage/broker/`; import as `broker` (with `storage/` on `PYTHONPATH
 | `SCORPIO_URL` | `http://localhost:9090` | Scorpio broker base URL |
 | `SCORPIO_ENABLED` | `true` | Set `false` to skip broker integration |
 | `SCORPIO_TIMEOUT` | `10` | HTTP timeout (seconds) |
-| `SCORPIO_JSON_LD_CONTEXT` | — | Optional default `@context` URL (`Link` header) |
+| `SCORPIO_JSON_LD_CONTEXT` | — | Optional; writes use inline NGSI-LD context (Scorpio cannot fetch remote URLs in local dev) |
 
 ## Usage
 
@@ -54,3 +54,16 @@ REST routes can use `rest/app/dependencies/broker.py` re-exports and `broker_htt
 | `create_subscription` | `POST /subscriptions` |
 | `query_subscriptions` | `GET /subscriptions` |
 | `delete_subscription` | `DELETE /subscriptions/{id}` |
+
+## Smart Data Models
+
+| Module | Purpose |
+| --- | --- |
+| `context.py` | FIWARE context URLs and entity type constants |
+| `smart_models.py` | Builders for `AirQualityObserved`, `WeatherObserved`, `PointOfInterest` |
+| `subscriptions.py` | Scorpio subscription payloads for GeoTwin entity types |
+| `historization.py` | Persist notifications to TimescaleDB (`ngsi_observation_history`) |
+| `flow.py` | End-to-end seed → subscribe → publish → historize orchestration |
+
+REST API routes live under `/api/ngsi-ld/*` (see `rest/app/routers/ngsi_ld.py`).
+Dashboard flow test page: `/flow-test`.

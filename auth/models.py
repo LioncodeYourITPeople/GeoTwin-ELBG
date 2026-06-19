@@ -37,12 +37,25 @@ def extract_roles(payload: dict[str, Any], client_id: str) -> frozenset[str]:
     return frozenset(roles)
 
 
+def extract_roles_from_token(
+    payload: dict[str, Any],
+    *,
+    primary_client_id: str,
+) -> frozenset[str]:
+    """Merge roles from the API client and the token's authorized party (azp)."""
+    roles = set(extract_roles(payload, primary_client_id))
+    azp = payload.get("azp")
+    if isinstance(azp, str) and azp != primary_client_id:
+        roles.update(extract_roles(payload, azp))
+    return frozenset(roles)
+
+
 def user_from_token(payload: dict[str, Any], *, client_id: str) -> User:
     return User(
         sub=str(payload["sub"]),
         username=payload.get("preferred_username"),
         email=payload.get("email"),
         name=payload.get("name"),
-        roles=extract_roles(payload, client_id),
+        roles=extract_roles_from_token(payload, primary_client_id=client_id),
         claims=payload,
     )

@@ -60,7 +60,7 @@ class KeycloakVerifier:
 
     def _validate_authorized_party(self, payload: dict[str, Any]) -> None:
         azp = payload.get("azp")
-        if azp and azp != self.settings.keycloak_client_id:
+        if azp and azp not in self.settings.allowed_azp_clients:
             raise AuthenticationError("Token was not issued for this client")
 
 
