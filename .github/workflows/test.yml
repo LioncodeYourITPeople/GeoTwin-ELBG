@@ -1,0 +1,70 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: timescale/timescaledb:latest-pg16
+        env:
+          POSTGRES_USER: geotwin
+          POSTGRES_PASSWORD: geotwin
+          POSTGRES_DB: geotwin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U geotwin -d geotwin"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 20s
+
+    env:
+      DATABASE_URL: postgresql+asyncpg://geotwin:geotwin@localhost:5432/geotwin
+      GEOTWIN_INTEGRATION: "1"
+      SCORPIO_ENABLED: "false"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+            auth/requirements.txt
+            storage/db/requirements.txt
+            storage/files/requirements.txt
+            storage/broker/requirements.txt
+            rest/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Apply migrations
+        working-directory: storage/db
+        env:
+          PYTHONPATH: ${{ github.workspace }}/storage
+        run: alembic upgrade head
+
+      - name: Run tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/storage:${{ github.workspace }}/rest
+        run: pytest tests/ -v
