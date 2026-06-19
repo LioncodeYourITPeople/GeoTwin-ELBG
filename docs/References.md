@@ -23,7 +23,6 @@
 
 ## Data Processing & Analytics
 
-- [Apache Superset](https://superset.apache.org/)
 - [mlflow](https://mlflow.org/)
 - [openEO](https://openeo.org/)
 - [SALib](https://salib.readthedocs.io/en/latest/index.html#)

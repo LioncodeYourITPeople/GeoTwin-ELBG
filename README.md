@@ -166,25 +166,7 @@ make keycloak.down
 
 On first start, Keycloak imports the `geotwin` realm from `docker/keycloak/import/geotwin-realm.json` (dashboard + API clients, realm roles). `make keycloak.setup` also creates groups (`admin`, `municipal-employees`, `researchers`) and maps them to roles. JWT `realm_access.roles` uses slugs: `admin`, `municipal-employee`, `researcher`.
 
-If the container stays up but port 8080 never responds, check `make keycloak.logs` for `Killed` — that usually means the Docker VM ran out of memory. Stop other heavy stacks (`make superset.down`, Scorpio) or increase Colima/Docker memory, then run `make keycloak.up` again.
-
-### Superset (optional)
-
-Not started by default — Superset lives behind the `superset` Compose profile and is memory-heavy. Use it only when you need the analytics UI.
-
-| Variable | Default |
-| --- | --- |
-| UI | http://localhost:8088 |
-| Admin user / password | `admin` / `admin` |
-| Metadata DB port (host) | `5435` |
-
-```bash
-make superset.up      # explicit opt-in; first run runs superset-init
-make superset.logs
-make superset.down
-```
-
-On first start, wait for `geotwin-superset-init` to complete before the UI is ready. Set `SUPERSET_LOAD_EXAMPLES=yes` in `.env` to load sample dashboards (requires more memory).
+If the container stays up but port 8080 never responds, check `make keycloak.logs` for `Killed` — that usually means the Docker VM ran out of memory. Stop Scorpio (`make scorpio.down`) or increase Colima/Docker memory, then run `make keycloak.up` again.
 
 ### REST API
 

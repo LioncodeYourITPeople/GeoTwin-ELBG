@@ -42,27 +42,16 @@ SCORPIO_DB_USER ?= ngb
 SCORPIO_DB_PASSWORD ?= ngb
 SCORPIO_DB ?= ngb
 
-SUPERSET_PORT ?= 8088
-SUPERSET_TAG ?= latest-dev
-SUPERSET_DB_PORT ?= 5435
-SUPERSET_DB ?= superset
-SUPERSET_DB_USER ?= superset
-SUPERSET_DB_PASSWORD ?= superset
-SUPERSET_ADMIN_PASSWORD ?= admin
-SUPERSET_LOAD_EXAMPLES ?= no
-
 ifneq (,$(wildcard .env))
 include .env
 export
 endif
 
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
-COMPOSE_SUPERSET := $(COMPOSE) --profile superset
-SUPERSET_SERVICES := superset-db superset-redis superset-init superset superset-worker superset-worker-beat
 
 .PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
-	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport superset.up superset.down superset.logs \
+	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	infra.up infra.down infra.logs
 
 help: ## Show this help message
@@ -190,7 +179,7 @@ keycloak.up: ## Start Keycloak dev server
 	@echo "Keycloak is starting (first boot can take 1-2 minutes). Run: make keycloak.wait"
 
 keycloak.up.solo: ## Stop heavy stacks, then start Keycloak (helps on low-memory Docker VMs)
-	-$(COMPOSE) stop superset superset-worker superset-worker-beat superset-redis superset-db scorpio scorpio-db 2>/dev/null
+	-$(COMPOSE) stop scorpio scorpio-db 2>/dev/null
 	$(COMPOSE) up -d keycloak
 	@echo "Heavy services stopped. Run: make keycloak.wait && make keycloak.setup"
 
@@ -221,15 +210,6 @@ keycloak.roles: env keycloak.wait ## Create GeoTwin realm roles and groups (Admi
 keycloak.reimport: ## Recreate Keycloak container and import geotwin realm from docker/keycloak/import
 	$(COMPOSE) up -d --force-recreate keycloak
 	@echo "Recreating Keycloak with realm import. Run: make keycloak.wait"
-
-superset.up: ## Start Superset (optional; db, redis, app, workers)
-	$(COMPOSE_SUPERSET) up -d $(SUPERSET_SERVICES)
-
-superset.down: ## Stop Superset stack
-	-$(COMPOSE_SUPERSET) stop $(SUPERSET_SERVICES)
-
-superset.logs: ## Tail Superset app logs
-	$(COMPOSE_SUPERSET) logs -f superset
 
 infra.up: env ## Start Postgres, Garage, and Scorpio
 	$(COMPOSE) up -d postgres garage scorpio-db scorpio

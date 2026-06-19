@@ -104,10 +104,6 @@
 
 Δεν αποτελούν primary store· **δεν απαιτείται** πλήρες backup. Κρατάμε cache 7–30 ημέρες όπου χρειάζεται· σε DR επαναφόρτωση από API.
 
-### 4.7 Προαιρετικά (Superset)
-
-Όταν ενεργοποιηθεί (`make superset.up`): backup metadata DB (`superset_db_data`) με ίδια πολιτική Postgres· dashboards ορίζονται στο Superset DB.
-
 ---
 
 ## 5. Πολιτική retention (σύνοψη)

@@ -77,7 +77,7 @@ create_realm() {
 if ! realm_exists; then
   echo "[keycloak_setup] Creating realm ${REALM}"
   if ! create_realm; then
-    echo "[keycloak_setup] Failed to create realm. Keycloak may be out of memory — stop Superset/Scorpio and retry." >&2
+    echo "[keycloak_setup] Failed to create realm. Keycloak may be out of memory — stop Scorpio and retry." >&2
     exit 1
   fi
 else
