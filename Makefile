@@ -7,6 +7,8 @@ ALEMBIC := $(VENV_DIR)/bin/alembic
 REST_DIR := rest
 DB_DIR := db
 BACKEND_PORT ?= 8000
+DASHBOARD_DIR := dashboard
+DASHBOARD_PORT ?= 3000
 
 POSTGRES_USER ?= geotwin
 POSTGRES_PASSWORD ?= geotwin
@@ -53,11 +55,12 @@ export
 endif
 
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
+COMPOSE_SUPERSET := $(COMPOSE) --profile superset
 SUPERSET_SERVICES := superset-db superset-redis superset-init superset superset-worker superset-worker-beat
 
-.PHONY: help env sourceme install install.dev test db.check migrate migrate.revision dev.backend postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test db.check migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
-	keycloak.up keycloak.down keycloak.logs superset.up superset.down superset.logs \
+	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.reimport superset.up superset.down superset.logs \
 	infra.up infra.down infra.logs
 
 help: ## Show this help message
@@ -106,7 +109,12 @@ migrate.revision: env install ## Create a new Alembic revision (MSG="description
 dev.backend: install ## Run the REST API with auto-reload
 	cd $(REST_DIR) && \
 	PYTHONPATH=$(CURDIR):$(CURDIR)/$(REST_DIR) \
-	$(UVICORN) app.main:app --reload --host 0.0.0.0 --port $(BACKEND_PORT)
+	$(CURDIR)/$(UVICORN) app.main:app --reload --host 0.0.0.0 --port $(BACKEND_PORT)
+
+dev.dashboard: env ## Run the Next.js dashboard (http://localhost:3000)
+	@test -f $(DASHBOARD_DIR)/.env.local || cp $(DASHBOARD_DIR)/.env.example $(DASHBOARD_DIR)/.env.local
+	@echo "Ensure Keycloak is ready: make keycloak.wait"
+	cd $(DASHBOARD_DIR) && npm install && npm run dev -- --port $(DASHBOARD_PORT)
 
 postgres.up: ## Start Postgres (ParadeDB + TimescaleDB)
 	$(COMPOSE) up -d postgres
@@ -150,6 +158,12 @@ scorpio.logs: ## Tail Scorpio broker logs
 
 keycloak.up: ## Start Keycloak dev server
 	$(COMPOSE) up -d keycloak
+	@echo "Keycloak is starting (first boot can take 1-2 minutes). Run: make keycloak.wait"
+
+keycloak.up.solo: ## Stop heavy stacks, then start Keycloak (helps on low-memory Docker VMs)
+	-$(COMPOSE) stop superset superset-worker superset-worker-beat superset-redis superset-db scorpio scorpio-db 2>/dev/null
+	$(COMPOSE) up -d keycloak
+	@echo "Heavy services stopped. Run: make keycloak.wait && make keycloak.setup"
 
 keycloak.down: ## Stop Keycloak
 	$(COMPOSE) stop keycloak
@@ -157,14 +171,33 @@ keycloak.down: ## Stop Keycloak
 keycloak.logs: ## Tail Keycloak logs
 	$(COMPOSE) logs -f keycloak
 
-superset.up: ## Start Superset (db, redis, app, workers)
-	$(COMPOSE) up -d $(SUPERSET_SERVICES)
+keycloak.wait: ## Block until Keycloak responds on port 8080
+	@echo "Waiting for Keycloak at http://$(KEYCLOAK_BIND_HOST):$(KEYCLOAK_PORT) ..."
+	@for i in $$(seq 1 90); do \
+		if curl -fsS "http://$(KEYCLOAK_BIND_HOST):$(KEYCLOAK_PORT)/realms/master" >/dev/null 2>&1; then \
+			echo "Keycloak is ready."; \
+			exit 0; \
+		fi; \
+		sleep 2; \
+	done; \
+	echo "Keycloak did not become ready. Check memory usage and run: make keycloak.logs" >&2; \
+	exit 1
+
+keycloak.setup: env keycloak.wait ## Update realm/clients via Admin API (optional if import file is used)
+	$(CURDIR)/scripts/keycloak_setup
+
+keycloak.reimport: ## Recreate Keycloak container and import geotwin realm from docker/keycloak/import
+	$(COMPOSE) up -d --force-recreate keycloak
+	@echo "Recreating Keycloak with realm import. Run: make keycloak.wait"
+
+superset.up: ## Start Superset (optional; db, redis, app, workers)
+	$(COMPOSE_SUPERSET) up -d $(SUPERSET_SERVICES)
 
 superset.down: ## Stop Superset stack
-	$(COMPOSE) stop superset superset-worker superset-worker-beat superset-redis superset-db
+	-$(COMPOSE_SUPERSET) stop $(SUPERSET_SERVICES)
 
 superset.logs: ## Tail Superset app logs
-	$(COMPOSE) logs -f superset
+	$(COMPOSE_SUPERSET) logs -f superset
 
 infra.up: env ## Start Postgres, Garage, and Scorpio
 	$(COMPOSE) up -d postgres garage scorpio-db scorpio

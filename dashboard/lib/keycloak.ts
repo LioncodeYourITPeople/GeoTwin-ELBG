@@ -1,0 +1,260 @@
+import "server-only";
+
+export type KeycloakConfig = {
+  url: string;
+  realm: string;
+  clientId: string;
+  adminUsername: string;
+  adminPassword: string;
+};
+
+export type KeycloakTokens = {
+  access_token: string;
+  refresh_token?: string;
+  expires_in: number;
+  token_type: string;
+};
+
+export type KeycloakUserInfo = {
+  sub: string;
+  email?: string;
+  name?: string;
+  preferred_username?: string;
+};
+
+export function getKeycloakConfig(): KeycloakConfig {
+  const url =
+    process.env.KEYCLOAK_URL ??
+    process.env.NEXT_PUBLIC_KEYCLOAK_URL ??
+    "http://127.0.0.1:8080";
+
+  return {
+    url: url.replace(/\/$/, ""),
+    realm: process.env.NEXT_PUBLIC_KEYCLOAK_REALM ?? "geotwin",
+    clientId:
+      process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID ?? "geotwin-dashboard",
+    adminUsername: process.env.KEYCLOAK_ADMIN_USERNAME ?? "admin",
+    adminPassword: process.env.KEYCLOAK_ADMIN_PASSWORD ?? "admin",
+  };
+}
+
+function realmBase(config: KeycloakConfig): string {
+  return `${config.url}/realms/${config.realm}`;
+}
+
+const KEYCLOAK_FETCH_TIMEOUT_MS = 15_000;
+
+async function keycloakFetch(
+  url: string,
+  init?: RequestInit,
+): Promise<Response> {
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(KEYCLOAK_FETCH_TIMEOUT_MS),
+    });
+  } catch (error) {
+    const { url: keycloakUrl } = getKeycloakConfig();
+    if (
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError")
+    ) {
+      throw new Error(
+        `Keycloak at ${keycloakUrl} did not respond within ${KEYCLOAK_FETCH_TIMEOUT_MS / 1000}s. ` +
+          "Check make keycloak.logs — the server may be restarting.",
+      );
+    }
+    throw new Error(
+      `Keycloak is not reachable at ${keycloakUrl}. ` +
+        "Run make keycloak.up and wait until make keycloak.wait succeeds.",
+    );
+  }
+}
+
+export function isKeycloakConnectivityError(message: string): boolean {
+  return (
+    message.includes("Keycloak is not reachable") ||
+    message.includes("did not respond within")
+  );
+}
+
+async function realmExists(config: KeycloakConfig): Promise<boolean> {
+  const response = await keycloakFetch(`${config.url}/realms/${config.realm}`);
+  return response.ok;
+}
+
+export async function ensureRealmReady(): Promise<void> {
+  const config = getKeycloakConfig();
+  if (await realmExists(config)) {
+    return;
+  }
+
+  throw new Error(
+    `Keycloak realm "${config.realm}" is not configured. ` +
+      "Recreate Keycloak to import it: make keycloak.down && make keycloak.up && make keycloak.wait",
+  );
+}
+
+export async function loginWithPassword(
+  username: string,
+  password: string,
+): Promise<KeycloakTokens> {
+  const config = getKeycloakConfig();
+  await ensureRealmReady();
+  const body = new URLSearchParams({
+    grant_type: "password",
+    client_id: config.clientId,
+    username,
+    password,
+    scope: "openid profile email",
+  });
+
+  const response = await keycloakFetch(
+    `${realmBase(config)}/protocol/openid-connect/token`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      cache: "no-store",
+    },
+  );
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(parseKeycloakError(detail) ?? "Invalid email or password");
+  }
+
+  return (await response.json()) as KeycloakTokens;
+}
+
+export async function fetchUserInfo(
+  accessToken: string,
+): Promise<KeycloakUserInfo> {
+  const config = getKeycloakConfig();
+  const response = await keycloakFetch(
+    `${realmBase(config)}/protocol/openid-connect/userinfo`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error("Session expired");
+  }
+
+  return (await response.json()) as KeycloakUserInfo;
+}
+
+export async function registerUser(input: {
+  email: string;
+  username: string;
+  password: string;
+  firstName?: string;
+  lastName?: string;
+}): Promise<void> {
+  const config = getKeycloakConfig();
+  await ensureRealmReady();
+  const adminToken = await getAdminToken(config);
+
+  const createResponse = await keycloakFetch(
+    `${config.url}/admin/realms/${config.realm}/users`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        username: input.username,
+        email: input.email,
+        firstName: input.firstName ?? input.username,
+        lastName: input.lastName ?? "",
+        enabled: true,
+        emailVerified: true,
+      }),
+      cache: "no-store",
+    },
+  );
+
+  if (createResponse.status === 409) {
+    throw new Error("An account with this email or username already exists");
+  }
+
+  if (!createResponse.ok) {
+    const detail = await createResponse.text();
+    throw new Error(
+      parseKeycloakError(detail) ?? "Could not create account. Check Keycloak setup.",
+    );
+  }
+
+  const location = createResponse.headers.get("Location");
+  const userId = location?.split("/").pop();
+  if (!userId) {
+    throw new Error("Account was created but Keycloak did not return a user id");
+  }
+
+  const passwordResponse = await keycloakFetch(
+    `${config.url}/admin/realms/${config.realm}/users/${userId}/reset-password`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        type: "password",
+        value: input.password,
+        temporary: false,
+      }),
+      cache: "no-store",
+    },
+  );
+
+  if (!passwordResponse.ok) {
+    const detail = await passwordResponse.text();
+    throw new Error(
+      parseKeycloakError(detail) ?? "Account created but password could not be set",
+    );
+  }
+}
+
+async function getAdminToken(config: KeycloakConfig): Promise<string> {
+  const body = new URLSearchParams({
+    grant_type: "password",
+    client_id: "admin-cli",
+    username: config.adminUsername,
+    password: config.adminPassword,
+  });
+
+  const response = await keycloakFetch(
+    `${config.url}/realms/master/protocol/openid-connect/token`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      cache: "no-store",
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      "Keycloak admin login failed. Is Keycloak running with the expected admin credentials?",
+    );
+  }
+
+  const payload = (await response.json()) as { access_token: string };
+  return payload.access_token;
+}
+
+function parseKeycloakError(raw: string): string | null {
+  try {
+    const data = JSON.parse(raw) as {
+      error_description?: string;
+      errorMessage?: string;
+    };
+    return data.error_description ?? data.errorMessage ?? null;
+  } catch {
+    return null;
+  }
+}

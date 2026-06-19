@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Bootstrap the geotwin Keycloak realm and dashboard client for local development.
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -f "${ROOT_DIR}/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "${ROOT_DIR}/.env"
+  set +a
+fi
+
+KEYCLOAK_URL="${KEYCLOAK_URL:-http://127.0.0.1:${KEYCLOAK_PORT:-8080}}"
+KEYCLOAK_URL="${KEYCLOAK_URL%/}"
+REALM="${KEYCLOAK_REALM:-geotwin}"
+ADMIN_USER="${KEYCLOAK_ADMIN_USERNAME:-admin}"
+ADMIN_PASS="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
+DASHBOARD_CLIENT_ID="${NEXT_PUBLIC_KEYCLOAK_CLIENT_ID:-geotwin-dashboard}"
+API_CLIENT_ID="${KEYCLOAK_CLIENT_ID:-geotwin-api}"
+
+echo "[keycloak_setup] Waiting for Keycloak at ${KEYCLOAK_URL}"
+for _ in $(seq 1 90); do
+  if curl -fsS "${KEYCLOAK_URL}/realms/master" >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+
+fetch_admin_token() {
+  curl -fsS -X POST "${KEYCLOAK_URL}/realms/master/protocol/openid-connect/token" \
+    -H "Content-Type: application/x-www-form-urlencoded" \
+    -d "grant_type=password" \
+    -d "client_id=admin-cli" \
+    -d "username=${ADMIN_USER}" \
+    -d "password=${ADMIN_PASS}" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'
+}
+
+echo "[keycloak_setup] Requesting admin token"
+TOKEN=""
+for _ in $(seq 1 60); do
+  if TOKEN="$(fetch_admin_token 2>/dev/null)"; then
+    break
+  fi
+  sleep 2
+done
+
+if [[ -z "${TOKEN}" ]]; then
+  echo "[keycloak_setup] Failed to obtain admin token. Run: make keycloak.logs" >&2
+  exit 1
+fi
+
+auth_header=(-H "Authorization: Bearer ${TOKEN}" -H "Content-Type: application/json")
+
+realm_exists() {
+  local code
+  code="$(
+    curl -sS -o /dev/null -w "%{http_code}" \
+      "${KEYCLOAK_URL}/admin/realms/${REALM}" \
+      "${auth_header[@]}"
+  )"
+  [[ "${code}" == "200" ]]
+}
+
+create_realm() {
+  for _ in $(seq 1 30); do
+    if curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms" \
+      "${auth_header[@]}" \
+      -d "{\"realm\":\"${REALM}\",\"enabled\":true,\"registrationAllowed\":false}" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+if ! realm_exists; then
+  echo "[keycloak_setup] Creating realm ${REALM}"
+  if ! create_realm; then
+    echo "[keycloak_setup] Failed to create realm. Keycloak may be out of memory — stop Superset/Scorpio and retry." >&2
+    exit 1
+  fi
+else
+  echo "[keycloak_setup] Realm ${REALM} already exists"
+fi
+
+client_id_for() {
+  local client_id="$1"
+  curl -fsS "${KEYCLOAK_URL}/admin/realms/${REALM}/clients?clientId=${client_id}" \
+    "${auth_header[@]}" \
+  | python3 -c 'import json,sys; data=json.load(sys.stdin); print(data[0]["id"] if data else "")'
+}
+
+upsert_public_client() {
+  local client_id="$1"
+  local direct_access="$2"
+  local existing
+  existing="$(client_id_for "${client_id}")"
+
+  local payload
+  payload="$(python3 - <<PY
+import json
+print(json.dumps({
+  "clientId": "${client_id}",
+  "name": "${client_id}",
+  "enabled": True,
+  "publicClient": True,
+  "directAccessGrantsEnabled": ${direct_access},
+  "standardFlowEnabled": True,
+  "redirectUris": ["http://localhost:3000/*"],
+  "webOrigins": ["http://localhost:3000", "+"],
+  "protocol": "openid-connect",
+}))
+PY
+)"
+
+  if [[ -n "${existing}" ]]; then
+    echo "[keycloak_setup] Updating client ${client_id}"
+    curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${REALM}/clients/${existing}" \
+      "${auth_header[@]}" \
+      -d "${payload}" >/dev/null
+  else
+    echo "[keycloak_setup] Creating client ${client_id}"
+    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${REALM}/clients" \
+      "${auth_header[@]}" \
+      -d "${payload}" >/dev/null
+  fi
+}
+
+upsert_bearer_client() {
+  local client_id="$1"
+  local existing
+  existing="$(client_id_for "${client_id}")"
+
+  local payload
+  payload="$(python3 - <<PY
+import json
+print(json.dumps({
+  "clientId": "${client_id}",
+  "name": "${client_id}",
+  "enabled": True,
+  "publicClient": False,
+  "bearerOnly": True,
+  "standardFlowEnabled": False,
+  "directAccessGrantsEnabled": False,
+  "protocol": "openid-connect",
+}))
+PY
+)"
+
+  if [[ -n "${existing}" ]]; then
+    echo "[keycloak_setup] Updating client ${client_id}"
+    curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${REALM}/clients/${existing}" \
+      "${auth_header[@]}" \
+      -d "${payload}" >/dev/null
+  else
+    echo "[keycloak_setup] Creating client ${client_id}"
+    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${REALM}/clients" \
+      "${auth_header[@]}" \
+      -d "${payload}" >/dev/null
+  fi
+}
+
+upsert_public_client "${DASHBOARD_CLIENT_ID}" "true"
+upsert_bearer_client "${API_CLIENT_ID}"
+
+echo "[keycloak_setup] Done."
+echo "  Realm           : ${REALM}"
+echo "  Dashboard client: ${DASHBOARD_CLIENT_ID} (direct access grants enabled)"
+echo "  API client      : ${API_CLIENT_ID} (bearer only)"

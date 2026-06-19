@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GeoTwin Dashboard
 
-## Getting Started
+Next.js frontend for the GeoTwin Local Digital Twin platform. Uses [shadcn/ui](https://ui.shadcn.com) and Keycloak for authentication.
 
-First, run the development server:
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# From repo root
+make keycloak.up
+make keycloak.wait           # wait until Keycloak is actually listening
+make keycloak.reimport       # if geotwin realm is missing (recreates container + imports realm)
+make keycloak.setup          # optional: update clients via Admin API
+make dev.dashboard           # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+If signup/login time out or mention a missing realm, run `make keycloak.reimport` then retry.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+On first run, `make dev.dashboard` copies `dashboard/.env.example` to `dashboard/.env.local`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pages
 
-## Learn More
+| Route | Description |
+|-------|-------------|
+| `/login` | Sign in |
+| `/signup` | Create account |
+| `/` | Main dashboard (protected) |
 
-To learn more about Next.js, take a look at the following resources:
+## Auth flow
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Sign in** — password grant against Keycloak (`geotwin-dashboard` client).
+- **Sign up** — creates a user via the Keycloak Admin API, then signs in.
+- Session is stored in an httpOnly cookie (`geotwin_session`).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Keycloak requirements
 
-## Deploy on Vercel
+Run `make keycloak.setup` after starting Keycloak. It configures:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Realm: `geotwin`
+- Client `geotwin-dashboard` — public client with direct access grants (dev login form)
+- Client `geotwin-api` — bearer-only (REST API JWT validation)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For production, prefer the authorization code flow with PKCE instead of direct access grants.
+
+## Development
+
+```bash
+cd dashboard
+npm install
+npm run dev
+```
+
+Build:
+
+```bash
+npm run build
+```

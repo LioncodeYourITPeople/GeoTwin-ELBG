@@ -143,13 +143,20 @@ OAuth2 / OpenID Connect identity provider for local development.
 
 ```bash
 make keycloak.up
+make keycloak.wait      # wait until http://localhost:8080 responds
+make keycloak.reimport  # if geotwin realm is missing (recreates container + imports realm)
+make keycloak.setup     # optional: update clients via Admin API
 make keycloak.logs
 make keycloak.down
 ```
 
-### Superset
+On first start, Keycloak imports the `geotwin` realm from `docker/keycloak/import/geotwin-realm.json` (dashboard + API clients). If signup/login fail with a missing-realm error, run `make keycloak.reimport`.
 
-Dashboards and analytics UI. Uses its own Postgres and Redis services.
+If the container stays up but port 8080 never responds, check `make keycloak.logs` for `Killed` — that usually means the Docker VM ran out of memory. Stop other heavy stacks (`make superset.down`, Scorpio) or increase Colima/Docker memory, then run `make keycloak.up` again.
+
+### Superset (optional)
+
+Not started by default — Superset lives behind the `superset` Compose profile and is memory-heavy. Use it only when you need the analytics UI.
 
 | Variable | Default |
 | --- | --- |
@@ -158,7 +165,7 @@ Dashboards and analytics UI. Uses its own Postgres and Redis services.
 | Metadata DB port (host) | `5435` |
 
 ```bash
-make superset.up      # first run runs superset-init (migrations + examples)
+make superset.up      # explicit opt-in; first run runs superset-init
 make superset.logs
 make superset.down
 ```

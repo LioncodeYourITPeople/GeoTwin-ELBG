@@ -78,15 +78,30 @@ services:
   keycloak:
     image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.6.3}
     container_name: geotwin-keycloak
-    command: start-dev
+    command: start-dev --import-realm
     restart: unless-stopped
     ports:
       - "${KEYCLOAK_BIND_HOST:-127.0.0.1}:${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - ./docker/keycloak/import:/opt/keycloak/data/import:ro
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Keep heap small but leave enough Metaspace for Admin API writes (signup).
+      JAVA_OPTS_APPEND: "-Xms64m -Xmx512m -XX:MaxMetaspaceSize=256m"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/master HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && timeout 2 cat <&3 | grep -q '200 OK'",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
 
   superset-db:
+    profiles: [superset]
     image: postgres:17
     container_name: geotwin-superset-db
     restart: unless-stopped
@@ -106,6 +121,7 @@ services:
       start_period: 20s
 
   superset-redis:
+    profiles: [superset]
     image: redis:7
     container_name: geotwin-superset-redis
     restart: unless-stopped
@@ -113,6 +129,7 @@ services:
       - superset_redis_data:/data
 
   superset-init:
+    profiles: [superset]
     image: apache/superset:${SUPERSET_TAG:-latest-dev}
     container_name: geotwin-superset-init
     command: ["/app/docker/docker-init.sh"]
@@ -148,6 +165,7 @@ services:
         condition: service_started
 
   superset:
+    profiles: [superset]
     image: apache/superset:${SUPERSET_TAG:-latest-dev}
     container_name: geotwin-superset
     command: ["/app/docker/docker-bootstrap.sh", "app-gunicorn"]
@@ -163,6 +181,7 @@ services:
         condition: service_completed_successfully
 
   superset-worker:
+    profiles: [superset]
     image: apache/superset:${SUPERSET_TAG:-latest-dev}
     container_name: geotwin-superset-worker
     command: ["/app/docker/docker-bootstrap.sh", "worker"]
@@ -176,6 +195,7 @@ services:
         condition: service_completed_successfully
 
   superset-worker-beat:
+    profiles: [superset]
     image: apache/superset:${SUPERSET_TAG:-latest-dev}
     container_name: geotwin-superset-worker-beat
     command: ["/app/docker/docker-bootstrap.sh", "beat"]
