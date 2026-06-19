@@ -7,3 +7,4 @@
 -r storage/pipelines/requirements.txt
 -r sources/requirements.txt
 -r rest/requirements.txt
+-r cron/requirements.txt

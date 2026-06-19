@@ -1,5 +1,6 @@
 .env
 .venv/
+.geotwin/
 __pycache__/
 *.py[cod]
 .backups/

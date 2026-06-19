@@ -49,7 +49,7 @@ endif
 
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
 
-.PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build cron.start cron.stop cron.status cron.list cron.run-now postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel \
@@ -177,6 +177,26 @@ pipelines.eurostat: env install ## Run Eurostat context pipeline
 pipelines.sentinel: env install ## Run Sentinel STAC catalog pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run sentinel_catalog
+
+cron.start: env install ## Start ingestion scheduler in background (python -m cron start)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m cron start
+
+cron.stop: env install ## Stop background ingestion scheduler
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m cron stop
+
+cron.status: env install ## Show ingestion scheduler status
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m cron status
+
+cron.list: env install ## List ingestion cron schedules
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m cron list
+
+cron.run-now: env install ## Run one ingestion pipeline now (make cron.run-now JOB=cams)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m cron run-now $(JOB)
 
 backup.postgres: env ## Dump geotwin Postgres to storage/backups/postgres/
 	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh

@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from croniter import croniter
+
+
+@dataclass(frozen=True, slots=True)
+class IngestionJob:
+    job_id: str
+    graph: str
+    schedule: str
+    source: str
+    description: str
+
+
+# Mirrors deploy/k8s/cronjobs/ingestion.yaml (UTC).
+INGESTION_JOBS: tuple[IngestionJob, ...] = (
+    IngestionJob(
+        job_id="cams",
+        graph="cams_demo",
+        schedule="0 */6 * * *",
+        source="cams",
+        description="CAMS air-quality forecast",
+    ),
+    IngestionJob(
+        job_id="eea",
+        graph="eea_stations",
+        schedule="30 2 * * *",
+        source="eea",
+        description="EEA reference air-quality stations",
+    ),
+    IngestionJob(
+        job_id="osm",
+        graph="osm_roads",
+        schedule="0 3 * * 0",
+        source="osm",
+        description="OSM road network summary",
+    ),
+    IngestionJob(
+        job_id="eurostat",
+        graph="eurostat_context",
+        schedule="0 4 1 * *",
+        source="eurostat",
+        description="Eurostat demographic snapshot",
+    ),
+    IngestionJob(
+        job_id="sentinel",
+        graph="sentinel_catalog",
+        schedule="15 */12 * * *",
+        source="sentinel",
+        description="Sentinel STAC catalog metadata",
+    ),
+)
+
+
+def validate_schedules() -> None:
+    for job in INGESTION_JOBS:
+        if not croniter.is_valid(job.schedule):
+            raise ValueError(f"Invalid cron schedule for {job.job_id}: {job.schedule}")
+
+
+def next_run(
+    schedule: str,
+    *,
+    after: datetime | None = None,
+) -> datetime:
+    base = after or datetime.now(UTC)
+    return croniter(schedule, base).get_next(datetime)
+
+
+def is_due(
+    schedule: str,
+    *,
+    now: datetime,
+    last_run: datetime | None,
+) -> bool:
+    if last_run is None:
+        return False
+    return next_run(schedule, after=last_run) <= now
+
+
+def get_job(job_id: str) -> IngestionJob | None:
+    for job in INGESTION_JOBS:
+        if job.job_id == job_id or job.graph == job_id:
+            return job
+    return None

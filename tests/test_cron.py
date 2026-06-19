@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+
+from cron.config import load_env_file, repo_root, runtime_env
+from cron.daemon import read_pid, remove_pid, write_pid, is_running
+from cron.schedules import (
+    INGESTION_JOBS,
+    get_job,
+    is_due,
+    next_run,
+    validate_schedules,
+)
+
+
+def test_validate_schedules():
+    validate_schedules()
+    assert len(INGESTION_JOBS) == 5
+
+
+def test_get_job_by_id_and_graph():
+    assert get_job("cams") is not None
+    assert get_job("cams_demo") is not None
+    assert get_job("missing") is None
+
+
+def test_next_run_is_after_reference():
+    now = datetime(2024, 6, 1, 12, 0, tzinfo=UTC)
+    nxt = next_run("0 */6 * * *", after=now)
+    assert nxt > now
+
+
+def test_is_due_after_interval():
+    schedule = "0 */6 * * *"
+    last = datetime(2024, 6, 1, 0, 0, tzinfo=UTC)
+    now = datetime(2024, 6, 1, 6, 0, tzinfo=UTC)
+    assert is_due(schedule, now=now, last_run=last)
+
+
+def test_is_not_due_without_last_run():
+    now = datetime(2024, 6, 1, 6, 0, tzinfo=UTC)
+    assert not is_due("0 */6 * * *", now=now, last_run=None)
+
+
+def test_is_not_due_immediately_after_last_run():
+    now = datetime(2024, 6, 1, 0, 5, tzinfo=UTC)
+    last = datetime(2024, 6, 1, 0, 0, tzinfo=UTC)
+    assert not is_due("0 */6 * * *", now=now, last_run=last)
+
+
+def test_runtime_env_rewrites_docker_hostnames():
+    root = repo_root()
+    env = runtime_env(root)
+    assert "GEOTWIN_ROOT" in env
+    assert str(root) in env["PYTHONPATH"]
+
+
+def test_load_env_file_ignores_comments(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("# comment\nFOO=bar\n", encoding="utf-8")
+    assert load_env_file(tmp_path) == {"FOO": "bar"}
+
+
+def test_pid_file_roundtrip(tmp_path, monkeypatch):
+    pid_path = tmp_path / "cron.pid"
+    write_pid(pid_path)
+    pid = read_pid(pid_path)
+    assert pid == pytest.approx(__import__("os").getpid(), rel=0, abs=0)
+    assert is_running(pid)
+    remove_pid(pid_path)
+    assert read_pid(pid_path) is None

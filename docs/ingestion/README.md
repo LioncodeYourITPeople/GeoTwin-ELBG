@@ -74,19 +74,35 @@ PYTHONPATH=.:storage python -m pipelines.run all
 PYTHONPATH=.:storage python -m pipelines.run cams_demo
 ```
 
-## Χρονοπρογραμματισμός (Kubernetes)
+## Χρονοπρογραμματισμός (τοπικός cron daemon)
 
-Manifests: [`deploy/k8s/cronjobs/ingestion.yaml`](../../deploy/k8s/cronjobs/ingestion.yaml)
+Ο scheduler τρέχει στο host ως background process (`cron/`):
 
-| CronJob | Graph | Προγραμματισμός | Σκοπός |
+```bash
+make cron.start          # detach — logs στο .geotwin/cron.log
+make cron.status
+make cron.list
+make cron.stop
+make cron.run-now JOB=cams
+```
+
+Ή απευθείας:
+
+```bash
+PYTHONPATH=.:storage python -m cron start
+PYTHONPATH=.:storage python -m cron start --foreground   # χωρίς detach
+PYTHONPATH=.:storage python -m cron stop
+```
+
+| Job | Graph | Προγραμματισμός (UTC) | Σκοπός |
 | --- | --- | --- | --- |
-| `geotwin-ingest-cams` | `cams_demo` | κάθε 6 ώρες | πρόβλεψη ατμοσφαιρικής ρύπανσης |
-| `geotwin-ingest-sentinel` | `sentinel_catalog` | κάθε 12 ώρες | κατάλογος STAC S2/S5P |
-| `geotwin-ingest-eea` | `eea_stations` | καθημερινά 02:30 UTC | σταθμοί αναφοράς |
-| `geotwin-ingest-osm` | `osm_roads` | κάθε Κυριακή 03:00 UTC | οδικό δίκτυο |
-| `geotwin-ingest-eurostat` | `eurostat_context` | 1η του μήνα 04:00 UTC | δημογραφικά |
+| `cams` | `cams_demo` | κάθε 6 ώρες | πρόβλεψη ατμοσφαιρικής ρύπανσης |
+| `sentinel` | `sentinel_catalog` | κάθε 12 ώρες (:15) | κατάλογος STAC S2/S5P |
+| `eea` | `eea_stations` | καθημερινά 02:30 | σταθμοί αναφοράς |
+| `osm` | `osm_roads` | κάθε Κυριακή 03:00 | οδικό δίκτυο |
+| `eurostat` | `eurostat_context` | 1η του μήνα 04:00 | δημογραφικά |
 
-Κάθε job έχει `backoffLimit: 2` και `restartPolicy: OnFailure`.
+Για Kubernetes manifests (προαιρετικά): [`deploy/k8s/cronjobs/ingestion.yaml`](../../deploy/k8s/cronjobs/ingestion.yaml)
 
 ## Error handling & retries
 
