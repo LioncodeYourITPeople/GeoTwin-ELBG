@@ -182,12 +182,23 @@ If the container stays up but port 8080 never responds, check `make keycloak.log
 
 ### REST API
 
-FastAPI backend for GeoTwin services. Uses the shared `auth` module for Keycloak JWT validation.
+FastAPI backend for GeoTwin services. Uses the shared `auth` module for Keycloak JWT validation and role-based access control.
 
-| Endpoint | Auth | Description |
+| Role | Access |
+| --- | --- |
+| `researcher` | Read data (entities, history, sources, files, platform status) |
+| `municipal-employee` | Researcher access + broker writes, ingestion source operations, flow tests |
+| `admin` | Full access including pipeline runs, deletions, and destructive operations |
+
+| Endpoint group | Auth | Description |
 | --- | --- | --- |
-| `GET /health` | Public | Health check |
-| `GET /api/me` | Bearer JWT | Current user profile + roles |
+| `GET /health` | Public | Health check (database, Garage, Scorpio, sources, CKAN, EDC) |
+| `GET /api/me` | Bearer JWT + role | Current user profile + roles |
+| `GET/POST/PATCH/DELETE /api/ngsi-ld/*` | Bearer JWT + role | Scorpio entities, subscriptions, historization, flow test |
+| `GET/PUT/DELETE /api/files/*` | Bearer JWT + role | Garage object storage |
+| `GET/POST /api/pipelines/*` | Admin | Bonobo ingestion pipeline list/run |
+| `GET/POST /api/sources/*` | Bearer JWT + role | External data source proxies (CAMS, EEA, OSM, …) |
+| `GET /api/platform/status` | Bearer JWT + role | CKAN / EDC connectivity |
 | `GET /docs` | Public | OpenAPI UI |
 
 ```bash
@@ -195,5 +206,5 @@ make dev.backend
 make keycloak.up   # required for protected routes
 ```
 
-Protected routes expect `Authorization: Bearer <access_token>` from Keycloak.
+Protected routes expect `Authorization: Bearer <access_token>` from Keycloak. See `/docs` for the full route catalog.
 

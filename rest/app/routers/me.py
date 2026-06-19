@@ -1,13 +1,19 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 
-from app.dependencies.auth import User, get_current_user
+from auth.models import User
+
+from app.dependencies.roles import RequireAuthenticated
 from app.schemas.user import UserResponse
 
 router = APIRouter()
 
 
 @router.get("/me", response_model=UserResponse)
-async def read_current_user(user: User = Depends(get_current_user)) -> UserResponse:
+async def read_current_user(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+) -> UserResponse:
     return UserResponse(
         sub=user.sub,
         username=user.username,

@@ -77,5 +77,5 @@ if broker_is_configured():
     entities = await query_entities(EntityQuery(type="AirQualityObserved", limit=10))
 ```
 
-REST API routes live under `/api/ngsi-ld/*` (see `rest/app/routers/ngsi_ld.py`).
+REST API routes live under `/api/ngsi-ld/*`, `/api/files/*`, `/api/pipelines/*`, `/api/sources/*`, and `/api/platform/*` (see `rest/app/routers/`).
 Dashboard flow test page: `/flow-test`.

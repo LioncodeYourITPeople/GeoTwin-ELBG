@@ -1,13 +1,14 @@
 """NGSI-LD context broker routes (Scorpio + Smart Data Models)."""
 
 import logging
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from auth.models import User
 from broker.config import get_broker_settings
-from broker.exceptions import BrokerError, BrokerNotConfiguredError
+from broker.exceptions import BrokerError
 from broker.fastapi import broker_http_exception
 from broker.flow import run_data_flow_test, seed_demo_entities, register_geotwin_subscriptions
 from broker.historization import (
@@ -15,13 +16,12 @@ from broker.historization import (
     list_recent_observations,
     record_entity_observation,
 )
-from broker.schemas import EntityQuery
-from broker.service import broker_is_configured, query_entities
+from broker.service import broker_is_configured
 from broker.smart_models import geotwin_demo_entities
 from broker.validation import validate_entity
 
-from app.dependencies.auth import User, get_current_user
 from app.dependencies.database import get_async_session
+from app.dependencies.roles import RequireAuthenticated, RequireOperator
 from app.schemas.ngsi_ld import (
     FlowTestResponse,
     HistorizationStatusResponse,
@@ -117,21 +117,10 @@ async def receive_notification(
     return NotificationIngestResponse(received=len(entities), stored=stored)
 
 
-@router.get("/entities")
-async def list_entities(
-    type: str | None = None,
-    limit: int = 20,
-    _: User = Depends(get_current_user),
-) -> list[dict[str, Any]]:
-    _require_broker()
-    try:
-        return await query_entities(EntityQuery(type=type, limit=limit))
-    except BrokerError as exc:
-        raise broker_http_exception(exc) from exc
-
-
 @router.post("/seed", response_model=SeedEntitiesResponse)
-async def seed_entities(_: User = Depends(get_current_user)) -> SeedEntitiesResponse:
+async def seed_entities(
+    _user: Annotated[User, Depends(RequireOperator)],
+) -> SeedEntitiesResponse:
     _require_broker()
     try:
         count = await seed_demo_entities()
@@ -143,9 +132,9 @@ async def seed_entities(_: User = Depends(get_current_user)) -> SeedEntitiesResp
         raise broker_http_exception(exc) from exc
 
 
-@router.post("/subscriptions", response_model=SubscriptionSetupResponse)
-async def setup_subscriptions(
-    _: User = Depends(get_current_user),
+@router.post("/subscriptions/geotwin", response_model=SubscriptionSetupResponse)
+async def setup_geotwin_subscriptions(
+    _user: Annotated[User, Depends(RequireOperator)],
 ) -> SubscriptionSetupResponse:
     _require_broker()
     settings = get_broker_settings()
@@ -161,7 +150,7 @@ async def setup_subscriptions(
 
 @router.get("/historization", response_model=HistorizationStatusResponse)
 async def read_historization_status(
-    _: User = Depends(get_current_user),
+    _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> HistorizationStatusResponse:
     status_map = historization_status()
     return HistorizationStatusResponse(**status_map)
@@ -169,10 +158,10 @@ async def read_historization_status(
 
 @router.get("/history", response_model=ObservationHistoryResponse)
 async def read_observation_history(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
     entity_type: str | None = None,
     limit: int = 20,
     session: AsyncSession = Depends(get_async_session),
-    _: User = Depends(get_current_user),
 ) -> ObservationHistoryResponse:
     rows = await list_recent_observations(session, entity_type=entity_type, limit=limit)
     items = [
@@ -192,8 +181,8 @@ async def read_observation_history(
 
 @router.post("/flow-test", response_model=FlowTestResponse)
 async def run_flow_test(
+    _user: Annotated[User, Depends(RequireOperator)],
     session: AsyncSession = Depends(get_async_session),
-    _: User = Depends(get_current_user),
 ) -> FlowTestResponse:
     report = await run_data_flow_test(session)
     return FlowTestResponse.from_report(report)

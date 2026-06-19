@@ -33,6 +33,21 @@ ALL_GRAPHS = (
 )
 
 
+def list_graph_names() -> tuple[str, ...]:
+    """Return runnable graph names, including the ``all`` alias."""
+    return ("all",) + ALL_GRAPHS
+
+
+def run_graph(graph_name: str) -> None:
+    """Execute one pipeline graph or every ingestion graph when ``graph_name`` is ``all``."""
+    if graph_name not in set(GRAPH_BUILDERS) | {"all"}:
+        raise ValueError(f"Unknown pipeline graph: {graph_name}")
+
+    graphs = ALL_GRAPHS if graph_name == "all" else (graph_name,)
+    for name in graphs:
+        bonobo.run(GRAPH_BUILDERS[name]())
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run GeoTwin Bonobo ETL graphs")
     parser.add_argument(
@@ -45,10 +60,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    graphs = ALL_GRAPHS if args.graph == "all" else (args.graph,)
-    for name in graphs:
-        graph = GRAPH_BUILDERS[name]()
-        bonobo.run(graph)
+    run_graph(args.graph)
     return 0
 
 

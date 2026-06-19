@@ -13,8 +13,13 @@ from sources.health import check_all_sources_report
 
 from app.core.config import get_settings
 from app.platform_health import check_platform_dependencies
+from app.routers.broker import router as broker_router
+from app.routers.files import router as files_router
 from app.routers.me import router as me_router
 from app.routers.ngsi_ld import router as ngsi_ld_router
+from app.routers.pipelines import router as pipelines_router
+from app.routers.platform import router as platform_router
+from app.routers.sources import router as sources_router
 
 
 @asynccontextmanager
@@ -41,6 +46,11 @@ app.add_middleware(
 
 app.include_router(me_router, prefix="/api", tags=["user"])
 app.include_router(ngsi_ld_router, prefix="/api")
+app.include_router(broker_router, prefix="/api")
+app.include_router(files_router, prefix="/api")
+app.include_router(pipelines_router, prefix="/api")
+app.include_router(sources_router, prefix="/api")
+app.include_router(platform_router, prefix="/api")
 
 
 @app.get("/health")
