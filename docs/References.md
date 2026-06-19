@@ -6,10 +6,9 @@
 
 ## Storage & Databases
 
-- [CrateDB](https://cratedb.com/)
-- [MinIO](https://www.min.io/)
-- [PostGIS](https://postgis.net/)
 - [Garage](https://garagehq.deuxfleurs.fr)
+- [ParadeDB / TimescaleDB](https://www.paradedb.com/)
+- [PostGIS](https://postgis.net/)
 
 ## Data Standards & Models
 
@@ -17,9 +16,8 @@
 - [Fiware Smart Data Models](https://www.fiware.org/smart-data-models/)
 - [NGSI-LD](https://ngsild.org/)
 
-## Data Broker & Ingestion
+## Data Ingestion & ETL
 
-- [Apache Nifi](https://nifi.apache.org/)
 - [Bonobo](https://www.bonobo-project.org/)
 - [Scorpio broker](https://scorpio.readthedocs.io/en/latest/)
 

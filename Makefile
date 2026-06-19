@@ -52,6 +52,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 .PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
+	pipelines.demo pipelines.sentinel \
 	infra.up infra.down infra.logs
 
 help: ## Show this help message
@@ -65,7 +66,7 @@ env: ## Copy .env.example to .env if missing
 sourceme: ## Print the command to activate the shared Python environment
 	@echo "source scripts/sourceme"
 
-$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt sources/requirements.txt rest/requirements.txt
+$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt storage/pipelines/requirements.txt sources/requirements.txt rest/requirements.txt
 	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
 	$$PY -m venv $(VENV_DIR)
 	$(PIP) install --upgrade pip
@@ -141,6 +142,14 @@ garage.check: env install ## Verify Garage bucket connectivity
 broker.check: env install ## Verify Scorpio NGSI-LD broker connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/check_broker.py
+
+pipelines.demo: env install ## Run CAMS demo Bonobo pipeline (requires infra.up + migrate)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run cams_demo
+
+pipelines.sentinel: env install ## Run Sentinel/openEO stub pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run sentinel_openeo
 
 backup.postgres: env ## Dump geotwin Postgres to storage/backups/postgres/
 	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh

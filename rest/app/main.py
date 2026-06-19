@@ -1,12 +1,15 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
+
 from fastapi.middleware.cors import CORSMiddleware
 
 from db.session import ping_database
 from broker.service import broker_is_configured, ping_broker
 from files.service import garage_is_configured, ping_garage
+from sources.health import check_all_sources_report
 
 from app.core.config import get_settings
 from app.routers.me import router as me_router
@@ -40,8 +43,8 @@ app.include_router(ngsi_ld_router, prefix="/api")
 
 
 @app.get("/health")
-async def health_check() -> dict[str, str]:
-    payload: dict[str, str] = {"status": "ok"}
+async def health_check() -> dict[str, Any]:
+    payload: dict[str, Any] = {"status": "ok"}
     try:
         await ping_database()
         payload["database"] = "ok"
@@ -63,4 +66,5 @@ async def health_check() -> dict[str, str]:
             payload["scorpio"] = "unavailable"
     else:
         payload["scorpio"] = "not_configured"
+    payload["sources"] = await check_all_sources_report()
     return payload

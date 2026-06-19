@@ -165,8 +165,9 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
             </h1>
           </div>
           <p className="max-w-2xl text-muted-foreground">
-            Live status for the GeoTwin platform services. Checks run from the
-            dashboard server against your local infrastructure.
+            Live status for platform services and external data sources. Checks
+            run from the dashboard server against your local infrastructure and
+            the REST API.
           </p>
           <p className="text-sm text-muted-foreground">
             Last checked: {formatCheckedAt(health.checkedAt)}
@@ -205,7 +206,7 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
 
       <Card className="border-border/70">
         <CardHeader>
-          <CardTitle>Services</CardTitle>
+          <CardTitle>Platform services</CardTitle>
           <CardDescription>
             REST API, PostgreSQL, Garage, Scorpio, and Keycloak
           </CardDescription>
@@ -213,6 +214,20 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
         <CardContent className="pt-0">
           {health.services.map((service) => (
             <ServiceRow key={service.id} service={service} />
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/70">
+        <CardHeader>
+          <CardTitle>External data sources</CardTitle>
+          <CardDescription>
+            Copernicus, EEA, Eurostat, OSM, openEO, CKAN, and EDC connectivity
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {health.sources.map((source) => (
+            <ServiceRow key={source.id} service={source} />
           ))}
         </CardContent>
       </Card>

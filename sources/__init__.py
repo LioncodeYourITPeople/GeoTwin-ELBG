@@ -31,7 +31,13 @@ from sources.exceptions import (
     SourceNotFoundError,
     SourceOperationError,
 )
-from sources.health import check_all_sources, check_source, clear_settings_cache, configured_sources
+from sources.health import (
+    check_all_sources,
+    check_all_sources_report,
+    check_source,
+    clear_settings_cache,
+    configured_sources,
+)
 from sources.models import GeoBBox, Pagination, SourceHealth, TimeRange
 from sources.registry import (
     REFERENCES,
@@ -67,6 +73,7 @@ __all__ = [
     "TimeRange",
     "cams",
     "check_all_sources",
+    "check_all_sources_report",
     "check_source",
     "ckan",
     "clear_settings_cache",

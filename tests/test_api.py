@@ -12,6 +12,9 @@ def test_health_check():
     assert payload["database"] in {"ok", "unavailable"}
     assert payload["garage"] in {"ok", "unavailable", "not_configured"}
     assert payload["scorpio"] in {"ok", "unavailable", "not_configured"}
+    assert isinstance(payload["sources"], list)
+    assert len(payload["sources"]) == 8
+    assert payload["sources"][0]["source_id"]
 
 
 def test_me_requires_authentication():

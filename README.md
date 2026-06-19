@@ -145,6 +145,18 @@ curl -s -H 'Accept: application/ld+json' \
 
 On Apple Silicon, the Scorpio image runs under x86 emulation and the first startup can take a few minutes.
 
+### Pipelines (Bonobo ETL)
+
+Python ETL graphs for external data ingestion (CAMS, future openEO/Sentinel). Runs as CLI jobs — no separate ETL service.
+
+```bash
+make infra.up migrate
+make pipelines.demo      # mock CAMS → Scorpio + TimescaleDB + Garage
+make pipelines.sentinel  # openEO/Sentinel stub
+```
+
+See `storage/pipelines/README.md`.
+
 ### Keycloak
 
 OAuth2 / OpenID Connect identity provider for local development.

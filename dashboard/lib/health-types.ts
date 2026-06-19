@@ -14,4 +14,5 @@ export type PlatformHealth = {
   checkedAt: string;
   overall: "healthy" | "degraded" | "unhealthy";
   services: ServiceCheck[];
+  sources: ServiceCheck[];
 };

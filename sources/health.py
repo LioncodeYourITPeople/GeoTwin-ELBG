@@ -86,7 +86,26 @@ async def check_source(source_id: str) -> SourceHealth:
 
 
 async def check_all_sources() -> list[SourceHealth]:
-    return [await check_source(ref.id) for ref in external_api_sources()]
+    import asyncio
+
+    refs = external_api_sources()
+    return list(await asyncio.gather(*(check_source(ref.id) for ref in refs)))
+
+
+async def check_all_sources_report() -> list[dict[str, object]]:
+    """Source health rows enriched with registry metadata for API/UI consumers."""
+    from sources.registry import get_reference
+
+    reports: list[dict[str, object]] = []
+    for health in await check_all_sources():
+        report: dict[str, object] = health.model_dump()
+        ref = get_reference(health.source_id)
+        if ref is not None:
+            report["name"] = ref.name
+            report["url"] = ref.url
+            report["description"] = ref.description
+        reports.append(report)
+    return reports
 
 
 def clear_settings_cache() -> None:

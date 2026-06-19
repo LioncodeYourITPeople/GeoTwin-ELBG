@@ -10,6 +10,63 @@ type BackendHealthResponse = {
   database?: string;
   garage?: string;
   scorpio?: string;
+  sources?: BackendSourceHealth[];
+};
+
+type BackendSourceHealth = {
+  source_id: string;
+  configured: boolean;
+  reachable?: boolean | null;
+  detail?: string | null;
+  name?: string;
+  url?: string;
+  description?: string;
+};
+
+const SOURCE_FALLBACKS: Record<
+  string,
+  { name: string; description: string; url: string }
+> = {
+  cams: {
+    name: "Copernicus CAMS",
+    description: "Atmospheric composition forecasts and analyses (ADS API).",
+    url: "https://atmosphere.copernicus.eu",
+  },
+  eea: {
+    name: "EEA",
+    description: "European Environment Agency reference air-quality data.",
+    url: "https://eea.europa.eu",
+  },
+  eurostat: {
+    name: "Eurostat",
+    description: "EU statistical open data (JSON-stat API).",
+    url: "https://ec.europa.eu/eurostat",
+  },
+  osm: {
+    name: "OpenStreetMap",
+    description: "Open geospatial features (Overpass + Nominatim APIs).",
+    url: "https://openstreetmap.org",
+  },
+  "copernicus-dataspace": {
+    name: "Sentinel-2 & Sentinel-5P",
+    description: "Copernicus Data Space STAC catalog for Sentinel products.",
+    url: "https://dataspace.copernicus.eu",
+  },
+  openeo: {
+    name: "openEO",
+    description: "Cloud geospatial processing API (Copernicus backend).",
+    url: "https://openeo.org/",
+  },
+  ckan: {
+    name: "CKAN",
+    description: "Open data catalog (DCAT-AP metadata repository).",
+    url: "https://ckan.org/",
+  },
+  edc: {
+    name: "Eclipse Dataspace Connector",
+    description: "Cross-border dataspace connector (SIMPL federation).",
+    url: "https://github.com/eclipse-edc/Connector",
+  },
 };
 
 const HEALTH_TIMEOUT_MS = 8_000;
@@ -88,8 +145,13 @@ function dependencyMessage(
   return value ? `Reported as ${value}` : "Unavailable";
 }
 
-function computeOverall(services: ServiceCheck[]): PlatformHealth["overall"] {
-  const configured = services.filter((s) => s.status !== "not_configured");
+function computeOverall(
+  services: ServiceCheck[],
+  sources: ServiceCheck[],
+): PlatformHealth["overall"] {
+  const configured = [...services, ...sources].filter(
+    (s) => s.status !== "not_configured",
+  );
   const unavailable = configured.filter((s) => s.status === "unavailable");
 
   if (unavailable.length === 0) {
@@ -104,7 +166,73 @@ function computeOverall(services: ServiceCheck[]): PlatformHealth["overall"] {
   return "degraded";
 }
 
-async function checkBackendServices(): Promise<ServiceCheck[]> {
+function mapSourceStatus(source: BackendSourceHealth): ServiceStatus {
+  if (!source.configured) {
+    return "not_configured";
+  }
+  if (source.reachable === false) {
+    return "unavailable";
+  }
+  if (source.reachable === true) {
+    return "ok";
+  }
+  return "ok";
+}
+
+function sourceMessage(
+  source: BackendSourceHealth,
+  status: ServiceStatus,
+): string | undefined {
+  if (source.detail) {
+    return source.detail;
+  }
+  if (status === "ok") {
+    return "Reachable";
+  }
+  if (status === "not_configured") {
+    return "Missing credentials or base URL";
+  }
+  return "Unavailable";
+}
+
+function mapSourceHealth(source: BackendSourceHealth): ServiceCheck {
+  const fallback = SOURCE_FALLBACKS[source.source_id];
+  const status = mapSourceStatus(source);
+
+  return {
+    id: `source-${source.source_id}`,
+    name: source.name ?? fallback?.name ?? source.source_id,
+    description: source.description ?? fallback?.description ?? "External data source",
+    status,
+    endpoint: source.url ?? fallback?.url ?? source.source_id,
+    latencyMs: null,
+    message: sourceMessage(source, status),
+  };
+}
+
+function unavailableSourceChecks(message: string): ServiceCheck[] {
+  return Object.entries(SOURCE_FALLBACKS).map(([sourceId, meta]) => ({
+    id: `source-${sourceId}`,
+    name: meta.name,
+    description: meta.description,
+    status: "unavailable" as const,
+    endpoint: meta.url,
+    latencyMs: null,
+    message,
+  }));
+}
+
+function mapSourceHealthList(sources: BackendSourceHealth[] | undefined): ServiceCheck[] {
+  if (!sources?.length) {
+    return unavailableSourceChecks("No source health data returned by the API");
+  }
+  return sources.map(mapSourceHealth);
+}
+
+async function checkBackendServices(): Promise<{
+  services: ServiceCheck[];
+  sources: ServiceCheck[];
+}> {
   const backendUrl = getBackendUrl();
   const healthUrl = `${backendUrl}/health`;
   const outcome = await timedFetch(healthUrl);
@@ -112,56 +240,62 @@ async function checkBackendServices(): Promise<ServiceCheck[]> {
   if (!outcome.ok) {
     const scorpioFallback = await checkScorpioDirect();
 
-    return [
-      {
-        id: "api",
-        name: "REST API",
-        description: "FastAPI application backend",
-        status: "unavailable",
-        endpoint: healthUrl,
-        latencyMs: outcome.latencyMs,
-        message: outcome.error,
-      },
-      {
-        id: "database",
-        name: "PostgreSQL",
-        description: "Application database (ParadeDB + TimescaleDB)",
-        status: "unavailable",
-        endpoint: backendUrl,
-        latencyMs: null,
-        message: "Check requires a running REST API",
-      },
-      {
-        id: "garage",
-        name: "Garage",
-        description: "S3-compatible object storage for media and exports",
-        status: "unavailable",
-        endpoint:
-          process.env.GARAGE_S3_ENDPOINT ??
-          process.env.NEXT_PUBLIC_GARAGE_S3_ENDPOINT ??
-          "http://localhost:3900",
-        latencyMs: null,
-        message: "Check requires a running REST API",
-      },
-      scorpioFallback,
-    ];
+    return {
+      services: [
+        {
+          id: "api",
+          name: "REST API",
+          description: "FastAPI application backend",
+          status: "unavailable",
+          endpoint: healthUrl,
+          latencyMs: outcome.latencyMs,
+          message: outcome.error,
+        },
+        {
+          id: "database",
+          name: "PostgreSQL",
+          description: "Application database (ParadeDB + TimescaleDB)",
+          status: "unavailable",
+          endpoint: backendUrl,
+          latencyMs: null,
+          message: "Check requires a running REST API",
+        },
+        {
+          id: "garage",
+          name: "Garage",
+          description: "S3-compatible object storage for media and exports",
+          status: "unavailable",
+          endpoint:
+            process.env.GARAGE_S3_ENDPOINT ??
+            process.env.NEXT_PUBLIC_GARAGE_S3_ENDPOINT ??
+            "http://localhost:3900",
+          latencyMs: null,
+          message: "Check requires a running REST API",
+        },
+        scorpioFallback,
+      ],
+      sources: unavailableSourceChecks("Check requires a running REST API"),
+    };
   }
 
   let payload: BackendHealthResponse = {};
   try {
     payload = (await outcome.response.json()) as BackendHealthResponse;
   } catch {
-    return [
-      {
-        id: "api",
-        name: "REST API",
-        description: "FastAPI application backend",
-        status: "unavailable",
-        endpoint: healthUrl,
-        latencyMs: outcome.latencyMs,
-        message: "Health endpoint returned invalid JSON",
-      },
-    ];
+    return {
+      services: [
+        {
+          id: "api",
+          name: "REST API",
+          description: "FastAPI application backend",
+          status: "unavailable",
+          endpoint: healthUrl,
+          latencyMs: outcome.latencyMs,
+          message: "Health endpoint returned invalid JSON",
+        },
+      ],
+      sources: unavailableSourceChecks("Health endpoint returned invalid JSON"),
+    };
   }
 
   const apiStatus: ServiceStatus = outcome.response.ok ? "ok" : "unavailable";
@@ -183,39 +317,42 @@ async function checkBackendServices(): Promise<ServiceCheck[]> {
     scorpioCheck = await checkScorpioDirect();
   }
 
-  return [
-    {
-      id: "api",
-      name: "REST API",
-      description: "FastAPI application backend",
-      status: apiStatus,
-      endpoint: healthUrl,
-      latencyMs: outcome.latencyMs,
-      message: apiStatus === "ok" ? "Responding" : `HTTP ${outcome.response.status}`,
-    },
-    {
-      id: "database",
-      name: "PostgreSQL",
-      description: "Application database (ParadeDB + TimescaleDB)",
-      status: databaseStatus,
-      endpoint: backendUrl,
-      latencyMs: null,
-      message: dependencyMessage(databaseStatus, payload.database),
-    },
-    {
-      id: "garage",
-      name: "Garage",
-      description: "S3-compatible object storage for media and exports",
-      status: garageStatus,
-      endpoint:
-        process.env.GARAGE_S3_ENDPOINT ??
-        process.env.NEXT_PUBLIC_GARAGE_S3_ENDPOINT ??
-        "http://localhost:3900",
-      latencyMs: null,
-      message: dependencyMessage(garageStatus, payload.garage),
-    },
-    scorpioCheck,
-  ];
+  return {
+    services: [
+      {
+        id: "api",
+        name: "REST API",
+        description: "FastAPI application backend",
+        status: apiStatus,
+        endpoint: healthUrl,
+        latencyMs: outcome.latencyMs,
+        message: apiStatus === "ok" ? "Responding" : `HTTP ${outcome.response.status}`,
+      },
+      {
+        id: "database",
+        name: "PostgreSQL",
+        description: "Application database (ParadeDB + TimescaleDB)",
+        status: databaseStatus,
+        endpoint: backendUrl,
+        latencyMs: null,
+        message: dependencyMessage(databaseStatus, payload.database),
+      },
+      {
+        id: "garage",
+        name: "Garage",
+        description: "S3-compatible object storage for media and exports",
+        status: garageStatus,
+        endpoint:
+          process.env.GARAGE_S3_ENDPOINT ??
+          process.env.NEXT_PUBLIC_GARAGE_S3_ENDPOINT ??
+          "http://localhost:3900",
+        latencyMs: null,
+        message: dependencyMessage(garageStatus, payload.garage),
+      },
+      scorpioCheck,
+    ],
+    sources: mapSourceHealthList(payload.sources),
+  };
 }
 
 async function checkScorpioDirect(): Promise<ServiceCheck> {
@@ -284,16 +421,18 @@ async function checkKeycloak(): Promise<ServiceCheck> {
 }
 
 export async function checkPlatformHealth(): Promise<PlatformHealth> {
-  const [backendServices, keycloak] = await Promise.all([
+  const [backend, keycloak] = await Promise.all([
     checkBackendServices(),
     checkKeycloak(),
   ]);
 
-  const services = [...backendServices, keycloak];
+  const services = [...backend.services, keycloak];
+  const sources = backend.sources;
 
   return {
     checkedAt: new Date().toISOString(),
-    overall: computeOverall(services),
+    overall: computeOverall(services, sources),
     services,
+    sources,
   };
 }
