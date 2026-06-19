@@ -60,7 +60,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 COMPOSE_SUPERSET := $(COMPOSE) --profile superset
 SUPERSET_SERVICES := superset-db superset-redis superset-init superset superset-worker superset-worker-beat
 
-.PHONY: help env sourceme install install.dev test db.check garage.check migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test db.check garage.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.reimport superset.up superset.down superset.logs \
 	infra.up infra.down infra.logs
@@ -148,6 +148,25 @@ garage.setup: env install ## Allow public read on the Garage media bucket (direc
 garage.check: env install ## Verify Garage bucket connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/check_garage.py
+
+backup.postgres: env ## Dump geotwin Postgres to storage/backups/postgres/
+	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh
+	$(CURDIR)/storage/backup/postgres_dump.sh postgres geotwin
+
+backup.scorpio: env ## Dump Scorpio PostGIS to storage/backups/scorpio/
+	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh
+	$(CURDIR)/storage/backup/postgres_dump.sh scorpio-db scorpio
+
+backup.garage: env ## Archive Garage Docker volumes to storage/backups/garage/
+	chmod +x $(CURDIR)/storage/backup/garage_archive.sh
+	$(CURDIR)/storage/backup/garage_archive.sh
+
+backup.all: backup.postgres backup.scorpio backup.garage ## Run all local backup scripts
+
+restore.postgres: env ## Restore geotwin Postgres from dump (FILE=storage/backups/postgres/...)
+	@test -n "$(FILE)" || (echo 'Usage: make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump' && exit 1)
+	chmod +x $(CURDIR)/storage/backup/postgres_restore.sh
+	$(CURDIR)/storage/backup/postgres_restore.sh "$(FILE)" postgres
 
 scorpio.up: ## Start Scorpio NGSI-LD broker (PostGIS, no Kafka)
 	$(COMPOSE) up -d scorpio-db scorpio

@@ -1,4 +1,4 @@
-# db (under storage/)
+# db
 
 Central package for database configuration, ORM models, migrations, and data-layer definitions.
 

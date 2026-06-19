@@ -50,6 +50,15 @@ make dev.backend
 
 API: http://localhost:8000 — docs at http://localhost:8000/docs
 
+### Backup & disaster recovery
+
+Policies and runbooks: [docs/Backup-Retention-DR.md](docs/Backup-Retention-DR.md).
+
+```bash
+make backup.all           # Postgres + Scorpio + Garage (local)
+make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
+```
+
 Or start services individually:
 
 ```bash

@@ -1,0 +1,27 @@
+# backup
+
+Operational backup and restore helpers for Postgres, Scorpio PostGIS, and Garage volumes.
+
+Located at `storage/backup/` alongside `storage/db/` and `storage/files/`. Policies and DR runbooks: [Backup-Retention-DR.md](../../docs/Backup-Retention-DR.md).
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `postgres_dump.sh` | `pg_dump` for app or Scorpio Postgres |
+| `postgres_restore.sh` | Restore geotwin DB from a `.dump` file |
+| `garage_archive.sh` | Tar Garage Docker volumes |
+
+Dump archives are written to `storage/backups/` (gitignored).
+
+## Usage
+
+Prefer `make` from the repo root:
+
+```bash
+make backup.postgres
+make backup.scorpio
+make backup.garage
+make backup.all
+make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
+```
