@@ -62,7 +62,7 @@ SUPERSET_SERVICES := superset-db superset-redis superset-init superset superset-
 
 .PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
-	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.reimport superset.up superset.down superset.logs \
+	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport superset.up superset.down superset.logs \
 	infra.up infra.down infra.logs
 
 help: ## Show this help message
@@ -214,6 +214,9 @@ keycloak.wait: ## Block until Keycloak responds on port 8080
 
 keycloak.setup: env keycloak.wait ## Update realm/clients via Admin API (optional if import file is used)
 	$(CURDIR)/scripts/keycloak_setup
+
+keycloak.roles: env keycloak.wait ## Create GeoTwin realm roles and groups (Admin API)
+	PYTHONPATH=$(CURDIR) $(PYTHON) $(CURDIR)/scripts/keycloak_roles_setup.py
 
 keycloak.reimport: ## Recreate Keycloak container and import geotwin realm from docker/keycloak/import
 	$(COMPOSE) up -d --force-recreate keycloak

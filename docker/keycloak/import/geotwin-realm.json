@@ -7,6 +7,22 @@
   "resetPasswordAllowed": true,
   "editUsernameAllowed": false,
   "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Admin — πλήρης διαχείριση πλατφόρμας"
+      },
+      {
+        "name": "municipal-employee",
+        "description": "Δημοτικός υπάλληλος — λειτουργίες πιλοτικού δήμου"
+      },
+      {
+        "name": "researcher",
+        "description": "Ερευνητής — ανάλυση δεδομένων και επιστημονική επικύρωση"
+      }
+    ]
+  },
   "clients": [
     {
       "clientId": "geotwin-dashboard",
@@ -49,6 +65,7 @@
       "emailVerified": true,
       "firstName": "Demo",
       "lastName": "User",
+      "realmRoles": ["municipal-employee"],
       "credentials": [
         {
           "type": "password",

@@ -158,12 +158,13 @@ OAuth2 / OpenID Connect identity provider for local development.
 make keycloak.up
 make keycloak.wait      # wait until http://localhost:8080 responds
 make keycloak.reimport  # if geotwin realm is missing (recreates container + imports realm)
-make keycloak.setup     # optional: update clients via Admin API
+make keycloak.setup     # clients + roles + groups via Admin API
+make keycloak.roles     # roles/groups only (admin, municipal-employee, researcher)
 make keycloak.logs
 make keycloak.down
 ```
 
-On first start, Keycloak imports the `geotwin` realm from `docker/keycloak/import/geotwin-realm.json` (dashboard + API clients). If signup/login fail with a missing-realm error, run `make keycloak.reimport`.
+On first start, Keycloak imports the `geotwin` realm from `docker/keycloak/import/geotwin-realm.json` (dashboard + API clients, realm roles). `make keycloak.setup` also creates groups (`admin`, `municipal-employees`, `researchers`) and maps them to roles. JWT `realm_access.roles` uses slugs: `admin`, `municipal-employee`, `researcher`.
 
 If the container stays up but port 8080 never responds, check `make keycloak.logs` for `Killed` — that usually means the Docker VM ran out of memory. Stop other heavy stacks (`make superset.down`, Scorpio) or increase Colima/Docker memory, then run `make keycloak.up` again.
 

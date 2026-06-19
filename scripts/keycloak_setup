@@ -164,6 +164,13 @@ PY
 upsert_public_client "${DASHBOARD_CLIENT_ID}" "true"
 upsert_bearer_client "${API_CLIENT_ID}"
 
+echo "[keycloak_setup] Syncing realm roles and groups"
+PYTHON_BIN="${ROOT_DIR}/.venv/bin/python"
+if [[ ! -x "${PYTHON_BIN}" ]]; then
+  PYTHON_BIN="python3"
+fi
+PYTHONPATH="${ROOT_DIR}" "${PYTHON_BIN}" "${ROOT_DIR}/scripts/keycloak_roles_setup.py"
+
 echo "[keycloak_setup] Done."
 echo "  Realm           : ${REALM}"
 echo "  Dashboard client: ${DASHBOARD_CLIENT_ID} (direct access grants enabled)"
