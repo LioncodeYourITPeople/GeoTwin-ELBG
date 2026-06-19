@@ -62,6 +62,7 @@ def remove_pid(pid_path: Path) -> None:
         pid_path.unlink()
 
 
+# 😈
 def daemonize(log_path: Path) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
