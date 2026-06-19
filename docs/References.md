@@ -9,6 +9,7 @@
 - [CrateDB](https://cratedb.com/)
 - [MinIO](https://www.min.io/)
 - [PostGIS](https://postgis.net/)
+- [Garage](https://garagehq.deuxfleurs.fr)
 
 ## Data Standards & Models
 
@@ -19,6 +20,7 @@
 ## Data Broker & Ingestion
 
 - [Apache Nifi](https://nifi.apache.org/)
+- [Bonobo](https://www.bonobo-project.org/)
 - [Scorpio broker](https://scorpio.readthedocs.io/en/latest/)
 
 ## Data Processing & Analytics
