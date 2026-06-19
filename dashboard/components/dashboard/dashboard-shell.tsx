@@ -1,6 +1,7 @@
 import { Leaf, Map, Sparkles } from "lucide-react";
+import Link from "next/link";
 
-import { LogoutButton } from "@/components/dashboard/logout-button";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import {
   Card,
   CardContent,
@@ -42,30 +43,7 @@ export function DashboardShell({ user }: DashboardShellProps) {
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-muted/20">
-      <header className="border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-              GT
-            </div>
-            <div>
-              <p className="font-medium leading-none">GeoTwin</p>
-              <p className="text-sm text-muted-foreground">
-                Local Digital Twin
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium">{displayName}</p>
-              {user.email ? (
-                <p className="text-xs text-muted-foreground">{user.email}</p>
-              ) : null}
-            </div>
-            <LogoutButton />
-          </div>
-        </div>
-      </header>
+      <DashboardHeader user={user} activePath="/" />
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
         <section className="space-y-2">
@@ -95,6 +73,22 @@ export function DashboardShell({ user }: DashboardShellProps) {
               </CardContent>
             </Card>
           ))}
+          <Card className="border-border/70 md:col-span-3">
+            <CardHeader>
+              <CardTitle>Operations</CardTitle>
+              <CardDescription>
+                Monitor infrastructure and service connectivity
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link
+                href="/health"
+                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Open system health dashboard
+              </Link>
+            </CardContent>
+          </Card>
         </section>
       </main>
     </div>
