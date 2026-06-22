@@ -32,7 +32,7 @@ flowchart TB
 
   subgraph geospatial [OGC map services]
     GS[GeoServer + GWC]
-    OGCAPI[/api/open/ogc]
+    OGCAPI["/api/open/ogc"]
   end
 
   subgraph external [External APIs - not hosted]
