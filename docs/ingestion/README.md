@@ -70,7 +70,7 @@ flowchart TB
 | Reference geodata | `reference_geodata` | vector features (roads, land use, admin) | — | PostGIS | — |
 | Scorpio sync | `scorpio_to_postgis` | entity locations for WFS | — | PostGIS | — |
 
-**Σημείωση για Apache NiFi:** Το NiFi αναφέρεται στον κατάλογο πηγών (`sources/registry.py`) ως εργαλείο ενορχήστρωσης. Η υλοποίηση του GeoTwin-ELBG χρησιμοποιεί **Bonobo** (Python ETL graphs) που εκτελούνται ως CLI jobs ή Kubernetes CronJobs — ισοδύναμη λειτουργικότητα με NiFi flows. Βλ. [nifi-flows.md](./nifi-flows.md) για αντιστοίχιση processor ανά πηγή.
+**Σημείωση για Apache NiFi:** Το NiFi αναφέρεται στον κατάλογο πηγών (`sources/registry.py`) ως εργαλείο ενορχήστρωσης. Η υλοποίηση του GeoTwin-ELBG χρησιμοποιεί **Bonobo** (Python ETL graphs) που εκτελούνται ως CLI jobs ή μέσω του host cron daemon (`cron/`) — ισοδύναμη λειτουργικότητα με NiFi flows. Βλ. [nifi-flows.md](./nifi-flows.md) για αντιστοίχιση processor ανά πηγή.
 
 ## Εκτέλεση
 
@@ -125,7 +125,7 @@ PYTHONPATH=.:storage python -m cron stop
 | `reference-geodata` | `reference_geodata` | κάθε Κυριακή 03:00 | χωρικά επίπεδα αναφοράς → PostGIS |
 | `scorpio-sync` | `scorpio_to_postgis` | καθημερινά 02:30 | συγχρονισμός Scorpio → PostGIS (WFS) |
 
-Για Kubernetes manifests: [`deploy/k8s/cronjobs/ingestion.yaml`](../../deploy/k8s/cronjobs/ingestion.yaml) (βλ. [`deploy/README.md`](../../deploy/README.md)).
+Οι προγραμματισμοί ορίζονται στο [`cron/schedules.py`](../../cron/schedules.py). Τοπική εκτέλεση: `make cron.start`.
 
 ## Error handling & retries
 
@@ -134,8 +134,8 @@ PYTHONPATH=.:storage python -m cron stop
 | HTTP clients | Exponential backoff (`SOURCES_HTTP_MAX_RETRIES`, default 3) σε `sources/client.py` |
 | CAMS ADS | Polling task status (`PIPELINES_CAMS_POLL_INTERVAL`, `PIPELINES_CAMS_POLL_TIMEOUT`) |
 | Pipelines | Mock fallback όταν λείπουν credentials (`PIPELINES_*_USE_MOCK`) |
-| K8s | `backoffLimit` + CronJob re-run στο επόμενο schedule |
 | Broker | Conflict retry στο `storage/broker/flow.py` |
+| Scheduler | Επόμενο cron tick — χωρίς επικάλυψη runs (`cron/` daemon) |
 
 ## Μεταβλητές περιβάλλοντος
 
@@ -151,4 +151,3 @@ PYTHONPATH=.:storage python -m cron stop
 
 - Μετρήσεις EEA σε πραγματικό χρόνο όταν διαθέσιμες από το downloads API
 - Apache NiFi flows ως εναλλακτικό UI orchestrator (προαιρετικό, πάνω από τα ίδια Python nodes)
-- Pipeline container image και Helm charts για πλήρη production deploy (βλ. [`deploy/README.md`](../../deploy/README.md))

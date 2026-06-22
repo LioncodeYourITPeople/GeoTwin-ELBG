@@ -16,7 +16,7 @@ class IngestionJob:
     runner: str = "pipeline"
 
 
-# Mirrors deploy/k8s/cronjobs/ingestion.yaml (UTC).
+# Ingestion job schedules (UTC). See cron/README.md.
 INGESTION_JOBS: tuple[IngestionJob, ...] = (
     IngestionJob(
         job_id="cams",

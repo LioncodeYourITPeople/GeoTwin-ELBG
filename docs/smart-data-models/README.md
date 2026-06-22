@@ -49,7 +49,7 @@ Scorpio in local Docker cannot always fetch remote `@context` URLs. GeoTwin comp
 2. **FIWARE attribute terms** (`pm25`, `temperature`, …)
 3. **GeoTwin extension terms**
 
-Set `SCORPIO_USE_REMOTE_CONTEXT=true` in production/Kubernetes to prepend the remote FIWARE context URL (Environment or PointOfInterest) while keeping inline ETSI and GeoTwin terms.
+Set `SCORPIO_USE_REMOTE_CONTEXT=true` in production to prepend the remote FIWARE context URL (Environment or PointOfInterest) while keeping inline ETSI and GeoTwin terms.
 
 Vendored context snapshots live in [`storage/broker/contexts/`](../../storage/broker/contexts/). Refresh with:
 

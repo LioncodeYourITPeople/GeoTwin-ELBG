@@ -160,7 +160,7 @@ make pipelines.scorpio-sync     # Scorpio entity locations → PostGIS (WFS)
 make cron.start                 # background scheduler (see cron/README.md)
 ```
 
-See `storage/pipelines/README.md` and `docs/ingestion/README.md`. Production CronJob manifests: `deploy/k8s/cronjobs/ingestion.yaml`.
+See `storage/pipelines/README.md` and `docs/ingestion/README.md`.
 
 ### Keycloak
 

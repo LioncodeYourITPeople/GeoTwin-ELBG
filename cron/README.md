@@ -1,6 +1,6 @@
 # GeoTwin ingestion scheduler
 
-Local background scheduler for Bonobo ETL pipelines (`storage/pipelines/`). Runs ingestion jobs on cron expressions (UTC), equivalent to the schedules in `deploy/k8s/cronjobs/ingestion.yaml` but without Kubernetes.
+Local background scheduler for Bonobo ETL pipelines (`storage/pipelines/`). Runs ingestion jobs on cron expressions (UTC).
 
 ## Prerequisites
 
@@ -60,7 +60,7 @@ All times are **UTC** (standard 5-field cron syntax).
 | `reference-geodata` | `reference_geodata` | `0 3 * * 0` | Reference vector layers for GeoServer (OSM, EEA, INSPIRE) |
 | `scorpio-sync` | `scorpio_to_postgis` | `30 2 * * *` | Sync Scorpio entity locations to PostGIS for WFS |
 
-Schedules are defined in `cron/schedules.py` and mirrored in [`deploy/k8s/cronjobs/ingestion.yaml`](../deploy/k8s/cronjobs/ingestion.yaml).
+Schedules are defined in `cron/schedules.py`.
 
 ## Runtime files
 
@@ -84,11 +84,10 @@ The daemon loads `.env` from the repo root and sets `PYTHONPATH` to `.:storage`,
 ## Behaviour
 
 - **No burst on start** — jobs are armed at startup; the first run happens at the next cron tick, not immediately.
-- **Concurrency** — if a job is still running when its next slot arrives, the new run is skipped (same idea as Kubernetes `concurrencyPolicy: Forbid`).
+- **Concurrency** — if a job is still running when its next slot arrives, the new run is skipped (overlapping runs are not started).
 - **Pipelines** — each run executes `python -m pipelines.run <graph>` in a subprocess; exit codes are logged to `.geotwin/cron.log`.
 
 ## Related docs
 
 - Pipeline graphs and env vars: [`storage/pipelines/README.md`](../storage/pipelines/README.md)
 - Ingestion architecture: [`docs/ingestion/README.md`](../docs/ingestion/README.md)
-- Production CronJobs: [`deploy/README.md`](../deploy/README.md)

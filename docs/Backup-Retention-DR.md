@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | Τοπική ανάπτυξη | 24 h (χειροκίνητο backup) | 4 h |
 | Πιλοτική λειτουργία (δήμοι) | 24 h | 8 h |
-| Παραγωγή (IONOS / K8s) | 1 h (συνεχές / ημερήσιο) | 4 h |
+| Παραγωγή (IONOS / VM) | 1 h (συνεχές / ημερήσιο) | 4 h |
 
 ---
 
@@ -126,7 +126,7 @@
 | --- | --- | --- |
 | Local dev | `storage/backups/` στο host (εκτός Git) | Χειροκίνητη αντιγραφή |
 | Pilot | VM / compose host | 2ο IONOS bucket ή διαφορετική availability zone |
-| Production | K8s cluster + managed DB | Geo-redundant object storage, κρυπτογράφηση at rest |
+| Production | Docker Compose stack + managed DB | Geo-redundant object storage, κρυπτογράφηση at rest |
 
 Όλα τα offsite backups: **κρυπτογράφηση** (AES-256 ή provider default)· πρόσβαση μόνο για ops role.
 
@@ -219,12 +219,12 @@ make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
 
 ---
 
-## 11. Παραγωγή (στόχος — Kubernetes / IONOS)
+## 11. Παραγωγή (στόχος — Docker Compose / IONOS)
 
 - **Postgres:** managed service με automated backups + PITR όπου διαθέσιμο.
 - **Garage / S3:** cross-region replication ή sync σε 2ο bucket.
-- **Keycloak:** production mode με persistent DB (όχι μόνο dev H2)· realm export cronJob.
-- **Secrets:** external secrets operator / vault· όχι σε images.
+- **Keycloak:** production mode με persistent DB (όχι μόνο dev H2)· scheduled realm export.
+- **Secrets:** vault ή managed secrets· όχι σε images.
 - **Monitoring:** alerts on backup job failure, disk full, replication lag.
 
 ---

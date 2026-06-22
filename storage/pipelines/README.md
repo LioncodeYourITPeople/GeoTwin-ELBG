@@ -85,7 +85,7 @@ PYTHONPATH=.:storage python -m pipelines.run cams_demo
 
 ## Operational model
 
-Pipelines run as **ephemeral Python CLI jobs** (local dev or Kubernetes CronJobs). See `deploy/k8s/cronjobs/ingestion.yaml` and `docs/ingestion/`.
+Pipelines run as **ephemeral Python CLI jobs** (manual runs or the host cron daemon in `cron/`). See `docs/ingestion/`.
 
 ## Notes
 

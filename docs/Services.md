@@ -336,6 +336,5 @@ See [docs/Backup-Retention-DR.md](Backup-Retention-DR.md).
 | Ingestion architecture | [docs/ingestion/README.md](ingestion/README.md) |
 | NiFi flow mapping (production) | [docs/ingestion/nifi-flows.md](ingestion/nifi-flows.md) |
 | Cron schedules | [cron/README.md](../cron/README.md) |
-| K8s ingestion CronJobs | [deploy/README.md](../deploy/README.md) |
 | NGSI-LD broker | [storage/broker/README.md](../storage/broker/README.md) |
 | Architecture (project) | [docs/Description.md](Description.md) |

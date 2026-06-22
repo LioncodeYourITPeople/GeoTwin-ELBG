@@ -26,9 +26,9 @@ flowchart LR
 
 | NiFi processor | Bonobo αντίστοιχο | Ρόλος |
 | --- | --- | --- |
-| `GenerateFlowFile` / Cron | K8s CronJob `schedule` | Έναρξη ροής |
+| `GenerateFlowFile` / Cron | `cron/schedules.py` / `make cron.start` | Έναρξη ροής |
 | `InvokeHTTP` | `sources/*/service.py` | Κλήση εξωτερικού API |
-| `RetryFlowFile` | `sources/retry.py` + K8s `backoffLimit` | Επανάληψη σε transient σφάλματα |
+| `RetryFlowFile` | `sources/retry.py` | Επανάληψη σε transient σφάλματα |
 | `ExecuteScript` (Python) | `pipelines/nodes/transform*.py` | Καθαρισμός, mapping NGSI-LD |
 | `InvokeHTTP` (POST entity) | `broker/service.py` `upsert_entity` | Scorpio Context Broker |
 | `PutS3Object` | `files/service.py` `upload_object` | Garage sidecar / COG |
@@ -50,7 +50,7 @@ flowchart LR
 | Load TS | `PutDatabaseRecord` / sidecar callback | Historization μέσω subscription ή direct write |
 | Load Garage | `PutS3Object` | `pipelines/cams/{local_id}/{timestamp}.json` |
 
-**Προγραμματισμός:** κάθε 6 ώρες (CronJob `geotwin-ingest-cams`).
+**Προγραμματισμός:** κάθε 6 ώρες (`cams` job στο `cron/schedules.py`).
 
 **Retries:** HTTP 429/5xx → `RetryFlowFile` (max 3, exponential backoff 1s→30s). ADS task timeout → alert + επόμενο schedule.
 
@@ -167,7 +167,7 @@ flowchart LR
 
 ## Error handling matrix
 
-| Σφάλμα | NiFi αντίδραση | Bonobo / K8s αντίδραση |
+| Σφάλμα | NiFi αντίδραση | Bonobo / cron αντίδραση |
 | --- | --- | --- |
 | HTTP 401/403 | Stop flow, alert | `SourceNotConfiguredError` — fix credentials |
 | HTTP 404 | Route to failure | `SourceNotFoundError` — no retry |
