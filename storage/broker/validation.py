@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from broker.context import GEOTWIN_ENTITY_TYPES
+from broker.entity_utils import compact_entity
 from broker.schemas.registry import (
     ENUM_VALIDATORS,
     EXTENSION_WARNING_HANDLERS,
@@ -22,6 +23,7 @@ class ValidationResult:
 
 
 def validate_entity(entity: dict[str, Any]) -> ValidationResult:
+    entity = compact_entity(entity)
     entity_type = entity.get("type")
     if not isinstance(entity_type, str):
         return ValidationResult(valid=False, errors=["Entity is missing type"])

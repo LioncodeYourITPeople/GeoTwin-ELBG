@@ -135,3 +135,38 @@ def test_validate_rejects_unsupported_type() -> None:
     )
     assert not result.valid
     assert any("Unsupported" in error for error in result.errors)
+
+
+def test_validate_expanded_json_ld_attributes() -> None:
+    entity = build_air_quality_observed(
+        "sandanski-aq-001",
+        municipality="Sandanski",
+        pilot_case=PilotCase.SANDANSKI,
+        country_code=CountryCode.BG,
+        data_source=DataSource.CAMS,
+        coordinates=(23.271, 41.567),
+        pm25=12.3,
+        air_quality_index=35,
+    )
+    expanded = {
+        key if key in {"id", "type", "@context"} else _expand_term(key, entity["type"]): value
+        for key, value in entity.items()
+    }
+    result = validate_entity(expanded)
+    assert result.valid
+    assert not result.errors
+    assert not result.warnings
+
+
+def _expand_term(name: str, entity_type: str) -> str:
+    from broker.context import FIWARE_ATTRIBUTE_TERMS, FIWARE_DATA_MODEL
+    from broker.extensions import GEOTWIN_TERMS
+
+    if name in GEOTWIN_TERMS:
+        return GEOTWIN_TERMS[name]
+    terms = FIWARE_ATTRIBUTE_TERMS.get(entity_type, {})
+    if name in terms:
+        return terms[name]
+    if name == "location":
+        return f"{FIWARE_DATA_MODEL}location"
+    return name

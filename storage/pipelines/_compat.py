@@ -22,3 +22,23 @@ _LEGACY_ALIASES = (
 for _name in _LEGACY_ALIASES:
     if not hasattr(collections, _name):
         setattr(collections, _name, getattr(collections.abc, _name))
+
+
+def _patch_mondrian_logging_style() -> None:
+    """Mondrian's PercentStyle subclass omits _defaults (required since Python 3.10)."""
+    try:
+        from mondrian import formatters as mondrian_formatters
+    except ImportError:
+        return
+
+    _orig_init = mondrian_formatters._Style.__init__
+
+    def _init_with_defaults(self, *args: object, **kwargs: object) -> None:
+        _orig_init(self, *args, **kwargs)
+        if not hasattr(self, "_defaults"):
+            self._defaults = None
+
+    mondrian_formatters._Style.__init__ = _init_with_defaults  # type: ignore[method-assign]
+
+
+_patch_mondrian_logging_style()

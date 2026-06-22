@@ -18,6 +18,7 @@ from broker.historization import (
 )
 from broker.service import broker_is_configured
 from broker.smart_models import geotwin_demo_entities
+from broker.entity_utils import compact_entity
 from broker.validation import validate_entity
 
 from app.dependencies.database import get_async_session
@@ -92,7 +93,8 @@ async def receive_notification(
     entities = _extract_notification_entities(payload)
     settings = get_broker_settings()
     stored = 0
-    for entity in entities:
+    for raw_entity in entities:
+        entity = compact_entity(raw_entity)
         result = validate_entity(entity)
         if result.warnings:
             logger.warning(
