@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from broker.schemas import EntityQuery
 from broker.service import broker_is_configured, query_entities
 from db.geospatial_publication import ScorpioLocationRecord, upsert_scorpio_locations
-from db.session import AsyncSessionLocal
-from pipelines.async_bridge import run_async
+from pipelines.async_bridge import run_pipeline_async
 from sources.pilot_regions import PILOT_REGIONS
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 ENTITY_TYPES = ("PointOfInterest", "AirQualityObserved")
@@ -45,11 +46,25 @@ def _pilot_region_for_point(longitude: float, latitude: float) -> str | None:
 def _property_value(entity: dict[str, Any], name: str) -> Any:
     prop = entity.get(name)
     if isinstance(prop, dict):
-        return prop.get("value")
+        value = prop.get("value")
+        if isinstance(value, dict) and "@value" in value:
+            return value["@value"]
+        return value
     return None
 
 
-async def _sync_entities() -> ScorpioSyncResult:
+def _parse_observed_at(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        normalized = value.replace("Z", "+00:00")
+        return datetime.fromisoformat(normalized)
+    return None
+
+
+async def _sync_entities(session: AsyncSession) -> ScorpioSyncResult:
     if not broker_is_configured():
         return ScorpioSyncResult(count=0, valid=False, errors=["Scorpio not configured"])
 
@@ -74,7 +89,7 @@ async def _sync_entities() -> ScorpioSyncResult:
                     vulnerability_score=_property_value(entity, "vulnerabilityScore"),
                     pm25=_property_value(entity, "pm25"),
                     no2=_property_value(entity, "no2"),
-                    observed_at=_property_value(entity, "dateObserved"),
+                    observed_at=_parse_observed_at(_property_value(entity, "dateObserved")),
                     properties={"name": _property_value(entity, "name")},
                 ),
             )
@@ -82,11 +97,10 @@ async def _sync_entities() -> ScorpioSyncResult:
     if not records:
         return ScorpioSyncResult(count=0, valid=True, errors=[])
 
-    async with AsyncSessionLocal() as session:
-        count = await upsert_scorpio_locations(session, records)
+    count = await upsert_scorpio_locations(session, records)
     return ScorpioSyncResult(count=count, valid=True, errors=[])
 
 
 def sync_scorpio_locations() -> ScorpioSyncResult:
     """Bonobo node: fetch Scorpio entities and upsert PostGIS locations."""
-    return run_async(_sync_entities())
+    return run_pipeline_async(_sync_entities)

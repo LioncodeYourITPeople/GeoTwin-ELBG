@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from pipelines.config import get_pipeline_settings
-from sources.eea_landuse import LanduseFeature, fetch_landuse_features
-from sources.inspire_boundaries import AdminBoundaryFeature, fetch_admin_boundaries
+from sources.eea_landuse import fetch_landuse_features
+from sources.inspire_boundaries import fetch_admin_boundaries
 from sources.osm import fetch_geometries_in_bbox, osm_is_configured
 from sources.pilot_regions import PILOT_REGIONS
 from pipelines.async_bridge import run_async
+
+logger = logging.getLogger(__name__)
 
 
 ReferenceKind = Literal["osm_roads", "landuse", "admin_boundaries"]
@@ -74,17 +77,29 @@ def _overpass_to_linestrings(result: Any) -> list[dict[str, Any]]:
     return features
 
 
+def _fetch_osm_roads(region_id: str, *, use_mock: bool) -> list[dict[str, Any]]:
+    if use_mock:
+        return _mock_osm_roads(region_id)
+    region = next(item for item in PILOT_REGIONS if item.region_id == region_id)
+    try:
+        result = run_async(fetch_geometries_in_bbox(region.bbox))
+        return _overpass_to_linestrings(result)
+    except Exception as exc:
+        logger.warning(
+            "Overpass fetch failed for %s; falling back to mock roads: %s",
+            region_id,
+            exc,
+        )
+        return _mock_osm_roads(region_id)
+
+
 def extract_reference_geodata() -> ReferenceExtractBundle:
     """Bonobo extract node: yield reference vector bundles per pilot region."""
     settings = get_pipeline_settings()
     use_mock = settings.reference_use_mock or not osm_is_configured()
 
     for region in PILOT_REGIONS:
-        if use_mock:
-            roads = _mock_osm_roads(region.region_id)
-        else:
-            result = run_async(fetch_geometries_in_bbox(region.bbox))
-            roads = _overpass_to_linestrings(result)
+        roads = _fetch_osm_roads(region.region_id, use_mock=use_mock)
         yield ReferenceExtractBundle(
             kind="osm_roads",
             pilot_region=region.region_id,

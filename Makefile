@@ -167,6 +167,8 @@ pipelines.demo: env install ## Run CAMS demo Bonobo pipeline (requires infra.up 
 
 pipelines.all: env install ## Run all ingestion Bonobo pipelines
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	PIPELINES_SENTINEL_OPENEO_USE_MOCK=true \
+	PIPELINES_REFERENCE_USE_MOCK=true \
 	$(PYTHON) -m pipelines.run all
 
 pipelines.cams: pipelines.demo ## Alias for CAMS pipeline

@@ -17,12 +17,14 @@ def create_http_client(
     timeout: float = 30.0,
     headers: dict[str, str] | None = None,
 ) -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        base_url=base_url.rstrip("/") if base_url else None,
-        timeout=timeout,
-        headers=headers or {},
-        follow_redirects=True,
-    )
+    kwargs: dict[str, Any] = {
+        "timeout": timeout,
+        "headers": headers or {},
+        "follow_redirects": True,
+    }
+    if base_url:
+        kwargs["base_url"] = base_url.rstrip("/")
+    return httpx.AsyncClient(**kwargs)
 
 
 def response_detail(response: httpx.Response) -> str:

@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from pipelines.async_bridge import run_async
 from pipelines.config import get_pipeline_settings
+from sources.exceptions import SourceOperationError
 from sources.openeo.collections import INDICATOR_NAMES
 from sources.openeo.graphs import build_indicator_graph
 from sources.openeo.service import create_batch_job, openeo_is_configured
 from sources.pilot_regions import PILOT_REGIONS
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -79,7 +83,11 @@ def extract_openeo_jobs() -> OpenEoJobRequest:
     if settings.dry_run or settings.sentinel_openeo_use_mock or not openeo_is_configured():
         requests = _mock_openeo_jobs()
     else:
-        requests = run_async(_submit_openeo_jobs())
+        try:
+            requests = run_async(_submit_openeo_jobs())
+        except SourceOperationError as exc:
+            logger.warning("openEO job submission failed; falling back to mock jobs: %s", exc)
+            requests = _mock_openeo_jobs()
 
     for request in requests:
         yield request

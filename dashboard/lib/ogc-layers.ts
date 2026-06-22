@@ -10,19 +10,20 @@ export const OGC_GROUP_LABELS: Record<string, string> = {
 };
 
 export function buildWmsTileUrl(layerName: string): string {
-  const params = new URLSearchParams({
-    SERVICE: "WMS",
-    VERSION: "1.3.0",
-    REQUEST: "GetMap",
-    LAYERS: `geotwin:${layerName}`,
-    CRS: "EPSG:3857",
-    BBOX: "{bbox-epsg-3857}",
-    WIDTH: "256",
-    HEIGHT: "256",
-    FORMAT: "image/png",
-    TRANSPARENT: "true",
-  });
-  return `${WMS_PROXY_BASE}?${params.toString()}`;
+  // Keep {bbox-epsg-3857} unencoded — MapLibre substitutes it at tile-fetch time.
+  const query = [
+    "SERVICE=WMS",
+    "VERSION=1.3.0",
+    "REQUEST=GetMap",
+    `LAYERS=geotwin:${encodeURIComponent(layerName)}`,
+    "CRS=EPSG%3A3857",
+    "BBOX={bbox-epsg-3857}",
+    "WIDTH=256",
+    "HEIGHT=256",
+    "FORMAT=image%2Fpng",
+    "TRANSPARENT=true",
+  ].join("&");
+  return `${WMS_PROXY_BASE}?${query}`;
 }
 
 export function buildWfsGeoJsonUrl(typename: string, cqlFilter?: string): string {

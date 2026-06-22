@@ -321,3 +321,15 @@ async def test_fetch_oauth2_client_credentials_with_mock_transport() -> None:
         )
     assert isinstance(token, OAuth2Token)
     assert token.access_token == "token"
+
+
+def test_create_http_client_without_base_url() -> None:
+    from sources.client import create_http_client
+
+    client = create_http_client(timeout=5.0)
+    try:
+        assert client.base_url == httpx.URL("")
+    finally:
+        import asyncio
+
+        asyncio.run(client.aclose())

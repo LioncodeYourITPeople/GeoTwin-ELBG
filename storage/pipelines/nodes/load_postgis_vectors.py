@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from db.geospatial_publication import (
     VectorFeatureRecord,
     replace_reference_admin_boundaries,
     replace_reference_landuse,
     replace_reference_osm_roads,
 )
-from db.session import AsyncSessionLocal
-
-from pipelines.async_bridge import run_async
+from pipelines.async_bridge import run_pipeline_async
 from pipelines.nodes.transform_reference_geodata import ReferenceLoadPayload
 
 
@@ -25,7 +25,7 @@ class ReferenceLoadResult:
     errors: list[str]
 
 
-async def _load_payload(payload: ReferenceLoadPayload) -> ReferenceLoadResult:
+async def _load_payload(session: AsyncSession, payload: ReferenceLoadPayload) -> ReferenceLoadResult:
     if not payload.valid:
         return ReferenceLoadResult(
             kind=payload.kind,
@@ -49,22 +49,20 @@ async def _load_payload(payload: ReferenceLoadPayload) -> ReferenceLoadResult:
         for record in payload.records
     ]
 
-    session_factory = AsyncSessionLocal
-    async with session_factory() as session:
-        if payload.kind == "osm_roads":
-            count = await replace_reference_osm_roads(session, payload.pilot_region, records)
-        elif payload.kind == "landuse":
-            count = await replace_reference_landuse(session, payload.pilot_region, records)
-        elif payload.kind == "admin_boundaries":
-            count = await replace_reference_admin_boundaries(session, payload.pilot_region, records)
-        else:
-            return ReferenceLoadResult(
-                kind=payload.kind,
-                pilot_region=payload.pilot_region,
-                count=0,
-                valid=False,
-                errors=[f"Unknown reference kind: {payload.kind}"],
-            )
+    if payload.kind == "osm_roads":
+        count = await replace_reference_osm_roads(session, payload.pilot_region, records)
+    elif payload.kind == "landuse":
+        count = await replace_reference_landuse(session, payload.pilot_region, records)
+    elif payload.kind == "admin_boundaries":
+        count = await replace_reference_admin_boundaries(session, payload.pilot_region, records)
+    else:
+        return ReferenceLoadResult(
+            kind=payload.kind,
+            pilot_region=payload.pilot_region,
+            count=0,
+            valid=False,
+            errors=[f"Unknown reference kind: {payload.kind}"],
+        )
 
     return ReferenceLoadResult(
         kind=payload.kind,
@@ -77,4 +75,8 @@ async def _load_payload(payload: ReferenceLoadPayload) -> ReferenceLoadResult:
 
 def load_reference_geodata(payload: ReferenceLoadPayload) -> ReferenceLoadResult:
     """Bonobo load node: persist reference vectors to PostGIS."""
-    return run_async(_load_payload(payload))
+
+    async def work(session: AsyncSession) -> ReferenceLoadResult:
+        return await _load_payload(session, payload)
+
+    return run_pipeline_async(work)
