@@ -27,7 +27,7 @@ flowchart TB
 
   subgraph catalog [Open data catalog]
     Manifest[catalog/datasets.yaml]
-    CatalogAPI[Catalog API + DCAT export]
+    CatalogAPI[DCAT-AP REST API]
   end
 
   subgraph external [External APIs - not hosted]
@@ -43,14 +43,13 @@ flowchart TB
   API --> PG
   API --> Garage
   API --> Scorpio
+  Manifest --> CatalogAPI
+  CatalogAPI --> API
   Cron --> API
   Pipelines[Bonobo pipelines] --> Scorpio
   Pipelines --> PG
   Pipelines --> Garage
   Pipelines --> external
-  API --> Manifest
-  Manifest --> CatalogAPI
-  Dash --> CatalogAPI
   Scorpio --> ScorpioDB
 ```
 
@@ -64,7 +63,7 @@ flowchart TB
 | Python 3.11 or 3.12 | `.venv` via `make install` |
 | Node.js 20+ | Dashboard (`make dev.dashboard`) |
 | `.env` | `cp .env.example .env` or `make env` |
-| Colima resources (Apple Silicon) | **4 GB RAM** sufficient for Scorpio + Keycloak; no separate catalog stack |
+| Colima resources (Apple Silicon) | **4–6 GB RAM** recommended if running Scorpio + Keycloak together |
 
 ---
 
@@ -80,20 +79,21 @@ flowchart TB
 | **scorpio** | `geotwin-scorpio` | `http://localhost:9090` | FIWARE NGSI-LD context broker |
 | **keycloak** | `geotwin-keycloak` | `http://localhost:8080` | OAuth2/OIDC identity provider (`geotwin` realm) |
 
+Optional Kafka overlay (`docker/scorpio/compose.kafka.yml`, started via `make scorpio.up.kafka`):
+
+| Service | Container | Port | Role |
+| --- | --- | --- | --- |
+| **scorpio-kafka** | `geotwin-scorpio-kafka` | internal `:9092` | Kafka bus for scaling-ready Scorpio deployments |
+
 ### Host processes (not in Compose)
 
 | Process | Default URL | Role | Start command |
 | --- | --- | --- | --- |
-| **REST API** | `http://localhost:8000` | FastAPI backend: auth, NGSI-LD proxy, files, layers, health | `make dev.backend` |
+| **REST API** | `http://localhost:8000` | FastAPI backend: auth, NGSI-LD proxy, files, layers, open-data catalog, health | `make dev.backend` |
 | **Dashboard** | `http://localhost:3000` | Next.js UI + BFF proxy to API | `make dev.dashboard` |
 | **Ingestion scheduler** | — | Cron-driven Bonobo pipeline runner | `make cron.start` |
 
-### Catalog (built into REST API)
-
-| Component | Default URL | Role | Start command |
-| --- | --- | --- | --- |
-| **Catalog API** | `http://localhost:8000/api/catalog/datasets` | DCAT-AP metadata from `catalog/datasets.yaml` | `make dev.backend` |
-| **Catalog UI** | `http://localhost:3000/catalog` | Searchable browse page | `make dev.dashboard` |
+The **open data catalog** is served by the REST API (DCAT-AP 3.0 export from `catalog/datasets.yaml`). There is no separate catalog container or sync job — the manifest is read at request time.
 
 ### External data sources (hosted elsewhere)
 
@@ -114,7 +114,9 @@ API keys and URLs: see [`.env.example`](../.env.example) and [docs/References.md
 | Component | Status |
 | --- | --- |
 | Eclipse Dataspace Connector (EDC) | Health check stub only (`EDC_*` in `.env`) |
+| Apache NiFi | Production orchestration equivalent documented in [docs/ingestion/nifi-flows.md](ingestion/nifi-flows.md); local dev uses Bonobo |
 | Production Helm / K8s | Documented in `docs/Description.md`, not in repo |
+| CKAN | Removed; replaced by native DCAT-AP catalog API |
 | MinIO | Not used locally; Garage is the S3 backend |
 
 ---
@@ -148,11 +150,11 @@ make cron.start        # optional: scheduled pipelines
 
 ### 3. Open data catalog
 
-Served by the REST API and dashboard — no extra Docker stack.
+The catalog is part of the REST API — no extra Docker services. After profile 1:
 
 ```bash
-make dev.backend                 # catalog API + DCAT export
-make dev.dashboard               # /catalog browse UI (needs Keycloak)
+make dev.backend                 # serves /api/catalog/* and /catalog.jsonld
+make dev.dashboard               # optional browse UI at /catalog
 ```
 
 Details: [docs/catalog/README.md](catalog/README.md).
@@ -172,6 +174,8 @@ make cron.start                  # background scheduler (see cron/schedules.py)
 
 Pipeline graphs: `cams_demo`, `eea_stations`, `sentinel_catalog`, `sentinel_openeo`, `osm_roads`, `eurostat_context`.
 
+Individual Makefile targets: `pipelines.eea`, `pipelines.osm`, `pipelines.eurostat`, `pipelines.sentinel`, `pipelines.sentinel-openeo`.
+
 ### 5. Everything (workstation / demo)
 
 Suggested order:
@@ -186,10 +190,10 @@ make dev.dashboard               # terminal 2
 make cron.start                  # optional
 ```
 
-On memory-constrained machines, start stacks separately:
+On memory-constrained machines, start Keycloak without Scorpio:
 
 ```bash
-make keycloak.up.solo  # stops Scorpio first, then Keycloak
+make keycloak.up.solo      # stops Scorpio first, then Keycloak
 ```
 
 ---
@@ -200,14 +204,20 @@ make keycloak.up.solo  # stops Scorpio first, then Keycloak
 | --- | --- |
 | `make infra.up` | postgres, garage, scorpio-db, scorpio |
 | `make infra.down` | Stops core infra |
+| `make infra.logs` | Tail postgres, garage, scorpio logs |
 | `make postgres.up` | postgres only |
 | `make garage.up` | garage only |
 | `make scorpio.up` | scorpio-db + scorpio |
 | `make scorpio.up.kafka` | Scorpio with Kafka overlay |
 | `make keycloak.up` | keycloak |
+| `make keycloak.up.solo` | stop Scorpio, then start keycloak |
 | `make dev.backend` | FastAPI (host) |
 | `make dev.dashboard` | Next.js (host) |
 | `make cron.start` | Ingestion scheduler (host, background) |
+| `make cron.stop` | Stop background scheduler |
+| `make cron.status` | Scheduler status (JSON) |
+| `make cron.list` | Scheduled jobs table |
+| `make cron.run-now JOB=cams` | Run one pipeline immediately |
 
 Health / setup checks:
 
@@ -216,6 +226,20 @@ make db.check
 make garage.check
 make broker.check
 make keycloak.wait
+make keycloak.setup
+make keycloak.roles
+```
+
+Pipeline runs:
+
+```bash
+make pipelines.demo          # cams_demo (alias: pipelines.cams)
+make pipelines.all
+make pipelines.eea
+make pipelines.osm
+make pipelines.eurostat
+make pipelines.sentinel
+make pipelines.sentinel-openeo
 ```
 
 ---
@@ -230,7 +254,7 @@ make keycloak.wait
 | 3903 | Garage admin |
 | 5432 | App Postgres |
 | 5434 | Scorpio PostGIS |
-| 8000 | REST API |
+| 8000 | REST API (+ open data catalog) |
 | 8080 | Keycloak |
 | 9090 | Scorpio NGSI-LD |
 
@@ -243,13 +267,14 @@ Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
 | Group | Variables | Used by |
 | --- | --- | --- |
 | App DB | `POSTGRES_*`, `DATABASE_URL` | API, pipelines, Alembic |
-| API | `BACKEND_PORT`, `CORS_ORIGINS`, `API_PUBLIC_URL` | FastAPI, catalog distribution URLs |
+| API | `BACKEND_PORT`, `CORS_ORIGINS`, `API_PUBLIC_URL`, `BACKEND_PUBLIC_URL` | FastAPI, catalog distribution URLs |
 | Garage | `GARAGE_*` | API file routes, pipelines, catalog |
 | Scorpio | `SCORPIO_URL`, `SCORPIO_*`, `NGSI_NOTIFICATION_CALLBACK_URL` | API, broker, pipelines |
 | Keycloak | `KEYCLOAK_*`, `NEXT_PUBLIC_KEYCLOAK_*` | API JWT validation, dashboard |
-| Catalog | `API_PUBLIC_URL`, `GARAGE_WEB_*`, `SCORPIO_URL` | Distribution URLs in catalog API |
 | External APIs | `CAMS_*`, `EEA_*`, `CDSE_*`, `OPENEO_*`, `OSM_*`, `EUROSTAT_*` | Pipelines, source proxies |
 | Pipelines | `PIPELINES_*` | Bonobo graphs |
+| Platform | `EDC_*` | EDC health stub (`/api/platform/status`) |
+| Cron | `GEOTWIN_CRON_*` | Ingestion scheduler daemon |
 
 ---
 
@@ -259,8 +284,9 @@ Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
 | --- | --- | --- |
 | `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, upstream sources, EDC |
 | `GET http://localhost:8000/api/platform/status` | JWT | EDC detail |
-| `GET http://localhost:8000/catalog.jsonld` | Public | DCAT-AP 3.0 catalog export |
 | `GET http://localhost:9090/ngsi-ld/v1/entities?limit=1` | Public | Scorpio (400 JSON = up) |
+| `GET http://localhost:8000/api/catalog/datasets` | Public | Open data catalog |
+| `GET http://localhost:8000/catalog.jsonld` | Public | DCAT-AP 3.0 export |
 | Dashboard health panel | Session | Aggregates API + infra |
 
 ---
@@ -278,6 +304,8 @@ Garage public URLs need a hosts entry (once):
 127.0.0.1 geotwin-media.web.garage.localhost
 ```
 
+If Keycloak stays up but port 8080 never responds, check `make keycloak.logs` for `Killed` — usually insufficient Docker VM memory. Stop Scorpio (`make scorpio.down`) or increase Colima memory, then retry.
+
 ---
 
 ## Backup
@@ -286,6 +314,7 @@ Local backup scripts (core data volumes):
 
 ```bash
 make backup.all      # postgres + scorpio + garage archives
+make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
 ```
 
 See [docs/Backup-Retention-DR.md](Backup-Retention-DR.md).
@@ -298,6 +327,8 @@ See [docs/Backup-Retention-DR.md](Backup-Retention-DR.md).
 | --- | --- |
 | Open data catalog | [docs/catalog/README.md](catalog/README.md) |
 | Ingestion pipelines | [storage/pipelines/README.md](../storage/pipelines/README.md) |
+| Ingestion architecture | [docs/ingestion/README.md](ingestion/README.md) |
+| NiFi flow mapping (production) | [docs/ingestion/nifi-flows.md](ingestion/nifi-flows.md) |
 | Cron schedules | [cron/README.md](../cron/README.md) |
 | NGSI-LD broker | [storage/broker/README.md](../storage/broker/README.md) |
 | Architecture (project) | [docs/Description.md](Description.md) |
