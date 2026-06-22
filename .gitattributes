@@ -1,0 +1,2 @@
+dashboard/public/**/*.js linguist-vendored
+dashboard/public/**/*.js linguist-generated
