@@ -12,4 +12,5 @@ for DB in template1 "$POSTGRES_DB"; do
     CREATE EXTENSION IF NOT EXISTS postgis;
     CREATE EXTENSION IF NOT EXISTS postgis_raster;
 EOSQL
+  psql -d "$DB" -c "ALTER DATABASE \"${DB}\" SET postgis.gdal_enabled_drivers TO 'ENABLE_ALL';"
 done

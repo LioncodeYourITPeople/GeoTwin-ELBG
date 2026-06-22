@@ -196,4 +196,9 @@
   html {
     @apply font-sans;
   }
+  .maplibre-layer-host,
+  .maplibre-layer-host .maplibregl-map {
+    height: 100%;
+    width: 100%;
+  }
 }

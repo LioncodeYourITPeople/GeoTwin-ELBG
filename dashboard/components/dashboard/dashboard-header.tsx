@@ -16,6 +16,7 @@ type DashboardHeaderProps = {
 
 const navItems: NavItem[] = [
   { href: "/", label: "Home" },
+  { href: "/map", label: "Layers map" },
   { href: "/health", label: "System health" },
   { href: "/tests", label: "API tests" },
   { href: "/flow-test", label: "NGSI-LD flow" },
@@ -27,7 +28,7 @@ export function DashboardHeader({ user, activePath = "/" }: DashboardHeaderProps
 
   return (
     <header className="border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-6">
           <Link href="/" className="flex items-center gap-3">
             <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">

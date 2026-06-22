@@ -94,6 +94,12 @@ export function DashboardShell({ user }: DashboardShellProps) {
                 API test pages
               </Link>
               <Link
+                href="/map"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Environmental layers map
+              </Link>
+              <Link
                 href="/flow-test"
                 className="font-medium text-primary underline-offset-4 hover:underline"
               >

@@ -57,6 +57,11 @@ async def get_raster_layer(
     return result.scalar_one_or_none()
 
 
+async def _ensure_gdal_drivers(session: AsyncSession) -> None:
+    """PostGIS ships with GDAL but disables drivers until explicitly enabled."""
+    await session.execute(text("SET LOCAL postgis.gdal_enabled_drivers TO 'ENABLE_ALL'"))
+
+
 async def create_raster_layer(
     session: AsyncSession,
     *,
@@ -92,6 +97,7 @@ async def create_raster_layer(
     await session.flush()
 
     if raster_bytes:
+        await _ensure_gdal_drivers(session)
         await session.execute(
             text(
                 "INSERT INTO environmental_raster_tiles (layer_id, rast, note) "
