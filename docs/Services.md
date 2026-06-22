@@ -30,6 +30,11 @@ flowchart TB
     CatalogAPI[DCAT-AP REST API]
   end
 
+  subgraph geospatial [OGC map services]
+    GS[GeoServer + GWC]
+    OGCAPI[/api/open/ogc]
+  end
+
   subgraph external [External APIs - not hosted]
     CAMS[Copernicus CAMS]
     EEA[EEA]
@@ -43,14 +48,19 @@ flowchart TB
   API --> PG
   API --> Garage
   API --> Scorpio
+  API --> GS
   Manifest --> CatalogAPI
   CatalogAPI --> API
+  GS --> OGCAPI
+  OGCAPI --> API
+  Dash --> OGCAPI
   Cron --> API
   Pipelines[Bonobo pipelines] --> Scorpio
   Pipelines --> PG
   Pipelines --> Garage
   Pipelines --> external
   Scorpio --> ScorpioDB
+  GS --> PG
 ```
 
 ---
@@ -78,6 +88,7 @@ flowchart TB
 | **scorpio-db** | `geotwin-scorpio-db` | `localhost:5434` | PostGIS backing store for Scorpio |
 | **scorpio** | `geotwin-scorpio` | `http://localhost:9090` | FIWARE NGSI-LD context broker |
 | **keycloak** | `geotwin-keycloak` | `http://localhost:8080` | OAuth2/OIDC identity provider (`geotwin` realm) |
+| **geoserver** | `geotwin-geoserver` | `http://127.0.0.1:8081` | OGC WMS/WFS/WCS over PostGIS (GeoWebCache enabled) |
 
 Optional Kafka overlay (`docker/scorpio/compose.kafka.yml`, started via `make scorpio.up.kafka`):
 
@@ -119,9 +130,11 @@ Auth + database + broker + storage.
 
 ```bash
 make env install
-make infra.up          # postgres + garage + scorpio
+make infra.up          # postgres + garage + scorpio + geoserver
 make garage.setup      # public read on media bucket (once)
 make migrate
+make pipelines.reference-geodata
+make geoserver.wait && make geoserver.setup
 make keycloak.up && make keycloak.wait
 make dev.backend
 ```
