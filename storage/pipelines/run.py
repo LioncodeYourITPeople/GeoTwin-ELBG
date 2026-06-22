@@ -48,12 +48,6 @@ def run_graph(graph_name: str) -> None:
     graphs = ALL_GRAPHS if graph_name == "all" else (graph_name,)
     for name in graphs:
         bonobo.run(GRAPH_BUILDERS[name]())
-        try:
-            from catalog.sync import maybe_sync_after_pipeline
-
-            maybe_sync_after_pipeline(name)
-        except ImportError:
-            pass
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:

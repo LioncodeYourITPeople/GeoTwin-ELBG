@@ -160,6 +160,49 @@ async def get_object_bytes(
     )
 
 
+async def list_objects_by_prefix(
+    prefix: str,
+    *,
+    limit: int = 200,
+    settings: GarageSettings | None = None,
+) -> list[StoredObjectMetadata]:
+    """List object keys under a prefix with public browser URLs."""
+    cfg = settings or get_garage_settings()
+    _require_configured(cfg)
+    client = create_s3_client(cfg)
+    normalized = prefix.strip("/")
+    list_prefix = f"{normalized}/" if normalized else ""
+
+    def _list() -> list[StoredObjectMetadata]:
+        paginator = client.get_paginator("list_objects_v2")
+        items: list[StoredObjectMetadata] = []
+        for page in paginator.paginate(Bucket=cfg.garage_bucket, Prefix=list_prefix):
+            for entry in page.get("Contents", []):
+                key = entry.get("Key")
+                if not key or key.endswith("/"):
+                    continue
+                items.append(
+                    StoredObjectMetadata(
+                        key=key,
+                        content_type="application/octet-stream",
+                        content_length=entry.get("Size"),
+                        public_url=build_public_object_url(key, cfg),
+                    ),
+                )
+                if len(items) >= limit:
+                    return items
+        return items
+
+    try:
+        return await asyncio.to_thread(_list)
+    except ClientError as exc:
+        if _is_not_found(exc):
+            return []
+        raise FileStorageOperationError(
+            f"Garage list failed: {_client_error_message(exc)}",
+        ) from exc
+
+
 async def get_object_stream(
     storage_key: str,
     *,

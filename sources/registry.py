@@ -153,14 +153,13 @@ REFERENCES: tuple[SourceReference, ...] = (
         kind=SourceKind.INFRASTRUCTURE,
         description="Sensitivity analysis library for policy scenarios.",
     ),
-    # Data Sharing & Platforms
     SourceReference(
-        id="ckan",
-        name="CKAN",
-        url="https://ckan.org/",
+        id="catalog",
+        name="GeoTwin Open Data Catalog",
+        url="http://localhost:8000/api/catalog/datasets",
         category=SourceCategory.SHARING,
         kind=SourceKind.INFRASTRUCTURE,
-        description="Open data catalog (DCAT-AP metadata repository).",
+        description="Native DCAT-AP 3.0 metadata catalog served by the REST API.",
     ),
     SourceReference(
         id="edc",

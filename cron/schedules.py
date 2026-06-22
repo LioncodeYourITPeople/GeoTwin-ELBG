@@ -60,14 +60,6 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
         source="openeo",
         description="Sentinel openEO environmental indicator composites",
     ),
-    IngestionJob(
-        job_id="catalog-sync",
-        graph="catalog",
-        schedule="0 6 * * *",
-        source="ckan",
-        description="Refresh open data catalog metadata in CKAN",
-        runner="catalog",
-    ),
 )
 
 

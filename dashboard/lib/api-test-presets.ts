@@ -424,7 +424,7 @@ export const API_TEST_CATEGORIES: ApiTestCategory[] = [
     id: "platform",
     href: "/tests/platform",
     title: "Platform integrations",
-    description: "CKAN and EDC connector connectivity.",
+    description: "Open data catalog and EDC connector connectivity.",
     icon: "layers",
     sections: [
       {

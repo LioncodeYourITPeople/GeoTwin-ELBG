@@ -1,1 +1,1 @@
-"""GeoTwin open data catalog — DCAT-AP metadata and CKAN sync."""
+"""GeoTwin open data catalog — DCAT-AP 3.0 metadata."""

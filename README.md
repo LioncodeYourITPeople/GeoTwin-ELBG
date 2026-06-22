@@ -192,13 +192,13 @@ FastAPI backend for GeoTwin services. Uses the shared `auth` module for Keycloak
 
 | Endpoint group | Auth | Description |
 | --- | --- | --- |
-| `GET /health` | Public | Health check (database, Garage, Scorpio, sources, CKAN, EDC) |
+| `GET /health` | Public | Health check (database, Garage, Scorpio, catalog, sources, EDC) |
 | `GET /api/me` | Bearer JWT + role | Current user profile + roles |
 | `GET/POST/PATCH/DELETE /api/ngsi-ld/*` | Bearer JWT + role | Scorpio entities, subscriptions, historization, flow test |
 | `GET/PUT/DELETE /api/files/*` | Bearer JWT + role | Garage object storage |
 | `GET/POST /api/pipelines/*` | Admin | Bonobo ingestion pipeline list/run |
 | `GET/POST /api/sources/*` | Bearer JWT + role | External data source proxies (CAMS, EEA, OSM, …) |
-| `GET /api/platform/status` | Bearer JWT + role | CKAN / EDC connectivity |
+| `GET /api/platform/status` | Bearer JWT + role | EDC connectivity |
 | `GET /docs` | Public | OpenAPI UI |
 
 ```bash

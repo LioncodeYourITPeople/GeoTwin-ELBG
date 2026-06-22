@@ -1,8 +1,9 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+import json
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -19,8 +20,10 @@ from app.routers.layers import router as layers_router
 from app.routers.me import router as me_router
 from app.routers.ngsi_ld import router as ngsi_ld_router
 from app.routers.pipelines import router as pipelines_router
-from app.routers.platform import router as platform_router
 from app.routers.sources import router as sources_router
+from app.routers.catalog import catalog_jsonld, check_catalog_health, router as catalog_router
+from app.routers.open_data import router as open_data_router
+from app.routers.platform import router as platform_router
 
 
 @asynccontextmanager
@@ -52,7 +55,22 @@ app.include_router(files_router, prefix="/api")
 app.include_router(pipelines_router, prefix="/api")
 app.include_router(sources_router, prefix="/api")
 app.include_router(layers_router, prefix="/api")
+app.include_router(catalog_router, prefix="/api")
+app.include_router(open_data_router, prefix="/api")
 app.include_router(platform_router, prefix="/api")
+
+
+@app.get("/catalog.jsonld")
+async def catalog_jsonld_export() -> dict[str, Any]:
+    return catalog_jsonld()
+
+
+@app.get("/catalog.rdf")
+async def catalog_rdf_export() -> Response:
+    return Response(
+        content=json.dumps(catalog_jsonld(), indent=2),
+        media_type="application/ld+json",
+    )
 
 
 @app.get("/health")
@@ -79,8 +97,12 @@ async def health_check() -> dict[str, Any]:
             payload["scorpio"] = "unavailable"
     else:
         payload["scorpio"] = "not_configured"
+    try:
+        check_catalog_health()
+        payload["catalog"] = "ok"
+    except Exception:
+        payload["catalog"] = "unavailable"
     platforms = await check_platform_dependencies()
-    payload["ckan"] = platforms["ckan"]
     payload["edc"] = platforms["edc"]
     payload["sources"] = await check_all_sources_report()
     return payload

@@ -17,9 +17,6 @@ ADMIN_USER="${KEYCLOAK_ADMIN_USERNAME:-admin}"
 ADMIN_PASS="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
 DASHBOARD_CLIENT_ID="${NEXT_PUBLIC_KEYCLOAK_CLIENT_ID:-geotwin-dashboard}"
 API_CLIENT_ID="${KEYCLOAK_CLIENT_ID:-geotwin-api}"
-CKAN_CLIENT_ID="${CKAN_OIDC_CLIENT_ID:-geotwin-ckan}"
-CKAN_CLIENT_SECRET="${CKAN_OIDC_CLIENT_SECRET:-geotwin-ckan-secret}"
-CKAN_REDIRECT_URI="${CKAN_OAUTH2_REDIRECT_URI:-http://localhost:5000/*}"
 
 echo "[keycloak_setup] Waiting for Keycloak at ${KEYCLOAK_URL}"
 for _ in $(seq 1 90); do
@@ -223,7 +220,6 @@ PY
 
 upsert_public_client "${DASHBOARD_CLIENT_ID}" "true"
 upsert_bearer_client "${API_CLIENT_ID}"
-upsert_confidential_oidc_client "${CKAN_CLIENT_ID}" "${CKAN_CLIENT_SECRET}" "${CKAN_REDIRECT_URI}"
 
 echo "[keycloak_setup] Syncing realm roles and groups"
 PYTHON_BIN="${ROOT_DIR}/.venv/bin/python"
@@ -236,4 +232,3 @@ echo "[keycloak_setup] Done."
 echo "  Realm           : ${REALM}"
 echo "  Dashboard client: ${DASHBOARD_CLIENT_ID} (direct access grants enabled)"
 echo "  API client      : ${API_CLIENT_ID} (bearer only)"
-echo "  CKAN client     : ${CKAN_CLIENT_ID} (OIDC authorization code)"

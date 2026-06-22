@@ -75,8 +75,6 @@ class PipelineSettings(BaseSettings):
         default=0.85,
         validation_alias="PIPELINES_SENTINEL_MAX_NODATA_RATIO",
     )
-    catalog_sync: bool = Field(default=False, validation_alias="PIPELINES_CATALOG_SYNC")
-
 
 @lru_cache
 def get_pipeline_settings() -> PipelineSettings:

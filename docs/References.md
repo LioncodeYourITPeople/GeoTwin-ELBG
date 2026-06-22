@@ -29,7 +29,7 @@
 
 ## Data Sharing & Platforms
 
-- [CKAN](https://ckan.org/)
+- [DCAT-AP](https://joinup.ec.europa.eu/collection/semantic-interoperability-community-semic/solution/dcat-application-profile-data-portals-europe)
 - [Eclipse Dataspace Connector](https://github.com/eclipse-edc/Connector)
 - [SIMPL](https://simpl.org/simpl/platform/)
 

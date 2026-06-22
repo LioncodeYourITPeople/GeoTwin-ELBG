@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from catalog.dcat import (
+    DistributionKind,
     get_dataset,
     load_manifest,
-    to_ckan_package_dict,
+    resolve_distribution_url,
+    to_dcat_catalog,
     to_dcat_dataset,
     validate_manifest_schedules,
 )
@@ -29,18 +31,12 @@ def test_cams_dataset_has_accrual_periodicity():
     assert dataset.update_frequency_label == "every 6 hours"
 
 
-def test_to_ckan_package_includes_required_extras():
-    dataset = get_dataset("cams_demo")
-    assert dataset is not None
-    package = to_ckan_package_dict(dataset, owner_org="geotwin")
-    assert package["name"] == "geotwin-cams-air-quality"
-    assert package["license_id"] == "cc-by-4.0"
-    extras = {item["key"]: item["value"] for item in package["extras"]}
-    assert extras["upstream_source"] == "Copernicus CAMS"
-    assert extras["update_frequency"] == "0 */6 * * *"
-    assert extras["accrual_periodicity"] == "PT6H"
-    assert extras["dcat_profile"] == "DCAT-AP-3.0"
-    assert "spatial" in extras
+def test_to_dcat_catalog_has_open_datasets():
+    manifest = load_manifest()
+    catalog = to_dcat_catalog(manifest)
+    assert catalog["@type"] == "dcat:Catalog"
+    assert catalog["dct:conformsTo"]
+    assert len(catalog["dcat:dataset"]) == 6
 
 
 def test_to_dcat_dataset_has_distributions():
@@ -56,3 +52,16 @@ def test_get_dataset_by_pipeline_graph():
     dataset = get_dataset("sentinel_openeo")
     assert dataset is not None
     assert dataset.id == "geotwin-sentinel-indicators"
+
+
+def test_resolve_distribution_urls_use_public_endpoints():
+    dataset = get_dataset("geotwin-cams-air-quality")
+    assert dataset is not None
+    garage = next(d for d in dataset.distributions if d.kind == DistributionKind.GARAGE_PREFIX)
+    api = next(d for d in dataset.distributions if d.kind == DistributionKind.API)
+    assert resolve_distribution_url(garage, dataset=dataset).endswith(
+        "/api/catalog/datasets/geotwin-cams-air-quality/sidecars",
+    )
+    assert resolve_distribution_url(api, dataset=dataset) == (
+        "http://localhost:8000/api/open/ngsi-ld/history?entity_type=AirQualityObserved"
+    )

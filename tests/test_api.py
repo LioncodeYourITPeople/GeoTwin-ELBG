@@ -30,7 +30,7 @@ def test_health_check():
     assert isinstance(payload["sources"], list)
     assert len(payload["sources"]) == 6
     assert payload["sources"][0]["source_id"]
-    assert payload["ckan"] in {"ok", "unavailable", "not_configured"}
+    assert payload["catalog"] == "ok"
     assert payload["edc"] in {"ok", "unavailable", "not_configured"}
 
 
@@ -109,7 +109,6 @@ def test_platform_status_for_researcher():
         response = client.get("/api/platform/status")
         assert response.status_code == 200
         payload = response.json()
-        assert payload["ckan"] in {"ok", "unavailable", "not_configured"}
         assert payload["edc"] in {"ok", "unavailable", "not_configured"}
     finally:
         app.dependency_overrides.clear()

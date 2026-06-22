@@ -208,7 +208,7 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
         <CardHeader>
           <CardTitle>Platform services</CardTitle>
           <CardDescription>
-            REST API, PostgreSQL, Garage, Scorpio, Keycloak, CKAN, and EDC
+            REST API, PostgreSQL, Garage, Scorpio, Keycloak, catalog API, and EDC
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-0">

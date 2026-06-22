@@ -3,8 +3,8 @@
 Implements API access, authentication, and models for upstream data providers
 catalogued in docs/References.md (CAMS, EEA, Copernicus, OSM, openEO, …).
 
-Hosted platform components (Keycloak, Scorpio, Garage, CKAN, EDC) are catalogued
-in sources.registry for documentation; health checks for CKAN/EDC live in
+Hosted platform components (Keycloak, Scorpio, Garage, catalog API, EDC) are catalogued
+in sources.registry for documentation; health checks for EDC live in
 rest.app.platform_health.
 """
 

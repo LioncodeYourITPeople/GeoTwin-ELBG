@@ -1,11 +1,11 @@
-"""DCAT-AP 3.0 mapping and CKAN package conversion for GeoTwin datasets."""
+"""DCAT-AP 3.0 mapping for GeoTwin open data catalog."""
 
 from __future__ import annotations
 
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import yaml
 from pydantic import BaseModel, Field
@@ -13,6 +13,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from cron.schedules import get_job
 from sources.pilot_regions import PILOT_BBOX
+
+DCAT_AP_PROFILE_URI = "https://data.europa.eu/def/dcat-ap/3.0"
 
 MANIFEST_PATH = Path(__file__).resolve().parent / "datasets.yaml"
 
@@ -119,9 +121,6 @@ class CatalogSettings(BaseSettings):
         extra="ignore",
     )
 
-    ckan_base_url: str | None = Field(default=None, validation_alias="CKAN_BASE_URL")
-    ckan_api_key: str | None = Field(default=None, validation_alias="CKAN_API_KEY")
-    ckan_org: str = Field(default="geotwin", validation_alias="CKAN_ORG")
     api_public_url: str = Field(
         default="http://localhost:8000",
         validation_alias="API_PUBLIC_URL",
@@ -158,29 +157,55 @@ def spatial_coverage_wkt() -> str:
     )
 
 
-def build_garage_prefix_url(settings: CatalogSettings, storage_prefix: str) -> str:
-    endpoint = settings.garage_web_public_endpoint.rstrip("/")
-    prefix = storage_prefix.strip("/")
-    return f"{endpoint}/{settings.garage_web_host}/{prefix}/"
+def _open_api_url(
+    cfg: CatalogSettings,
+    path: str,
+    *,
+    dataset: DatasetManifest | None = None,
+) -> str:
+    """Map catalog API distribution paths to public open-data endpoints."""
+    base = cfg.api_public_url.rstrip("/")
+    normalized = path.lstrip("/")
+    entity_type = dataset.ngsi_entity_type if dataset else None
+
+    if normalized == "api/ngsi-ld/entities":
+        url = f"{base}/api/open/ngsi-ld/entities"
+        if entity_type:
+            return f"{url}?type={entity_type}"
+        return url
+    if normalized == "api/ngsi-ld/history":
+        url = f"{base}/api/open/ngsi-ld/history"
+        if entity_type:
+            return f"{url}?entity_type={entity_type}"
+        return url
+    if normalized == "api/layers":
+        return f"{base}/api/open/layers"
+
+    return f"{base}/{normalized}"
 
 
 def resolve_distribution_url(
     distribution: Distribution,
     *,
+    dataset: DatasetManifest | None = None,
     settings: CatalogSettings | None = None,
 ) -> str:
     cfg = settings or get_catalog_settings()
     if distribution.kind == DistributionKind.API:
-        path = (distribution.path or "").lstrip("/")
-        return f"{cfg.api_public_url.rstrip('/')}/{path}"
+        path = distribution.path or ""
+        return _open_api_url(cfg, path, dataset=dataset)
     if distribution.kind == DistributionKind.SCORPIO_ENTITIES:
         base = cfg.scorpio_url.rstrip("/")
         if distribution.entity_type:
             return f"{base}/ngsi-ld/v1/entities?type={distribution.entity_type}"
         return f"{base}/ngsi-ld/v1/entities"
     if distribution.kind == DistributionKind.GARAGE_PREFIX:
-        prefix = distribution.storage_prefix or ""
-        return build_garage_prefix_url(cfg, prefix)
+        if dataset is None:
+            raise ValueError("dataset is required for garage_prefix distributions")
+        return (
+            f"{cfg.api_public_url.rstrip('/')}"
+            f"/api/catalog/datasets/{dataset.id}/sidecars"
+        )
     raise ValueError(f"Unsupported distribution kind: {distribution.kind}")
 
 
@@ -190,7 +215,7 @@ def to_dcat_dataset(dataset: DatasetManifest) -> dict[str, Any]:
         {
             "@type": "dcat:Distribution",
             "dct:title": dist.title,
-            "dcat:accessURL": resolve_distribution_url(dist),
+            "dcat:accessURL": resolve_distribution_url(dist, dataset=dataset),
             "dcat:mediaType": dist.media_type,
             "dct:format": dist.format,
         }
@@ -223,71 +248,64 @@ def to_dcat_dataset(dataset: DatasetManifest) -> dict[str, Any]:
     return payload
 
 
-def to_ckan_package_dict(
-    dataset: DatasetManifest,
-    *,
-    owner_org: str,
-    settings: CatalogSettings | None = None,
-) -> dict[str, Any]:
-    cfg = settings or get_catalog_settings()
-    notes = dataset.description.strip()
-    if dataset.title_el:
-        notes = f"{dataset.title_el}\n\n{notes}"
-
-    extras: list[dict[str, str]] = [
-        {"key": "dcat_identifier", "value": dataset.id},
-        {"key": "upstream_source", "value": dataset.upstream_source},
-        {"key": "upstream_url", "value": dataset.upstream_url},
-        {"key": "license_uri", "value": dataset.license_uri},
-        {"key": "access_level", "value": dataset.access_level.value},
-        {"key": "spatial", "value": spatial_coverage_wkt()},
-        {"key": "pilot_case", "value": ",".join(dataset.pilot_cases)},
-        {"key": "dcat_profile", "value": "DCAT-AP-3.0"},
-    ]
-    if dataset.pipeline_graph:
-        extras.append({"key": "pipeline_graph", "value": dataset.pipeline_graph})
-    if dataset.cron_schedule:
-        extras.append({"key": "update_frequency", "value": dataset.cron_schedule})
-    if dataset.accrual_periodicity:
-        extras.append({"key": "accrual_periodicity", "value": dataset.accrual_periodicity})
-    if dataset.update_frequency_label:
-        extras.append(
-            {"key": "update_frequency_label", "value": dataset.update_frequency_label},
-        )
-    if dataset.ngsi_entity_type:
-        extras.append({"key": "ngsi_entity_type", "value": dataset.ngsi_entity_type})
-    if dataset.themes:
-        extras.append({"key": "dcat_theme", "value": ",".join(dataset.themes)})
-
+def to_dcat_catalog(manifest: CatalogManifest | None = None) -> dict[str, Any]:
+    """Return a DCAT-AP 3.0 catalog document for all open datasets."""
+    data = manifest or load_manifest()
+    open_datasets = [ds for ds in data.datasets if ds.access_level == AccessLevel.OPEN]
     return {
-        "name": dataset.name,
-        "title": dataset.title,
-        "notes": notes,
-        "owner_org": owner_org,
-        "license_id": dataset.license_id,
-        "private": dataset.access_level != AccessLevel.OPEN,
-        "tags": [{"name": theme.lower()} for theme in dataset.themes]
-        + [{"name": case} for case in dataset.pilot_cases],
-        "extras": extras,
+        "@context": {
+            "dct": "http://purl.org/dc/terms/",
+            "dcat": "http://www.w3.org/ns/dcat#",
+            "foaf": "http://xmlns.com/foaf/0.1/",
+            "geotwin": "https://geotwin.local/vocab/",
+        },
+        "@type": "dcat:Catalog",
+        "dct:title": f"{data.publisher.name} Open Data Catalog",
+        "dct:description": "Federated metadata for GeoTwin-ELBG ingestion pipelines.",
+        "dct:publisher": {
+            "@type": "foaf:Agent",
+            "foaf:name": data.publisher.name,
+            "foaf:homepage": data.publisher.uri,
+        },
+        "dct:conformsTo": DCAT_AP_PROFILE_URI,
+        "dcat:dataset": [to_dcat_dataset(ds) for ds in open_datasets],
     }
 
 
-def to_ckan_resource_dict(
-    dataset: DatasetManifest,
-    distribution: Distribution,
+def filter_datasets(
+    datasets: list[DatasetManifest],
     *,
-    settings: CatalogSettings | None = None,
-) -> dict[str, Any]:
-    url = resolve_distribution_url(distribution, settings=settings)
-    return {
-        "name": distribution.title,
-        "description": f"{dataset.upstream_source} — {distribution.format}",
-        "url": url,
-        "format": distribution.format,
-        "mimetype": distribution.media_type,
-        "resource_type": "api" if distribution.kind == DistributionKind.API else "file",
-        "url_type": "url",
-    }
+    q: str | None = None,
+    theme: str | None = None,
+    format_: str | None = None,
+    pilot_case: str | None = None,
+    upstream_source: str | None = None,
+    access_levels: set[AccessLevel] | None = None,
+) -> list[DatasetManifest]:
+    """Filter datasets by search query and facet parameters."""
+    result = datasets
+    if access_levels is not None:
+        result = [ds for ds in result if ds.access_level in access_levels]
+    if theme:
+        result = [ds for ds in result if theme in ds.themes]
+    if format_:
+        result = [ds for ds in result if format_ in ds.formats]
+    if pilot_case:
+        result = [ds for ds in result if pilot_case in ds.pilot_cases]
+    if upstream_source:
+        needle = upstream_source.casefold()
+        result = [ds for ds in result if needle in ds.upstream_source.casefold()]
+    if q:
+        needle = q.casefold()
+        result = [
+            ds
+            for ds in result
+            if needle in ds.title.casefold()
+            or (ds.title_el and needle in ds.title_el.casefold())
+            or needle in ds.description.casefold()
+            or needle in ds.upstream_source.casefold()
+        ]
+    return result
 
 
 def validate_manifest_schedules(manifest: CatalogManifest) -> list[str]:

@@ -10,7 +10,7 @@ type BackendHealthResponse = {
   database?: string;
   garage?: string;
   scorpio?: string;
-  ckan?: string;
+  catalog?: string;
   edc?: string;
   sources?: BackendSourceHealth[];
 };
@@ -220,10 +220,7 @@ function platformServiceChecks(
   payload: BackendHealthResponse | undefined,
   unavailableMessage?: string,
 ): ServiceCheck[] {
-  const ckanEndpoint =
-    process.env.CKAN_BASE_URL ??
-    process.env.NEXT_PUBLIC_CKAN_BASE_URL ??
-    "http://localhost:5000";
+  const catalogEndpoint = `${getBackendUrl()}/catalog.jsonld`;
   const edcEndpoint =
     process.env.EDC_MANAGEMENT_URL ??
     process.env.NEXT_PUBLIC_EDC_MANAGEMENT_URL ??
@@ -233,11 +230,11 @@ function platformServiceChecks(
     const message = unavailableMessage ?? "Check requires a running REST API";
     return [
       {
-        id: "ckan",
-        name: "CKAN",
-        description: "Open data catalog (DCAT-AP metadata repository)",
+        id: "catalog",
+        name: "Open data catalog",
+        description: "DCAT-AP 3.0 metadata served by the REST API",
         status: "unavailable",
-        endpoint: ckanEndpoint,
+        endpoint: catalogEndpoint,
         latencyMs: null,
         message,
       },
@@ -253,18 +250,18 @@ function platformServiceChecks(
     ];
   }
 
-  const ckanStatus = mapDependencyStatus(payload.ckan);
+  const catalogStatus = mapDependencyStatus(payload.catalog);
   const edcStatus = mapDependencyStatus(payload.edc);
 
   return [
     {
-      id: "ckan",
-      name: "CKAN",
-      description: "Open data catalog (DCAT-AP metadata repository)",
-      status: ckanStatus,
-      endpoint: ckanEndpoint,
+      id: "catalog",
+      name: "Open data catalog",
+      description: "DCAT-AP 3.0 metadata served by the REST API",
+      status: catalogStatus,
+      endpoint: catalogEndpoint,
       latencyMs: null,
-      message: dependencyMessage(ckanStatus, payload.ckan),
+      message: dependencyMessage(catalogStatus, payload.catalog),
     },
     {
       id: "edc",

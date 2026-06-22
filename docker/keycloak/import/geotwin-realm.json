@@ -61,27 +61,6 @@
       "implicitFlowEnabled": false,
       "protocol": "openid-connect",
       "fullScopeAllowed": true
-    },
-    {
-      "clientId": "geotwin-ckan",
-      "name": "geotwin-ckan",
-      "enabled": true,
-      "publicClient": false,
-      "secret": "geotwin-ckan-secret",
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "implicitFlowEnabled": false,
-      "redirectUris": [
-        "http://localhost:5000/*",
-        "http://127.0.0.1:5000/*"
-      ],
-      "webOrigins": [
-        "http://localhost:5000",
-        "http://127.0.0.1:5000",
-        "+"
-      ],
-      "protocol": "openid-connect",
-      "fullScopeAllowed": true
     }
   ],
   "users": [

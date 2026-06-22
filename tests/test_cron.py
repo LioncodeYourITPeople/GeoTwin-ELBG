@@ -17,10 +17,7 @@ from cron.schedules import (
 
 def test_validate_schedules():
     validate_schedules()
-    assert len(INGESTION_JOBS) == 7
-    catalog_job = get_job("catalog-sync")
-    assert catalog_job is not None
-    assert catalog_job.runner == "catalog"
+    assert len(INGESTION_JOBS) == 6
 
 
 def test_get_job_by_id_and_graph():

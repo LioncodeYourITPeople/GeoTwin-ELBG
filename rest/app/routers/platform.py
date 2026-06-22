@@ -14,7 +14,6 @@ router = APIRouter(prefix="/platform", tags=["platform"])
 
 
 class PlatformStatusResponse(BaseModel):
-    ckan: DependencyStatus
     edc: DependencyStatus
 
 

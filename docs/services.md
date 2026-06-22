@@ -12,7 +12,6 @@ flowchart TB
     API[FastAPI REST :8000]
     Dash[Next.js dashboard :3000]
     Cron[Ingestion scheduler]
-    CatalogSync[catalog sync CLI]
   end
 
   subgraph core [Core infrastructure]
@@ -27,10 +26,8 @@ flowchart TB
   end
 
   subgraph catalog [Open data catalog]
-    CkanDB[(CKAN Postgres)]
-    CkanRedis[CKAN Redis]
-    CkanSolr[CKAN Solr]
-    CKAN[CKAN]
+    Manifest[catalog/datasets.yaml]
+    CatalogAPI[Catalog API + DCAT export]
   end
 
   subgraph external [External APIs - not hosted]
@@ -51,10 +48,9 @@ flowchart TB
   Pipelines --> PG
   Pipelines --> Garage
   Pipelines --> external
-  CatalogSync --> CKAN
-  CKAN --> CkanDB
-  CKAN --> CkanRedis
-  CKAN --> CkanSolr
+  API --> Manifest
+  Manifest --> CatalogAPI
+  Dash --> CatalogAPI
   Scorpio --> ScorpioDB
 ```
 
@@ -68,7 +64,7 @@ flowchart TB
 | Python 3.11 or 3.12 | `.venv` via `make install` |
 | Node.js 20+ | Dashboard (`make dev.dashboard`) |
 | `.env` | `cp .env.example .env` or `make env` |
-| Colima resources (Apple Silicon) | **8 GB RAM** recommended if running CKAN + Scorpio + Keycloak together |
+| Colima resources (Apple Silicon) | **4 GB RAM** sufficient for Scorpio + Keycloak; no separate catalog stack |
 
 ---
 
@@ -83,10 +79,6 @@ flowchart TB
 | **scorpio-db** | `geotwin-scorpio-db` | `localhost:5434` | PostGIS backing store for Scorpio |
 | **scorpio** | `geotwin-scorpio` | `http://localhost:9090` | FIWARE NGSI-LD context broker |
 | **keycloak** | `geotwin-keycloak` | `http://localhost:8080` | OAuth2/OIDC identity provider (`geotwin` realm) |
-| **ckan-db** | `geotwin-ckan-db` | internal | Postgres for CKAN metadata |
-| **ckan-redis** | `geotwin-ckan-redis` | internal | CKAN job queue / cache |
-| **ckan-solr** | `geotwin-ckan-solr` | internal | CKAN full-text search (required by CKAN) |
-| **ckan** | `geotwin-ckan` | `http://localhost:5000` | Open data catalog (DCAT-AP metadata) |
 
 ### Host processes (not in Compose)
 
@@ -95,7 +87,13 @@ flowchart TB
 | **REST API** | `http://localhost:8000` | FastAPI backend: auth, NGSI-LD proxy, files, layers, health | `make dev.backend` |
 | **Dashboard** | `http://localhost:3000` | Next.js UI + BFF proxy to API | `make dev.dashboard` |
 | **Ingestion scheduler** | — | Cron-driven Bonobo pipeline runner | `make cron.start` |
-| **Catalog sync** | — | One-shot or scheduled push to CKAN | `make catalog.sync` |
+
+### Catalog (built into REST API)
+
+| Component | Default URL | Role | Start command |
+| --- | --- | --- | --- |
+| **Catalog API** | `http://localhost:8000/api/catalog/datasets` | DCAT-AP metadata from `catalog/datasets.yaml` | `make dev.backend` |
+| **Catalog UI** | `http://localhost:3000/catalog` | Searchable browse page | `make dev.dashboard` |
 
 ### External data sources (hosted elsewhere)
 
@@ -148,15 +146,13 @@ make dev.dashboard     # terminal 2
 make cron.start        # optional: scheduled pipelines
 ```
 
-### 3. Open data catalog (CKAN)
+### 3. Open data catalog
 
-CKAN stack is **heavy** (Solr + amd64 emulation on Apple Silicon). Keycloak is needed for dashboard SSO but not for `catalog.sync` (API key).
+Served by the REST API and dashboard — no extra Docker stack.
 
 ```bash
-make catalog.up        # ckan.up + keycloak.up
-make ckan.wait         # first boot: 3–5 min
-make ckan.setup        # org + CKAN_API_KEY in .env
-make catalog.sync      # register datasets from catalog/datasets.yaml
+make dev.backend                 # catalog API + DCAT export
+make dev.dashboard               # /catalog browse UI (needs Keycloak)
 ```
 
 Details: [docs/catalog/README.md](catalog/README.md).
@@ -185,7 +181,6 @@ make env install migrate
 make infra.up
 make garage.setup
 make keycloak.up && make keycloak.wait && make keycloak.setup
-make ckan.up && make ckan.wait && make ckan.setup && make catalog.sync
 make dev.backend                 # terminal 1
 make dev.dashboard               # terminal 2
 make cron.start                  # optional
@@ -194,7 +189,6 @@ make cron.start                  # optional
 On memory-constrained machines, start stacks separately:
 
 ```bash
-make ckan.up.solo      # stops Scorpio first, then CKAN
 make keycloak.up.solo  # stops Scorpio first, then Keycloak
 ```
 
@@ -211,8 +205,6 @@ make keycloak.up.solo  # stops Scorpio first, then Keycloak
 | `make scorpio.up` | scorpio-db + scorpio |
 | `make scorpio.up.kafka` | Scorpio with Kafka overlay |
 | `make keycloak.up` | keycloak |
-| `make ckan.up` | ckan-db, ckan-redis, ckan-solr, ckan |
-| `make catalog.up` | ckan.up + keycloak.up |
 | `make dev.backend` | FastAPI (host) |
 | `make dev.dashboard` | Next.js (host) |
 | `make cron.start` | Ingestion scheduler (host, background) |
@@ -224,7 +216,6 @@ make db.check
 make garage.check
 make broker.check
 make keycloak.wait
-make ckan.wait
 ```
 
 ---
@@ -237,7 +228,6 @@ make ckan.wait
 | 3900 | Garage S3 API |
 | 3902 | Garage web (public objects) |
 | 3903 | Garage admin |
-| 5000 | CKAN |
 | 5432 | App Postgres |
 | 5434 | Scorpio PostGIS |
 | 8000 | REST API |
@@ -257,11 +247,9 @@ Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
 | Garage | `GARAGE_*` | API file routes, pipelines, catalog |
 | Scorpio | `SCORPIO_URL`, `SCORPIO_*`, `NGSI_NOTIFICATION_CALLBACK_URL` | API, broker, pipelines |
 | Keycloak | `KEYCLOAK_*`, `NEXT_PUBLIC_KEYCLOAK_*` | API JWT validation, dashboard |
-| CKAN | `CKAN_BASE_URL`, `CKAN_API_KEY`, `CKAN_ORG` | Platform health, `make catalog.sync` |
+| Catalog | `API_PUBLIC_URL`, `GARAGE_WEB_*`, `SCORPIO_URL` | Distribution URLs in catalog API |
 | External APIs | `CAMS_*`, `EEA_*`, `CDSE_*`, `OPENEO_*`, `OSM_*`, `EUROSTAT_*` | Pipelines, source proxies |
-| Pipelines | `PIPELINES_*`, `PIPELINES_CATALOG_SYNC` | Bonobo graphs, post-run CKAN sync |
-
-After `make ckan.setup`, ensure `.env` contains a non-empty `CKAN_API_KEY`.
+| Pipelines | `PIPELINES_*` | Bonobo graphs |
 
 ---
 
@@ -269,10 +257,10 @@ After `make ckan.setup`, ensure `.env` contains a non-empty `CKAN_API_KEY`.
 
 | Endpoint | Auth | Checks |
 | --- | --- | --- |
-| `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, upstream sources, CKAN, EDC |
-| `GET http://localhost:8000/api/platform/status` | JWT | CKAN, EDC detail |
+| `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, upstream sources, EDC |
+| `GET http://localhost:8000/api/platform/status` | JWT | EDC detail |
+| `GET http://localhost:8000/catalog.jsonld` | Public | DCAT-AP 3.0 catalog export |
 | `GET http://localhost:9090/ngsi-ld/v1/entities?limit=1` | Public | Scorpio (400 JSON = up) |
-| `GET http://localhost:5000/api/3/action/status_show` | Public | CKAN |
 | Dashboard health panel | Session | Aggregates API + infra |
 
 ---
@@ -282,8 +270,7 @@ After `make ckan.setup`, ensure `.env` contains a non-empty `CKAN_API_KEY`.
 | Image | Platform | Note |
 | --- | --- | --- |
 | Scorpio | Often amd64 | First start can be slow under QEMU |
-| CKAN + Solr | **amd64 only** | Set `platform: linux/amd64` in Compose; use `colima start --memory 8` |
-| Postgres, Garage, Keycloak, Redis | arm64 or multi-arch | Usually native |
+| Postgres, Garage, Keycloak | arm64 or multi-arch | Usually native |
 
 Garage public URLs need a hosts entry (once):
 

@@ -37,12 +37,12 @@ datasets:
         media_type: application/ld+json
         kind: scorpio_entities
         entity_type: AirQualityObserved
-      - id: cams-api-layers
+      - id: cams-api-history
         title: REST API — observation history
         format: API
         media_type: application/json
         kind: api
-        path: /api/ngsi-ld/entities
+        path: /api/ngsi-ld/history
       - id: cams-garage-sidecars
         title: Garage JSON sidecars
         format: JSON
