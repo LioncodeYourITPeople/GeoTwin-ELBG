@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { BookOpen, ExternalLink, LoaderCircle, RefreshCw, Search } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -143,24 +143,9 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      if (searchQuery.trim()) {
-        params.set("q", searchQuery.trim());
-      }
-      if (themeFilter !== "all") {
-        params.set("theme", themeFilter);
-      }
-      if (formatFilter !== "all") {
-        params.set("format", formatFilter);
-      }
-      if (pilotFilter !== "all") {
-        params.set("pilot_case", pilotFilter);
-      }
-      const query = params.toString();
-      const response = await fetch(
-        `/api/backend/api/catalog/datasets${query ? `?${query}` : ""}`,
-        { cache: "no-store" },
-      );
+      const response = await fetch("/api/backend/api/catalog/datasets", {
+        cache: "no-store",
+      });
       if (!response.ok) {
         throw new Error(`Failed to load catalog (${response.status})`);
       }
@@ -183,11 +168,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, [formatFilter, pilotFilter, searchQuery, themeFilter]);
-
-  useEffect(() => {
-    void refreshDatasets();
-  }, [refreshDatasets]);
+  }, []);
 
   return (
     <div className="space-y-4">

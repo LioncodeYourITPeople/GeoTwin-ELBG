@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ExternalLink, Layers, LoaderCircle, RefreshCw } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -155,10 +155,6 @@ export function LayersMapPanel({ initialLayers }: LayersMapPanelProps) {
       setLoading(false);
     }
   }, [indicatorFilter, regionFilter]);
-
-  useEffect(() => {
-    void refreshLayers();
-  }, [refreshLayers]);
 
   return (
     <div className="space-y-4">
