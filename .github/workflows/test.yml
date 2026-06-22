@@ -14,6 +14,23 @@ jobs:
     name: Python tests
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        # TimescaleDB + PostGIS (official timescale/timescaledb is Alpine-only and lacks PostGIS).
+        image: ngosang/timescaledb-postgis:2.24.0-pg16-postgis3.6
+        env:
+          POSTGRES_USER: geotwin
+          POSTGRES_PASSWORD: geotwin
+          POSTGRES_DB: geotwin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U geotwin -d geotwin"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 20s
+
     env:
       DATABASE_URL: postgresql+asyncpg://geotwin:geotwin@localhost:5432/geotwin
       GEOTWIN_INTEGRATION: "1"
@@ -22,25 +39,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Start PostgreSQL
-        run: |
-          docker build -t geotwin-postgres:ci -f docker/postgres/Dockerfile.ci docker/postgres
-          docker run -d --name postgres \
-            -e POSTGRES_USER=geotwin \
-            -e POSTGRES_PASSWORD=geotwin \
-            -e POSTGRES_DB=geotwin \
-            -p 5432:5432 \
-            geotwin-postgres:ci
-          for _ in $(seq 1 30); do
-            if docker exec postgres pg_isready -U geotwin -d geotwin; then
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "PostgreSQL failed to become ready" >&2
-          docker logs postgres
-          exit 1
 
       - name: Set up Python
         uses: actions/setup-python@v5
