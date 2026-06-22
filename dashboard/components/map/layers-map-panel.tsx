@@ -106,6 +106,7 @@ export function LayersMapPanel({
   const [layers, setLayers] = useState(initialLayers);
   const [ogcLayers] = useState(initialOgcLayers);
   const [showReferenceOverlays, setShowReferenceOverlays] = useState(false);
+  const [showRasterOverlay, setShowRasterOverlay] = useState(false);
   const [showVulnerabilityWfs, setShowVulnerabilityWfs] = useState(false);
   const [showAqWfs, setShowAqWfs] = useState(false);
   const [rasterOpacity, setRasterOpacity] = useState(0.75);
@@ -149,7 +150,7 @@ export function LayersMapPanel({
       }
     }
 
-    if (selectedLayer) {
+    if (showRasterOverlay && selectedLayer) {
       const sentinelLayer = sentinelWmsLayerName(
         selectedLayer.indicator,
         selectedLayer.pilot_region,
@@ -164,7 +165,7 @@ export function LayersMapPanel({
     }
 
     return overlays;
-  }, [rasterOpacity, selectedLayer, showReferenceOverlays]);
+  }, [rasterOpacity, selectedLayer, showRasterOverlay, showReferenceOverlays]);
 
   const wfsOverlays = useMemo((): WfsOverlayState[] => {
     const overlays: WfsOverlayState[] = [];
@@ -319,6 +320,14 @@ export function LayersMapPanel({
                   onChange={(event) => setShowReferenceOverlays(event.target.checked)}
                 />
                 Reference layers (WMS)
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={showRasterOverlay}
+                  onChange={(event) => setShowRasterOverlay(event.target.checked)}
+                />
+                Sentinel raster (WMS)
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input

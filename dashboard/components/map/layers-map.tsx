@@ -40,6 +40,26 @@ function configureMapLibreWorker() {
   workerConfigured = true;
 }
 
+function isMapAlive(map: maplibregl.Map | null): map is maplibregl.Map {
+  if (!map) {
+    return false;
+  }
+  try {
+    return map.getCanvas()?.isConnected ?? false;
+  } catch {
+    return false;
+  }
+}
+
+function isIgnorableMapError(message: string): boolean {
+  return (
+    message.includes("not, or is no longer, usable") ||
+    message.includes("Failed to fetch") ||
+    message.includes("could not be decoded") ||
+    message.includes("AJAXError")
+  );
+}
+
 export type WmsOverlayState = {
   layerName: string;
   visible: boolean;
@@ -132,20 +152,52 @@ function wmsLayerId(layerName: string) {
   return `${WMS_SOURCE_PREFIX}layer-${layerName}`;
 }
 
-function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
-  for (const overlay of overlays) {
-    const sourceId = wmsSourceId(overlay.layerName);
-    const rasterLayerId = wmsLayerId(overlay.layerName);
+function removeWmsOverlay(map: maplibregl.Map, layerName: string) {
+  const sourceId = wmsSourceId(layerName);
+  const rasterLayerId = wmsLayerId(layerName);
+  if (map.getLayer(rasterLayerId)) {
+    map.removeLayer(rasterLayerId);
+  }
+  if (map.getSource(sourceId)) {
+    map.removeSource(sourceId);
+  }
+}
 
+function removeWfsOverlay(map: maplibregl.Map, overlayId: string) {
+  const sourceId = `${WFS_SOURCE_PREFIX}${overlayId}`;
+  const circleLayerId = `${WFS_LAYER_PREFIX}${overlayId}`;
+  if (map.getLayer(circleLayerId)) {
+    map.removeLayer(circleLayerId);
+  }
+  if (map.getSource(sourceId)) {
+    map.removeSource(sourceId);
+  }
+}
+
+function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
+  const activeVisible = new Set(
+    overlays.filter((overlay) => overlay.visible).map((overlay) => overlay.layerName),
+  );
+
+  const existing = (map.getStyle().layers ?? [])
+    .map((layer) => layer.id)
+    .filter((id) => id.startsWith(`${WMS_SOURCE_PREFIX}layer-`))
+    .map((id) => id.slice(`${WMS_SOURCE_PREFIX}layer-`.length));
+
+  for (const layerName of existing) {
+    if (!activeVisible.has(layerName)) {
+      removeWmsOverlay(map, layerName);
+    }
+  }
+
+  for (const overlay of overlays) {
     if (!overlay.visible) {
-      if (map.getLayer(rasterLayerId)) {
-        map.removeLayer(rasterLayerId);
-      }
-      if (map.getSource(sourceId)) {
-        map.removeSource(sourceId);
-      }
+      removeWmsOverlay(map, overlay.layerName);
       continue;
     }
+
+    const sourceId = wmsSourceId(overlay.layerName);
+    const rasterLayerId = wmsLayerId(overlay.layerName);
 
     if (!map.getSource(sourceId)) {
       map.addSource(sourceId, {
@@ -153,6 +205,7 @@ function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
         tiles: [buildWmsTileUrl(overlay.layerName)],
         tileSize: 256,
       });
+      const beforeId = map.getLayer(FILL_LAYER_ID) ? FILL_LAYER_ID : undefined;
       map.addLayer(
         {
           id: rasterLayerId,
@@ -162,7 +215,7 @@ function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
             "raster-opacity": overlay.opacity,
           },
         },
-        FILL_LAYER_ID,
+        beforeId,
       );
     } else if (map.getLayer(rasterLayerId)) {
       map.setPaintProperty(rasterLayerId, "raster-opacity", overlay.opacity);
@@ -171,27 +224,54 @@ function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
   }
 }
 
-async function syncWfsOverlays(map: maplibregl.Map, overlays: WfsOverlayState[]) {
+async function syncWfsOverlays(
+  map: maplibregl.Map,
+  overlays: WfsOverlayState[],
+  signal: AbortSignal,
+) {
+  const activeVisible = new Set(
+    overlays.filter((overlay) => overlay.visible).map((overlay) => overlay.id),
+  );
+
+  const existing = (map.getStyle().layers ?? [])
+    .map((layer) => layer.id)
+    .filter((id) => id.startsWith(WFS_LAYER_PREFIX))
+    .map((id) => id.slice(WFS_LAYER_PREFIX.length));
+
+  for (const overlayId of existing) {
+    if (!activeVisible.has(overlayId)) {
+      removeWfsOverlay(map, overlayId);
+    }
+  }
+
   for (const overlay of overlays) {
-    const sourceId = `${WFS_SOURCE_PREFIX}${overlay.id}`;
-    const circleLayerId = `${WFS_LAYER_PREFIX}${overlay.id}`;
+    if (signal.aborted || !isMapAlive(map)) {
+      return;
+    }
 
     if (!overlay.visible) {
-      if (map.getLayer(circleLayerId)) {
-        map.removeLayer(circleLayerId);
-      }
-      if (map.getSource(sourceId)) {
-        map.removeSource(sourceId);
-      }
+      removeWfsOverlay(map, overlay.id);
       continue;
     }
 
-    if (!map.getSource(sourceId)) {
-      const response = await fetch(buildWfsGeoJsonUrl(overlay.typename));
-      if (!response.ok) {
+    const sourceId = `${WFS_SOURCE_PREFIX}${overlay.id}`;
+    const circleLayerId = `${WFS_LAYER_PREFIX}${overlay.id}`;
+
+    if (map.getSource(sourceId)) {
+      continue;
+    }
+
+    try {
+      const response = await fetch(buildWfsGeoJsonUrl(overlay.typename), {
+        signal,
+      });
+      if (!response.ok || signal.aborted || !isMapAlive(map)) {
         continue;
       }
       const data = await response.json();
+      if (signal.aborted || !isMapAlive(map)) {
+        return;
+      }
       map.addSource(sourceId, {
         type: "geojson",
         data,
@@ -207,8 +287,37 @@ async function syncWfsOverlays(map: maplibregl.Map, overlays: WfsOverlayState[])
           "circle-stroke-width": 1,
         },
       });
+    } catch (error) {
+      if (signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+        return;
+      }
     }
   }
+}
+
+function bindFootprintInteractivity(
+  map: maplibregl.Map,
+  onSelect: (id: number | null) => void,
+) {
+  if (!map.getLayer(FILL_LAYER_ID)) {
+    return;
+  }
+
+  map.on("click", FILL_LAYER_ID, (event) => {
+    const rawId = event.features?.[0]?.properties?.id;
+    const id = typeof rawId === "number" ? rawId : Number(rawId);
+    if (!Number.isNaN(id)) {
+      onSelect(id);
+    }
+  });
+
+  map.on("mouseenter", FILL_LAYER_ID, () => {
+    map.getCanvas().style.cursor = "pointer";
+  });
+
+  map.on("mouseleave", FILL_LAYER_ID, () => {
+    map.getCanvas().style.cursor = "";
+  });
 }
 
 export function LayersMap({
@@ -223,6 +332,7 @@ export function LayersMap({
   const layersRef = useRef(layers);
   const selectedIdRef = useRef(selectedId);
   const onSelectRef = useRef(onSelectLayer);
+  const wfsAbortRef = useRef<AbortController | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
 
@@ -260,10 +370,16 @@ export function LayersMap({
         event.error instanceof Error
           ? event.error.message
           : "Map failed to load";
+      if (isIgnorableMapError(message)) {
+        return;
+      }
       setMapError(message);
     });
 
     map.on("load", () => {
+      if (!isMapAlive(map)) {
+        return;
+      }
       map.resize();
       map.fitBounds(fitBoundsCoords(PILOT_MAP_BOUNDS), {
         padding: 48,
@@ -271,29 +387,16 @@ export function LayersMap({
       });
       addLayerSource(map, layersRef.current);
       applySelection(map, selectedIdRef.current);
+      bindFootprintInteractivity(map, (id) => onSelectRef.current(id));
       setMapError(null);
       setMapReady(true);
-    });
-
-    map.on("click", FILL_LAYER_ID, (event) => {
-      const rawId = event.features?.[0]?.properties?.id;
-      const id = typeof rawId === "number" ? rawId : Number(rawId);
-      if (!Number.isNaN(id)) {
-        onSelectRef.current(id);
-      }
-    });
-
-    map.on("mouseenter", FILL_LAYER_ID, () => {
-      map.getCanvas().style.cursor = "pointer";
-    });
-
-    map.on("mouseleave", FILL_LAYER_ID, () => {
-      map.getCanvas().style.cursor = "";
     });
 
     mapRef.current = map;
 
     return () => {
+      wfsAbortRef.current?.abort();
+      wfsAbortRef.current = null;
       map.remove();
       mapRef.current = null;
       setMapReady(false);
@@ -302,33 +405,47 @@ export function LayersMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) {
+    if (!isMapAlive(map) || !map.isStyleLoaded()) {
       return;
     }
 
     addLayerSource(map, layers);
     applySelection(map, selectedId);
-  }, [layers, selectedId]);
+  }, [layers, selectedId, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady) {
+    if (!isMapAlive(map) || !mapReady || !map.isStyleLoaded()) {
       return;
     }
-    syncWmsOverlays(map, wmsOverlays);
+
+    try {
+      syncWmsOverlays(map, wmsOverlays);
+    } catch {
+      // Style may be reloading; ignore transient MapLibre errors.
+    }
   }, [mapReady, wmsOverlays]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady) {
+    if (!isMapAlive(map) || !mapReady || !map.isStyleLoaded()) {
       return;
     }
-    void syncWfsOverlays(map, wfsOverlays);
+
+    wfsAbortRef.current?.abort();
+    const controller = new AbortController();
+    wfsAbortRef.current = controller;
+
+    void syncWfsOverlays(map, wfsOverlays, controller.signal);
+
+    return () => {
+      controller.abort();
+    };
   }, [mapReady, wfsOverlays]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || selectedId === null) {
+    if (!isMapAlive(map) || selectedId === null) {
       return;
     }
 
@@ -339,6 +456,9 @@ export function LayersMap({
     }
 
     const zoomToSelection = () => {
+      if (!isMapAlive(map)) {
+        return;
+      }
       map.fitBounds(fitBoundsCoords(bbox), { padding: 56, duration: 600 });
     };
 
@@ -347,7 +467,7 @@ export function LayersMap({
     } else {
       map.once("load", zoomToSelection);
     }
-  }, [layers, selectedId]);
+  }, [layers, selectedId, mapReady]);
 
   return (
     <div className="relative h-full min-h-[420px] w-full overflow-hidden rounded-lg border border-border bg-muted">
