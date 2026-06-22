@@ -43,6 +43,20 @@ def response_detail(response: httpx.Response) -> str:
     return text or f"HTTP {response.status_code}"
 
 
+def parse_json_response(response: httpx.Response, *, source_name: str) -> Any:
+    if not response.content:
+        return {}
+    try:
+        return response.json()
+    except ValueError as exc:
+        content_type = response.headers.get("content-type", "")
+        snippet = response.text.strip()[:200]
+        raise SourceOperationError(
+            f"{source_name} returned non-JSON response ({response.status_code}, "
+            f"content-type={content_type!r}): {snippet or '(empty body)'}",
+        ) from exc
+
+
 def raise_for_response(response: httpx.Response, *, source_name: str) -> None:
     if response.status_code == 404:
         raise SourceNotFoundError(
@@ -68,7 +82,7 @@ async def get_json(
     async def _request() -> Any:
         response = await client.get(path, params=params, headers=headers)
         raise_for_response(response, source_name=source_name)
-        return response.json()
+        return parse_json_response(response, source_name=source_name)
 
     return await with_retry(
         _request,
@@ -99,9 +113,7 @@ async def post_json(
             headers=headers,
         )
         raise_for_response(response, source_name=source_name)
-        if not response.content:
-            return {}
-        return response.json()
+        return parse_json_response(response, source_name=source_name)
 
     return await with_retry(
         _request,

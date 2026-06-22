@@ -151,3 +151,44 @@ async def test_list_job_results_parses_assets(mock_token: OAuth2Token) -> None:
 async def test_openeo_requires_credentials() -> None:
     with pytest.raises(SourceNotConfiguredError):
         await get_job("job-1")
+
+
+def test_openeo_base_url_defaults_to_api_path() -> None:
+    from sources.config import OpenEoSettings
+
+    settings = OpenEoSettings()
+    assert settings.base_url == "https://openeofed.dataspace.copernicus.eu/openeo/1.0"
+
+
+def test_openeo_base_url_normalizes_cdse_host() -> None:
+    from sources.config import OpenEoSettings
+
+    settings = OpenEoSettings(base_url="https://openeofed.dataspace.copernicus.eu")
+    assert settings.base_url == "https://openeofed.dataspace.copernicus.eu/openeo/1.0"
+
+
+@pytest.mark.asyncio
+async def test_ping_openeo_with_mock_transport(mock_token: OAuth2Token) -> None:
+    from sources.openeo.service import ping_openeo
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path in {"/", "/openeo/1.0", "/openeo/1.0/"}:
+            return httpx.Response(200, json={"api_version": "1.0"})
+        return httpx.Response(404)
+
+    transport = httpx.MockTransport(handler)
+    from sources.openeo import service as openeo_service
+
+    original = openeo_service.create_http_client
+
+    def make_client(**kwargs: object) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            base_url="https://openeofed.dataspace.copernicus.eu/openeo/1.0",
+            transport=transport,
+        )
+
+    openeo_service.create_http_client = make_client  # type: ignore[assignment]
+    try:
+        await ping_openeo()
+    finally:
+        openeo_service.create_http_client = original

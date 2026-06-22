@@ -1,7 +1,17 @@
 from functools import lru_cache
 
-from pydantic import Field, computed_field
+from pydantic import Field, computed_field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_CDSE_OPENEO_API_SUFFIX = "/openeo/1.0"
+_CDSE_OPENEO_HOSTS = frozenset(
+    {
+        "https://openeofed.dataspace.copernicus.eu",
+        "https://openeo.dataspace.copernicus.eu",
+        "http://openeofed.dataspace.copernicus.eu",
+        "http://openeo.dataspace.copernicus.eu",
+    },
+)
 
 
 class SourceClientSettings(BaseSettings):
@@ -116,7 +126,7 @@ class CopernicusSettings(SourceClientSettings):
 
 class OpenEoSettings(SourceClientSettings):
     base_url: str = Field(
-        default="https://openeofed.dataspace.copernicus.eu",
+        default=f"https://openeofed.dataspace.copernicus.eu{_CDSE_OPENEO_API_SUFFIX}",
         validation_alias="OPENEO_BASE_URL",
     )
     token_url: str = Field(
@@ -128,6 +138,16 @@ class OpenEoSettings(SourceClientSettings):
     )
     client_id: str | None = Field(default=None, validation_alias="CDSE_CLIENT_ID")
     client_secret: str | None = Field(default=None, validation_alias="CDSE_CLIENT_SECRET")
+
+    @field_validator("base_url")
+    @classmethod
+    def normalize_base_url(cls, value: str) -> str:
+        base = value.strip().rstrip("/")
+        if base.endswith(_CDSE_OPENEO_API_SUFFIX):
+            return base
+        if base in _CDSE_OPENEO_HOSTS:
+            return f"{base}{_CDSE_OPENEO_API_SUFFIX}"
+        return base
 
     @computed_field
     @property
