@@ -13,6 +13,7 @@ class IngestionJob:
     schedule: str
     source: str
     description: str
+    runner: str = "pipeline"
 
 
 # Mirrors deploy/k8s/cronjobs/ingestion.yaml (UTC).
@@ -58,6 +59,14 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
         schedule="0 5 * * 1",
         source="openeo",
         description="Sentinel openEO environmental indicator composites",
+    ),
+    IngestionJob(
+        job_id="catalog-sync",
+        graph="catalog",
+        schedule="0 6 * * *",
+        source="ckan",
+        description="Refresh open data catalog metadata in CKAN",
+        runner="catalog",
     ),
 )
 

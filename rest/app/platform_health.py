@@ -55,6 +55,11 @@ async def _ping_ckan(settings: PlatformSettings) -> None:
     ) as client:
         response = await client.get("/api/3/action/status_show")
         response.raise_for_status()
+        for path in ("/catalog.rdf", "/catalog.jsonld"):
+            catalog = await client.get(path)
+            if catalog.status_code < 400:
+                return
+        # CKAN core is up; DCAT endpoints may appear after first dataset sync.
 
 
 async def _ping_edc(settings: PlatformSettings) -> None:

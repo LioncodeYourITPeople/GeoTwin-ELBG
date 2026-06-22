@@ -223,7 +223,7 @@ function platformServiceChecks(
   const ckanEndpoint =
     process.env.CKAN_BASE_URL ??
     process.env.NEXT_PUBLIC_CKAN_BASE_URL ??
-    "CKAN_BASE_URL not set";
+    "http://localhost:5000";
   const edcEndpoint =
     process.env.EDC_MANAGEMENT_URL ??
     process.env.NEXT_PUBLIC_EDC_MANAGEMENT_URL ??

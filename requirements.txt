@@ -8,3 +8,4 @@
 -r sources/requirements.txt
 -r rest/requirements.txt
 -r cron/requirements.txt
+-r catalog/requirements.txt

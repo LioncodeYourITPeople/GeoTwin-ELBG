@@ -113,15 +113,20 @@ class IngestionScheduler:
         for job_id in finished:
             self.running.pop(job_id, None)
 
+    def _job_command(self, job: IngestionJob) -> list[str]:
+        if job.runner == "catalog":
+            return [str(self.paths.python), "-m", "catalog", "--all"]
+        return [str(self.paths.python), "-m", "pipelines.run", job.graph]
+
     def _start_job(self, job: IngestionJob) -> None:
         if job.job_id in self.running:
             logger.warning("Skipping %s — previous run still in progress", job.job_id)
             return
 
-        logger.info("Starting pipeline %s (%s)", job.job_id, job.graph)
+        logger.info("Starting job %s (%s)", job.job_id, job.graph)
         log_handle = open(self.paths.log_path, "a", encoding="utf-8")
         process = subprocess.Popen(
-            [str(self.paths.python), "-m", "pipelines.run", job.graph],
+            self._job_command(job),
             cwd=self.paths.root,
             env=self.env,
             stdout=log_handle,
@@ -142,9 +147,9 @@ class IngestionScheduler:
             self._start_job(job)
 
     def run_once(self, job: IngestionJob, *, wait: bool = True) -> int:
-        logger.info("Running pipeline once: %s (%s)", job.job_id, job.graph)
+        logger.info("Running job once: %s (%s)", job.job_id, job.graph)
         completed = subprocess.run(
-            [str(self.paths.python), "-m", "pipelines.run", job.graph],
+            self._job_command(job),
             cwd=self.paths.root,
             env=self.env,
             check=False,

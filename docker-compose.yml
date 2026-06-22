@@ -100,8 +100,92 @@ services:
       retries: 18
       start_period: 90s
 
+  ckan-db:
+    image: postgres:16-alpine
+    container_name: geotwin-ckan-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${CKAN_DB_USER:-ckan}
+      POSTGRES_PASSWORD: ${CKAN_DB_PASSWORD:-ckan}
+      POSTGRES_DB: ${CKAN_DB_NAME:-ckan}
+    volumes:
+      - ckan_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  ckan-redis:
+    image: redis:7-alpine
+    container_name: geotwin-ckan-redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  ckan-solr:
+    platform: linux/amd64
+    image: ckan/ckan-solr:2.10
+    container_name: geotwin-ckan-solr
+    restart: unless-stopped
+    environment:
+      SOLR_JAVA_MEM: -Xms256m -Xmx512m
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://localhost:8983/solr/ckan/admin/ping >/dev/null",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 300s
+
+  ckan:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: docker/ckan/Dockerfile
+    image: geotwin-ckan:local
+    container_name: geotwin-ckan
+    restart: unless-stopped
+    depends_on:
+      ckan-db:
+        condition: service_healthy
+      ckan-redis:
+        condition: service_healthy
+      ckan-solr:
+        condition: service_healthy
+    ports:
+      - "${CKAN_BIND_HOST:-127.0.0.1}:${CKAN_PORT:-5000}:5000"
+    environment:
+      CKAN_INI: /var/lib/ckan/ckan.ini
+      CKAN_SITE_URL: ${CKAN_SITE_URL:-http://localhost:5000}
+      CKAN_SQLALCHEMY_URL: postgresql://${CKAN_DB_USER:-ckan}:${CKAN_DB_PASSWORD:-ckan}@ckan-db/${CKAN_DB_NAME:-ckan}
+      CKAN_REDIS_URL: redis://ckan-redis:6379/0
+      CKAN_STORAGE_PATH: /var/lib/ckan/storage
+      CKAN_PLUGINS: image_view text_view recline_view dcat dcat_json_interface
+      CKAN_SYSADMIN_NAME: ${CKAN_SYSADMIN_NAME:-ckan_admin}
+      CKAN_SYSADMIN_EMAIL: ${CKAN_SYSADMIN_EMAIL:-admin@geotwin.local}
+      CKAN_SYSADMIN_PASSWORD: ${CKAN_SYSADMIN_PASSWORD:-ckan_admin}
+      CKAN_SOLR_URL: http://ckan-solr:8983/solr/ckan
+      CKANEXT__DCAT__RDF__PROFILES: euro_dcat_ap_2
+    volumes:
+      - ckan_storage:/var/lib/ckan/storage
+
 volumes:
   postgres_data:
   garage_meta:
   garage_data:
   scorpio_db_data:
+  ckan_db_data:
+  ckan_storage:

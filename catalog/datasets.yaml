@@ -1,0 +1,222 @@
+publisher:
+  name: GeoTwin-ELBG
+  uri: https://geotwin.local
+  contact_email: contact@lioncode.gr
+
+datasets:
+  - id: geotwin-cams-air-quality
+    name: geotwin-cams-air-quality
+    title: "CAMS air-quality forecasts (Nestos / Sandanski)"
+    title_el: "Προβλέψεις ποιότητας αέρα CAMS (Νέστος / Σαντάνσκι)"
+    description: >
+      Copernicus Atmosphere Monitoring Service (CAMS) global atmospheric composition
+      forecasts downscaled to pilot municipalities. Published as FIWARE AirQualityObserved
+      NGSI-LD entities (PM2.5, PM10, NO2, O3, SO2).
+    upstream_source: Copernicus CAMS
+    upstream_url: https://atmosphere.copernicus.eu
+    license_id: cc-by-4.0
+    license_uri: https://creativecommons.org/licenses/by/4.0/
+    access_level: open
+    pipeline_graph: cams_demo
+    pipeline_job_id: cams
+    themes:
+      - ENV
+      - HEAL
+    formats:
+      - NGSI-LD
+      - JSON
+    pilot_cases:
+      - nestos
+      - sandanski
+    ngsi_entity_type: AirQualityObserved
+    storage_prefix: pipelines/cams
+    distributions:
+      - id: cams-ngsi-ld
+        title: NGSI-LD entities (Scorpio)
+        format: NGSI-LD
+        media_type: application/ld+json
+        kind: scorpio_entities
+        entity_type: AirQualityObserved
+      - id: cams-api-layers
+        title: REST API — observation history
+        format: API
+        media_type: application/json
+        kind: api
+        path: /api/ngsi-ld/entities
+      - id: cams-garage-sidecars
+        title: Garage JSON sidecars
+        format: JSON
+        media_type: application/json
+        kind: garage_prefix
+        storage_prefix: pipelines/cams
+
+  - id: geotwin-eea-stations
+    name: geotwin-eea-stations
+    title: "EEA reference air-quality monitoring stations"
+    title_el: "Σταθμοί αναφοράς ποιότητας αέρα EEA"
+    description: >
+      European Environment Agency reference monitoring station metadata within the
+      cross-border pilot bbox, published as FIWARE PointOfInterest entities
+      (facilityType monitoring_station).
+    upstream_source: European Environment Agency
+    upstream_url: https://eea.europa.eu
+    license_id: other-open
+    license_uri: https://www.eea.europa.eu/en/legal-notice
+    access_level: open
+    pipeline_graph: eea_stations
+    pipeline_job_id: eea
+    themes:
+      - ENV
+      - HEAL
+    formats:
+      - NGSI-LD
+      - JSON
+    pilot_cases:
+      - nestos
+      - sandanski
+    ngsi_entity_type: PointOfInterest
+    storage_prefix: pipelines/eea
+    distributions:
+      - id: eea-ngsi-ld
+        title: NGSI-LD entities (Scorpio)
+        format: NGSI-LD
+        media_type: application/ld+json
+        kind: scorpio_entities
+        entity_type: PointOfInterest
+      - id: eea-garage-sidecars
+        title: Garage JSON sidecars
+        format: JSON
+        media_type: application/json
+        kind: garage_prefix
+        storage_prefix: pipelines/eea
+
+  - id: geotwin-sentinel-stac
+    name: geotwin-sentinel-stac
+    title: "Sentinel STAC catalog metadata"
+    title_el: "Μεταδεδομένα καταλόγου Sentinel STAC"
+    description: >
+      Copernicus Data Space STAC catalog items for Sentinel-2 L2A and Sentinel-5P
+      collections over the pilot region. Stored as JSON sidecars in Garage.
+    upstream_source: Copernicus Data Space
+    upstream_url: https://dataspace.copernicus.eu
+    license_id: other-open
+    license_uri: https://dataspace.copernicus.eu/terms-and-conditions
+    access_level: open
+    pipeline_graph: sentinel_catalog
+    pipeline_job_id: sentinel
+    themes:
+      - ENV
+    formats:
+      - JSON
+      - STAC
+    pilot_cases:
+      - nestos
+      - sandanski
+    storage_prefix: pipelines/sentinel
+    distributions:
+      - id: sentinel-stac-garage
+        title: STAC item sidecars (Garage)
+        format: JSON
+        media_type: application/json
+        kind: garage_prefix
+        storage_prefix: pipelines/sentinel
+
+  - id: geotwin-sentinel-indicators
+    name: geotwin-sentinel-indicators
+    title: "Sentinel environmental indicator rasters"
+    title_el: "Δείκτες περιβάλλοντος Sentinel (openEO)"
+    description: >
+      Weekly openEO composite rasters (NDVI, NO2, aerosol, LST) for Nestos and
+      Sandanski pilot regions. COG GeoTIFF in Garage; catalogued in PostGIS.
+    upstream_source: openEO / Copernicus Data Space
+    upstream_url: https://openeo.org
+    license_id: cc-by-4.0
+    license_uri: https://creativecommons.org/licenses/by/4.0/
+    access_level: open
+    pipeline_graph: sentinel_openeo
+    pipeline_job_id: sentinel-indicators
+    themes:
+      - ENV
+    formats:
+      - GeoTIFF
+      - COG
+      - JSON
+    pilot_cases:
+      - nestos
+      - sandanski
+    storage_prefix: pipelines/sentinel/cog
+    distributions:
+      - id: sentinel-layers-api
+        title: REST API — raster layer catalog
+        format: API
+        media_type: application/json
+        kind: api
+        path: /api/layers
+      - id: sentinel-cog-garage
+        title: COG GeoTIFF assets (Garage)
+        format: GeoTIFF
+        media_type: image/tiff
+        kind: garage_prefix
+        storage_prefix: pipelines/sentinel/cog
+
+  - id: geotwin-osm-roads
+    name: geotwin-osm-roads
+    title: "OpenStreetMap road network summary"
+    title_el: "Σύνοψη οδικού δικτύου OpenStreetMap"
+    description: >
+      Aggregated highway-type counts and road network statistics from Overpass API
+      queries over pilot bboxes. Published as JSON sidecars in Garage.
+    upstream_source: OpenStreetMap
+    upstream_url: https://www.openstreetmap.org
+    license_id: odc-odbl
+    license_uri: https://opendatacommons.org/licenses/odbl/1-0/
+    access_level: open
+    pipeline_graph: osm_roads
+    pipeline_job_id: osm
+    themes:
+      - TRAN
+      - GOVE
+    formats:
+      - JSON
+    pilot_cases:
+      - nestos
+      - sandanski
+    storage_prefix: pipelines/osm
+    distributions:
+      - id: osm-garage-sidecars
+        title: Road network summary sidecars (Garage)
+        format: JSON
+        media_type: application/json
+        kind: garage_prefix
+        storage_prefix: pipelines/osm
+
+  - id: geotwin-eurostat-demographics
+    name: geotwin-eurostat-demographics
+    title: "Eurostat demographic context"
+    title_el: "Δημογραφικό πλαίσιο Eurostat"
+    description: >
+      Eurostat JSON-stat demographic dataset (demo_r_pjangrp3) filtered for Greece
+      and Bulgaria, stored as JSON sidecars for pilot context layers.
+    upstream_source: Eurostat
+    upstream_url: https://ec.europa.eu/eurostat
+    license_id: other-open
+    license_uri: https://ec.europa.eu/eurostat/help/faq/reuse-policy
+    access_level: open
+    pipeline_graph: eurostat_context
+    pipeline_job_id: eurostat
+    themes:
+      - SOCI
+      - GOVE
+    formats:
+      - JSON
+    pilot_cases:
+      - nestos
+      - sandanski
+    storage_prefix: pipelines/eurostat
+    distributions:
+      - id: eurostat-garage-sidecars
+        title: Demographic context sidecars (Garage)
+        format: JSON
+        media_type: application/json
+        kind: garage_prefix
+        storage_prefix: pipelines/eurostat

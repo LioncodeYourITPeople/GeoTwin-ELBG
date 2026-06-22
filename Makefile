@@ -42,6 +42,18 @@ SCORPIO_DB_USER ?= ngb
 SCORPIO_DB_PASSWORD ?= ngb
 SCORPIO_DB ?= ngb
 
+CKAN_BIND_HOST ?= 127.0.0.1
+CKAN_PORT ?= 5000
+CKAN_SITE_URL ?= http://localhost:5000
+CKAN_DB_USER ?= ckan
+CKAN_DB_PASSWORD ?= ckan
+CKAN_DB_NAME ?= ckan
+CKAN_SYSADMIN_NAME ?= ckan_admin
+CKAN_SYSADMIN_PASSWORD ?= ckan_admin
+CKAN_ORG ?= geotwin
+CKAN_OIDC_CLIENT_ID ?= geotwin-ckan
+CKAN_OIDC_CLIENT_SECRET ?= geotwin-ckan-secret
+
 ifneq (,$(wildcard .env))
 include .env
 export
@@ -52,6 +64,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 .PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build cron.start cron.stop cron.status cron.list cron.run-now postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
+	ckan.up ckan.up.solo ckan.down ckan.logs ckan.wait ckan.setup catalog.sync catalog.up \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
 	infra.up infra.down infra.logs
 
@@ -271,6 +284,43 @@ keycloak.roles: env keycloak.wait ## Create GeoTwin realm roles and groups (Admi
 keycloak.reimport: ## Recreate Keycloak container and import geotwin realm from docker/keycloak/import
 	$(COMPOSE) up -d --force-recreate keycloak
 	@echo "Recreating Keycloak with realm import. Run: make keycloak.wait"
+
+ckan.up: ## Start CKAN catalog stack (db, redis, solr, ckan)
+	$(COMPOSE) up -d --build ckan-db ckan-redis ckan-solr ckan
+	@echo "CKAN is starting (first boot can take 2-3 minutes). Run: make ckan.wait"
+
+ckan.up.solo: ## Stop heavy stacks, then start CKAN (helps on low-memory Docker VMs)
+	-$(COMPOSE) stop scorpio scorpio-db keycloak 2>/dev/null
+	$(COMPOSE) up -d --build ckan-db ckan-redis ckan-solr ckan
+	@echo "Heavy services stopped. Run: make ckan.wait && make ckan.setup"
+
+ckan.down: ## Stop CKAN catalog stack
+	$(COMPOSE) stop ckan ckan-solr ckan-redis ckan-db
+
+ckan.logs: ## Tail CKAN logs
+	$(COMPOSE) logs -f ckan
+
+ckan.wait: ## Block until CKAN responds on port 5000
+	@echo "Waiting for CKAN at $(CKAN_SITE_URL) (first boot with Solr can take 3-5 min on Apple Silicon) ..."
+	@for i in $$(seq 1 120); do \
+		if curl -fsS "$(CKAN_SITE_URL)/api/3/action/status_show" >/dev/null 2>&1; then \
+			echo "CKAN is ready."; \
+			exit 0; \
+		fi; \
+		sleep 3; \
+	done; \
+	echo "CKAN did not become ready. Check memory usage and run: make ckan.logs" >&2; \
+	exit 1
+
+ckan.setup: env install ckan.wait ## Bootstrap CKAN org and API token (writes CKAN_API_KEY to .env)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) $(CURDIR)/scripts/ckan_setup.py --write-env
+
+catalog.sync: env install ## Sync dataset manifest to CKAN (requires ckan.setup)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m catalog --all
+
+catalog.up: ckan.up keycloak.up ## Start CKAN and Keycloak for open data catalog development
 
 infra.up: env ## Start Postgres, Garage, and Scorpio
 	$(COMPOSE) up -d postgres garage scorpio-db scorpio
