@@ -152,12 +152,3 @@ _Η φάση 2 έχει αντικατασταθεί από το graph `sentinel
 | Transform validation | Route to DLQ | `NGSI_STRICT_VALIDATION` (broker callback) |
 | Scorpio conflict 409 | Update entity | `BrokerConflictError` retry upsert |
 | Job timeout (CAMS) | Alert + next schedule | `PIPELINES_CAMS_POLL_TIMEOUT` |
-
-## Εγκατάσταση NiFi (προαιρετική)
-
-Για teams που προτιμούν visual flow design:
-
-1. Deploy Apache NiFi στο Kubernetes (Helm chart `apache-nifi`).
-2. Χρησιμοποιήστε `ExecuteScript` (Python) που καλεί τα ίδια modules (`sources.*`, `broker.*`).
-3. Μοιραστείτε credentials μέσω NiFi Parameter Contexts (ίδιες με `geotwin-secrets`).
-4. Τα Bonobo graphs παραμένουν reference implementation και unit-test surface.
