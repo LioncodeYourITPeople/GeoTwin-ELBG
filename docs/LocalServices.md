@@ -109,16 +109,6 @@ Configured via `.env`; no local container. Used by ingestion pipelines and sourc
 
 API keys and URLs: see [`.env.example`](../.env.example) and [docs/References.md](References.md).
 
-### Planned / not in this repository
-
-| Component | Status |
-| --- | --- |
-| Eclipse Dataspace Connector (EDC) | Health check stub only (`EDC_*` in `.env`) |
-| Apache NiFi | Production orchestration equivalent documented in [docs/ingestion/nifi-flows.md](ingestion/nifi-flows.md); local dev uses Bonobo |
-| Production Helm / K8s | Documented in `docs/Description.md`, not in repo |
-| CKAN | Removed; replaced by native DCAT-AP catalog API |
-| MinIO | Not used locally; Garage is the S3 backend |
-
 ---
 
 ## Startup profiles
