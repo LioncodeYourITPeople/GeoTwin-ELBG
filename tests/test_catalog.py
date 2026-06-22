@@ -13,7 +13,7 @@ from catalog.dcat import (
 
 def test_manifest_loads_six_datasets():
     manifest = load_manifest()
-    assert len(manifest.datasets) == 6
+    assert len(manifest.datasets) == 7
     assert manifest.publisher.name == "GeoTwin-ELBG"
 
 
@@ -36,7 +36,7 @@ def test_to_dcat_catalog_has_open_datasets():
     catalog = to_dcat_catalog(manifest)
     assert catalog["@type"] == "dcat:Catalog"
     assert catalog["dct:conformsTo"]
-    assert len(catalog["dcat:dataset"]) == 6
+    assert len(catalog["dcat:dataset"]) == 7
 
 
 def test_to_dcat_dataset_has_distributions():

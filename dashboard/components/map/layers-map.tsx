@@ -10,6 +10,7 @@ import {
   layersToFeatureCollection,
 } from "@/lib/layer-geojson";
 import type { RasterLayerItem } from "@/lib/layer-types";
+import { buildWfsGeoJsonUrl, buildWmsTileUrl } from "@/lib/ogc-layers";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -17,6 +18,9 @@ const SOURCE_ID = "environmental-layers";
 const FILL_LAYER_ID = "environmental-layers-fill";
 const LINE_LAYER_ID = "environmental-layers-line";
 const SELECTED_LINE_LAYER_ID = "environmental-layers-selected";
+const WFS_SOURCE_PREFIX = "ogc-wfs-";
+const WFS_LAYER_PREFIX = "ogc-wfs-layer-";
+const WMS_SOURCE_PREFIX = "ogc-wms-";
 
 const MAP_STYLE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
 
@@ -36,10 +40,24 @@ function configureMapLibreWorker() {
   workerConfigured = true;
 }
 
+export type WmsOverlayState = {
+  layerName: string;
+  visible: boolean;
+  opacity: number;
+};
+
+export type WfsOverlayState = {
+  id: string;
+  typename: string;
+  visible: boolean;
+};
+
 type LayersMapProps = {
   layers: RasterLayerItem[];
   selectedId: number | null;
   onSelectLayer: (id: number | null) => void;
+  wmsOverlays: WmsOverlayState[];
+  wfsOverlays: WfsOverlayState[];
 };
 
 function addLayerSource(map: maplibregl.Map, layers: RasterLayerItem[]) {
@@ -106,13 +124,107 @@ function applySelection(map: maplibregl.Map, selectedId: number | null) {
   ]);
 }
 
-export function LayersMap({ layers, selectedId, onSelectLayer }: LayersMapProps) {
+function wmsSourceId(layerName: string) {
+  return `${WMS_SOURCE_PREFIX}${layerName}`;
+}
+
+function wmsLayerId(layerName: string) {
+  return `${WMS_SOURCE_PREFIX}layer-${layerName}`;
+}
+
+function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
+  for (const overlay of overlays) {
+    const sourceId = wmsSourceId(overlay.layerName);
+    const rasterLayerId = wmsLayerId(overlay.layerName);
+
+    if (!overlay.visible) {
+      if (map.getLayer(rasterLayerId)) {
+        map.removeLayer(rasterLayerId);
+      }
+      if (map.getSource(sourceId)) {
+        map.removeSource(sourceId);
+      }
+      continue;
+    }
+
+    if (!map.getSource(sourceId)) {
+      map.addSource(sourceId, {
+        type: "raster",
+        tiles: [buildWmsTileUrl(overlay.layerName)],
+        tileSize: 256,
+      });
+      map.addLayer(
+        {
+          id: rasterLayerId,
+          type: "raster",
+          source: sourceId,
+          paint: {
+            "raster-opacity": overlay.opacity,
+          },
+        },
+        FILL_LAYER_ID,
+      );
+    } else if (map.getLayer(rasterLayerId)) {
+      map.setPaintProperty(rasterLayerId, "raster-opacity", overlay.opacity);
+      map.setLayoutProperty(rasterLayerId, "visibility", "visible");
+    }
+  }
+}
+
+async function syncWfsOverlays(map: maplibregl.Map, overlays: WfsOverlayState[]) {
+  for (const overlay of overlays) {
+    const sourceId = `${WFS_SOURCE_PREFIX}${overlay.id}`;
+    const circleLayerId = `${WFS_LAYER_PREFIX}${overlay.id}`;
+
+    if (!overlay.visible) {
+      if (map.getLayer(circleLayerId)) {
+        map.removeLayer(circleLayerId);
+      }
+      if (map.getSource(sourceId)) {
+        map.removeSource(sourceId);
+      }
+      continue;
+    }
+
+    if (!map.getSource(sourceId)) {
+      const response = await fetch(buildWfsGeoJsonUrl(overlay.typename));
+      if (!response.ok) {
+        continue;
+      }
+      const data = await response.json();
+      map.addSource(sourceId, {
+        type: "geojson",
+        data,
+      });
+      map.addLayer({
+        id: circleLayerId,
+        type: "circle",
+        source: sourceId,
+        paint: {
+          "circle-radius": 6,
+          "circle-color": overlay.id.includes("vulnerability") ? "#e03131" : "#1971c2",
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1,
+        },
+      });
+    }
+  }
+}
+
+export function LayersMap({
+  layers,
+  selectedId,
+  onSelectLayer,
+  wmsOverlays,
+  wfsOverlays,
+}: LayersMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const layersRef = useRef(layers);
   const selectedIdRef = useRef(selectedId);
   const onSelectRef = useRef(onSelectLayer);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
 
   useEffect(() => {
     layersRef.current = layers;
@@ -160,6 +272,7 @@ export function LayersMap({ layers, selectedId, onSelectLayer }: LayersMapProps)
       addLayerSource(map, layersRef.current);
       applySelection(map, selectedIdRef.current);
       setMapError(null);
+      setMapReady(true);
     });
 
     map.on("click", FILL_LAYER_ID, (event) => {
@@ -183,6 +296,7 @@ export function LayersMap({ layers, selectedId, onSelectLayer }: LayersMapProps)
     return () => {
       map.remove();
       mapRef.current = null;
+      setMapReady(false);
     };
   }, []);
 
@@ -195,6 +309,22 @@ export function LayersMap({ layers, selectedId, onSelectLayer }: LayersMapProps)
     addLayerSource(map, layers);
     applySelection(map, selectedId);
   }, [layers, selectedId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) {
+      return;
+    }
+    syncWmsOverlays(map, wmsOverlays);
+  }, [mapReady, wmsOverlays]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) {
+      return;
+    }
+    void syncWfsOverlays(map, wfsOverlays);
+  }, [mapReady, wfsOverlays]);
 
   useEffect(() => {
     const map = mapRef.current;

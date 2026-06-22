@@ -42,6 +42,13 @@ SCORPIO_DB_USER ?= ngb
 SCORPIO_DB_PASSWORD ?= ngb
 SCORPIO_DB ?= ngb
 
+GEOSERVER_BIND_HOST ?= 127.0.0.1
+GEOSERVER_PORT ?= 8081
+GEOSERVER_URL ?= http://$(GEOSERVER_BIND_HOST):$(GEOSERVER_PORT)
+GEOSERVER_IMAGE ?= kartoza/geoserver:2.25.2
+GEOSERVER_ADMIN_USER ?= admin
+GEOSERVER_ADMIN_PASSWORD ?= geoserver
+
 ifneq (,$(wildcard .env))
 include .env
 export
@@ -53,6 +60,8 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
+	pipelines.reference-geodata pipelines.scorpio-sync \
+	geoserver.up geoserver.down geoserver.logs geoserver.wait geoserver.setup \
 	infra.up infra.down infra.logs
 
 help: ## Show this help message
@@ -183,6 +192,15 @@ pipelines.sentinel-openeo: env install ## Run Sentinel openEO indicator composit
 	PIPELINES_SENTINEL_OPENEO_USE_MOCK=true \
 	$(PYTHON) -m pipelines.run sentinel_openeo
 
+pipelines.reference-geodata: env install ## Load reference vector layers into PostGIS (OSM, EEA, INSPIRE)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	PIPELINES_REFERENCE_USE_MOCK=true \
+	$(PYTHON) -m pipelines.run reference_geodata
+
+pipelines.scorpio-sync: env install ## Sync Scorpio entity locations into PostGIS for WFS
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run scorpio_to_postgis
+
 cron.start: env install ## Start ingestion scheduler in background (python -m cron start)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m cron start
@@ -272,12 +290,41 @@ keycloak.reimport: ## Recreate Keycloak container and import geotwin realm from 
 	$(COMPOSE) up -d --force-recreate keycloak
 	@echo "Recreating Keycloak with realm import. Run: make keycloak.wait"
 
-infra.up: env ## Start Postgres, Garage, and Scorpio
-	$(COMPOSE) up -d postgres garage scorpio-db scorpio
+geoserver.up: ## Start GeoServer (OGC WMS/WFS/WCS)
+	$(COMPOSE) up -d geoserver
+	@echo "GeoServer is starting. Run: make geoserver.wait"
 
-infra.down: ## Stop Postgres, Garage, and Scorpio
+geoserver.down: ## Stop GeoServer
+	$(COMPOSE) stop geoserver
+
+geoserver.logs: ## Tail GeoServer logs
+	$(COMPOSE) logs -f geoserver
+
+geoserver.wait: ## Block until GeoServer responds
+	@echo "Waiting for GeoServer at $(GEOSERVER_URL) ..."
+	@for i in $$(seq 1 60); do \
+		if curl -fsS "$(GEOSERVER_URL)/geoserver/web/" >/dev/null 2>&1; then \
+			echo "GeoServer is ready."; \
+			exit 0; \
+		fi; \
+		sleep 3; \
+	done; \
+	echo "GeoServer did not become ready. Run: make geoserver.logs" >&2; \
+	exit 1
+
+geoserver.setup: env install geoserver.wait migrate ## Bootstrap GeoServer workspace, layers, styles, and GWC
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	GEOSERVER_URL=$(GEOSERVER_URL) \
+	GEOSERVER_ADMIN_USER=$(GEOSERVER_ADMIN_USER) \
+	GEOSERVER_ADMIN_PASSWORD=$(GEOSERVER_ADMIN_PASSWORD) \
+	$(PYTHON) $(CURDIR)/scripts/geoserver_bootstrap.py
+
+infra.up: env ## Start Postgres, Garage, Scorpio, and GeoServer
+	$(COMPOSE) up -d postgres garage scorpio-db scorpio geoserver
+
+infra.down: ## Stop Postgres, Garage, Scorpio, and GeoServer
 	-$(COMPOSE) $(SCORPIO_COMPOSE_KAFKA) stop scorpio scorpio-kafka scorpio-db
-	$(COMPOSE) stop postgres garage scorpio scorpio-db
+	$(COMPOSE) stop postgres garage scorpio scorpio-db geoserver
 
-infra.logs: ## Tail Postgres, Garage, and Scorpio logs
-	$(COMPOSE) logs -f postgres garage scorpio
+infra.logs: ## Tail Postgres, Garage, Scorpio, and GeoServer logs
+	$(COMPOSE) logs -f postgres garage scorpio geoserver

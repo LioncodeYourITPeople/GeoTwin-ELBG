@@ -48,6 +48,8 @@ class DistributionKind(StrEnum):
     API = "api"
     GARAGE_PREFIX = "garage_prefix"
     SCORPIO_ENTITIES = "scorpio_entities"
+    WMS = "wms"
+    WFS = "wfs"
 
 
 class Distribution(BaseModel):
@@ -59,6 +61,9 @@ class Distribution(BaseModel):
     path: str | None = None
     storage_prefix: str | None = None
     entity_type: str | None = None
+    geoserver_layer: str | None = None
+    workspace: str | None = None
+    typename: str | None = None
 
 
 class Publisher(BaseModel):
@@ -130,9 +135,13 @@ class CatalogSettings(BaseSettings):
         default="http://localhost:3902",
         validation_alias="GARAGE_WEB_PUBLIC_ENDPOINT",
     )
-    garage_web_host: str = Field(
-        default="geotwin-media.web.garage.localhost",
-        validation_alias="GARAGE_WEB_HOST",
+    geoserver_url: str = Field(
+        default="http://127.0.0.1:8081",
+        validation_alias="GEOSERVER_URL",
+    )
+    geoserver_workspace: str = Field(
+        default="geotwin",
+        validation_alias="GEOSERVER_WORKSPACE",
     )
 
 
@@ -206,6 +215,19 @@ def resolve_distribution_url(
             f"{cfg.api_public_url.rstrip('/')}"
             f"/api/catalog/datasets/{dataset.id}/sidecars"
         )
+    if distribution.kind == DistributionKind.WMS:
+        workspace = distribution.workspace or cfg.geoserver_workspace
+        layer = distribution.geoserver_layer or ""
+        return (
+            f"{cfg.api_public_url.rstrip('/')}/api/open/ogc/wms"
+            f"?layers={workspace}:{layer}"
+        )
+    if distribution.kind == DistributionKind.WFS:
+        workspace = distribution.workspace or cfg.geoserver_workspace
+        typename = distribution.typename or distribution.geoserver_layer or ""
+        if ":" not in typename:
+            typename = f"{workspace}:{typename}"
+        return f"{cfg.geoserver_url.rstrip('/')}/geoserver/{workspace}/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES={typename}&OUTPUTFORMAT=application/json"
     raise ValueError(f"Unsupported distribution kind: {distribution.kind}")
 
 

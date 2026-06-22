@@ -75,6 +75,10 @@ class PipelineSettings(BaseSettings):
         default=0.85,
         validation_alias="PIPELINES_SENTINEL_MAX_NODATA_RATIO",
     )
+    reference_use_mock: bool = Field(
+        default=False,
+        validation_alias="PIPELINES_REFERENCE_USE_MOCK",
+    )
 
 @lru_cache
 def get_pipeline_settings() -> PipelineSettings:

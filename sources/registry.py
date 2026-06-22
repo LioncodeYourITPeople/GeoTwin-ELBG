@@ -75,6 +75,14 @@ REFERENCES: tuple[SourceReference, ...] = (
         description="Spatial database extension (hosted via storage/db).",
     ),
     SourceReference(
+        id="geoserver",
+        name="GeoServer",
+        url="https://geoserver.org/",
+        category=SourceCategory.GEOSPATIAL,
+        kind=SourceKind.INFRASTRUCTURE,
+        description="OGC WMS/WFS/WCS map server over PostGIS (docker/geoserver).",
+    ),
+    SourceReference(
         id="garage",
         name="Garage",
         url="https://garagehq.deuxfleurs.fr",

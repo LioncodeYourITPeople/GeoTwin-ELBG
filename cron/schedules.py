@@ -60,6 +60,20 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
         source="openeo",
         description="Sentinel openEO environmental indicator composites",
     ),
+    IngestionJob(
+        job_id="reference-geodata",
+        graph="reference_geodata",
+        schedule="0 3 * * 0",
+        source="osm",
+        description="Reference vector layers for GeoServer (OSM, EEA, INSPIRE)",
+    ),
+    IngestionJob(
+        job_id="scorpio-sync",
+        graph="scorpio_to_postgis",
+        schedule="30 2 * * *",
+        source="scorpio",
+        description="Sync Scorpio entity locations to PostGIS for WFS",
+    ),
 )
 
 

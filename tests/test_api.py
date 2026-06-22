@@ -31,6 +31,7 @@ def test_health_check():
     assert len(payload["sources"]) == 6
     assert payload["sources"][0]["source_id"]
     assert payload["catalog"] == "ok"
+    assert payload["geoserver"] in {"ok", "unavailable"}
     assert payload["edc"] in {"ok", "unavailable", "not_configured"}
 
 

@@ -80,6 +80,25 @@ async def fetch_roads_in_bbox(
     return await overpass_query(query, settings=settings)
 
 
+async def fetch_geometries_in_bbox(
+    bbox: GeoBBox,
+    *,
+    settings: OsmSettings | None = None,
+) -> OsmQueryResult:
+    """Fetch highway ways and landuse polygons with node coordinates for PostGIS load."""
+    query = f"""
+    [out:json][timeout:60];
+    (
+      way["highway"]({bbox.to_overpass_bbox()});
+      way["landuse"]({bbox.to_overpass_bbox()});
+    );
+    out body;
+    >;
+    out skel qt;
+    """
+    return await overpass_query(query, settings=settings)
+
+
 async def geocode(
     query: str,
     *,

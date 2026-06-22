@@ -17,7 +17,7 @@ from cron.schedules import (
 
 def test_validate_schedules():
     validate_schedules()
-    assert len(INGESTION_JOBS) == 6
+    assert len(INGESTION_JOBS) == 8
 
 
 def test_get_job_by_id_and_graph():

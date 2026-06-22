@@ -1,0 +1,108 @@
+workspace: geotwin
+wms_path: /geoserver/geotwin/wms
+wfs_path: /geoserver/geotwin/wfs
+
+layers:
+  - id: nestos_osm_roads
+    name: nestos_osm_roads
+    title: Nestos OSM roads
+    service: wms
+    pilot_region: nestos
+    group: reference
+    style: osm_roads
+  - id: sandanski_osm_roads
+    name: sandanski_osm_roads
+    title: Sandanski OSM roads
+    service: wms
+    pilot_region: sandanski
+    group: reference
+    style: osm_roads
+  - id: nestos_landuse
+    name: nestos_landuse
+    title: Nestos land use (EEA)
+    service: wms
+    pilot_region: nestos
+    group: reference
+    style: landuse_corine
+  - id: sandanski_landuse
+    name: sandanski_landuse
+    title: Sandanski land use (EEA)
+    service: wms
+    pilot_region: sandanski
+    group: reference
+    style: landuse_corine
+  - id: nestos_admin_boundaries
+    name: nestos_admin_boundaries
+    title: Nestos administrative boundaries
+    service: wms
+    pilot_region: nestos
+    group: reference
+    style: admin_boundaries
+  - id: sandanski_admin_boundaries
+    name: sandanski_admin_boundaries
+    title: Sandanski administrative boundaries
+    service: wms
+    pilot_region: sandanski
+    group: reference
+    style: admin_boundaries
+  - id: poi_vulnerability
+    name: poi_vulnerability
+    title: Vulnerability facilities
+    service: wfs
+    pilot_region: null
+    group: vulnerability
+    style: poi_vulnerability
+    typename: geotwin:poi_vulnerability
+  - id: aq_observations
+    name: aq_observations
+    title: Air quality observations
+    service: wfs
+    pilot_region: null
+    group: environmental
+    style: aq_stations
+    typename: geotwin:aq_observations
+  - id: sentinel_ndvi_nestos
+    name: sentinel_ndvi_nestos
+    title: Sentinel NDVI (Nestos)
+    service: wms
+    pilot_region: nestos
+    group: environmental
+    indicator: ndvi
+    style: sentinel_ndvi
+  - id: sentinel_no2_nestos
+    name: sentinel_no2_nestos
+    title: Sentinel NO2 (Nestos)
+    service: wms
+    pilot_region: nestos
+    group: environmental
+    indicator: no2
+    style: sentinel_no2
+  - id: sentinel_lst_nestos
+    name: sentinel_lst_nestos
+    title: Sentinel LST (Nestos)
+    service: wms
+    pilot_region: nestos
+    group: environmental
+    indicator: lst
+    style: sentinel_lst
+
+layer_groups:
+  - id: nestos_reference
+    title: Nestos reference layers
+    layers:
+      - nestos_admin_boundaries
+      - nestos_landuse
+      - nestos_osm_roads
+  - id: sandanski_reference
+    title: Sandanski reference layers
+    layers:
+      - sandanski_admin_boundaries
+      - sandanski_landuse
+      - sandanski_osm_roads
+  - id: nestos_environmental
+    title: Nestos environmental layers
+    layers:
+      - sentinel_ndvi_nestos
+      - sentinel_no2_nestos
+      - sentinel_lst_nestos
+      - aq_observations

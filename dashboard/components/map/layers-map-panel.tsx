@@ -15,7 +15,15 @@ import {
 } from "@/components/ui/card";
 import { INDICATOR_COLORS } from "@/lib/layer-geojson";
 import type { RasterLayerItem, RasterLayerListResponse } from "@/lib/layer-types";
+import {
+  OGC_GROUP_LABELS,
+  REFERENCE_WMS_LAYERS,
+  sentinelWmsLayerName,
+} from "@/lib/ogc-layers";
+import type { OgcLayerItem } from "@/lib/ogc-layer-types";
 import { cn } from "@/lib/utils";
+
+import type { WfsOverlayState, WmsOverlayState } from "@/components/map/layers-map";
 
 const LayersMap = dynamic(
   () =>
@@ -32,6 +40,7 @@ const LayersMap = dynamic(
 
 type LayersMapPanelProps = {
   initialLayers: RasterLayerItem[];
+  initialOgcLayers?: OgcLayerItem[];
 };
 
 const INDICATORS = ["all", "ndvi", "no2", "aerosol", "lst"] as const;
@@ -90,8 +99,16 @@ function LayerListItem({
   );
 }
 
-export function LayersMapPanel({ initialLayers }: LayersMapPanelProps) {
+export function LayersMapPanel({
+  initialLayers,
+  initialOgcLayers = [],
+}: LayersMapPanelProps) {
   const [layers, setLayers] = useState(initialLayers);
+  const [ogcLayers] = useState(initialOgcLayers);
+  const [showReferenceOverlays, setShowReferenceOverlays] = useState(false);
+  const [showVulnerabilityWfs, setShowVulnerabilityWfs] = useState(false);
+  const [showAqWfs, setShowAqWfs] = useState(false);
+  const [rasterOpacity, setRasterOpacity] = useState(0.75);
   const [selectedId, setSelectedId] = useState<number | null>(
     initialLayers[0]?.id ?? null,
   );
@@ -118,6 +135,55 @@ export function LayersMapPanel({ initialLayers }: LayersMapPanelProps) {
     filteredLayers.find((layer) => layer.id === selectedId) ??
     layers.find((layer) => layer.id === selectedId) ??
     null;
+
+  const wmsOverlays = useMemo((): WmsOverlayState[] => {
+    const overlays: WmsOverlayState[] = [];
+
+    if (showReferenceOverlays) {
+      for (const layerName of REFERENCE_WMS_LAYERS) {
+        overlays.push({
+          layerName,
+          visible: true,
+          opacity: 0.65,
+        });
+      }
+    }
+
+    if (selectedLayer) {
+      const sentinelLayer = sentinelWmsLayerName(
+        selectedLayer.indicator,
+        selectedLayer.pilot_region,
+      );
+      if (sentinelLayer) {
+        overlays.push({
+          layerName: sentinelLayer,
+          visible: true,
+          opacity: rasterOpacity,
+        });
+      }
+    }
+
+    return overlays;
+  }, [rasterOpacity, selectedLayer, showReferenceOverlays]);
+
+  const wfsOverlays = useMemo((): WfsOverlayState[] => {
+    const overlays: WfsOverlayState[] = [];
+    if (showVulnerabilityWfs) {
+      overlays.push({
+        id: "poi_vulnerability",
+        typename: "geotwin:poi_vulnerability",
+        visible: true,
+      });
+    }
+    if (showAqWfs) {
+      overlays.push({
+        id: "aq_observations",
+        typename: "geotwin:aq_observations",
+        visible: true,
+      });
+    }
+    return overlays;
+  }, [showAqWfs, showVulnerabilityWfs]);
 
   const refreshLayers = useCallback(async () => {
     setLoading(true);
@@ -163,8 +229,8 @@ export function LayersMapPanel({ initialLayers }: LayersMapPanelProps) {
           Environmental layers
         </h1>
         <p className="text-muted-foreground">
-          Sentinel-derived indicator composites from openEO — NDVI, NO₂, aerosol,
-          and LST footprints across pilot regions.
+          Sentinel-derived indicator composites from openEO with OGC WMS/WFS
+          overlays from GeoServer — NDVI, NO₂, aerosol, LST, and reference layers.
         </p>
       </div>
 
@@ -244,6 +310,52 @@ export function LayersMapPanel({ initialLayers }: LayersMapPanelProps) {
               </label>
             </div>
 
+            <div className="space-y-2 rounded-lg border border-border/70 p-3">
+              <p className="text-sm font-medium">OGC overlays</p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={showReferenceOverlays}
+                  onChange={(event) => setShowReferenceOverlays(event.target.checked)}
+                />
+                Reference layers (WMS)
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={showVulnerabilityWfs}
+                  onChange={(event) => setShowVulnerabilityWfs(event.target.checked)}
+                />
+                Vulnerability facilities (WFS)
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={showAqWfs}
+                  onChange={(event) => setShowAqWfs(event.target.checked)}
+                />
+                Air quality points (WFS)
+              </label>
+              <label className="block space-y-1 text-xs">
+                <span className="text-muted-foreground">Raster overlay opacity</span>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={1}
+                  step={0.05}
+                  value={rasterOpacity}
+                  onChange={(event) => setRasterOpacity(Number(event.target.value))}
+                  className="w-full"
+                />
+              </label>
+              {ogcLayers.length > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {ogcLayers.length} OGC layers registered
+                  {Object.keys(OGC_GROUP_LABELS).length > 0 ? " (GeoServer)" : ""}
+                </p>
+              ) : null}
+            </div>
+
             {filteredLayers.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No layers match the current filters. Run{" "}
@@ -298,6 +410,8 @@ export function LayersMapPanel({ initialLayers }: LayersMapPanelProps) {
             layers={filteredLayers}
             selectedId={selectedId}
             onSelectLayer={setSelectedId}
+            wmsOverlays={wmsOverlays}
+            wfsOverlays={wfsOverlays}
           />
         </div>
       </div>
