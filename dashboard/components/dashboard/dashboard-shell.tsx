@@ -1,3 +1,5 @@
+"use client";
+
 import { Leaf, Map, Sparkles } from "lucide-react";
 import Link from "next/link";
 
