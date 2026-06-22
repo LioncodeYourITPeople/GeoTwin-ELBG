@@ -57,6 +57,8 @@ Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_U
 | `eurostat_context` | Eurostat demographic snapshot → Garage sidecar |
 | `sentinel_catalog` | Sentinel-2 / Sentinel-5P STAC metadata → Garage sidecar |
 | `sentinel_openeo` | openEO NDVI / NO₂ / aerosol / LST composites → Garage COG + PostGIS |
+| `reference_geodata` | OSM roads, EEA land use, INSPIRE admin boundaries → PostGIS (GeoServer) |
+| `scorpio_to_postgis` | Scorpio entity locations → PostGIS `scorpio_locations` (WFS) |
 | `all` | Run every graph sequentially |
 
 ## Usage
@@ -70,6 +72,8 @@ make pipelines.osm
 make pipelines.eurostat
 make pipelines.sentinel
 make pipelines.sentinel-openeo
+make pipelines.reference-geodata
+make pipelines.scorpio-sync
 ```
 
 Or directly:

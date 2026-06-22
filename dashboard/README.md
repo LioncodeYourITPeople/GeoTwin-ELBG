@@ -20,10 +20,17 @@ On first run, `make dev.dashboard` copies `dashboard/.env.example` to `dashboard
 ## Pages
 
 | Route | Description |
-|-------|-------------|
+| --- | --- |
 | `/login` | Sign in |
 | `/signup` | Create account |
-| `/` | Main dashboard (protected) |
+| `/forgot-password` | Password reset |
+| `/` | Main dashboard (protected) — operations links to health, catalog, map |
+| `/health` | System health panel (API + infrastructure status) |
+| `/catalog` | Open data catalog (DCAT-AP datasets) |
+| `/map` | MapLibre map — raster layers + GeoServer WMS/WFS overlays |
+| `/flow-test` | NGSI-LD entity flow test (broker write/read) |
+| `/tests` | API test hub (grouped backend route checks) |
+| `/tests/[category]` | Category-specific API test panel |
 
 ## Auth flow
 

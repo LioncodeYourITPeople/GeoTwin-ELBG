@@ -147,15 +147,20 @@ On Apple Silicon, the Scorpio image runs under x86 emulation and the first start
 
 ### Pipelines (Bonobo ETL)
 
-Python ETL graphs for external data ingestion (CAMS, future openEO/Sentinel). Runs as CLI jobs — no separate ETL service.
+Python ETL graphs for external data ingestion (CAMS, EEA, OSM, Eurostat, Sentinel STAC, openEO indicators, reference geodata, Scorpio→PostGIS sync). Runs as CLI jobs — no separate ETL service.
 
 ```bash
 make infra.up migrate
-make pipelines.demo      # mock CAMS → Scorpio + TimescaleDB + Garage
-make pipelines.sentinel  # openEO/Sentinel stub
+make pipelines.all              # every graph
+make pipelines.cams             # CAMS → Scorpio + TimescaleDB + Garage
+make pipelines.sentinel         # Sentinel STAC catalog metadata
+make pipelines.sentinel-openeo  # openEO NDVI / NO₂ / aerosol / LST composites
+make pipelines.reference-geodata  # OSM / EEA / INSPIRE vectors → PostGIS
+make pipelines.scorpio-sync     # Scorpio entity locations → PostGIS (WFS)
+make cron.start                 # background scheduler (see cron/README.md)
 ```
 
-See `storage/pipelines/README.md`.
+See `storage/pipelines/README.md` and `docs/ingestion/README.md`. Production CronJob manifests: `deploy/k8s/cronjobs/ingestion.yaml`.
 
 ### Keycloak
 

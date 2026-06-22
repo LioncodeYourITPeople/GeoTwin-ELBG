@@ -175,9 +175,9 @@ make pipelines.all               # all graphs
 make cron.start                  # background scheduler (see cron/schedules.py)
 ```
 
-Pipeline graphs: `cams_demo`, `eea_stations`, `sentinel_catalog`, `sentinel_openeo`, `osm_roads`, `eurostat_context`.
+Pipeline graphs: `cams_demo`, `eea_stations`, `sentinel_catalog`, `sentinel_openeo`, `osm_roads`, `eurostat_context`, `reference_geodata`, `scorpio_to_postgis`.
 
-Individual Makefile targets: `pipelines.eea`, `pipelines.osm`, `pipelines.eurostat`, `pipelines.sentinel`, `pipelines.sentinel-openeo`.
+Individual Makefile targets: `pipelines.eea`, `pipelines.osm`, `pipelines.eurostat`, `pipelines.sentinel`, `pipelines.sentinel-openeo`, `pipelines.reference-geodata`, `pipelines.scorpio-sync`.
 
 ### 5. Everything (workstation / demo)
 
@@ -205,7 +205,7 @@ make keycloak.up.solo      # stops Scorpio first, then Keycloak
 
 | Target | Services started |
 | --- | --- |
-| `make infra.up` | postgres, garage, scorpio-db, scorpio |
+| `make infra.up` | postgres, garage, scorpio-db, scorpio, geoserver |
 | `make infra.down` | Stops core infra |
 | `make infra.logs` | Tail postgres, garage, scorpio logs |
 | `make postgres.up` | postgres only |
@@ -243,6 +243,8 @@ make pipelines.osm
 make pipelines.eurostat
 make pipelines.sentinel
 make pipelines.sentinel-openeo
+make pipelines.reference-geodata
+make pipelines.scorpio-sync
 ```
 
 ---
@@ -259,6 +261,7 @@ make pipelines.sentinel-openeo
 | 5434 | Scorpio PostGIS |
 | 8000 | REST API (+ open data catalog) |
 | 8080 | Keycloak |
+| 8081 | GeoServer (WMS/WFS/WCS) |
 | 9090 | Scorpio NGSI-LD |
 
 ---
@@ -333,5 +336,6 @@ See [docs/Backup-Retention-DR.md](Backup-Retention-DR.md).
 | Ingestion architecture | [docs/ingestion/README.md](ingestion/README.md) |
 | NiFi flow mapping (production) | [docs/ingestion/nifi-flows.md](ingestion/nifi-flows.md) |
 | Cron schedules | [cron/README.md](../cron/README.md) |
+| K8s ingestion CronJobs | [deploy/README.md](../deploy/README.md) |
 | NGSI-LD broker | [storage/broker/README.md](../storage/broker/README.md) |
 | Architecture (project) | [docs/Description.md](Description.md) |

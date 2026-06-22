@@ -12,27 +12,37 @@ flowchart TB
     EEA[EEA]
     OSM[OpenStreetMap]
     EURO[Eurostat]
+    INSPIRE[INSPIRE boundaries]
   end
 
   subgraph etl [Bonobo ETL — storage/pipelines/]
     G1[cams_demo]
     G2[sentinel_catalog]
+    G2b[sentinel_openeo]
     G3[eea_stations]
     G4[osm_roads]
     G5[eurostat_context]
+    G6[reference_geodata]
+    G7[scorpio_to_postgis]
   end
 
   subgraph targets [Αποθήκευση]
     SCORPIO[Scorpio NGSI-LD]
     TS[TimescaleDB]
     GARAGE[Garage S3]
+    PG[PostGIS geotwin]
   end
 
   CAMS --> G1
   S2 --> G2
+  S2 --> G2b
   EEA --> G3
   OSM --> G4
   EURO --> G5
+  OSM --> G6
+  EEA --> G6
+  INSPIRE --> G6
+  SCORPIO --> G7
 
   G1 --> SCORPIO
   G1 --> TS
@@ -41,8 +51,12 @@ flowchart TB
   G3 --> TS
   G3 --> GARAGE
   G2 --> GARAGE
+  G2b --> GARAGE
+  G2b --> PG
   G4 --> GARAGE
   G5 --> GARAGE
+  G6 --> PG
+  G7 --> PG
 ```
 
 | Πηγή | Graph | Smart Data Model | Scorpio | TimescaleDB | Garage |
@@ -53,6 +67,8 @@ flowchart TB
 | Sentinel openEO | `sentinel_openeo` | raster layer catalog | — | PostGIS | ✓ |
 | OSM | `osm_roads` | road-network summary sidecar | — | — | ✓ |
 | Eurostat | `eurostat_context` | demographic sidecar | — | — | ✓ |
+| Reference geodata | `reference_geodata` | vector features (roads, land use, admin) | — | PostGIS | — |
+| Scorpio sync | `scorpio_to_postgis` | entity locations for WFS | — | PostGIS | — |
 
 **Σημείωση για Apache NiFi:** Το NiFi αναφέρεται στον κατάλογο πηγών (`sources/registry.py`) ως εργαλείο ενορχήστρωσης. Η υλοποίηση του GeoTwin-ELBG χρησιμοποιεί **Bonobo** (Python ETL graphs) που εκτελούνται ως CLI jobs ή Kubernetes CronJobs — ισοδύναμη λειτουργικότητα με NiFi flows. Βλ. [nifi-flows.md](./nifi-flows.md) για αντιστοίχιση processor ανά πηγή.
 
@@ -67,6 +83,8 @@ make pipelines.osm          # μόνο OSM
 make pipelines.eurostat     # μόνο Eurostat
 make pipelines.sentinel     # Sentinel STAC catalog
 make pipelines.sentinel-openeo  # Sentinel openEO indicator composites
+make pipelines.reference-geodata  # OSM / EEA / INSPIRE vectors → PostGIS
+make pipelines.scorpio-sync       # Scorpio entity locations → PostGIS
 ```
 
 Ή απευθείας:
@@ -104,8 +122,10 @@ PYTHONPATH=.:storage python -m cron stop
 | `eea` | `eea_stations` | καθημερινά 02:30 | σταθμοί αναφοράς |
 | `osm` | `osm_roads` | κάθε Κυριακή 03:00 | οδικό δίκτυο |
 | `eurostat` | `eurostat_context` | 1η του μήνα 04:00 | δημογραφικά |
+| `reference-geodata` | `reference_geodata` | κάθε Κυριακή 03:00 | χωρικά επίπεδα αναφοράς → PostGIS |
+| `scorpio-sync` | `scorpio_to_postgis` | καθημερινά 02:30 | συγχρονισμός Scorpio → PostGIS (WFS) |
 
-Για Kubernetes manifests (προαιρετικά): [`deploy/k8s/cronjobs/ingestion.yaml`](../../deploy/k8s/cronjobs/ingestion.yaml)
+Για Kubernetes manifests: [`deploy/k8s/cronjobs/ingestion.yaml`](../../deploy/k8s/cronjobs/ingestion.yaml) (βλ. [`deploy/README.md`](../../deploy/README.md)).
 
 ## Error handling & retries
 
@@ -129,6 +149,6 @@ PYTHONPATH=.:storage python -m cron stop
 
 ## Επόμενα βήματα
 
-- MapLibre dashboard overlays από `GET /api/layers`
 - Μετρήσεις EEA σε πραγματικό χρόνο όταν διαθέσιμες από το downloads API
 - Apache NiFi flows ως εναλλακτικό UI orchestrator (προαιρετικό, πάνω από τα ίδια Python nodes)
+- Pipeline container image και Helm charts για πλήρη production deploy (βλ. [`deploy/README.md`](../../deploy/README.md))

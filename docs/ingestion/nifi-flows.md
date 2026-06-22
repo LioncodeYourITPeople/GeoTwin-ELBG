@@ -79,18 +79,7 @@ flowchart LR
 | Load Garage | `PutS3Object` | `pipelines/sentinel/cog/{indicator}/{region}/{date}.tif` |
 | Load PostGIS | `PutDatabaseRecord` / GDAL | `environmental_raster_layers` + raster tile |
 
-**Φάση 2 (μελλοντική — openEO):**
-
-| Βήμα | NiFi processor |
-| --- | --- |
-| Submit job | `InvokeHTTP` POST openEO `/batch_jobs` |
-| Poll | `InvokeHTTP` GET job status |
-| Download COG | `FetchFile` από signed URL |
-| Load | `PutS3Object` `pipelines/sentinel/cog/` |
-
-_Η φάση 2 έχει αντικατασταθεί από το graph `sentinel_openeo` παραπάνω._
-
-**Προγραμματισμός:** κάθε 12 ώρες (catalog) + εβδομαδιαία (indicators).
+**Προγραμματισμός:** κάθε 12 ώρες (catalog, `sentinel`) + κάθε Δευτέρα 05:00 UTC (indicators, `sentinel-indicators`).
 
 ---
 
@@ -139,6 +128,40 @@ _Η φάση 2 έχει αντικατασταθεί από το graph `sentinel
 | Load | `PutS3Object` | `pipelines/eurostat/eurostat-{region}/` |
 
 **Προγραμματισμός:** μηνιαία (1η του μήνα).
+
+---
+
+## 6. Reference geodata (χωρικά επίπεδα αναφοράς)
+
+**Bonobo graph:** `reference_geodata`
+
+| Βήμα | NiFi processor | Λεπτομέρειες |
+| --- | --- | --- |
+| Extract OSM | `InvokeHTTP` POST Overpass API | `way["highway"]` ανά pilot region |
+| Extract EEA | `InvokeHTTP` GET land-use datasets | CORINE / urban atlas (ανά region) |
+| Extract INSPIRE | `InvokeHTTP` GET WFS / shapefile | Διοικητικά όρια GR/BG |
+| Transform | `ExecuteScript` | GeoJSON features + metadata |
+| Load PostGIS | `PutDatabaseRecord` | `reference_osm_roads`, `reference_landuse`, `reference_admin_boundaries` |
+
+**Προγραμματισμός:** εβδομαδιαία (Κυριακή 03:00 UTC) — ίδιο slot με `osm_roads`.
+
+**Στόχος:** τροφοδοσία GeoServer WMS/WFS (`docs/geoserver/README.md`).
+
+---
+
+## 7. Scorpio → PostGIS sync (WFS δημοσίευση)
+
+**Bonobo graph:** `scorpio_to_postgis`
+
+| Βήμα | NiFi processor | Λεπτομέρειες |
+| --- | --- | --- |
+| Query | `InvokeHTTP` GET `/ngsi-ld/v1/entities` | Φιλτράρισμα κατά `type` / pilot region |
+| Transform | `ExecuteScript` | NGSI-LD location → GeoJSON point |
+| Load PostGIS | `PutDatabaseRecord` | `scorpio_locations` (replace per run) |
+
+**Προγραμματισμός:** καθημερινά 02:30 UTC — ίδιο slot με `eea_stations`.
+
+**Στόχος:** δημοσίευση entity locations ως WFS layer στο GeoServer.
 
 ---
 

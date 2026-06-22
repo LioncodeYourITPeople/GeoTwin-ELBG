@@ -36,6 +36,8 @@ _GRAPH_DESCRIPTIONS: dict[str, str] = {
     "eurostat_context": "Eurostat demographic snapshot sidecar",
     "sentinel_catalog": "Sentinel STAC metadata sidecar",
     "sentinel_openeo": "Sentinel openEO NDVI/NO2/aerosol/LST composites",
+    "reference_geodata": "Reference vector layers (OSM, EEA, INSPIRE) to PostGIS",
+    "scorpio_to_postgis": "Sync Scorpio entity locations to PostGIS for WFS",
 }
 
 

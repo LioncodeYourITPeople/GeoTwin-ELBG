@@ -52,12 +52,15 @@ All times are **UTC** (standard 5-field cron syntax).
 | Job id | Graph | Schedule | Description |
 | --- | --- | --- | --- |
 | `cams` | `cams_demo` | `0 */6 * * *` | CAMS air-quality forecast |
-| `sentinel` | `sentinel_catalog` | `15 */12 * * *` | Sentinel STAC catalog metadata |
 | `eea` | `eea_stations` | `30 2 * * *` | EEA reference air-quality stations |
 | `osm` | `osm_roads` | `0 3 * * 0` | OSM road network summary (Sundays) |
 | `eurostat` | `eurostat_context` | `0 4 1 * *` | Eurostat demographic snapshot (1st of month) |
+| `sentinel` | `sentinel_catalog` | `15 */12 * * *` | Sentinel STAC catalog metadata |
+| `sentinel-indicators` | `sentinel_openeo` | `0 5 * * 1` | openEO NDVI / NO₂ / aerosol / LST composites (Mondays) |
+| `reference-geodata` | `reference_geodata` | `0 3 * * 0` | Reference vector layers for GeoServer (OSM, EEA, INSPIRE) |
+| `scorpio-sync` | `scorpio_to_postgis` | `30 2 * * *` | Sync Scorpio entity locations to PostGIS for WFS |
 
-Schedules are defined in `cron/schedules.py`.
+Schedules are defined in `cron/schedules.py` and mirrored in [`deploy/k8s/cronjobs/ingestion.yaml`](../deploy/k8s/cronjobs/ingestion.yaml).
 
 ## Runtime files
 
@@ -88,3 +91,4 @@ The daemon loads `.env` from the repo root and sets `PYTHONPATH` to `.:storage`,
 
 - Pipeline graphs and env vars: [`storage/pipelines/README.md`](../storage/pipelines/README.md)
 - Ingestion architecture: [`docs/ingestion/README.md`](../docs/ingestion/README.md)
+- Production CronJobs: [`deploy/README.md`](../deploy/README.md)
