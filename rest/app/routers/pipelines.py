@@ -35,7 +35,7 @@ _GRAPH_DESCRIPTIONS: dict[str, str] = {
     "osm_roads": "OSM road network summary sidecar",
     "eurostat_context": "Eurostat demographic snapshot sidecar",
     "sentinel_catalog": "Sentinel STAC metadata sidecar",
-    "sentinel_openeo": "Alias for sentinel_catalog",
+    "sentinel_openeo": "Sentinel openEO NDVI/NO2/aerosol/LST composites",
 }
 
 

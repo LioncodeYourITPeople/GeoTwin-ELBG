@@ -47,6 +47,34 @@ class PipelineSettings(BaseSettings):
         default=10,
         validation_alias="PIPELINES_SENTINEL_SEARCH_LIMIT",
     )
+    sentinel_openeo_use_mock: bool = Field(
+        default=False,
+        validation_alias="PIPELINES_SENTINEL_OPENEO_USE_MOCK",
+    )
+    openeo_poll_interval: float = Field(
+        default=30.0,
+        validation_alias="PIPELINES_OPENEO_POLL_INTERVAL",
+    )
+    openeo_poll_timeout: float = Field(
+        default=3600.0,
+        validation_alias="PIPELINES_OPENEO_POLL_TIMEOUT",
+    )
+    sentinel_composite_days: int = Field(
+        default=30,
+        validation_alias="PIPELINES_SENTINEL_COMPOSITE_DAYS",
+    )
+    sentinel_max_cloud_cover: float = Field(
+        default=20.0,
+        validation_alias="PIPELINES_SENTINEL_MAX_CLOUD_COVER",
+    )
+    sentinel_raster_prefix: str = Field(
+        default="pipelines/sentinel/cog",
+        validation_alias="PIPELINES_SENTINEL_RASTER_PREFIX",
+    )
+    sentinel_max_nodata_ratio: float = Field(
+        default=0.85,
+        validation_alias="PIPELINES_SENTINEL_MAX_NODATA_RATIO",
+    )
 
 
 @lru_cache

@@ -33,6 +33,13 @@ Located at `storage/pipelines/`; import as `pipelines` (with `storage/` on `PYTH
 | `PIPELINES_SENTINEL_SIDECAR_PREFIX` | `pipelines/sentinel` | Garage prefix for Sentinel STAC metadata |
 | `PIPELINES_EUROSTAT_DATASET` | `demo_r_pjangrp3` | Eurostat JSON-stat dataset code |
 | `PIPELINES_SENTINEL_SEARCH_LIMIT` | `10` | Max STAC items per collection per run |
+| `PIPELINES_SENTINEL_OPENEO_USE_MOCK` | `false` | Mock openEO jobs and rasters (no CDSE calls) |
+| `PIPELINES_OPENEO_POLL_INTERVAL` | `30` | Seconds between openEO job status polls |
+| `PIPELINES_OPENEO_POLL_TIMEOUT` | `3600` | Max seconds to wait for openEO batch jobs |
+| `PIPELINES_SENTINEL_COMPOSITE_DAYS` | `30` | Temporal compositing window for indicators |
+| `PIPELINES_SENTINEL_MAX_CLOUD_COVER` | `20` | Max cloud cover % for S2/S5P load_collection |
+| `PIPELINES_SENTINEL_RASTER_PREFIX` | `pipelines/sentinel/cog` | Garage key prefix for indicator COGs |
+| `PIPELINES_SENTINEL_MAX_NODATA_RATIO` | `0.85` | Reject rasters with more nodata than this |
 | `SOURCES_HTTP_MAX_RETRIES` | `3` | HTTP retry attempts for external APIs |
 | `SOURCES_HTTP_RETRY_BASE_DELAY` | `1.0` | Initial retry delay (seconds) |
 | `SOURCES_HTTP_RETRY_MAX_DELAY` | `30.0` | Maximum retry delay (seconds) |
@@ -49,6 +56,7 @@ Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_U
 | `osm_roads` | OSM road network summary → Garage sidecar |
 | `eurostat_context` | Eurostat demographic snapshot → Garage sidecar |
 | `sentinel_catalog` | Sentinel-2 / Sentinel-5P STAC metadata → Garage sidecar |
+| `sentinel_openeo` | openEO NDVI / NO₂ / aerosol / LST composites → Garage COG + PostGIS |
 | `all` | Run every graph sequentially |
 
 ## Usage
@@ -61,6 +69,7 @@ make pipelines.eea
 make pipelines.osm
 make pipelines.eurostat
 make pipelines.sentinel
+make pipelines.sentinel-openeo
 ```
 
 Or directly:

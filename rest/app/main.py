@@ -15,6 +15,7 @@ from app.core.config import get_settings
 from app.platform_health import check_platform_dependencies
 from app.routers.broker import router as broker_router
 from app.routers.files import router as files_router
+from app.routers.layers import router as layers_router
 from app.routers.me import router as me_router
 from app.routers.ngsi_ld import router as ngsi_ld_router
 from app.routers.pipelines import router as pipelines_router
@@ -50,6 +51,7 @@ app.include_router(broker_router, prefix="/api")
 app.include_router(files_router, prefix="/api")
 app.include_router(pipelines_router, prefix="/api")
 app.include_router(sources_router, prefix="/api")
+app.include_router(layers_router, prefix="/api")
 app.include_router(platform_router, prefix="/api")
 
 

@@ -52,6 +52,13 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
         source="sentinel",
         description="Sentinel STAC catalog metadata",
     ),
+    IngestionJob(
+        job_id="sentinel-indicators",
+        graph="sentinel_openeo",
+        schedule="0 5 * * 1",
+        source="openeo",
+        description="Sentinel openEO environmental indicator composites",
+    ),
 )
 
 

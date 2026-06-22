@@ -224,6 +224,15 @@ REFERENCES: tuple[SourceReference, ...] = (
         description="Open geospatial features (Overpass + Nominatim APIs).",
     ),
     SourceReference(
+        id="openeo",
+        name="openEO",
+        url="https://openeo.org/",
+        category=SourceCategory.GEOSPATIAL,
+        kind=SourceKind.EXTERNAL_API,
+        client_module="sources.openeo",
+        description="Copernicus Data Space batch processing for Sentinel indicators.",
+    ),
+    SourceReference(
         id="copernicus-dataspace",
         name="Sentinel-2 & Sentinel-5P",
         url="https://dataspace.copernicus.eu",

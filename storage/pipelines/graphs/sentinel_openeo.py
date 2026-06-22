@@ -1,7 +1,19 @@
-"""Backward-compatible alias for the Sentinel catalog pipeline."""
+"""Sentinel openEO indicator processing graph."""
 
-from pipelines.graphs.sentinel_catalog import get_sentinel_catalog_graph
+import bonobo
 
-get_sentinel_openeo_graph = get_sentinel_catalog_graph
+from pipelines.nodes.sentinel_openeo.download_openeo import download_openeo_raster
+from pipelines.nodes.sentinel_openeo.extract_openeo import extract_openeo_jobs
+from pipelines.nodes.sentinel_openeo.load_raster import load_raster_layer
+from pipelines.nodes.sentinel_openeo.poll_openeo import poll_openeo_job
+from pipelines.nodes.sentinel_openeo.transform_payload import transform_raster_payload
 
-__all__ = ["get_sentinel_openeo_graph"]
+
+def get_sentinel_openeo_graph() -> bonobo.Graph:
+    return bonobo.Graph(
+        extract_openeo_jobs,
+        poll_openeo_job,
+        download_openeo_raster,
+        transform_raster_payload,
+        load_raster_layer,
+    )

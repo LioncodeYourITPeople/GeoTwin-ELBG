@@ -43,6 +43,7 @@ def test_registry_covers_all_reference_categories() -> None:
         "eurostat",
         "osm",
         "copernicus-dataspace",
+        "openeo",
     }
     assert get_reference("ckan") is not None
     assert get_reference("ckan").kind == SourceKind.INFRASTRUCTURE
@@ -91,6 +92,7 @@ def test_configured_sources_without_credentials() -> None:
     assert status["osm"] is True
     assert status["cams"] is False
     assert status["copernicus-dataspace"] is False
+    assert status["openeo"] is False
 
 
 @pytest.mark.asyncio

@@ -50,6 +50,7 @@ flowchart TB
 | CAMS | `cams_demo` | `AirQualityObserved` | ✓ | ✓ | ✓ |
 | EEA | `eea_stations` | `PointOfInterest` (monitoring station) | ✓ | ✓ | ✓ |
 | Sentinel STAC | `sentinel_catalog` | metadata sidecar | — | — | ✓ |
+| Sentinel openEO | `sentinel_openeo` | raster layer catalog | — | PostGIS | ✓ |
 | OSM | `osm_roads` | road-network summary sidecar | — | — | ✓ |
 | Eurostat | `eurostat_context` | demographic sidecar | — | — | ✓ |
 
@@ -65,6 +66,7 @@ make pipelines.eea          # μόνο EEA
 make pipelines.osm          # μόνο OSM
 make pipelines.eurostat     # μόνο Eurostat
 make pipelines.sentinel     # Sentinel STAC catalog
+make pipelines.sentinel-openeo  # Sentinel openEO indicator composites
 ```
 
 Ή απευθείας:
@@ -98,6 +100,7 @@ PYTHONPATH=.:storage python -m cron stop
 | --- | --- | --- | --- |
 | `cams` | `cams_demo` | κάθε 6 ώρες | πρόβλεψη ατμοσφαιρικής ρύπανσης |
 | `sentinel` | `sentinel_catalog` | κάθε 12 ώρες (:15) | κατάλογος STAC S2/S5P |
+| `sentinel-indicators` | `sentinel_openeo` | κάθε Δευτέρα 05:00 | NDVI, NO₂, aerosol, LST composites |
 | `eea` | `eea_stations` | καθημερινά 02:30 | σταθμοί αναφοράς |
 | `osm` | `osm_roads` | κάθε Κυριακή 03:00 | οδικό δίκτυο |
 | `eurostat` | `eurostat_context` | 1η του μήνα 04:00 | δημογραφικά |
@@ -126,6 +129,6 @@ PYTHONPATH=.:storage python -m cron stop
 
 ## Επόμενα βήματα
 
-- openEO batch processing για πλήρη λήψη εικόνων Sentinel (COG) — επέκταση του `sentinel_catalog`
+- MapLibre dashboard overlays από `GET /api/layers`
 - Μετρήσεις EEA σε πραγματικό χρόνο όταν διαθέσιμες από το downloads API
 - Apache NiFi flows ως εναλλακτικό UI orchestrator (προαιρετικό, πάνω από τα ίδια Python nodes)

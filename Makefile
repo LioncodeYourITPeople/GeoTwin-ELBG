@@ -52,7 +52,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 .PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build cron.start cron.stop cron.status cron.list cron.run-now postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
-	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel \
+	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
 	infra.up infra.down infra.logs
 
 help: ## Show this help message
@@ -177,6 +177,11 @@ pipelines.eurostat: env install ## Run Eurostat context pipeline
 pipelines.sentinel: env install ## Run Sentinel STAC catalog pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run sentinel_catalog
+
+pipelines.sentinel-openeo: env install ## Run Sentinel openEO indicator composite pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	PIPELINES_SENTINEL_OPENEO_USE_MOCK=true \
+	$(PYTHON) -m pipelines.run sentinel_openeo
 
 cron.start: env install ## Start ingestion scheduler in background (python -m cron start)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

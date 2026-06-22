@@ -68,6 +68,17 @@ flowchart LR
 | Transform | `ExecuteScript` | STAC item → JSON sidecar |
 | Load Garage | `PutS3Object` | `pipelines/sentinel/{collection}/{item_id}.json` |
 
+**Bonobo graph:** `sentinel_openeo` (openEO indicator composites)
+
+| Βήμα | NiFi processor | Λεπτομέρειες |
+| --- | --- | --- |
+| Submit jobs | `InvokeHTTP` POST openEO `/jobs` | NDVI, NO₂, aerosol, LST × pilot region |
+| Poll | `InvokeHTTP` GET job status + `Wait` | `PIPELINES_OPENEO_POLL_INTERVAL` / `TIMEOUT` |
+| Download COG | `FetchFile` από signed URL | GeoTIFF asset |
+| Transform | `ExecuteScript` | rasterio validation + stats |
+| Load Garage | `PutS3Object` | `pipelines/sentinel/cog/{indicator}/{region}/{date}.tif` |
+| Load PostGIS | `PutDatabaseRecord` / GDAL | `environmental_raster_layers` + raster tile |
+
 **Φάση 2 (μελλοντική — openEO):**
 
 | Βήμα | NiFi processor |
@@ -77,7 +88,9 @@ flowchart LR
 | Download COG | `FetchFile` από signed URL |
 | Load | `PutS3Object` `pipelines/sentinel/cog/` |
 
-**Προγραμματισμός:** κάθε 12 ώρες.
+_Η φάση 2 έχει αντικατασταθεί από το graph `sentinel_openeo` παραπάνω._
+
+**Προγραμματισμός:** κάθε 12 ώρες (catalog) + εβδομαδιαία (indicators).
 
 ---
 

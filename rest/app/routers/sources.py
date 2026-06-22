@@ -22,7 +22,15 @@ from sources.fastapi import source_http_exception
 from sources.health import check_all_sources_report, check_source
 from sources.models import GeoBBox, TimeRange
 from sources.openeo.models import OpenEoProcessGraph
-from sources.openeo.service import create_batch_job, get_job, list_collections
+from sources.openeo.service import (
+    create_batch_job,
+    get_job,
+    list_job_results,
+    list_collections,
+)
+from sources.openeo.graphs import build_indicator_graph
+from sources.pilot_regions import PILOT_REGIONS
+from sources.pilot_regions import PilotRegion
 from sources.osm.service import fetch_roads_in_bbox, geocode, reverse_geocode
 from sources.pilot_regions import PILOT_BBOX, PILOT_COUNTRY_CODES
 from sources.registry import external_api_sources, get_reference, list_references
@@ -49,6 +57,12 @@ class SourceListResponse(BaseModel):
 class OpenEoJobRequest(BaseModel):
     process_graph: dict[str, Any]
     title: str = "geotwin-job"
+
+
+class OpenEoIndicatorRequest(BaseModel):
+    pilot_region: str = "nestos"
+    composite_days: int | None = None
+    title: str | None = None
 
 
 def _handle_source(exc: SourceError) -> HTTPException:
@@ -346,3 +360,50 @@ async def read_openeo_job(
     except SourceError as exc:
         raise _handle_source(exc) from exc
     return job.model_dump()
+
+
+@router.get("/openeo/jobs/{job_id}/results")
+async def read_openeo_job_results(
+    job_id: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    try:
+        results = await list_job_results(job_id)
+    except SourceError as exc:
+        raise _handle_source(exc) from exc
+    return results.model_dump()
+
+
+@router.post("/openeo/indicators/{indicator}")
+async def create_openeo_indicator_job(
+    indicator: str,
+    body: OpenEoIndicatorRequest,
+    _user: Annotated[User, Depends(RequireOperator)],
+) -> dict[str, Any]:
+    region = _pilot_region(body.pilot_region)
+    try:
+        graph = build_indicator_graph(
+            indicator,
+            region.bbox,
+            composite_days=body.composite_days or 30,
+        )
+        title = body.title or f"geotwin-{indicator}-{region.region_id}"
+        job = await create_batch_job(graph, title=title)
+    except SourceError as exc:
+        raise _handle_source(exc) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    return job.model_dump()
+
+
+def _pilot_region(region_id: str) -> PilotRegion:
+    for region in PILOT_REGIONS:
+        if region.region_id == region_id:
+            return region
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail=f"Unknown pilot region: {region_id}",
+    )
