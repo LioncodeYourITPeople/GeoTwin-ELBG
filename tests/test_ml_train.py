@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from ml.data.export import export_dataset
-from ml.random_forest.train import TrainConfig, train_random_forest
+from ml.forest.train import TrainConfig, train_random_forest
 from tests.test_ml_dataset import _build_config, _pollution_frame
 
 pytest.importorskip("sklearn")
