@@ -5,13 +5,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-
-def repo_root() -> Path:
-    return Path(__file__).resolve().parents[1]
-
-
-def state_dir(root: Path | None = None) -> Path:
-    return (root or repo_root()) / ".geotwin"
+from geotwin_paths import repo_root, state_dir
 
 
 def pid_file(root: Path | None = None) -> Path:

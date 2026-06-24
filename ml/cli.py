@@ -8,6 +8,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from geotwin_paths import lstm_model_dir, training_dataset_dir
 from ml.data.builder import DatasetBuildError, build_training_dataset
 from ml.data.config import DatasetBuildConfig, default_date_range
 from ml.prediction.backtest import (
@@ -20,6 +21,9 @@ from ml.prediction.export import export_model_bundle
 from ml.prediction.io import resolve_dataset_paths
 from ml.prediction.train import PredictionTrainError, train_lstm
 from ml.prediction.tune import tune_lstm
+
+_DEFAULT_TRAINING_DIR = str(training_dataset_dir())
+_DEFAULT_LSTM_MODEL_DIR = str(lstm_model_dir())
 
 
 def _parse_datetime(value: str) -> datetime:
@@ -181,7 +185,7 @@ def _backtest_lstm_command(args: argparse.Namespace) -> int:
 def _add_lstm_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--dataset-dir",
-        default="data/processed/training",
+        default=_DEFAULT_TRAINING_DIR,
         help="Directory with train/val/test parquet and manifest",
     )
     parser.add_argument("--lookback-steps", type=int, default=24)
@@ -213,7 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     build.add_argument(
         "--output",
-        default="data/processed/training",
+        default=_DEFAULT_TRAINING_DIR,
         help="Output directory for parquet splits",
     )
     build.add_argument(
@@ -238,7 +242,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_lstm_common_args(train)
     train.add_argument(
         "--output",
-        default="data/processed/models/lstm",
+        default=_DEFAULT_LSTM_MODEL_DIR,
         help="Output directory for checkpoints and export bundle",
     )
     train.set_defaults(handler=_train_lstm_command)
@@ -249,7 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     tune.add_argument("--tune-patience", type=int, default=8)
     tune.add_argument(
         "--output",
-        default="data/processed/models/lstm",
+        default=_DEFAULT_LSTM_MODEL_DIR,
         help="Output directory for tuning trials and final model",
     )
     tune.set_defaults(handler=_tune_lstm_command)
@@ -257,12 +261,12 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate = subparsers.add_parser("evaluate-lstm", help="Evaluate LSTM on splits")
     evaluate.add_argument(
         "--dataset-dir",
-        default="data/processed/training",
+        default=_DEFAULT_TRAINING_DIR,
         help="Directory with train/val/test parquet and manifest",
     )
     evaluate.add_argument(
         "--model-dir",
-        default="data/processed/models/lstm",
+        default=_DEFAULT_LSTM_MODEL_DIR,
         help="Directory containing best_model.pt",
     )
     evaluate.set_defaults(handler=_evaluate_lstm_command)
@@ -270,12 +274,12 @@ def build_parser() -> argparse.ArgumentParser:
     backtest = subparsers.add_parser("backtest-lstm", help="Rolling backtest on test split")
     backtest.add_argument(
         "--dataset-dir",
-        default="data/processed/training",
+        default=_DEFAULT_TRAINING_DIR,
         help="Directory with train/val/test parquet and manifest",
     )
     backtest.add_argument(
         "--model-dir",
-        default="data/processed/models/lstm",
+        default=_DEFAULT_LSTM_MODEL_DIR,
         help="Directory containing best_model.pt",
     )
     backtest.set_defaults(handler=_backtest_lstm_command)

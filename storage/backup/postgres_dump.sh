@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dump a Postgres service from docker compose to storage/backups/<label>/
+# Dump a Postgres service from docker compose to .geotwin/backups/<label>/
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -33,7 +33,7 @@ case "${SERVICE}" in
 esac
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
-OUT_DIR="${ROOT_DIR}/storage/backups/${LABEL}"
+OUT_DIR="${ROOT_DIR}/.geotwin/backups/${LABEL}"
 OUT_FILE="${OUT_DIR}/${LABEL}-${STAMP}.dump"
 
 mkdir -p "${OUT_DIR}"

@@ -124,7 +124,7 @@
 
 | Περιβάλλον | Τοποθεσία primary | Offsite |
 | --- | --- | --- |
-| Local dev | `storage/backups/` στο host (εκτός Git) | Χειροκίνητη αντιγραφή |
+| Local dev | `.geotwin/backups/` στο host (εκτός Git) | Χειροκίνητη αντιγραφή |
 | Pilot | VM / compose host | 2ο IONOS bucket ή διαφορετική availability zone |
 | Production | Docker Compose stack + managed DB | Geo-redundant object storage, κρυπτογράφηση at rest |
 
@@ -150,7 +150,7 @@ make postgres.down
 # αφαίρεση volume μόνο αν απαιτείται πλήρης επαναφορά
 docker compose down -v postgres   # Προσοχή: διαγράφει volume
 make postgres.up
-make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD.dump
+make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD.dump
 make migrate
 ```
 
@@ -158,7 +158,7 @@ make migrate
 
 ### 7.3 Απώλεια Garage bucket
 
-**Ενέργειες:** `make garage.up`· restore από `storage/backups/garage/` ή S3 sync· `make garage.setup` για public read  
+**Ενέργειες:** `make garage.up`· restore από `.geotwin/backups/garage/` ή S3 sync· `make garage.setup` για public read  
 **RTO:** 2–8 h (ανά μέγεθος)
 
 ### 7.4 Απώλεια Keycloak (χρήστες)
@@ -205,17 +205,17 @@ make migrate
 ## 10. Τοπική ανάπτυξη — εντολές
 
 ```bash
-make backup.postgres      # dump geotwin DB → storage/backups/postgres/
-make backup.scorpio       # dump Scorpio PostGIS → storage/backups/scorpio/
-make backup.garage        # archive Garage volumes → storage/backups/garage/
+make backup.postgres      # dump geotwin DB → .geotwin/backups/postgres/
+make backup.scorpio       # dump Scorpio PostGIS → .geotwin/backups/scorpio/
+make backup.garage        # archive Garage volumes → .geotwin/backups/garage/
 make backup.all           # όλα τα παραπάνω
 
-make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
+make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
 ```
 
 Προαπαιτούμενα: υπηρεσίες τρέχουν (`make postgres.up`, `make garage.up`, κ.λπ.).
 
-Αντίγραφα στο `storage/backups/` **δεν** commit-άρονται (βλ. `.gitignore`).
+Αντίγραφα στο `.geotwin/backups/` **δεν** commit-άρονται (βλ. `.gitignore`).
 
 ---
 

@@ -56,7 +56,7 @@ Policies and runbooks: [docs/Backup-Retention-DR.md](docs/Backup-Retention-DR.md
 
 ```bash
 make backup.all           # Postgres + Scorpio + Garage (local)
-make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
+make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
 ```
 
 Or start services individually:

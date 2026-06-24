@@ -40,30 +40,30 @@ Production training typically requires months of ingested CAMS/air-quality histo
 python -m ml build-dataset \
   --start 2024-01-01T00:00:00Z \
   --end 2026-06-01T00:00:00Z \
-  --output data/processed/training
+  --output .geotwin/data/processed/training
 
 # 2. Train LSTM (evaluates and exports production bundle)
 python -m ml train-lstm \
-  --dataset-dir data/processed/training \
-  --output data/processed/models/lstm
+  --dataset-dir .geotwin/data/processed/training \
+  --output .geotwin/data/processed/models/lstm
 
 # 3. Evaluate on held-out test split
 python -m ml evaluate-lstm \
-  --dataset-dir data/processed/training \
-  --model-dir data/processed/models/lstm
+  --dataset-dir .geotwin/data/processed/training \
+  --model-dir .geotwin/data/processed/models/lstm
 
 # 4. Rolling-origin backtest on test windows
 python -m ml backtest-lstm \
-  --dataset-dir data/processed/training \
-  --model-dir data/processed/models/lstm
+  --dataset-dir .geotwin/data/processed/training \
+  --model-dir .geotwin/data/processed/models/lstm
 ```
 
 Optional hyperparameter search:
 
 ```bash
 python -m ml tune-lstm \
-  --dataset-dir data/processed/training \
-  --output data/processed/models/lstm
+  --dataset-dir .geotwin/data/processed/training \
+  --output .geotwin/data/processed/models/lstm
 ```
 
 `train-lstm` and `tune-lstm` automatically run evaluation and write the [production bundle](#production-bundle) after training.
@@ -76,8 +76,8 @@ Trains the encoder–decoder LSTM with early stopping, then evaluates and export
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `--dataset-dir` | `data/processed/training` | Directory with parquet splits and manifest |
-| `--output` | `data/processed/models/lstm` | Checkpoint and export directory |
+| `--dataset-dir` | `.geotwin/data/processed/training` | Directory with parquet splits and manifest |
+| `--output` | `.geotwin/data/processed/models/lstm` | Checkpoint and export directory |
 | `--lookback-steps` | `24` | Input window length (144h at 6h resolution) |
 | `--forecast-steps` | `12` | Output horizon (72h at 6h resolution) |
 | `--encoder-layers` | `2` | Stacked encoder LSTM layers |
@@ -238,7 +238,7 @@ Load TorchScript for inference:
 from pathlib import Path
 from ml.prediction.export import load_scripted_model
 
-model = load_scripted_model(Path("data/processed/models/lstm"))
+model = load_scripted_model(Path(".geotwin/data/processed/models/lstm"))
 # features: float tensor [1, lookback_steps, n_features]
 predictions = model(features)  # [1, forecast_steps, n_targets]
 ```

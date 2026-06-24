@@ -22,7 +22,7 @@ Minimum viable data:
 ```bash
 make infra.up migrate
 make pipelines.all          # seed TimescaleDB + Garage sidecars
-make ml.build-dataset       # default output: data/processed/training
+make ml.build-dataset       # default output: .geotwin/data/processed/training
 ```
 
 CLI options:
@@ -31,7 +31,7 @@ CLI options:
 python -m ml build-dataset \
   --start 2025-01-01T00:00:00Z \
   --end 2025-06-01T00:00:00Z \
-  --output data/processed/training \
+  --output .geotwin/data/processed/training \
   --strict                    # production quality gates
   --no-garage-limit           # list all Garage sidecars (no 500-key cap)
   --drop-rows-without-weather
@@ -63,7 +63,7 @@ Failed gates raise `DatasetBuildError`. Partial weather coverage emits a warning
 ```bash
 make ml.train
 # or
-python -m ml train --dataset data/processed/training --output data/models/random_forest
+python -m ml train --dataset .geotwin/data/processed/training --output .geotwin/data/processed/models/random_forest
 ```
 
 Writes `model.joblib` and `metrics.json` (validation MAE and R² per target).

@@ -68,8 +68,10 @@ Schedules are defined in `cron/schedules.py`.
 | --- | --- |
 | `.geotwin/cron.pid` | Background process id |
 | `.geotwin/cron.log` | Scheduler and pipeline stdout/stderr |
+| `.geotwin/backups/` | Local Postgres, Scorpio, and Garage backup archives |
+| `.geotwin/data/` | ML datasets and trained model artifacts |
 
-Both paths are gitignored. Remove them manually if the daemon exits uncleanly and `stop` reports a stale pid.
+All paths under `.geotwin/` are gitignored. Remove stale pid/log files manually if the daemon exits uncleanly and `stop` reports a stale pid.
 
 ## Environment
 

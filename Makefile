@@ -206,11 +206,11 @@ pipelines.scorpio-sync: env install ## Sync Scorpio entity locations into PostGI
 
 ml.build-dataset: env install ## Build unified ML training dataset (requires infra + pipelines)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m ml build-dataset --output data/processed/training
+	$(PYTHON) -m ml build-dataset --output .geotwin/data/processed/training
 
 ml.train: env install ## Train Random Forest on exported dataset artifacts
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m ml train --dataset data/processed/training --output data/models/random_forest
+	$(PYTHON) -m ml train --dataset .geotwin/data/processed/training --output .geotwin/data/processed/models/random_forest
 
 cron.start: env install ## Start ingestion scheduler in background (python -m cron start)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
@@ -232,22 +232,22 @@ cron.run-now: env install ## Run one ingestion pipeline now (make cron.run-now J
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m cron run-now $(JOB)
 
-backup.postgres: env ## Dump geotwin Postgres to storage/backups/postgres/
+backup.postgres: env ## Dump geotwin Postgres to .geotwin/backups/postgres/
 	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh
 	$(CURDIR)/storage/backup/postgres_dump.sh postgres geotwin
 
-backup.scorpio: env ## Dump Scorpio PostGIS to storage/backups/scorpio/
+backup.scorpio: env ## Dump Scorpio PostGIS to .geotwin/backups/scorpio/
 	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh
 	$(CURDIR)/storage/backup/postgres_dump.sh scorpio-db scorpio
 
-backup.garage: env ## Archive Garage Docker volumes to storage/backups/garage/
+backup.garage: env ## Archive Garage Docker volumes to .geotwin/backups/garage/
 	chmod +x $(CURDIR)/storage/backup/garage_archive.sh
 	$(CURDIR)/storage/backup/garage_archive.sh
 
 backup.all: backup.postgres backup.scorpio backup.garage ## Run all local backup scripts
 
-restore.postgres: env ## Restore geotwin Postgres from dump (FILE=storage/backups/postgres/...)
-	@test -n "$(FILE)" || (echo 'Usage: make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump' && exit 1)
+restore.postgres: env ## Restore geotwin Postgres from dump (FILE=.geotwin/backups/postgres/...)
+	@test -n "$(FILE)" || (echo 'Usage: make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump' && exit 1)
 	chmod +x $(CURDIR)/storage/backup/postgres_restore.sh
 	$(CURDIR)/storage/backup/postgres_restore.sh "$(FILE)" postgres
 

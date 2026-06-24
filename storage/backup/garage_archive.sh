@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Archive Garage data + meta Docker volumes to storage/backups/garage/
+# Archive Garage data + meta Docker volumes to .geotwin/backups/garage/
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -7,7 +7,7 @@ cd "${ROOT_DIR}"
 
 PROJECT="${COMPOSE_PROJECT_NAME:-geotwin-elbg}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-OUT_DIR="${ROOT_DIR}/storage/backups/garage"
+OUT_DIR="${ROOT_DIR}/.geotwin/backups/garage"
 OUT_FILE="${OUT_DIR}/garage-volumes-${STAMP}.tar.gz"
 
 DATA_VOL="${PROJECT}_garage_data"

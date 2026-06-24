@@ -12,7 +12,7 @@ Located at `storage/backup/` alongside `storage/db/` and `storage/files/`. Polic
 | `postgres_restore.sh` | Restore geotwin DB from a `.dump` file |
 | `garage_archive.sh` | Tar Garage Docker volumes |
 
-Dump archives are written to `storage/backups/` (gitignored).
+Dump archives are written to `.geotwin/backups/` (gitignored).
 
 ## Usage
 
@@ -23,5 +23,5 @@ make backup.postgres
 make backup.scorpio
 make backup.garage
 make backup.all
-make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
+make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
 ```

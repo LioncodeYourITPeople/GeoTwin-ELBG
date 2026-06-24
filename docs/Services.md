@@ -320,7 +320,7 @@ Local backup scripts (core data volumes):
 
 ```bash
 make backup.all      # postgres + scorpio + garage archives
-make restore.postgres FILE=storage/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
+make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
 ```
 
 See [docs/Backup-Retention-DR.md](Backup-Retention-DR.md).
