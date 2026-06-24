@@ -1,8 +1,8 @@
 # AirQualityObserved
 
-**FIWARE spec:** [dataModel.Environment/AirQualityObserved](https://github.com/smartdatamodels/dataModel.Environment/tree/master/AirQualityObserved)
+**FIWARE spec:** [dataModel.Environment/AirQualityObserved](https://github.com/smart-data-models/dataModel.Environment/tree/master/AirQualityObserved)
 
-**Context URL:** [Environment context.jsonld](https://raw.githubusercontent.com/smartdatamodels/dataModel.Environment/master/context.jsonld)
+**Context URL:** [Environment context.jsonld](https://raw.githubusercontent.com/smart-data-models/dataModel.Environment/master/context.jsonld)
 
 ## Purpose
 
