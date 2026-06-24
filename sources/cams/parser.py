@@ -17,6 +17,13 @@ POLLUTANT_ALIASES: dict[str, tuple[str, ...]] = {
     "so2": ("so2", "sulphur_dioxide"),
 }
 
+METEOROLOGY_ALIASES: dict[str, tuple[str, ...]] = {
+    "temperature": ("t2m", "2m_temperature", "2t"),
+    "relative_humidity": ("r2", "relative_humidity", "2m_relative_humidity"),
+    "u_wind": ("u10", "10m_u_component_of_wind"),
+    "v_wind": ("v10", "10m_v_component_of_wind"),
+}
+
 
 def _open_netcdf_dataset(netcdf4, payload: bytes):
     return netcdf4.Dataset("in-memory", memory=payload)
@@ -69,7 +76,19 @@ def _sample_variable(
     return None
 
 
-def _sample_site_from_dataset(dataset, site: PilotSite) -> dict[str, float | None]:
+def _sample_site_pollutants(dataset, site: PilotSite) -> dict[str, float | None]:
+    return _sample_site_variables(dataset, site, POLLUTANT_ALIASES)
+
+
+def _sample_site_meteorology(dataset, site: PilotSite) -> dict[str, float | None]:
+    return _sample_site_variables(dataset, site, METEOROLOGY_ALIASES)
+
+
+def _sample_site_variables(
+    dataset,
+    site: PilotSite,
+    aliases: dict[str, tuple[str, ...]],
+) -> dict[str, float | None]:
     latitudes = _coord_values(dataset, ("latitude", "lat"))
     longitudes = _coord_values(dataset, ("longitude", "lon"))
     if latitudes is None or longitudes is None:
@@ -79,9 +98,13 @@ def _sample_site_from_dataset(dataset, site: PilotSite) -> dict[str, float | Non
     lon_idx = _nearest_index(longitudes, site.longitude)
 
     values: dict[str, float | None] = {}
-    for pollutant, aliases in POLLUTANT_ALIASES.items():
-        values[pollutant] = _sample_variable(dataset, aliases, lat_idx, lon_idx)
+    for field_name, field_aliases in aliases.items():
+        values[field_name] = _sample_variable(dataset, field_aliases, lat_idx, lon_idx)
     return values
+
+
+def _sample_site_from_dataset(dataset, site: PilotSite) -> dict[str, float | None]:
+    return _sample_site_pollutants(dataset, site)
 
 
 def _iter_netcdf_datasets(data: bytes):
@@ -165,3 +188,61 @@ def parse_pilot_observations(
             ),
         )
     return observations
+
+
+def _wind_speed(u: float | None, v: float | None) -> float | None:
+    if u is None or v is None:
+        return None
+    return float((u**2 + v**2) ** 0.5)
+
+
+def parse_pilot_meteorology(
+    data: bytes,
+    *,
+    observed_at: datetime | None = None,
+) -> list[dict[str, float | str | datetime | None]]:
+    """Extract meteorology at pilot municipality coordinates."""
+    timestamp = observed_at or datetime.now(UTC)
+    merged: dict[str, dict[str, float | None]] = {
+        site.site_id: {
+            "temperature": None,
+            "relative_humidity": None,
+            "u_wind": None,
+            "v_wind": None,
+        }
+        for site in PILOT_SITES
+    }
+
+    found_coordinates = False
+    for dataset in _iter_netcdf_datasets(data):
+        for site in PILOT_SITES:
+            sampled = _sample_site_meteorology(dataset, site)
+            if sampled:
+                found_coordinates = True
+            for field_name, value in sampled.items():
+                if value is not None:
+                    merged[site.site_id][field_name] = value
+
+    if not found_coordinates:
+        raise SourceOperationError(
+            "CAMS NetCDF download did not contain latitude/longitude coordinates",
+        )
+
+    rows: list[dict[str, float | str | datetime | None]] = []
+    for site in PILOT_SITES:
+        values = merged[site.site_id]
+        pilot_case = site.site_id.replace("-aq-001", "")
+        rows.append(
+            {
+                "site_id": site.site_id,
+                "pilot_case": pilot_case,
+                "municipality": site.municipality,
+                "longitude": site.longitude,
+                "latitude": site.latitude,
+                "temperature": values["temperature"],
+                "relative_humidity": values["relative_humidity"],
+                "wind_speed": _wind_speed(values["u_wind"], values["v_wind"]),
+                "observed_at": timestamp,
+            },
+        )
+    return rows

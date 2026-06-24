@@ -8,6 +8,13 @@ from pydantic import BaseModel, Field
 
 CAMS_FORECAST_DATASET = "cams-global-atmospheric-composition-forecasts"
 
+METEOROLOGY_VARIABLES: tuple[str, ...] = (
+    "2m_temperature",
+    "relative_humidity",
+    "10m_u_component_of_wind",
+    "10m_v_component_of_wind",
+)
+
 
 class CamsDataset(BaseModel):
     id: str
@@ -102,6 +109,27 @@ def build_pilot_forecast_request(
             "ozone",
             "sulphur_dioxide",
         ],
+        date=[date],
+        time=[time],
+        type=["forecast"],
+        leadtime_hour=["0"],
+        area=[41.7, 23.0, 41.0, 25.0],
+        data_format="netcdf_zip",
+    )
+
+
+def build_pilot_meteorology_request(
+    *,
+    date: str | None = None,
+    time: str = "12:00",
+) -> CamsRetrieveRequest:
+    """ADS request for pilot-region meteorology (temperature, humidity, wind)."""
+    if date is None:
+        date = datetime.now().astimezone().date().isoformat()
+
+    return CamsRetrieveRequest(
+        dataset=CAMS_FORECAST_DATASET,
+        variable=list(METEOROLOGY_VARIABLES),
         date=[date],
         time=[time],
         type=["forecast"],

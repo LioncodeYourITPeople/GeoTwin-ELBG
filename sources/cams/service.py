@@ -13,6 +13,7 @@ from sources.cams.models import (
     CamsRetrieveRequest,
     CamsTask,
     build_pilot_forecast_request,
+    build_pilot_meteorology_request,
 )
 from sources.cams.parser import parse_pilot_observations
 from sources.client import create_http_client, get_json, post_json
@@ -302,6 +303,28 @@ async def fetch_pilot_observations(
         timeout=timeout,
     )
     return parse_pilot_observations(payload)
+
+
+async def fetch_pilot_meteorology(
+    *,
+    settings: CamsSettings | None = None,
+    request: CamsRetrieveRequest | None = None,
+    observed_at: datetime | None = None,
+    poll_interval: float = 10.0,
+    timeout: float = 600.0,
+) -> list[dict[str, Any]]:
+    """Retrieve CAMS meteorology for pilot municipalities."""
+    from sources.cams.parser import parse_pilot_meteorology
+
+    cfg = settings or get_cams_settings()
+    retrieve_request = request or build_pilot_meteorology_request()
+    payload = await retrieve_bytes(
+        retrieve_request,
+        settings=cfg,
+        poll_interval=poll_interval,
+        timeout=timeout,
+    )
+    return parse_pilot_meteorology(payload, observed_at=observed_at)
 
 
 async def ping_cams(settings: CamsSettings | None = None) -> None:
