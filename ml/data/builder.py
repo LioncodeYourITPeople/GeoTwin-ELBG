@@ -4,20 +4,14 @@ from __future__ import annotations
 
 import logging
 
-import pandas as pd
-
 from ml.data.align import align_sources
+from ml.data.async_bridge import run_async
 from ml.data.clean import clean_frame
 from ml.data.config import BuildResult, DatasetBuildConfig
 from ml.data.export import export_dataset
 from ml.data.features import engineer_features
-from ml.data.sources import (
-    load_air_quality,
-    load_eurostat_features,
-    load_meteorology,
-    load_osm_features,
-    load_satellite_layers,
-)
+from ml.data.load_sources import load_all_sources
+from ml.data.quality import QualityGateError, validate_quality
 from ml.data.split import split_and_scale
 
 logger = logging.getLogger(__name__)
@@ -29,35 +23,30 @@ class DatasetBuildError(RuntimeError):
 
 def build_training_dataset(config: DatasetBuildConfig) -> BuildResult:
     """Build, clean, engineer, split, and export the unified training dataset."""
-    warnings: list[str] = []
-    source_row_counts: dict[str, int] = {}
+    try:
+        return _build_training_dataset(config)
+    except QualityGateError as exc:
+        raise DatasetBuildError(str(exc)) from exc
 
-    pollution, aq_warnings = load_air_quality(config)
-    warnings.extend(aq_warnings)
-    source_row_counts["air_quality"] = len(pollution)
 
-    if pollution.empty:
+def _build_training_dataset(config: DatasetBuildConfig) -> BuildResult:
+    sources = run_async(load_all_sources(config))
+    warnings = list(sources.warnings)
+    source_row_counts = sources.source_row_counts
+
+    if sources.pollution.empty:
         raise DatasetBuildError(
             "No air-quality observations available from TimescaleDB or Garage",
         )
 
-    weather, met_warnings = load_meteorology(pollution, config)
-    warnings.extend(met_warnings)
-    source_row_counts["meteorology"] = len(weather)
-
-    satellite, sat_warnings = load_satellite_layers(config)
-    warnings.extend(sat_warnings)
-    source_row_counts["satellite"] = len(satellite)
-
-    osm, osm_warnings = load_osm_features(config)
-    warnings.extend(osm_warnings)
-    source_row_counts["osm"] = len(osm)
-
-    eurostat, euro_warnings = load_eurostat_features(config)
-    warnings.extend(euro_warnings)
-    source_row_counts["eurostat"] = len(eurostat)
-
-    aligned = align_sources(pollution, weather, satellite, osm, eurostat, config)
+    aligned = align_sources(
+        sources.pollution,
+        sources.weather,
+        sources.satellite,
+        sources.osm,
+        sources.eurostat,
+        config,
+    )
     if aligned.empty:
         raise DatasetBuildError("Alignment produced an empty dataset")
 
@@ -77,6 +66,8 @@ def build_training_dataset(config: DatasetBuildConfig) -> BuildResult:
         )
 
     splits = split_and_scale(featured, config)
+    warnings.extend(validate_quality(featured, splits, config))
+
     if splits.train.empty:
         raise DatasetBuildError("Training split is empty after chronological split")
 

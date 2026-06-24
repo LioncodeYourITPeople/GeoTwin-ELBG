@@ -9,3 +9,4 @@ storage/backups/
 *.egg-info/
 .pytest_cache
 .DS_Store
+data/

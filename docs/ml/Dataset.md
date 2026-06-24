@@ -1,0 +1,115 @@
+# ML training dataset pipeline
+
+The `ml/data` package builds a unified training dataset from ingested GeoTwin sources: air-quality observations, CAMS meteorology, Sentinel raster indicators, OSM road-network covariates, and Eurostat demographic context.
+
+## Prerequisites
+
+| Dependency | Purpose |
+| --- | --- |
+| Postgres + TimescaleDB | `NgsiObservationHistory` air-quality rows; Sentinel raster catalog |
+| Garage | CAMS / OSM / Eurostat JSON sidecars (fallback for air quality) |
+| CAMS API credentials | Meteorology (`temperature`, `relative_humidity`, `wind_speed`) |
+| Ingestion pipelines | Run `make pipelines.all` (or individual jobs) before building |
+
+Minimum viable data:
+
+- At least one `AirQualityObserved` row per pilot case in the requested date range
+- CAMS configured for weather features (otherwise builds succeed with warnings)
+- Optional: Sentinel openEO job for `sat_*` columns; OSM and Eurostat sidecars for static covariates
+
+## Build a dataset
+
+```bash
+make infra.up migrate
+make pipelines.all          # seed TimescaleDB + Garage sidecars
+make ml.build-dataset       # default output: data/processed/training
+```
+
+CLI options:
+
+```bash
+python -m ml build-dataset \
+  --start 2025-01-01T00:00:00Z \
+  --end 2025-06-01T00:00:00Z \
+  --output data/processed/training \
+  --strict                    # production quality gates
+  --no-garage-limit           # list all Garage sidecars (no 500-key cap)
+  --drop-rows-without-weather
+```
+
+### Output artifacts
+
+| File | Description |
+| --- | --- |
+| `train.parquet` / `val.parquet` / `test.parquet` | Chronological splits per pilot case |
+| `scaler.joblib` | `StandardScaler` fit on train features |
+| `dataset_manifest.json` | Config, row counts, feature list, warnings, clean report |
+
+## Quality gates
+
+Default gates are permissive (suitable for local dev). Use `--strict` or set `QualityGates.strict()` in code for production:
+
+| Gate | Strict default |
+| --- | --- |
+| `min_train_rows` | 50 |
+| `min_val_rows` | 10 |
+| `min_weather_coverage` | 50% of rows with full meteorology |
+| `require_weather_columns` | `true` |
+
+Failed gates raise `DatasetBuildError`. Partial weather coverage emits a warning.
+
+## Train a model
+
+```bash
+make ml.train
+# or
+python -m ml train --dataset data/processed/training --output data/models/random_forest
+```
+
+Writes `model.joblib` and `metrics.json` (validation MAE and R² per target).
+
+## Scheduling
+
+Two cron jobs are registered in `cron/schedules.py`:
+
+| Job ID | Schedule (UTC) | Command |
+| --- | --- | --- |
+| `ml-dataset` | Daily 06:00 | `python -m ml build-dataset --strict` |
+| `ml-train` | Mondays 06:30 | `python -m ml train` |
+
+```bash
+make cron.run-now JOB=ml-dataset
+make cron.run-now JOB=ml-train
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+  TS[(TimescaleDB)] --> AQ[Air quality]
+  GARAGE[Garage sidecars] --> AQ
+  GARAGE --> OSM[OSM features]
+  GARAGE --> EURO[Eurostat features]
+  CAMS[CAMS API] --> MET[Meteorology]
+  PG[(PostGIS rasters)] --> SAT[Satellite layers]
+  AQ --> ALIGN[Align + resample]
+  MET --> ALIGN
+  SAT --> ALIGN
+  OSM --> ALIGN
+  EURO --> ALIGN
+  ALIGN --> CLEAN[Clean + impute]
+  CLEAN --> FEAT[Lag / rolling / seasonality]
+  FEAT --> SPLIT[Chronological split + scale]
+  SPLIT --> OUT[Parquet + manifest]
+  OUT --> RF[Random Forest train]
+```
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| `No air-quality observations` | Pipelines not run or date range has no data |
+| `CAMS meteorology returned no rows` | Missing `CAMS_*` env vars; check `.env.example` |
+| `Weather coverage is X%` | CAMS fetch failures for some dates; inspect warnings in manifest |
+| Strict build fails on row count | Increase date range or run pipelines more frequently |
+| Garage sidecars truncated | Re-run with `--no-garage-limit` |

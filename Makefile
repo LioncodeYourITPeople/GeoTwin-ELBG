@@ -61,6 +61,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
 	pipelines.reference-geodata pipelines.scorpio-sync \
+	ml.build-dataset ml.train \
 	geoserver.up geoserver.down geoserver.logs geoserver.wait geoserver.setup \
 	infra.up infra.down infra.logs
 
@@ -202,6 +203,14 @@ pipelines.reference-geodata: env install ## Load reference vector layers into Po
 pipelines.scorpio-sync: env install ## Sync Scorpio entity locations into PostGIS for WFS
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run scorpio_to_postgis
+
+ml.build-dataset: env install ## Build unified ML training dataset (requires infra + pipelines)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml build-dataset --output data/processed/training
+
+ml.train: env install ## Train Random Forest on exported dataset artifacts
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml train --dataset data/processed/training --output data/models/random_forest
 
 cron.start: env install ## Start ingestion scheduler in background (python -m cron start)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

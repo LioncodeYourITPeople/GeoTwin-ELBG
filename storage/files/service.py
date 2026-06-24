@@ -163,7 +163,7 @@ async def get_object_bytes(
 async def list_objects_by_prefix(
     prefix: str,
     *,
-    limit: int = 200,
+    limit: int | None = 200,
     settings: GarageSettings | None = None,
 ) -> list[StoredObjectMetadata]:
     """List object keys under a prefix with public browser URLs."""
@@ -189,7 +189,7 @@ async def list_objects_by_prefix(
                         public_url=build_public_object_url(key, cfg),
                     ),
                 )
-                if len(items) >= limit:
+                if limit is not None and len(items) >= limit:
                     return items
         return items
 

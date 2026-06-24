@@ -8,6 +8,25 @@ from pathlib import Path
 
 
 @dataclass(frozen=True, slots=True)
+class QualityGates:
+    """Minimum dataset quality thresholds."""
+
+    min_train_rows: int = 1
+    min_val_rows: int = 0
+    min_weather_coverage: float = 0.0
+    require_weather_columns: bool = False
+
+    @classmethod
+    def strict(cls) -> QualityGates:
+        return cls(
+            min_train_rows=50,
+            min_val_rows=10,
+            min_weather_coverage=0.5,
+            require_weather_columns=True,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class DatasetBuildConfig:
     """Parameters controlling dataset extraction, alignment, and export."""
 
@@ -30,7 +49,8 @@ class DatasetBuildConfig:
     resample_method: str = "mean"
     drop_rows_without_weather: bool = False
     iqr_multiplier: float = 1.5
-    garage_list_limit: int = 500
+    garage_list_limit: int | None = 500
+    quality_gates: QualityGates = field(default_factory=QualityGates)
 
     def __post_init__(self) -> None:
         if self.start.tzinfo is None:

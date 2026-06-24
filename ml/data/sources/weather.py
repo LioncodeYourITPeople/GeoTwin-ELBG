@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +14,7 @@ from sources.cams.parser import parse_pilot_meteorology
 from sources.cams.service import cams_is_configured, retrieve_bytes
 from sources.config import get_cams_settings
 
+from ml.data.async_bridge import run_async
 from ml.data.config import DatasetBuildConfig
 from ml.data.sources.base import SITE_ID_TO_PILOT, rows_to_dataframe
 
@@ -49,12 +49,19 @@ async def _fetch_met_for_date(
     return rows
 
 
-async def _load_meteorology_async(
+async def load_meteorology_async(
     pollution: pd.DataFrame,
     config: DatasetBuildConfig,
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, list[str]]:
     if pollution.empty:
-        return pd.DataFrame()
+        return pd.DataFrame(), []
+
+    warnings: list[str] = []
+    if not cams_is_configured():
+        warnings.append(
+            "CAMS is not configured; meteorology columns will be empty",
+        )
+        return pd.DataFrame(), warnings
 
     unique_dates = sorted(
         {ts.date().isoformat() for ts in pollution["observed_at"].dt.to_pydatetime()},
@@ -77,7 +84,8 @@ async def _load_meteorology_async(
         rows.extend(day_rows)
 
     if not rows:
-        return pd.DataFrame()
+        warnings.append("CAMS meteorology returned no rows")
+        return pd.DataFrame(), warnings
 
     met_daily = rows_to_dataframe(rows)
     met_daily["date"] = met_daily["observed_at"].dt.date
@@ -98,7 +106,7 @@ async def _load_meteorology_async(
         on=["date", "pilot_case"],
         how="left",
     )
-    return merged.drop(columns=["date"])
+    return merged.drop(columns=["date"]), warnings
 
 
 def load_meteorology(
@@ -109,17 +117,8 @@ def load_meteorology(
     if pollution.empty:
         return pd.DataFrame(), warnings
 
-    if not cams_is_configured():
-        warnings.append(
-            "CAMS is not configured; meteorology columns will be empty",
-        )
-        return pd.DataFrame(), warnings
-
     try:
-        frame = asyncio.run(_load_meteorology_async(pollution, config))
-        if frame.empty:
-            warnings.append("CAMS meteorology returned no rows")
-        return frame, warnings
+        return run_async(load_meteorology_async(pollution, config))
     except Exception as exc:
         warnings.append(f"CAMS meteorology load failed: {exc}")
         return pd.DataFrame(), warnings

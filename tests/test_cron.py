@@ -17,13 +17,26 @@ from cron.schedules import (
 
 def test_validate_schedules():
     validate_schedules()
-    assert len(INGESTION_JOBS) == 8
+    assert len(INGESTION_JOBS) == 10
 
 
 def test_get_job_by_id_and_graph():
     assert get_job("cams") is not None
     assert get_job("cams_demo") is not None
+    assert get_job("ml-dataset") is not None
     assert get_job("missing") is None
+
+
+def test_ml_job_command_uses_ml_module():
+    from cron.config import resolve_runtime
+    from cron.daemon import IngestionScheduler
+    from cron.schedules import get_job
+
+    job = get_job("ml-dataset")
+    assert job is not None
+    paths = resolve_runtime()
+    command = IngestionScheduler(paths)._job_command(job)
+    assert command[-4:] == ["ml", "build-dataset", "--strict", "--no-garage-limit"]
 
 
 def test_next_run_is_after_reference():

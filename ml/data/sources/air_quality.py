@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 from datetime import datetime
@@ -15,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from db.models.ngsi_history import NgsiObservationHistory
 from files.service import garage_is_configured, get_object_stream, list_objects_by_prefix
 
-from ml.data.async_bridge import run_with_db
+from ml.data.async_bridge import run_async, run_with_session
 from ml.data.config import DatasetBuildConfig
+from ml.data.garage import list_all_objects_by_prefix
 from ml.data.sources.base import flatten_air_quality_entity, rows_to_dataframe
 
 logger = logging.getLogger(__name__)
@@ -59,18 +59,24 @@ async def _download_json(key: str) -> dict[str, Any]:
     return payload
 
 
+async def _list_garage_objects(prefix: str, limit: int | None) -> list[Any]:
+    if limit is None:
+        return await list_all_objects_by_prefix(prefix)
+    return await list_objects_by_prefix(prefix, limit=limit)
+
+
 async def _load_from_garage(
     *,
     prefix: str,
     start: datetime,
     end: datetime,
     pilot_cases: tuple[str, ...],
-    limit: int,
+    limit: int | None,
 ) -> pd.DataFrame:
     if not garage_is_configured():
         return pd.DataFrame()
 
-    objects = await list_objects_by_prefix(prefix, limit=limit)
+    objects = await _list_garage_objects(prefix, limit)
     rows: list[dict[str, Any]] = []
     for obj in objects:
         if not obj.key.endswith(".json"):
@@ -93,13 +99,15 @@ async def _load_from_garage(
     return rows_to_dataframe(rows)
 
 
-def load_air_quality(config: DatasetBuildConfig) -> tuple[pd.DataFrame, list[str]]:
+async def load_air_quality_async(
+    config: DatasetBuildConfig,
+) -> tuple[pd.DataFrame, list[str]]:
     """Load pollution observations; TimescaleDB first, Garage sidecars as fallback."""
     warnings: list[str] = []
     frame = pd.DataFrame()
 
     try:
-        frame = run_with_db(
+        frame = await run_with_session(
             lambda session: _load_from_timescale(
                 session,
                 start=config.start,
@@ -116,14 +124,12 @@ def load_air_quality(config: DatasetBuildConfig) -> tuple[pd.DataFrame, list[str
         logger.warning("TimescaleDB read failed, falling back to Garage: %s", exc)
 
     try:
-        frame = asyncio.run(
-            _load_from_garage(
-                prefix=config.cams_sidecar_prefix,
-                start=config.start,
-                end=config.end,
-                pilot_cases=config.pilot_cases,
-                limit=config.garage_list_limit,
-            ),
+        frame = await _load_from_garage(
+            prefix=config.cams_sidecar_prefix,
+            start=config.start,
+            end=config.end,
+            pilot_cases=config.pilot_cases,
+            limit=config.garage_list_limit,
         )
         if frame.empty:
             warnings.append("Garage CAMS sidecars returned no rows for the date range")
@@ -133,3 +139,7 @@ def load_air_quality(config: DatasetBuildConfig) -> tuple[pd.DataFrame, list[str
         warnings.append(f"Garage air-quality read failed: {exc}")
 
     return frame, warnings
+
+
+def load_air_quality(config: DatasetBuildConfig) -> tuple[pd.DataFrame, list[str]]:
+    return run_async(load_air_quality_async(config))

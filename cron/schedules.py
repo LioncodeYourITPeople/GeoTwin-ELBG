@@ -14,6 +14,7 @@ class IngestionJob:
     source: str
     description: str
     runner: str = "pipeline"
+    args: tuple[str, ...] = ()
 
 
 # Ingestion job schedules (UTC). See cron/README.md.
@@ -73,6 +74,23 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
         schedule="30 2 * * *",
         source="scorpio",
         description="Sync Scorpio entity locations to PostGIS for WFS",
+    ),
+    IngestionJob(
+        job_id="ml-dataset",
+        graph="build-dataset",
+        schedule="0 6 * * *",
+        source="ml",
+        description="Rebuild unified ML training dataset",
+        runner="ml",
+        args=("--strict", "--no-garage-limit"),
+    ),
+    IngestionJob(
+        job_id="ml-train",
+        graph="train",
+        schedule="30 6 * * 1",
+        source="ml",
+        description="Retrain Random Forest on latest dataset",
+        runner="ml",
     ),
 )
 

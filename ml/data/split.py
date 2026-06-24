@@ -71,18 +71,19 @@ def split_and_scale(
     feature_columns = _feature_columns(frame, config)
     scaler = StandardScaler()
     if feature_columns and not train.empty:
-        scaler.fit(train[feature_columns].astype(float))
+        float_train = train[feature_columns].astype(float)
+        scaler.fit(float_train)
         for split in (train, val, test):
             if split.empty:
                 continue
             for column in feature_columns:
                 split[column] = split[column].astype(float)
-            split.loc[:, feature_columns] = scaler.transform(split[feature_columns])
+            split.loc[:, feature_columns] = scaler.transform(split[feature_columns].astype(float))
 
     return SplitFrames(
-        train=train,
-        val=val,
-        test=test,
+        train=train.copy(),
+        val=val.copy(),
+        test=test.copy(),
         feature_columns=tuple(feature_columns),
         scaler=scaler,
     )

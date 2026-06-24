@@ -50,9 +50,15 @@ def export_dataset(
             "target_columns": list(config.target_columns),
             "train_ratio": config.train_ratio,
             "val_ratio": config.val_ratio,
-            "test_ratio": config.test_ratio,
-            "output_dir": str(config.output_dir),
+        "test_ratio": config.test_ratio,
+        "output_dir": str(config.output_dir),
+        "quality_gates": {
+            "min_train_rows": config.quality_gates.min_train_rows,
+            "min_val_rows": config.quality_gates.min_val_rows,
+            "min_weather_coverage": config.quality_gates.min_weather_coverage,
+            "require_weather_columns": config.quality_gates.require_weather_columns,
         },
+    },
         "row_counts": {
             "train": len(splits.train),
             "val": len(splits.val),

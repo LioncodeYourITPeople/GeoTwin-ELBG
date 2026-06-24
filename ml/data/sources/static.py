@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 from typing import Any
@@ -11,7 +10,9 @@ import pandas as pd
 
 from files.service import garage_is_configured, get_object_stream, list_objects_by_prefix
 
+from ml.data.async_bridge import run_async
 from ml.data.config import DatasetBuildConfig
+from ml.data.garage import list_all_objects_by_prefix
 
 logger = logging.getLogger(__name__)
 
@@ -53,42 +54,49 @@ def _to_float(value: Any) -> float | None:
         return None
 
 
-async def _load_osm_async(config: DatasetBuildConfig) -> pd.DataFrame:
-    if not garage_is_configured():
-        return pd.DataFrame()
-
-    objects = await list_objects_by_prefix(
-        config.osm_sidecar_prefix,
-        limit=config.garage_list_limit,
-    )
-    latest: dict[str, dict[str, Any]] = {}
-    for obj in sorted(objects, key=lambda item: item.key):
-        if not obj.key.endswith(".json"):
-            continue
-        try:
-            payload = await _download_json(obj.key)
-            row = _flatten_osm_sidecar(payload)
-        except Exception as exc:
-            logger.warning("Skipping OSM sidecar %s: %s", obj.key, exc)
-            continue
-        if row is None:
-            continue
-        pilot = row["pilot_case"]
-        if pilot in config.pilot_cases:
-            latest[pilot] = row
-
-    if not latest:
-        return pd.DataFrame()
-    return pd.DataFrame(list(latest.values()))
+async def _list_garage_objects(prefix: str, limit: int | None) -> list[Any]:
+    if limit is None:
+        return await list_all_objects_by_prefix(prefix)
+    return await list_objects_by_prefix(prefix, limit=limit)
 
 
-def load_osm_features(config: DatasetBuildConfig) -> tuple[pd.DataFrame, list[str]]:
+async def load_osm_features_async(
+    config: DatasetBuildConfig,
+) -> tuple[pd.DataFrame, list[str]]:
     warnings: list[str] = []
+    if not garage_is_configured():
+        warnings.append("Garage is not configured; OSM sidecars unavailable")
+        return pd.DataFrame(), warnings
+
     try:
-        frame = asyncio.run(_load_osm_async(config))
-        if frame.empty:
+        objects = await _list_garage_objects(
+            config.osm_sidecar_prefix,
+            config.garage_list_limit,
+        )
+        latest: dict[str, dict[str, Any]] = {}
+        for obj in sorted(objects, key=lambda item: item.key):
+            if not obj.key.endswith(".json"):
+                continue
+            try:
+                payload = await _download_json(obj.key)
+                row = _flatten_osm_sidecar(payload)
+            except Exception as exc:
+                logger.warning("Skipping OSM sidecar %s: %s", obj.key, exc)
+                continue
+            if row is None:
+                continue
+            pilot = row["pilot_case"]
+            if pilot in config.pilot_cases:
+                latest[pilot] = row
+
+        if not latest:
             warnings.append("No OSM road-network sidecars found")
-        return frame, warnings
+            return pd.DataFrame(), warnings
+        return pd.DataFrame(list(latest.values())), warnings
     except Exception as exc:
         warnings.append(f"OSM sidecar load failed: {exc}")
         return pd.DataFrame(), warnings
+
+
+def load_osm_features(config: DatasetBuildConfig) -> tuple[pd.DataFrame, list[str]]:
+    return run_async(load_osm_features_async(config))

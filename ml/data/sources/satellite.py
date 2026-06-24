@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models.raster_layers import EnvironmentalRasterLayer
-from ml.data.async_bridge import run_with_db
+from ml.data.async_bridge import run_async, run_with_session
 from ml.data.config import DatasetBuildConfig
 from ml.data.schema import SATELLITE_INDICATORS
 
@@ -75,10 +75,12 @@ def _to_float(value: Any) -> float | None:
         return None
 
 
-def load_satellite_layers(config: DatasetBuildConfig) -> tuple[pd.DataFrame, list[str]]:
+async def load_satellite_layers_async(
+    config: DatasetBuildConfig,
+) -> tuple[pd.DataFrame, list[str]]:
     warnings: list[str] = []
     try:
-        frame = run_with_db(
+        frame = await run_with_session(
             lambda session: _load_layers(
                 session,
                 start=config.start,
@@ -92,3 +94,7 @@ def load_satellite_layers(config: DatasetBuildConfig) -> tuple[pd.DataFrame, lis
     except Exception as exc:
         warnings.append(f"Satellite layer load failed: {exc}")
         return pd.DataFrame(), warnings
+
+
+def load_satellite_layers(config: DatasetBuildConfig) -> tuple[pd.DataFrame, list[str]]:
+    return run_async(load_satellite_layers_async(config))

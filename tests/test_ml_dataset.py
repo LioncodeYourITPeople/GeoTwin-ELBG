@@ -166,6 +166,40 @@ def test_chronological_split_and_scaler(tmp_path: Path) -> None:
     assert splits.train["observed_at"].max() <= splits.val["observed_at"].min() or splits.val.empty
 
 
+def test_meteorology_daily_merge_aligns_by_date() -> None:
+    import pandas as pd
+
+    pollution = _pollution_frame().head(4)
+    met = pd.DataFrame(
+        [
+            {
+                "observed_at": datetime(2025, 6, 1, 12, 0, tzinfo=UTC),
+                "pilot_case": "nestos",
+                "temperature": 295.0,
+                "relative_humidity": 60.0,
+                "wind_speed": 2.0,
+            },
+            {
+                "observed_at": datetime(2025, 6, 1, 12, 0, tzinfo=UTC),
+                "pilot_case": "sandanski",
+                "temperature": 296.0,
+                "relative_humidity": 58.0,
+                "wind_speed": 2.5,
+            },
+        ],
+    )
+    met["date"] = pd.to_datetime(met["observed_at"]).dt.date
+    keys = pollution[["observed_at", "pilot_case"]].copy()
+    keys["date"] = keys["observed_at"].dt.date
+    frame = keys.merge(
+        met[["date", "pilot_case", "temperature", "relative_humidity", "wind_speed"]],
+        on=["date", "pilot_case"],
+        how="left",
+    )
+    assert frame["temperature"].notna().all()
+    assert len(frame) == len(pollution)
+
+
 def test_export_writes_parquet_and_manifest(tmp_path: Path) -> None:
     config = _build_config(tmp_path)
     frame = _pollution_frame()
