@@ -3,3 +3,4 @@ scikit-learn>=1.5
 geopandas>=1.0
 pyarrow>=17.0
 joblib>=1.4
+torch>=2.2
