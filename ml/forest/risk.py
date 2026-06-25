@@ -1,0 +1,173 @@
+"""Health risk level definitions and rule-based label derivation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import IntEnum
+
+import numpy as np
+import pandas as pd
+
+from ml.data.schema import POLLUTANT_COLUMNS
+
+RISK_LEVEL_NAMES: tuple[str, ...] = ("low", "moderate", "high")
+
+
+class RiskLevel(IntEnum):
+    LOW = 0
+    MODERATE = 1
+    HIGH = 2
+
+
+@dataclass(frozen=True, slots=True)
+class RiskThresholds:
+    """WHO/EU-inspired 24h exposure bands (μg/m³)."""
+
+    pm25_low: float = 15.0
+    pm25_moderate: float = 35.0
+    no2_low: float = 25.0
+    no2_moderate: float = 50.0
+
+
+@dataclass(frozen=True, slots=True)
+class VulnerabilityWeights:
+    """Demographic boost thresholds for vulnerable populations."""
+
+    elderly_column: str = "eurostat_elderly_share"
+    children_column: str = "eurostat_children_share"
+    elderly_threshold: float = 0.20
+    children_threshold: float = 0.18
+    boost_steps: int = 1
+
+
+@dataclass(frozen=True, slots=True)
+class RiskLabelConfig:
+    thresholds: RiskThresholds = RiskThresholds()
+    vulnerability: VulnerabilityWeights = VulnerabilityWeights()
+
+
+POLLUTANT_FEATURE_COLUMNS: frozenset[str] = frozenset(POLLUTANT_COLUMNS)
+
+
+def risk_level_name(level: RiskLevel | int) -> str:
+    return RISK_LEVEL_NAMES[int(level)]
+
+
+def _pollutant_tier(
+    value: float | None,
+    *,
+    low: float,
+    moderate: float,
+) -> RiskLevel:
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return RiskLevel.LOW
+    if value >= moderate:
+        return RiskLevel.HIGH
+    if value >= low:
+        return RiskLevel.MODERATE
+    return RiskLevel.LOW
+
+
+def pollution_risk_index(
+    pm25: float | None,
+    no2: float | None,
+    *,
+    thresholds: RiskThresholds | None = None,
+) -> RiskLevel:
+    """Return the worst pollutant tier for the observation."""
+    cfg = thresholds or RiskThresholds()
+    pm25_tier = _pollutant_tier(
+        pm25,
+        low=cfg.pm25_low,
+        moderate=cfg.pm25_moderate,
+    )
+    no2_tier = _pollutant_tier(
+        no2,
+        low=cfg.no2_low,
+        moderate=cfg.no2_moderate,
+    )
+    return RiskLevel(max(pm25_tier, no2_tier))
+
+
+def _column_value(row: pd.Series, column: str) -> float | None:
+    if column not in row.index:
+        return None
+    value = row[column]
+    if pd.isna(value):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _vulnerable_population_boost(
+    row: pd.Series,
+    *,
+    vulnerability: VulnerabilityWeights,
+) -> int:
+    boost = 0
+    elderly = _column_value(row, vulnerability.elderly_column)
+    children = _column_value(row, vulnerability.children_column)
+    if elderly is not None and elderly >= vulnerability.elderly_threshold:
+        boost += vulnerability.boost_steps
+    if children is not None and children >= vulnerability.children_threshold:
+        boost += vulnerability.boost_steps
+    return boost
+
+
+def apply_vulnerability_adjustment(
+    base_level: RiskLevel | int,
+    row: pd.Series,
+    *,
+    vulnerability: VulnerabilityWeights | None = None,
+) -> RiskLevel:
+    """Upgrade risk tier when vulnerable population shares exceed thresholds."""
+    cfg = vulnerability or VulnerabilityWeights()
+    adjusted = int(base_level) + _vulnerable_population_boost(row, vulnerability=cfg)
+    return RiskLevel(min(adjusted, int(RiskLevel.HIGH)))
+
+
+def derive_risk_level(
+    row: pd.Series,
+    *,
+    config: RiskLabelConfig | None = None,
+) -> RiskLevel:
+    cfg = config or RiskLabelConfig()
+    base = pollution_risk_index(
+        _column_value(row, "pm25"),
+        _column_value(row, "no2"),
+        thresholds=cfg.thresholds,
+    )
+    return apply_vulnerability_adjustment(
+        base,
+        row,
+        vulnerability=cfg.vulnerability,
+    )
+
+
+def derive_risk_labels(
+    frame: pd.DataFrame,
+    *,
+    config: RiskLabelConfig | None = None,
+) -> pd.Series:
+    """Return integer risk labels (0=low, 1=moderate, 2=high) for each row."""
+    if frame.empty:
+        return pd.Series(dtype=int)
+    return frame.apply(
+        lambda row: int(derive_risk_level(row, config=config)),
+        axis=1,
+    )
+
+
+def classifier_feature_columns(feature_columns: tuple[str, ...]) -> tuple[str, ...]:
+    """Exclude current pollutant readings to avoid label leakage."""
+    return tuple(col for col in feature_columns if col not in POLLUTANT_FEATURE_COLUMNS)
+
+
+def label_distribution(labels: pd.Series) -> dict[str, int]:
+    counts = labels.value_counts().to_dict()
+    return {
+        risk_level_name(level): int(counts.get(level, 0))
+        for level in range(len(RISK_LEVEL_NAMES))
+    }

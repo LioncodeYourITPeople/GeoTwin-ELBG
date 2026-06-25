@@ -86,10 +86,10 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
     ),
     IngestionJob(
         job_id="ml-train",
-        graph="train",
+        graph="train-rf",
         schedule="30 6 * * 1",
         source="ml",
-        description="Retrain Random Forest on latest dataset",
+        description="Retrain Random Forest health risk classifier on latest dataset",
         runner="ml",
     ),
 )

@@ -1,4 +1,4 @@
-"""Train a Random Forest regressor on exported training datasets."""
+"""Train a Random Forest classifier for health risk levels."""
 
 from __future__ import annotations
 
@@ -6,14 +6,21 @@ import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import joblib
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, r2_score
-from sklearn.multioutput import MultiOutputRegressor
+from sklearn.ensemble import RandomForestClassifier
 
 from ml.data.dataset import TrainingDataset, load_training_dataset
+from ml.forest.evaluate import evaluate_split, feature_importance_dict
+from ml.forest.risk import (
+    RISK_LEVEL_NAMES,
+    RiskLabelConfig,
+    classifier_feature_columns,
+    derive_risk_labels,
+    label_distribution,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +32,7 @@ class TrainConfig:
     n_estimators: int = 200
     max_depth: int | None = 12
     random_state: int = 42
+    risk_config: RiskLabelConfig | None = None
 
 
 @dataclass
@@ -32,75 +40,70 @@ class TrainResult:
     output_dir: Path
     model_path: Path
     metrics_path: Path
-    train_mae: dict[str, float]
-    val_mae: dict[str, float]
-    val_r2: dict[str, float]
+    train_accuracy: float | None
+    val_accuracy: float | None
+    val_metrics: dict[str, Any]
+    feature_importance: dict[str, float]
 
 
 class TrainError(RuntimeError):
     """Raised when model training cannot complete."""
 
 
-def _evaluate(
-    model: MultiOutputRegressor,
-    frame: pd.DataFrame,
-    feature_columns: tuple[str, ...],
-    target_columns: tuple[str, ...],
-) -> tuple[dict[str, float], dict[str, float]]:
-    if frame.empty:
-        return {}, {}
-
-    predictions = model.predict(frame[list(feature_columns)])
-    pred_frame = pd.DataFrame(predictions, columns=list(target_columns), index=frame.index)
-    mae = {
-        column: float(mean_absolute_error(frame[column], pred_frame[column]))
-        for column in target_columns
-    }
-    r2 = {
-        column: float(r2_score(frame[column], pred_frame[column]))
-        for column in target_columns
-    }
-    return mae, r2
-
-
-def train_random_forest(config: TrainConfig) -> TrainResult:
-    """Fit a multi-output Random Forest on exported parquet splits."""
-    dataset = load_training_dataset(config.dataset_dir)
-    if dataset.train.empty:
-        raise TrainError("Training split is empty")
-
+def _prepare_features(
+    dataset: TrainingDataset,
+) -> tuple[tuple[str, ...], list[str]]:
+    feature_columns = classifier_feature_columns(dataset.feature_columns)
     missing_features = [
-        col for col in dataset.feature_columns if col not in dataset.train.columns
+        col for col in feature_columns if col not in dataset.train.columns
     ]
     if missing_features:
         raise TrainError(
             f"Feature columns missing from train split: {', '.join(missing_features)}",
         )
+    if not feature_columns:
+        raise TrainError("No classifier feature columns available after pollutant exclusion")
+    return feature_columns, missing_features
 
-    estimator = RandomForestRegressor(
+
+def train_random_forest(config: TrainConfig) -> TrainResult:
+    """Fit a Random Forest classifier on rule-derived health risk labels."""
+    dataset = load_training_dataset(config.dataset_dir)
+    if dataset.train.empty:
+        raise TrainError("Training split is empty")
+
+    risk_config = config.risk_config or RiskLabelConfig()
+    feature_columns, _ = _prepare_features(dataset)
+
+    train_labels = derive_risk_labels(dataset.train, config=risk_config)
+    if train_labels.nunique() < 2:
+        raise TrainError("Training labels contain fewer than two risk classes")
+
+    model = RandomForestClassifier(
         n_estimators=config.n_estimators,
         max_depth=config.max_depth,
         random_state=config.random_state,
+        class_weight="balanced",
         n_jobs=-1,
     )
-    model = MultiOutputRegressor(estimator)
     model.fit(
-        dataset.train[list(dataset.feature_columns)],
-        dataset.train[list(dataset.target_columns)],
+        dataset.train[list(feature_columns)],
+        train_labels,
     )
 
-    train_mae, _ = _evaluate(
+    train_metrics = evaluate_split(
         model,
         dataset.train,
-        dataset.feature_columns,
-        dataset.target_columns,
+        feature_columns,
+        config=risk_config,
     )
-    val_mae, val_r2 = _evaluate(
+    val_metrics = evaluate_split(
         model,
         dataset.val,
-        dataset.feature_columns,
-        dataset.target_columns,
+        feature_columns,
+        config=risk_config,
     )
+    importance = feature_importance_dict(model, feature_columns)
 
     output_dir = Path(config.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -108,20 +111,36 @@ def train_random_forest(config: TrainConfig) -> TrainResult:
     joblib.dump(model, model_path)
 
     metrics = {
+        "task": "health_risk_classification",
         "dataset_dir": str(config.dataset_dir),
-        "feature_columns": list(dataset.feature_columns),
-        "target_columns": list(dataset.target_columns),
+        "classes": list(RISK_LEVEL_NAMES),
+        "feature_columns": list(feature_columns),
+        "excluded_pollutant_columns": [
+            col for col in dataset.feature_columns if col not in feature_columns
+        ],
         "train_rows": len(dataset.train),
         "val_rows": len(dataset.val),
         "test_rows": len(dataset.test),
-        "train_mae": train_mae,
-        "val_mae": val_mae,
-        "val_r2": val_r2,
+        "label_distribution": {
+            "train": label_distribution(train_labels),
+            "val": label_distribution(
+                derive_risk_labels(dataset.val, config=risk_config),
+            ),
+        },
+        "train_metrics": train_metrics,
+        "val_metrics": val_metrics,
+        "val_accuracy": val_metrics.get("accuracy"),
+        "val_precision": val_metrics.get("precision"),
+        "val_recall": val_metrics.get("recall"),
+        "val_f1": val_metrics.get("f1"),
+        "confusion_matrix": val_metrics.get("confusion_matrix"),
+        "feature_importance": importance,
         "model": {
-            "type": "RandomForestRegressor",
+            "type": "RandomForestClassifier",
             "n_estimators": config.n_estimators,
             "max_depth": config.max_depth,
             "random_state": config.random_state,
+            "class_weight": "balanced",
         },
     }
     metrics_path = output_dir / "metrics.json"
@@ -132,7 +151,8 @@ def train_random_forest(config: TrainConfig) -> TrainResult:
         output_dir=output_dir,
         model_path=model_path,
         metrics_path=metrics_path,
-        train_mae=train_mae,
-        val_mae=val_mae,
-        val_r2=val_r2,
+        train_accuracy=train_metrics.get("accuracy"),
+        val_accuracy=val_metrics.get("accuracy"),
+        val_metrics=val_metrics,
+        feature_importance=importance,
     )

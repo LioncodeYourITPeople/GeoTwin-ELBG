@@ -107,9 +107,36 @@ class TrainRandomForestResponse(BaseModel):
     output_dir: str
     model_path: str
     metrics_path: str
-    train_mae: dict[str, float]
-    val_mae: dict[str, float]
-    val_r2: dict[str, float]
+    train_accuracy: float | None
+    val_accuracy: float | None
+    val_metrics: dict[str, Any]
+    feature_importance: dict[str, float]
+    status: str = "completed"
+
+
+class RandomForestPathsRequest(BaseModel):
+    dataset_dir: str | None = None
+    model_dir: str | None = None
+    output_dir: str | None = None
+
+
+class EvaluateRandomForestResponse(BaseModel):
+    report_path: str
+    report: dict[str, Any]
+    status: str = "completed"
+
+
+class ScoreRandomForestRequest(RandomForestPathsRequest):
+    split: str = "test"
+
+
+class ScoreRandomForestResponse(BaseModel):
+    output_dir: str
+    scores_path: str
+    red_zones_path: str
+    total_rows: int
+    high_risk_rows: int
+    high_risk_by_pilot: dict[str, int]
     status: str = "completed"
 
 

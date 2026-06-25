@@ -8,9 +8,12 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from geotwin_paths import lstm_model_dir, training_dataset_dir
+from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
 from ml.data.builder import DatasetBuildError, build_training_dataset
 from ml.data.config import DatasetBuildConfig, default_date_range
+from ml.forest.evaluate import evaluate_random_forest
+from ml.forest.score import ScoreConfig, score_random_forest
+from ml.forest.train import TrainConfig, TrainError, train_random_forest
 from ml.prediction.backtest import (
     backtest_lstm,
     evaluate_lstm,
@@ -24,6 +27,7 @@ from ml.prediction.tune import tune_lstm
 
 _DEFAULT_TRAINING_DIR = str(training_dataset_dir())
 _DEFAULT_LSTM_MODEL_DIR = str(lstm_model_dir())
+_DEFAULT_RF_MODEL_DIR = str(random_forest_model_dir())
 
 
 def _parse_datetime(value: str) -> datetime:
@@ -162,6 +166,78 @@ def _evaluate_lstm_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _train_rf_command(args: argparse.Namespace) -> int:
+    dataset_dir = Path(args.dataset_dir)
+    output_dir = Path(args.output)
+    config = TrainConfig(
+        dataset_dir=dataset_dir,
+        output_dir=output_dir,
+        n_estimators=args.n_estimators,
+        max_depth=args.max_depth,
+        random_state=args.seed,
+    )
+    try:
+        result = train_random_forest(config)
+    except TrainError as exc:
+        logging.error("%s", exc)
+        return 1
+
+    print(
+        f"Random Forest trained: val_accuracy={result.val_accuracy:.4f} "
+        f"-> {result.model_path}",
+    )
+    if result.feature_importance:
+        top_features = list(result.feature_importance.items())[:5]
+        print("Top features:")
+        for name, value in top_features:
+            print(f"  - {name}: {value:.4f}")
+    return 0
+
+
+def _evaluate_rf_command(args: argparse.Namespace) -> int:
+    model_dir = Path(args.model_dir)
+    dataset_dir = Path(args.dataset_dir)
+    report = evaluate_random_forest(model_dir, dataset_dir)
+    output_path = model_dir / "evaluation_report.json"
+    output_path.write_text(
+        __import__("json").dumps(report, indent=2),
+        encoding="utf-8",
+    )
+    test_metrics = report.get("splits", {}).get("test", {}).get("metrics", {})
+    print(f"Evaluation written -> {output_path}")
+    if test_metrics.get("accuracy") is not None:
+        print(f"Test accuracy={test_metrics['accuracy']:.4f}")
+    return 0
+
+
+def _score_rf_command(args: argparse.Namespace) -> int:
+    model_dir = Path(args.model_dir)
+    dataset_dir = Path(args.dataset_dir)
+    output_dir = Path(args.output) if args.output else model_dir
+    try:
+        result = score_random_forest(
+            ScoreConfig(
+                model_dir=model_dir,
+                dataset_dir=dataset_dir,
+                output_dir=output_dir,
+                split=args.split,
+            ),
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        logging.error("%s", exc)
+        return 1
+
+    print(
+        f"Scored {result.total_rows} rows; high-risk={result.high_risk_rows} "
+        f"-> {result.red_zones_path}",
+    )
+    if result.high_risk_by_pilot:
+        print("High-risk by pilot:")
+        for pilot, count in sorted(result.high_risk_by_pilot.items()):
+            print(f"  - {pilot}: {count}")
+    return 0
+
+
 def _backtest_lstm_command(args: argparse.Namespace) -> int:
     model_dir = Path(args.model_dir)
     paths = resolve_dataset_paths(Path(args.dataset_dir))
@@ -283,6 +359,87 @@ def build_parser() -> argparse.ArgumentParser:
         help="Directory containing best_model.pt",
     )
     backtest.set_defaults(handler=_backtest_lstm_command)
+
+    train_rf = subparsers.add_parser(
+        "train-rf",
+        help="Train Random Forest health risk classifier",
+    )
+    train_rf.add_argument(
+        "--dataset-dir",
+        default=_DEFAULT_TRAINING_DIR,
+        help="Directory with train/val/test parquet and manifest",
+    )
+    train_rf.add_argument(
+        "--output",
+        default=_DEFAULT_RF_MODEL_DIR,
+        help="Output directory for model.joblib and metrics.json",
+    )
+    train_rf.add_argument("--n-estimators", type=int, default=200)
+    train_rf.add_argument("--max-depth", type=int, default=12)
+    train_rf.add_argument("--seed", type=int, default=42)
+    train_rf.set_defaults(handler=_train_rf_command)
+
+    train_alias = subparsers.add_parser(
+        "train",
+        help="Alias for train-rf",
+    )
+    train_alias.add_argument(
+        "--dataset-dir",
+        default=_DEFAULT_TRAINING_DIR,
+        help="Directory with train/val/test parquet and manifest",
+    )
+    train_alias.add_argument(
+        "--output",
+        default=_DEFAULT_RF_MODEL_DIR,
+        help="Output directory for model.joblib and metrics.json",
+    )
+    train_alias.add_argument("--n-estimators", type=int, default=200)
+    train_alias.add_argument("--max-depth", type=int, default=12)
+    train_alias.add_argument("--seed", type=int, default=42)
+    train_alias.set_defaults(handler=_train_rf_command)
+
+    evaluate_rf = subparsers.add_parser(
+        "evaluate-rf",
+        help="Evaluate Random Forest classifier on train/val/test splits",
+    )
+    evaluate_rf.add_argument(
+        "--dataset-dir",
+        default=_DEFAULT_TRAINING_DIR,
+        help="Directory with train/val/test parquet and manifest",
+    )
+    evaluate_rf.add_argument(
+        "--model-dir",
+        default=_DEFAULT_RF_MODEL_DIR,
+        help="Directory containing model.joblib",
+    )
+    evaluate_rf.set_defaults(handler=_evaluate_rf_command)
+
+    score_rf = subparsers.add_parser(
+        "score-rf",
+        help="Score risk levels and export red_zones.geojson",
+    )
+    score_rf.add_argument(
+        "--dataset-dir",
+        default=_DEFAULT_TRAINING_DIR,
+        help="Directory with train/val/test parquet and manifest",
+    )
+    score_rf.add_argument(
+        "--model-dir",
+        default=_DEFAULT_RF_MODEL_DIR,
+        help="Directory containing model.joblib",
+    )
+    score_rf.add_argument(
+        "--output",
+        default=None,
+        help="Output directory for risk_scores.parquet and red_zones.geojson",
+    )
+    score_rf.add_argument(
+        "--split",
+        choices=("train", "val", "test"),
+        default="test",
+        help="Dataset split to score",
+    )
+    score_rf.set_defaults(handler=_score_rf_command)
 
     return parser
 

@@ -19,6 +19,8 @@ from geotwin_paths import (
 from ml.data.builder import build_training_dataset
 from ml.data.config import DatasetBuildConfig, QualityGates, default_date_range
 from ml.fastapi import ml_http_exception
+from ml.forest.evaluate import evaluate_random_forest
+from ml.forest.score import ScoreConfig, score_random_forest
 from ml.forest.train import TrainConfig, train_random_forest
 from ml.prediction.backtest import (
     backtest_lstm,
@@ -38,11 +40,15 @@ from app.schemas.ml import (
     BuildDatasetRequest,
     BuildDatasetResponse,
     EvaluateLstmResponse,
+    EvaluateRandomForestResponse,
     LstmConfigRequest,
     LstmPathsRequest,
     LstmTuneRequest,
     MlJobInfo,
     MlJobListResponse,
+    RandomForestPathsRequest,
+    ScoreRandomForestRequest,
+    ScoreRandomForestResponse,
     TrainLstmRequest,
     TrainLstmResponse,
     TrainRandomForestRequest,
@@ -90,10 +96,24 @@ _ML_JOBS: tuple[MlJobInfo, ...] = (
     ),
     MlJobInfo(
         id="train-random-forest",
-        name="Train Random Forest baseline",
-        description="Fit a multi-output Random Forest on exported parquet splits",
+        name="Train Random Forest risk classifier",
+        description="Fit a health risk classifier on rule-derived labels from exported parquet splits",
         method="POST",
         path="/api/ml/models/random-forest/train",
+    ),
+    MlJobInfo(
+        id="evaluate-random-forest",
+        name="Evaluate Random Forest risk classifier",
+        description="Evaluate a trained classifier on train/val/test splits",
+        method="POST",
+        path="/api/ml/models/random-forest/evaluate",
+    ),
+    MlJobInfo(
+        id="score-random-forest",
+        name="Score Random Forest red zones",
+        description="Score risk levels and export red_zones.geojson for high-risk alerts",
+        method="POST",
+        path="/api/ml/models/random-forest/score",
     ),
 )
 
@@ -250,9 +270,48 @@ def _run_train_random_forest(request: TrainRandomForestRequest) -> TrainRandomFo
         output_dir=str(result.output_dir),
         model_path=str(result.model_path),
         metrics_path=str(result.metrics_path),
-        train_mae=result.train_mae,
-        val_mae=result.val_mae,
-        val_r2=result.val_r2,
+        train_accuracy=result.train_accuracy,
+        val_accuracy=result.val_accuracy,
+        val_metrics=result.val_metrics,
+        feature_importance=result.feature_importance,
+    )
+
+
+def _run_evaluate_random_forest(
+    request: RandomForestPathsRequest,
+) -> EvaluateRandomForestResponse:
+    dataset_dir = Path(request.dataset_dir or training_dataset_dir())
+    model_dir = Path(request.model_dir or random_forest_model_dir())
+    report = evaluate_random_forest(model_dir, dataset_dir)
+    report_path = model_dir / "evaluation_report.json"
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return EvaluateRandomForestResponse(
+        report_path=str(report_path),
+        report=report,
+    )
+
+
+def _run_score_random_forest(
+    request: ScoreRandomForestRequest,
+) -> ScoreRandomForestResponse:
+    dataset_dir = Path(request.dataset_dir or training_dataset_dir())
+    model_dir = Path(request.model_dir or random_forest_model_dir())
+    output_dir = Path(request.output_dir or model_dir)
+    result = score_random_forest(
+        ScoreConfig(
+            model_dir=model_dir,
+            dataset_dir=dataset_dir,
+            output_dir=output_dir,
+            split=request.split,
+        ),
+    )
+    return ScoreRandomForestResponse(
+        output_dir=str(result.output_dir),
+        scores_path=str(result.scores_path),
+        red_zones_path=str(result.red_zones_path),
+        total_rows=result.total_rows,
+        high_risk_rows=result.high_risk_rows,
+        high_risk_by_pilot=result.high_risk_by_pilot,
     )
 
 
@@ -354,6 +413,22 @@ async def train_random_forest_model(
     _user: Annotated[User, Depends(RequireAdmin)],
 ) -> TrainRandomForestResponse:
     return await _run_in_thread(_run_train_random_forest, request)
+
+
+@router.post("/models/random-forest/evaluate", response_model=EvaluateRandomForestResponse)
+async def evaluate_random_forest_model(
+    request: RandomForestPathsRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> EvaluateRandomForestResponse:
+    return await _run_in_thread(_run_evaluate_random_forest, request)
+
+
+@router.post("/models/random-forest/score", response_model=ScoreRandomForestResponse)
+async def score_random_forest_model(
+    request: ScoreRandomForestRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> ScoreRandomForestResponse:
+    return await _run_in_thread(_run_score_random_forest, request)
 
 
 @router.get("/models/random-forest/status", response_model=ArtifactStatusResponse)

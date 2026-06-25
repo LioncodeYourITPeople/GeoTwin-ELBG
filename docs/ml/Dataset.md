@@ -63,10 +63,10 @@ Failed gates raise `DatasetBuildError`. Partial weather coverage emits a warning
 ```bash
 make ml.train
 # or
-python -m ml train --dataset .geotwin/data/processed/training --output .geotwin/data/processed/models/random_forest
+python -m ml train-rf --dataset-dir .geotwin/data/processed/training --output .geotwin/data/processed/models/random_forest
 ```
 
-Writes `model.joblib` and `metrics.json` (validation MAE and R² per target).
+Writes `model.joblib` and `metrics.json` (classification accuracy, precision/recall, confusion matrix, feature importance). See [RiskClassification.md](RiskClassification.md) for threshold and scoring details.
 
 ## Scheduling
 
@@ -75,7 +75,7 @@ Two cron jobs are registered in `cron/schedules.py`:
 | Job ID | Schedule (UTC) | Command |
 | --- | --- | --- |
 | `ml-dataset` | Daily 06:00 | `python -m ml build-dataset --strict` |
-| `ml-train` | Mondays 06:30 | `python -m ml train` |
+| `ml-train` | Mondays 06:30 | `python -m ml train-rf` |
 
 ```bash
 make cron.run-now JOB=ml-dataset
@@ -101,7 +101,7 @@ flowchart LR
   CLEAN --> FEAT[Lag / rolling / seasonality]
   FEAT --> SPLIT[Chronological split + scale]
   SPLIT --> OUT[Parquet + manifest]
-  OUT --> RF[Random Forest train]
+  OUT --> RF[Random Forest risk classifier]
 ```
 
 ## Troubleshooting
