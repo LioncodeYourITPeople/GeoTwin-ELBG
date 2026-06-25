@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { loadDashboardStats } from "@/lib/dashboard-stats";
 import { getCurrentUser } from "@/lib/session";
 
 export default async function HomePage() {
@@ -10,5 +11,7 @@ export default async function HomePage() {
     redirect("/login");
   }
 
-  return <DashboardShell user={user} />;
+  const stats = await loadDashboardStats();
+
+  return <DashboardShell user={user} stats={stats} />;
 }

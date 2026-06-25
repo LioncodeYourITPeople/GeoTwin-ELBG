@@ -103,6 +103,28 @@ def test_sources_list_for_researcher():
         app.dependency_overrides.clear()
 
 
+def test_platform_overview_requires_authentication():
+    client = TestClient(app)
+    response = client.get("/api/platform/overview")
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_platform_overview_build(fresh_db_engine):
+    from app.platform_overview import build_platform_overview
+    from db.session import get_async_session
+
+    async for session in get_async_session():
+        overview = await build_platform_overview(session)
+        group_ids = {group.id for group in overview.groups}
+        assert "datasets" in group_ids
+        assert "entities" in group_ids
+        assert "ml" in group_ids
+        datasets = next(group for group in overview.groups if group.id == "datasets")
+        assert any(row.id == "datasets-total" for row in datasets.rows)
+        break
+
+
 def test_platform_status_for_researcher():
     app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
     try:

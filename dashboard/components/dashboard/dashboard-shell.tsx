@@ -4,6 +4,7 @@ import { Leaf, Map, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { DashboardStats } from "@/components/dashboard/dashboard-stats";
 import {
   Card,
   CardContent,
@@ -12,10 +13,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import type { DashboardStats as DashboardStatsData } from "@/lib/dashboard-stats-types";
 import type { AuthUser } from "@/lib/session";
 
 type DashboardShellProps = {
   user: AuthUser;
+  stats: DashboardStatsData;
 };
 
 const serviceCards = [
@@ -45,7 +48,7 @@ const serviceCards = [
   },
 ];
 
-export function DashboardShell({ user }: DashboardShellProps) {
+export function DashboardShell({ user, stats }: DashboardShellProps) {
   const displayName =
     user.name ?? user.username ?? user.email ?? "GeoTwin user";
 
@@ -63,6 +66,10 @@ export function DashboardShell({ user }: DashboardShellProps) {
             policy scenario analysis across pilot municipalities.
           </p>
         </section>
+
+        <Separator />
+
+        <DashboardStats groups={stats.groups} />
 
         <Separator />
 

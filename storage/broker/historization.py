@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models.ngsi_history import NgsiObservationHistory
@@ -53,6 +53,21 @@ async def record_entity_observation(
     await session.commit()
     await session.refresh(row)
     return row
+
+
+async def count_observations_by_entity_type(
+    session: AsyncSession,
+) -> dict[str, int]:
+    query = (
+        select(
+            NgsiObservationHistory.entity_type,
+            func.count(NgsiObservationHistory.id),
+        )
+        .group_by(NgsiObservationHistory.entity_type)
+        .order_by(NgsiObservationHistory.entity_type)
+    )
+    result = await session.execute(query)
+    return {entity_type: count for entity_type, count in result.all()}
 
 
 async def list_recent_observations(

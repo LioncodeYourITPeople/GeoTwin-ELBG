@@ -7,9 +7,8 @@ from typing import Any
 
 from geoalchemy2.shape import from_shape
 from shapely.geometry import box, mapping
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text
 
 from db.models.raster_layers import EnvironmentalRasterLayer, EnvironmentalRasterTile
 
@@ -28,6 +27,25 @@ def layer_bbox_geojson(layer: EnvironmentalRasterLayer) -> dict[str, Any]:
     else:
         west, south, east, north = 0.0, 0.0, 0.0, 0.0
     return mapping(box(west, south, east, north))
+
+
+async def count_raster_layers(session: AsyncSession) -> int:
+    query = select(func.count()).select_from(EnvironmentalRasterLayer)
+    result = await session.execute(query)
+    return int(result.scalar_one())
+
+
+async def count_raster_layers_by_indicator(session: AsyncSession) -> dict[str, int]:
+    query = (
+        select(
+            EnvironmentalRasterLayer.indicator,
+            func.count(EnvironmentalRasterLayer.id),
+        )
+        .group_by(EnvironmentalRasterLayer.indicator)
+        .order_by(EnvironmentalRasterLayer.indicator)
+    )
+    result = await session.execute(query)
+    return {indicator: count for indicator, count in result.all()}
 
 
 async def list_raster_layers(
