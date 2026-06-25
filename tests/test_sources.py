@@ -332,6 +332,28 @@ def test_resolve_cams_forecast_slot_rolls_to_previous_day() -> None:
     assert time_value == "12:00"
 
 
+def test_resolve_cams_forecast_slot_for_date_clamps_unpublished_day() -> None:
+    from sources.cams.models import resolve_cams_forecast_slot_for_date
+
+    date_value, time_value = resolve_cams_forecast_slot_for_date(
+        "2026-06-25",
+        now=datetime(2026, 6, 25, 10, 0, tzinfo=UTC),
+    )
+    assert date_value == "2026-06-24"
+    assert time_value in {"00:00", "12:00"}
+
+
+def test_resolve_cams_forecast_slot_for_date_keeps_historical_day() -> None:
+    from sources.cams.models import resolve_cams_forecast_slot_for_date
+
+    date_value, time_value = resolve_cams_forecast_slot_for_date(
+        "2024-06-01",
+        now=datetime(2026, 6, 25, 10, 0, tzinfo=UTC),
+    )
+    assert date_value == "2024-06-01"
+    assert time_value == "12:00"
+
+
 def test_observed_at_from_request_parses_analysis_slot() -> None:
     from sources.cams.models import build_pilot_forecast_request, observed_at_from_request
 

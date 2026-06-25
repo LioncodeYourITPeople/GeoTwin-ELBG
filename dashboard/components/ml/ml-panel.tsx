@@ -369,15 +369,27 @@ export function MlPanel({
       ) : null}
 
       <Card className="border-border/70">
-        <CardContent className="py-4 text-sm text-muted-foreground">
-          Individual endpoint presets are also available under{" "}
-          <Link
-            href="/tests/ml"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            API tests → Machine learning
-          </Link>
-          .
+        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 text-sm text-muted-foreground">
+          <span>
+            Individual endpoint presets are also available under{" "}
+            <Link
+              href="/tests/ml"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              API tests → Machine learning
+            </Link>
+            .
+          </span>
+          <span>
+            View experiment runs and promote models from{" "}
+            <Link
+              href="/mlops"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              MLOps
+            </Link>
+            .
+          </span>
         </CardContent>
       </Card>
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -16,6 +17,9 @@ from ml.prediction.dataset import SplitSequences, load_split_sequences, make_dat
 from ml.prediction.io import json_default, load_split_frame
 from ml.prediction.metrics import compute_metrics
 from ml.prediction.model import EncoderDecoderLSTM
+
+if TYPE_CHECKING:
+    from ml.ops.tracking import RunContext
 
 
 class PredictionTrainError(RuntimeError):
@@ -123,6 +127,7 @@ def train_lstm(
     config: LstmConfig,
     *,
     output_dir: Path,
+    run: RunContext | None = None,
 ) -> TrainResult:
     """Train encoder-decoder LSTM and persist the best checkpoint."""
     output_dir = Path(output_dir)
@@ -174,6 +179,11 @@ def train_lstm(
             val_rmse = float(metrics["overall"]["eval_horizon_rmse_mean"])
 
         history.append({"epoch": float(epoch), "train_loss": train_loss, "val_rmse": val_rmse})
+        if run is not None:
+            run.log_metrics(
+                {"train_loss": train_loss, "val_rmse": val_rmse},
+                step=epoch,
+            )
 
         if best_state is None or val_rmse < best_val_rmse:
             best_val_rmse = val_rmse

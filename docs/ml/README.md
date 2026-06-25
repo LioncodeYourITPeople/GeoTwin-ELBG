@@ -284,8 +284,67 @@ Admin role is required for **build dataset** and **train** actions. Researchers 
 | `POST` | `/api/ml/models/random-forest/evaluate` | admin | Evaluate classifier |
 | `POST` | `/api/ml/models/random-forest/score` | admin | Score + `red_zones.geojson` |
 | `GET` | `/api/ml/models/random-forest/status` | authenticated | RF metrics status |
+| `GET` | `/api/ml/ops/runs` | authenticated | List MLOps experiment runs |
+| `GET` | `/api/ml/ops/models/{name}/versions` | authenticated | List registered model versions |
+| `POST` | `/api/ml/ops/models/{name}/versions/{version}/promote` | admin | Promote model version |
 
 OpenAPI: http://localhost:8000/docs
+
+## MLOps lifecycle
+
+GeoTwin ships a **native model registry** in `ml/ops/` (SQLite + filesystem under `.geotwin/ml/`). No external MLflow server is required.
+
+### What gets tracked
+
+| Layer | Path | Contents |
+| --- | --- | --- |
+| Registry DB | `.geotwin/ml/registry.db` | Experiments, runs, metrics, model versions, stages |
+| Run artifacts | `.geotwin/ml/runs/<run_id>/` | `run.json`, copied training artifacts |
+| Registered versions | `.geotwin/ml/models/<name>/versions/<n>/` | Immutable model snapshots |
+| Production alias | `.geotwin/data/processed/models/lstm/` or `random_forest/` | Synced on production promotion |
+
+Registered models: `lstm-forecast`, `random-forest-risk`. Stages: `none` → `staging` → `production`.
+
+Training via CLI or REST automatically opens an MLOps run, logs params/metrics, and registers a new version.
+
+### CLI
+
+```bash
+# List experiment runs
+python -m ml ops list-runs --experiment lstm-forecast
+
+# List registered versions
+python -m ml ops list-versions --model lstm-forecast
+
+# Promote to production (quality gates apply)
+python -m ml ops promote --model lstm-forecast --version 2 --stage production
+
+# Promote to staging without gates (manual review)
+python -m ml ops promote --model lstm-forecast --version 2 --stage staging
+```
+
+### REST
+
+| Method | Path | Role | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/ml/ops/runs` | researcher+ | List experiment runs |
+| `GET` | `/api/ml/ops/models/{name}/versions` | researcher+ | List registered versions |
+| `POST` | `/api/ml/ops/models/{name}/versions/{version}/promote` | admin | Promote version to staging/production |
+
+Train responses now include `run_id` and `model_version`.
+
+### Dashboard
+
+Open **MLOps** (`/mlops`) to browse experiment runs, inspect registered versions, and promote models to staging or production (admin). Training jobs remain on **ML jobs** (`/ml`).
+
+### Promotion gates (env)
+
+| Variable | Default | Model |
+| --- | --- | --- |
+| `ML_OPS_LSTM_MAX_VAL_RMSE` | unset (no gate) | LSTM production promotion |
+| `ML_OPS_RF_MIN_VAL_ACCURACY` | `0.5` | Random Forest production promotion |
+
+Production promotion copies registered artifacts into the canonical model directory so existing status endpoints keep working.
 
 ## Default paths
 
@@ -296,6 +355,7 @@ All runtime artifacts live under `.geotwin/` (gitignored):
 | Training dataset | `.geotwin/data/processed/training/` |
 | LSTM model | `.geotwin/data/processed/models/lstm/` |
 | Random Forest model | `.geotwin/data/processed/models/random_forest/` |
+| MLOps registry | `.geotwin/ml/` |
 
 ## Scheduling
 

@@ -96,6 +96,12 @@ export function ApiTestHub() {
             ML jobs dashboard
           </Link>
           <Link
+            href="/mlops"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            MLOps registry
+          </Link>
+          <Link
             href="/flow-test"
             className="font-medium text-primary underline-offset-4 hover:underline"
           >

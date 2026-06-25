@@ -8,15 +8,20 @@ import subprocess
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import torch
 
+from ml.ops.models import MODEL_LSTM_FORECAST, ModelVersionRecord
+from ml.ops.registry import register_model_version
 from ml.prediction.config import DatasetPaths, LstmConfig
 from ml.prediction.dataset import load_split_sequences
 from ml.prediction.io import json_default, load_manifest
 from ml.prediction.model import EncoderDecoderLSTM
 from ml.prediction.train import build_model
+
+if TYPE_CHECKING:
+    from ml.ops.tracking import RunContext
 
 
 def _git_commit() -> str | None:
@@ -82,8 +87,9 @@ def export_model_bundle(
     *,
     output_dir: Path | None = None,
     evaluation_report: dict[str, Any] | None = None,
-    model_version: str = "1.0.0",
-) -> Path:
+    model_version: str | None = None,
+    run: RunContext | None = None,
+) -> tuple[Path, ModelVersionRecord | None]:
     """Package state_dict, TorchScript model, scaler, and manifest."""
     model_dir = Path(model_dir)
     output_dir = Path(output_dir or model_dir)
@@ -116,7 +122,7 @@ def export_model_bundle(
         shutil.copy2(paths.scaler_path, scaler_dest)
 
     prediction_manifest = {
-        "model_version": model_version,
+        "model_version": model_version or "unregistered",
         "trained_at": datetime.now(UTC).isoformat(),
         "git_commit": _git_commit(),
         "model_type": "encoder_decoder_lstm",
@@ -144,7 +150,34 @@ def export_model_bundle(
         json.dumps(prediction_manifest, indent=2, default=json_default),
         encoding="utf-8",
     )
-    return manifest_path
+
+    version_record: ModelVersionRecord | None = None
+    if run is not None:
+        version_record = register_model_version(
+            MODEL_LSTM_FORECAST,
+            run.run_id,
+            source_dir=output_dir,
+            metrics_summary={
+                "best_val_rmse": training_meta.get("best_val_rmse"),
+            },
+            manifest=prediction_manifest,
+            artifact_names=[
+                "model.pt",
+                "model_scripted.pt",
+                "scaler.joblib",
+                "prediction_manifest.json",
+                "best_model.pt",
+                "training_meta.json",
+            ],
+        )
+        prediction_manifest["model_version"] = str(version_record.version)
+        prediction_manifest["run_id"] = run.run_id
+        manifest_path.write_text(
+            json.dumps(prediction_manifest, indent=2, default=json_default),
+            encoding="utf-8",
+        )
+
+    return manifest_path, version_record
 
 
 def load_scripted_model(model_dir: Path) -> torch.jit.ScriptModule:

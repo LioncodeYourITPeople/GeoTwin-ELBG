@@ -6,7 +6,7 @@ import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import joblib
 import pandas as pd
@@ -23,6 +23,9 @@ from ml.forest.risk import (
 )
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from ml.ops.tracking import RunContext
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +69,11 @@ def _prepare_features(
     return feature_columns, missing_features
 
 
-def train_random_forest(config: TrainConfig) -> TrainResult:
+def train_random_forest(
+    config: TrainConfig,
+    *,
+    run: RunContext | None = None,
+) -> TrainResult:
     """Fit a Random Forest classifier on rule-derived health risk labels."""
     dataset = load_training_dataset(config.dataset_dir)
     if dataset.train.empty:
@@ -145,6 +152,12 @@ def train_random_forest(config: TrainConfig) -> TrainResult:
     }
     metrics_path = output_dir / "metrics.json"
     metrics_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+
+    if run is not None:
+        if val_metrics.get("accuracy") is not None:
+            run.log_metrics({"val_accuracy": float(val_metrics["accuracy"])})
+        if train_metrics.get("accuracy") is not None:
+            run.log_metrics({"train_accuracy": float(train_metrics["accuracy"])})
 
     logger.info("Model saved to %s", model_path)
     return TrainResult(

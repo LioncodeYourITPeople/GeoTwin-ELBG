@@ -161,6 +161,34 @@ def resolve_cams_analysis_slot(
     )
 
 
+def resolve_cams_forecast_slot_for_date(
+    target_date: str | date,
+    now: datetime | None = None,
+) -> tuple[str, str]:
+    """Map a pollution calendar day to a published CAMS forecast init date/time.
+
+    ADS rejects forecast requests for base dates that are not yet published
+    (typically today and yesterday depending on cycle). For those days, fall
+    back to :func:`resolve_cams_forecast_slot`.
+    """
+    if isinstance(target_date, str):
+        day = date.fromisoformat(target_date.split("/", maxsplit=1)[0])
+    else:
+        day = target_date
+
+    current = now or datetime.now(UTC)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=UTC)
+    else:
+        current = current.astimezone(UTC)
+
+    latest_base = current.date() - timedelta(days=CAMS_PUBLICATION_LAG_DAYS)
+    if day > latest_base:
+        return resolve_cams_forecast_slot(current)
+
+    return day.isoformat(), "12:00"
+
+
 def observed_at_from_request(request: CamsRetrieveRequest) -> datetime:
     """Build a UTC timestamp from the first date/time entry in a retrieve request."""
     date_value = request.date[0] if request.date else datetime.now(UTC).date().isoformat()

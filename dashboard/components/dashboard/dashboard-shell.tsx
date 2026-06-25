@@ -112,6 +112,12 @@ export function DashboardShell({ user, stats }: DashboardShellProps) {
                 Machine learning jobs
               </Link>
               <Link
+                href="/mlops"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                MLOps registry
+              </Link>
+              <Link
                 href="/health"
                 className="font-medium text-primary underline-offset-4 hover:underline"
               >

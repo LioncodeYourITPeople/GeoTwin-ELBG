@@ -5,11 +5,15 @@ from fastapi import HTTPException, status
 from ml.data.builder import DatasetBuildError
 from ml.data.quality import QualityGateError
 from ml.forest.train import TrainError
+from ml.ops.promotion import PromotionError
 from ml.prediction.train import PredictionTrainError
 
 
 def ml_http_exception(exc: Exception) -> HTTPException:
-    if isinstance(exc, (DatasetBuildError, QualityGateError, PredictionTrainError, TrainError)):
+    if isinstance(
+        exc,
+        (DatasetBuildError, QualityGateError, PredictionTrainError, TrainError, PromotionError),
+    ):
         return HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),

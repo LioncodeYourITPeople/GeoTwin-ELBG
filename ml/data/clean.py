@@ -24,6 +24,12 @@ def _numeric_columns(frame: pd.DataFrame) -> list[str]:
     return [col for col in frame.columns if pd.api.types.is_numeric_dtype(frame[col])]
 
 
+def _coerce_numeric_series(series: pd.Series) -> pd.Series:
+    if pd.api.types.is_numeric_dtype(series):
+        return series
+    return pd.to_numeric(series, errors="coerce")
+
+
 def _interpolate_group(
     group: pd.DataFrame,
     columns: list[str],
@@ -32,9 +38,11 @@ def _interpolate_group(
     for column in columns:
         if column not in group.columns:
             continue
-        missing_before = int(group[column].isna().sum())
-        group[column] = group[column].interpolate(method="linear", limit_direction="both")
-        missing_after = int(group[column].isna().sum())
+        series = _coerce_numeric_series(group[column])
+        missing_before = int(series.isna().sum())
+        series = series.interpolate(method="linear", limit_direction="both")
+        missing_after = int(series.isna().sum())
+        group[column] = series
         report.imputed_counts[column] = report.imputed_counts.get(column, 0) + (
             missing_before - missing_after
         )
@@ -49,14 +57,18 @@ def _median_fill_group(
     for column in columns:
         if column not in group.columns:
             continue
-        missing_before = int(group[column].isna().sum())
+        series = _coerce_numeric_series(group[column])
+        missing_before = int(series.isna().sum())
         if missing_before == 0:
+            group[column] = series
             continue
-        median = group[column].median()
+        median = series.median()
         if pd.isna(median):
+            group[column] = series
             continue
-        group[column] = group[column].fillna(median)
-        missing_after = int(group[column].isna().sum())
+        series = series.fillna(median)
+        missing_after = int(series.isna().sum())
+        group[column] = series
         report.imputed_counts[column] = report.imputed_counts.get(column, 0) + (
             missing_before - missing_after
         )
@@ -72,8 +84,9 @@ def _clip_outliers_group(
     for column in columns:
         if column not in group.columns:
             continue
-        series = group[column]
+        series = _coerce_numeric_series(group[column])
         if series.notna().sum() < 4:
+            group[column] = series
             continue
         q1 = series.quantile(0.25)
         q3 = series.quantile(0.75)

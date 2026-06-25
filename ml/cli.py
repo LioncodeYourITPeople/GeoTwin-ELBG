@@ -13,17 +13,20 @@ from ml.data.builder import DatasetBuildError, build_training_dataset
 from ml.data.config import DatasetBuildConfig, default_date_range
 from ml.forest.evaluate import evaluate_random_forest
 from ml.forest.score import ScoreConfig, score_random_forest
-from ml.forest.train import TrainConfig, TrainError, train_random_forest
+from ml.forest.train import TrainConfig, TrainError
+from ml.ops.pipelines import (
+    train_lstm_pipeline,
+    train_random_forest_pipeline,
+    tune_lstm_pipeline,
+)
 from ml.prediction.backtest import (
     backtest_lstm,
     evaluate_lstm,
     write_evaluation_report,
 )
 from ml.prediction.config import LstmConfig, TuneConfig
-from ml.prediction.export import export_model_bundle
 from ml.prediction.io import resolve_dataset_paths
-from ml.prediction.train import PredictionTrainError, train_lstm
-from ml.prediction.tune import tune_lstm
+from ml.prediction.train import PredictionTrainError
 
 _DEFAULT_TRAINING_DIR = str(training_dataset_dir())
 _DEFAULT_LSTM_MODEL_DIR = str(lstm_model_dir())
@@ -87,23 +90,17 @@ def _train_lstm_command(args: argparse.Namespace) -> int:
     output_dir = Path(args.output)
 
     try:
-        result = train_lstm(paths, config, output_dir=output_dir)
+        pipeline = train_lstm_pipeline(paths, config, output_dir=output_dir)
     except PredictionTrainError as exc:
         logging.error("%s", exc)
         return 1
 
-    eval_report = evaluate_lstm(paths, output_dir, config)
-    export_model_bundle(
-        paths,
-        output_dir,
-        output_dir=output_dir,
-        evaluation_report=eval_report,
-    )
-
+    result = pipeline.train_result
     print(
         f"LSTM trained: epochs={result.epochs_run}, "
         f"best_val_rmse={result.best_val_rmse:.4f} -> {result.best_checkpoint}",
     )
+    print(f"MLOps run_id={pipeline.run_id}, model_version={pipeline.model_version}")
     if result.warnings:
         print("Warnings:")
         for warning in result.warnings:
@@ -121,7 +118,7 @@ def _tune_lstm_command(args: argparse.Namespace) -> int:
     output_dir = Path(args.output)
 
     try:
-        best_config, tuning_results = tune_lstm(
+        pipeline = tune_lstm_pipeline(
             paths,
             base_config,
             tune_config,
@@ -131,18 +128,12 @@ def _tune_lstm_command(args: argparse.Namespace) -> int:
         logging.error("%s", exc)
         return 1
 
-    eval_report = evaluate_lstm(paths, output_dir, best_config)
-    export_model_bundle(
-        paths,
-        output_dir,
-        output_dir=output_dir,
-        evaluation_report=eval_report,
-    )
-
+    tuning_results = pipeline.tuning_results
     print(
         f"Tuning complete: best_val_rmse={tuning_results.get('best_val_rmse')}, "
         f"checkpoint={tuning_results.get('final_checkpoint')}",
     )
+    print(f"MLOps run_id={pipeline.run_id}, model_version={pipeline.model_version}")
     return 0
 
 
@@ -177,15 +168,17 @@ def _train_rf_command(args: argparse.Namespace) -> int:
         random_state=args.seed,
     )
     try:
-        result = train_random_forest(config)
+        pipeline = train_random_forest_pipeline(config)
     except TrainError as exc:
         logging.error("%s", exc)
         return 1
 
+    result = pipeline.train_result
     print(
         f"Random Forest trained: val_accuracy={result.val_accuracy:.4f} "
         f"-> {result.model_path}",
     )
+    print(f"MLOps run_id={pipeline.run_id}, model_version={pipeline.model_version}")
     if result.feature_importance:
         top_features = list(result.feature_importance.items())[:5]
         print("Top features:")
@@ -255,6 +248,59 @@ def _backtest_lstm_command(args: argparse.Namespace) -> int:
             f"MAE={metrics.get('mae', 'n/a')}, "
             f"horizon_mean_rmse={metrics.get('eval_horizon_rmse_mean', 'n/a')}",
         )
+    return 0
+
+
+def _ops_list_runs_command(args: argparse.Namespace) -> int:
+    from ml.ops.tracking import list_runs
+
+    runs = list_runs(args.experiment, limit=args.limit)
+    if not runs:
+        print("No runs found.")
+        return 0
+    for run in runs:
+        print(
+            f"{run.id}  {run.experiment_name}  {run.run_name or '-'}  "
+            f"{run.status.value}  {run.created_at.isoformat()}",
+        )
+    return 0
+
+
+def _ops_list_versions_command(args: argparse.Namespace) -> int:
+    from ml.ops.registry import list_model_versions
+
+    versions = list_model_versions(args.model, limit=args.limit)
+    if not versions:
+        print(f"No versions found for model {args.model!r}.")
+        return 0
+    for record in versions:
+        print(
+            f"v{record.version}  stage={record.stage.value}  "
+            f"run={record.run_id}  created={record.created_at.isoformat()}",
+        )
+    return 0
+
+
+def _ops_promote_command(args: argparse.Namespace) -> int:
+    from ml.ops.models import ModelStage
+    from ml.ops.promotion import PromotionError, promote_model_version
+
+    try:
+        result = promote_model_version(
+            args.model,
+            args.version,
+            ModelStage(args.stage),
+            skip_gates=args.skip_gates,
+        )
+    except PromotionError as exc:
+        logging.error("%s", exc)
+        return 1
+
+    print(
+        f"Promoted {result.model_name} v{result.version} -> {result.stage.value}",
+    )
+    if result.canonical_dir:
+        print(f"Canonical dir synced -> {result.canonical_dir}")
     return 0
 
 
@@ -440,6 +486,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="Dataset split to score",
     )
     score_rf.set_defaults(handler=_score_rf_command)
+
+    ops = subparsers.add_parser("ops", help="MLOps registry commands")
+    ops_sub = ops.add_subparsers(dest="ops_command", required=True)
+
+    list_runs = ops_sub.add_parser("list-runs", help="List experiment runs")
+    list_runs.add_argument("--experiment", default=None)
+    list_runs.add_argument("--limit", type=int, default=100)
+    list_runs.set_defaults(handler=_ops_list_runs_command)
+
+    list_versions = ops_sub.add_parser("list-versions", help="List registered model versions")
+    list_versions.add_argument("--model", required=True)
+    list_versions.add_argument("--limit", type=int, default=100)
+    list_versions.set_defaults(handler=_ops_list_versions_command)
+
+    promote = ops_sub.add_parser("promote", help="Promote a model version to staging/production")
+    promote.add_argument("--model", required=True)
+    promote.add_argument("--version", type=int, required=True)
+    promote.add_argument(
+        "--stage",
+        choices=("staging", "production", "archived", "none"),
+        default="production",
+    )
+    promote.add_argument("--skip-gates", action="store_true")
+    promote.set_defaults(handler=_ops_promote_command)
 
     return parser
 

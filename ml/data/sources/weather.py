@@ -9,7 +9,10 @@ from typing import Any
 
 import pandas as pd
 
-from sources.cams.models import build_pilot_meteorology_request
+from sources.cams.models import (
+    build_pilot_meteorology_request,
+    resolve_cams_forecast_slot_for_date,
+)
 from sources.cams.parser import parse_pilot_meteorology
 from sources.cams.service import cams_is_configured, retrieve_bytes
 from sources.config import get_cams_settings
@@ -31,13 +34,24 @@ async def _fetch_met_for_date(
     cache_dir: Path,
     observed_at: datetime,
 ) -> list[dict[str, Any]]:
-    cache_dir.mkdir(parents=True, exist_ok=True)
     cache_file = _cache_path(cache_dir, date_str)
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
 
     if cache_file.exists():
         payload = cache_file.read_bytes()
     else:
-        request = build_pilot_meteorology_request(date=date_str)
+        request_date, request_time = resolve_cams_forecast_slot_for_date(date_str)
+        if request_date != date_str:
+            logger.info(
+                "CAMS meteorology: using forecast init %s %s for pollution date %s",
+                request_date,
+                request_time,
+                date_str,
+            )
+        request = build_pilot_meteorology_request(
+            date=request_date,
+            time=request_time,
+        )
         settings = get_cams_settings()
         payload = await retrieve_bytes(request, settings=settings)
         cache_file.write_bytes(payload)
@@ -106,6 +120,9 @@ async def load_meteorology_async(
         on=["date", "pilot_case"],
         how="left",
     )
+    for column in ("temperature", "relative_humidity", "wind_speed"):
+        if column in merged.columns:
+            merged[column] = pd.to_numeric(merged[column], errors="coerce")
     return merged.drop(columns=["date"]), warnings
 
 

@@ -19,6 +19,7 @@ const navItems: NavItem[] = [
   { href: "/map", label: "Layers map" },
   { href: "/catalog", label: "Data catalog" },
   { href: "/ml", label: "ML jobs" },
+  { href: "/mlops", label: "MLOps" },
   { href: "/health", label: "System health" },
   { href: "/tests", label: "API tests" },
   { href: "/flow-test", label: "NGSI-LD flow" },

@@ -200,6 +200,21 @@ def test_meteorology_daily_merge_aligns_by_date() -> None:
     assert len(frame) == len(pollution)
 
 
+def test_clean_frame_handles_object_weather_columns(tmp_path: Path) -> None:
+    config = _build_config(tmp_path)
+    frame = _pollution_frame().head(5).copy()
+    frame["temperature"] = ["18.0", "19.0", None, "21.0", "22.0"]
+    frame["relative_humidity"] = ["55", "56", "57", None, "59"]
+    frame["wind_speed"] = [3.0, None, 3.2, 3.3, 3.4]
+
+    cleaned, report = clean_frame(frame, config)
+
+    assert pd.api.types.is_numeric_dtype(cleaned["temperature"])
+    assert pd.api.types.is_numeric_dtype(cleaned["relative_humidity"])
+    assert cleaned["temperature"].notna().any()
+    assert report.imputed_counts.get("temperature", 0) >= 0
+
+
 def test_export_writes_parquet_and_manifest(tmp_path: Path) -> None:
     config = _build_config(tmp_path)
     frame = _pollution_frame()
@@ -265,3 +280,72 @@ def test_parse_pilot_meteorology_from_sample_netcdf() -> None:
     assert len(rows) == 2
     assert rows[0]["temperature"] == 295.0
     assert rows[0]["wind_speed"] == pytest.approx(2.236, rel=1e-3)
+
+
+@pytest.mark.asyncio
+async def test_fetch_met_creates_cache_subdirectory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ml.data.sources import weather
+
+    cache_dir = tmp_path / "cache"
+    payload = b"PK\x03\x04"  # not valid netcdf; retrieve is mocked
+    captured: dict[str, str] = {}
+
+    async def _fake_retrieve_bytes(request, *_args, **_kwargs) -> bytes:
+        captured["date"] = request.date[0]
+        captured["time"] = request.time[0]
+        return payload
+
+    monkeypatch.setattr(weather, "retrieve_bytes", _fake_retrieve_bytes)
+    monkeypatch.setattr(
+        weather,
+        "parse_pilot_meteorology",
+        lambda _payload, observed_at=None: [{"site_id": "nestos-aq-001", "pilot_case": "nestos"}],
+    )
+
+    await weather._fetch_met_for_date(
+        "2026-06-19",
+        cache_dir=cache_dir,
+        observed_at=datetime(2026, 6, 19, 12, tzinfo=UTC),
+    )
+
+    cache_file = cache_dir / "cams_met" / "2026-06-19.nc.zip"
+    assert cache_file.exists()
+    assert cache_file.read_bytes() == payload
+    assert captured["date"] == "2026-06-19"
+    assert captured["time"] == "12:00"
+
+
+@pytest.mark.asyncio
+async def test_fetch_met_clamps_unpublished_pollution_date(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ml.data.sources import weather
+
+    cache_dir = tmp_path / "cache"
+    payload = b"PK\x03\x04"
+    captured: dict[str, str] = {}
+
+    async def _fake_retrieve_bytes(request, *_args, **_kwargs) -> bytes:
+        captured["date"] = request.date[0]
+        return payload
+
+    monkeypatch.setattr(weather, "retrieve_bytes", _fake_retrieve_bytes)
+    monkeypatch.setattr(
+        weather,
+        "parse_pilot_meteorology",
+        lambda _payload, observed_at=None: [{"site_id": "nestos-aq-001", "pilot_case": "nestos"}],
+    )
+    monkeypatch.setattr(
+        weather,
+        "resolve_cams_forecast_slot_for_date",
+        lambda _date_str: ("2026-06-24", "12:00"),
+    )
+
+    await weather._fetch_met_for_date(
+        "2026-06-25",
+        cache_dir=cache_dir,
+        observed_at=datetime(2026, 6, 25, 12, tzinfo=UTC),
+    )
+
+    assert captured["date"] == "2026-06-24"

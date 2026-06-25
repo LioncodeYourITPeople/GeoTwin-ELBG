@@ -73,6 +73,8 @@ class TrainLstmResponse(BaseModel):
     best_checkpoint: str
     output_dir: str
     warnings: list[str] = Field(default_factory=list)
+    run_id: str | None = None
+    model_version: int | None = None
     status: str = "completed"
 
 
@@ -80,6 +82,8 @@ class TuneLstmResponse(BaseModel):
     best_val_rmse: float | None
     output_dir: str
     tuning_results: dict[str, Any]
+    run_id: str | None = None
+    model_version: int | None = None
     status: str = "completed"
 
 
@@ -111,6 +115,8 @@ class TrainRandomForestResponse(BaseModel):
     val_accuracy: float | None
     val_metrics: dict[str, Any]
     feature_importance: dict[str, float]
+    run_id: str | None = None
+    model_version: int | None = None
     status: str = "completed"
 
 
@@ -144,3 +150,52 @@ class ArtifactStatusResponse(BaseModel):
     path: str
     exists: bool
     data: dict[str, Any] | None = None
+
+
+class MlRunResponse(BaseModel):
+    id: str
+    experiment_name: str
+    run_name: str | None = None
+    status: str
+    parent_run_id: str | None = None
+    created_at: datetime
+    ended_at: datetime | None = None
+    tags: dict[str, str] = Field(default_factory=dict)
+    params: dict[str, Any] = Field(default_factory=dict)
+    artifact_dir: str | None = None
+
+
+class MlRunListResponse(BaseModel):
+    runs: list[MlRunResponse]
+
+
+class ModelVersionResponse(BaseModel):
+    model_name: str
+    version: int
+    run_id: str
+    stage: str
+    artifact_dir: str
+    metrics_summary: dict[str, Any] = Field(default_factory=dict)
+    manifest: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+    promoted_at: datetime | None = None
+    promoted_by: str | None = None
+
+
+class ModelVersionListResponse(BaseModel):
+    model_name: str
+    versions: list[ModelVersionResponse]
+
+
+class PromoteModelRequest(BaseModel):
+    stage: str = "production"
+    skip_gates: bool = False
+
+
+class PromoteModelResponse(BaseModel):
+    model_name: str
+    version: int
+    stage: str
+    artifact_dir: str
+    canonical_dir: str | None = None
+    status: str = "completed"

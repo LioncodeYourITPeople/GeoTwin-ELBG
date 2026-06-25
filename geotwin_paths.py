@@ -37,3 +37,23 @@ def lstm_model_dir(root: Path | None = None) -> Path:
 
 def random_forest_model_dir(root: Path | None = None) -> Path:
     return processed_dir(root) / "models" / "random_forest"
+
+
+def ml_dir(root: Path | None = None) -> Path:
+    return state_dir(root) / "ml"
+
+
+def ml_registry_db(root: Path | None = None) -> Path:
+    return ml_dir(root) / "registry.db"
+
+
+def ml_runs_dir(root: Path | None = None) -> Path:
+    return ml_dir(root) / "runs"
+
+
+def ml_models_dir(root: Path | None = None) -> Path:
+    return ml_dir(root) / "models"
+
+
+def ml_model_versions_dir(model_name: str, root: Path | None = None) -> Path:
+    return ml_models_dir(root) / model_name / "versions"

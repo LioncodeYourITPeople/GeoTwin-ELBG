@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from ml.prediction.config import DatasetPaths, LstmConfig, TuneConfig
+from ml.prediction.config import DatasetPaths, LstmConfig, TrainResult, TuneConfig
 from ml.prediction.io import json_default
 from ml.prediction.train import PredictionTrainError, train_lstm
+
+if TYPE_CHECKING:
+    from ml.ops.tracking import RunContext
 
 
 def _grid(config: TuneConfig) -> list[dict[str, Any]]:
@@ -29,12 +32,37 @@ def _grid(config: TuneConfig) -> list[dict[str, Any]]:
     return combos
 
 
+def _run_trial(
+    paths: DatasetPaths,
+    trial_config: LstmConfig,
+    *,
+    trial_dir: Path,
+    parent_run: RunContext | None,
+    index: int,
+) -> TrainResult:
+    from ml.ops.tracking import start_run
+
+    if parent_run is None:
+        return train_lstm(paths, trial_config, output_dir=trial_dir)
+
+    with start_run(
+        parent_run.record.experiment_name,
+        run_name=f"trial-{index:03d}",
+        parent_run_id=parent_run.run_id,
+    ) as trial_run:
+        trial_run.log_params({**asdict(trial_config), "trial": index})
+        result = train_lstm(paths, trial_config, output_dir=trial_dir, run=trial_run)
+        trial_run.log_metrics({"best_val_rmse": result.best_val_rmse})
+        return result
+
+
 def tune_lstm(
     paths: DatasetPaths,
     base_config: LstmConfig,
     tune_config: TuneConfig,
     *,
     output_dir: Path,
+    parent_run: RunContext | None = None,
 ) -> tuple[LstmConfig, dict[str, Any]]:
     """Run grid search and retrain with the best hyperparameters."""
     output_dir = Path(output_dir)
@@ -53,7 +81,13 @@ def tune_lstm(
             patience=tune_config.patience,
         )
         try:
-            result = train_lstm(paths, trial_config, output_dir=trial_dir)
+            result = _run_trial(
+                paths,
+                trial_config,
+                trial_dir=trial_dir,
+                parent_run=parent_run,
+                index=index,
+            )
         except PredictionTrainError as exc:
             trials.append(
                 {
@@ -93,7 +127,12 @@ def tune_lstm(
     if best_config is None:
         raise PredictionTrainError("Hyperparameter tuning produced no successful trials")
 
-    final_result = train_lstm(paths, best_config, output_dir=output_dir)
+    final_result = train_lstm(
+        paths,
+        best_config,
+        output_dir=output_dir,
+        run=parent_run,
+    )
     tuning_results["final_checkpoint"] = str(final_result.best_checkpoint)
     tuning_results["final_epochs_run"] = final_result.epochs_run
     (output_dir / "tuning_results.json").write_text(

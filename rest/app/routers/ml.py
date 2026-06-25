@@ -21,17 +21,23 @@ from ml.data.config import DatasetBuildConfig, QualityGates, default_date_range
 from ml.fastapi import ml_http_exception
 from ml.forest.evaluate import evaluate_random_forest
 from ml.forest.score import ScoreConfig, score_random_forest
-from ml.forest.train import TrainConfig, train_random_forest
+from ml.forest.train import TrainConfig
+from ml.ops.models import ModelStage
+from ml.ops.pipelines import (
+    train_lstm_pipeline,
+    train_random_forest_pipeline,
+    tune_lstm_pipeline,
+)
+from ml.ops.promotion import promote_model_version
+from ml.ops.registry import list_model_versions
+from ml.ops.tracking import list_runs
 from ml.prediction.backtest import (
     backtest_lstm,
     evaluate_lstm,
     write_evaluation_report,
 )
 from ml.prediction.config import LstmConfig, TuneConfig
-from ml.prediction.export import export_model_bundle
 from ml.prediction.io import resolve_dataset_paths
-from ml.prediction.train import train_lstm
-from ml.prediction.tune import tune_lstm
 
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated
 from app.schemas.ml import (
@@ -46,6 +52,12 @@ from app.schemas.ml import (
     LstmTuneRequest,
     MlJobInfo,
     MlJobListResponse,
+    MlRunListResponse,
+    MlRunResponse,
+    ModelVersionListResponse,
+    ModelVersionResponse,
+    PromoteModelRequest,
+    PromoteModelResponse,
     RandomForestPathsRequest,
     ScoreRandomForestRequest,
     ScoreRandomForestResponse,
@@ -178,20 +190,16 @@ def _run_train_lstm(request: TrainLstmRequest) -> TrainLstmResponse:
     output_dir = Path(request.output_dir or lstm_model_dir())
     paths = resolve_dataset_paths(dataset_dir)
 
-    result = train_lstm(paths, config, output_dir=output_dir)
-    eval_report = evaluate_lstm(paths, output_dir, config)
-    export_model_bundle(
-        paths,
-        output_dir,
-        output_dir=output_dir,
-        evaluation_report=eval_report,
-    )
+    pipeline = train_lstm_pipeline(paths, config, output_dir=output_dir)
+    result = pipeline.train_result
     return TrainLstmResponse(
         epochs_run=result.epochs_run,
         best_val_rmse=result.best_val_rmse,
         best_checkpoint=str(result.best_checkpoint),
         output_dir=str(result.output_dir),
         warnings=result.warnings,
+        run_id=pipeline.run_id,
+        model_version=pipeline.model_version,
     )
 
 
@@ -205,23 +213,18 @@ def _run_tune_lstm(request: LstmTuneRequest) -> TuneLstmResponse:
         patience=request.tune_patience,
     )
 
-    best_config, tuning_results = tune_lstm(
+    pipeline = tune_lstm_pipeline(
         paths,
         base_config,
         tune_config,
         output_dir=output_dir,
     )
-    eval_report = evaluate_lstm(paths, output_dir, best_config)
-    export_model_bundle(
-        paths,
-        output_dir,
-        output_dir=output_dir,
-        evaluation_report=eval_report,
-    )
     return TuneLstmResponse(
-        best_val_rmse=tuning_results.get("best_val_rmse"),
+        best_val_rmse=pipeline.tuning_results.get("best_val_rmse"),
         output_dir=str(output_dir),
-        tuning_results=tuning_results,
+        tuning_results=pipeline.tuning_results,
+        run_id=pipeline.run_id,
+        model_version=pipeline.model_version,
     )
 
 
@@ -265,7 +268,8 @@ def _run_train_random_forest(request: TrainRandomForestRequest) -> TrainRandomFo
         max_depth=request.max_depth,
         random_state=request.random_state,
     )
-    result = train_random_forest(config)
+    pipeline = train_random_forest_pipeline(config)
+    result = pipeline.train_result
     return TrainRandomForestResponse(
         output_dir=str(result.output_dir),
         model_path=str(result.model_path),
@@ -274,6 +278,8 @@ def _run_train_random_forest(request: TrainRandomForestRequest) -> TrainRandomFo
         val_accuracy=result.val_accuracy,
         val_metrics=result.val_metrics,
         feature_importance=result.feature_importance,
+        run_id=pipeline.run_id,
+        model_version=pipeline.model_version,
     )
 
 
@@ -446,3 +452,85 @@ async def random_forest_model_status(
         exists=True,
         data=_read_json_artifact(metrics_path),
     )
+
+
+def _run_to_response(run) -> MlRunResponse:
+    return MlRunResponse(
+        id=run.id,
+        experiment_name=run.experiment_name,
+        run_name=run.run_name,
+        status=run.status.value,
+        parent_run_id=run.parent_run_id,
+        created_at=run.created_at,
+        ended_at=run.ended_at,
+        tags=run.tags,
+        params=run.params,
+        artifact_dir=run.artifact_dir,
+    )
+
+
+def _version_to_response(record) -> ModelVersionResponse:
+    return ModelVersionResponse(
+        model_name=record.model_name,
+        version=record.version,
+        run_id=record.run_id,
+        stage=record.stage.value,
+        artifact_dir=record.artifact_dir,
+        metrics_summary=record.metrics_summary,
+        manifest=record.manifest,
+        created_at=record.created_at,
+        promoted_at=record.promoted_at,
+        promoted_by=record.promoted_by,
+    )
+
+
+@router.get("/ops/runs", response_model=MlRunListResponse)
+async def list_ml_runs(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+    experiment: str | None = None,
+    limit: int = 100,
+) -> MlRunListResponse:
+    runs = list_runs(experiment, limit=limit)
+    return MlRunListResponse(runs=[_run_to_response(run) for run in runs])
+
+
+@router.get("/ops/models/{model_name}/versions", response_model=ModelVersionListResponse)
+async def list_model_registry_versions(
+    model_name: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+    limit: int = 100,
+) -> ModelVersionListResponse:
+    versions = list_model_versions(model_name, limit=limit)
+    return ModelVersionListResponse(
+        model_name=model_name,
+        versions=[_version_to_response(record) for record in versions],
+    )
+
+
+@router.post(
+    "/ops/models/{model_name}/versions/{version}/promote",
+    response_model=PromoteModelResponse,
+)
+async def promote_model_registry_version(
+    model_name: str,
+    version: int,
+    request: PromoteModelRequest,
+    user: Annotated[User, Depends(RequireAdmin)],
+) -> PromoteModelResponse:
+    def _promote() -> PromoteModelResponse:
+        result = promote_model_version(
+            model_name,
+            version,
+            ModelStage(request.stage),
+            promoted_by=user.username or user.sub,
+            skip_gates=request.skip_gates,
+        )
+        return PromoteModelResponse(
+            model_name=result.model_name,
+            version=result.version,
+            stage=result.stage.value,
+            artifact_dir=result.artifact_dir,
+            canonical_dir=result.canonical_dir,
+        )
+
+    return await _run_in_thread(_promote)

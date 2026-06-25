@@ -197,7 +197,7 @@ def test_export_roundtrip_matches_eager(tmp_path: Path) -> None:
     )
     output_dir = tmp_path / "model"
     train_lstm(paths, config, output_dir=output_dir)
-    export_model_bundle(paths, output_dir, output_dir=output_dir)
+    _, _ = export_model_bundle(paths, output_dir, output_dir=output_dir)
 
     scripted = load_scripted_model(output_dir)
     state = torch.load(output_dir / "model.pt", map_location="cpu", weights_only=True)

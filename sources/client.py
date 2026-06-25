@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
@@ -9,6 +10,8 @@ import httpx
 from sources.config import get_http_retry_settings
 from sources.exceptions import SourceNotFoundError, SourceOperationError
 from sources.retry import with_retry
+
+_HTML_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
 
 def create_http_client(
@@ -45,9 +48,47 @@ def response_detail(response: httpx.Response) -> str:
     return text or f"HTTP {response.status_code}"
 
 
+def _is_html_content_type(content_type: str) -> bool:
+    media_type = content_type.lower().split(";", maxsplit=1)[0].strip()
+    return media_type in {"text/html", "application/xhtml+xml"} or media_type.endswith(
+        "+html",
+    )
+
+
+def _html_page_summary(text: str) -> str:
+    match = _HTML_TITLE_RE.search(text)
+    if match:
+        title = re.sub(r"\s+", " ", match.group(1)).strip()
+        if title:
+            return title
+    lowered = text[:500].lower()
+    if "temporarily unavailable" in lowered:
+        return "Server temporarily unavailable"
+    if "network error" in lowered:
+        return "Network error"
+    return "HTML error page"
+
+
+def _raise_if_html_error_page(response: httpx.Response, *, source_name: str) -> None:
+    text = response.text.strip()
+    if not text:
+        return
+
+    content_type = response.headers.get("content-type", "")
+    looks_like_html = text.lstrip().startswith(("<!DOCTYPE", "<!doctype", "<html", "<HTML"))
+    if not _is_html_content_type(content_type) and not looks_like_html:
+        return
+
+    summary = _html_page_summary(text)
+    raise SourceOperationError(
+        f"{source_name} is temporarily unavailable ({response.status_code}): {summary}",
+    )
+
+
 def parse_json_response(response: httpx.Response, *, source_name: str) -> Any:
     if not response.content:
         return {}
+    _raise_if_html_error_page(response, source_name=source_name)
     try:
         return response.json()
     except ValueError as exc:
@@ -69,6 +110,8 @@ def raise_for_response(response: httpx.Response, *, source_name: str) -> None:
             f"{source_name} request failed ({response.status_code}): "
             f"{response_detail(response)}",
         )
+    if response.is_success:
+        _raise_if_html_error_page(response, source_name=source_name)
 
 
 async def get_json(
