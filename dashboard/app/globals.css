@@ -201,4 +201,12 @@
     height: 100%;
     width: 100%;
   }
+  .maplibre-layer-host .maplibregl-ctrl-top-right {
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+  .maplibre-layer-host .maplibregl-ctrl-bottom-right {
+    bottom: 0.75rem;
+    right: 0.75rem;
+  }
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 
+import { MapControls, MapInfoHud } from "@/components/map/map-controls";
 import {
   INDICATOR_COLORS,
   PILOT_MAP_BOUNDS,
@@ -10,6 +11,11 @@ import {
   layersToFeatureCollection,
 } from "@/lib/layer-geojson";
 import type { RasterLayerItem } from "@/lib/layer-types";
+import {
+  DEFAULT_MAP_DISPLAY,
+  getBasemapStyle,
+  type MapDisplaySettings,
+} from "@/lib/map-config";
 import { buildWfsGeoJsonUrl, buildWmsTileUrl } from "@/lib/ogc-layers";
 
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -18,11 +24,10 @@ const SOURCE_ID = "environmental-layers";
 const FILL_LAYER_ID = "environmental-layers-fill";
 const LINE_LAYER_ID = "environmental-layers-line";
 const SELECTED_LINE_LAYER_ID = "environmental-layers-selected";
+const HOVER_LINE_LAYER_ID = "environmental-layers-hover";
 const WFS_SOURCE_PREFIX = "ogc-wfs-";
 const WFS_LAYER_PREFIX = "ogc-wfs-layer-";
 const WMS_SOURCE_PREFIX = "ogc-wms-";
-
-const MAP_STYLE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json";
 
 let workerConfigured = false;
 
@@ -60,6 +65,14 @@ function isIgnorableMapError(message: string): boolean {
   );
 }
 
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 export type WmsOverlayState = {
   layerName: string;
   visible: boolean;
@@ -78,6 +91,15 @@ type LayersMapProps = {
   onSelectLayer: (id: number | null) => void;
   wmsOverlays: WmsOverlayState[];
   wfsOverlays: WfsOverlayState[];
+  initialDisplay?: Partial<MapDisplaySettings>;
+};
+
+type HoverState = {
+  id: number;
+  indicator: string;
+  pilotRegion: string;
+  x: number;
+  y: number;
 };
 
 function addLayerSource(map: maplibregl.Map, layers: RasterLayerItem[]) {
@@ -114,6 +136,18 @@ function addLayerSource(map: maplibregl.Map, layers: RasterLayerItem[]) {
   });
 
   map.addLayer({
+    id: HOVER_LINE_LAYER_ID,
+    type: "line",
+    source: SOURCE_ID,
+    filter: ["==", ["get", "id"], -1],
+    paint: {
+      "line-color": ["get", "color"],
+      "line-width": 2.5,
+      "line-opacity": 0.9,
+    },
+  });
+
+  map.addLayer({
     id: SELECTED_LINE_LAYER_ID,
     type: "line",
     source: SOURCE_ID,
@@ -125,23 +159,67 @@ function addLayerSource(map: maplibregl.Map, layers: RasterLayerItem[]) {
   });
 }
 
-function applySelection(map: maplibregl.Map, selectedId: number | null) {
-  if (!map.getLayer(SELECTED_LINE_LAYER_ID)) {
-    return;
+function applyDisplaySettings(
+  map: maplibregl.Map,
+  display: MapDisplaySettings,
+  selectedId: number | null,
+  hoverId: number | null,
+) {
+  const footprintVisibility = display.showFootprints ? "visible" : "none";
+
+  for (const layerId of [FILL_LAYER_ID, LINE_LAYER_ID, HOVER_LINE_LAYER_ID, SELECTED_LINE_LAYER_ID]) {
+    if (!map.getLayer(layerId)) {
+      continue;
+    }
+    map.setLayoutProperty(layerId, "visibility", footprintVisibility);
   }
 
-  map.setFilter(SELECTED_LINE_LAYER_ID, [
-    "==",
-    ["get", "id"],
-    selectedId ?? -1,
-  ]);
+  if (map.getLayer(FILL_LAYER_ID)) {
+    map.setLayoutProperty(
+      FILL_LAYER_ID,
+      "visibility",
+      display.showFootprints && display.showFootprintFill ? "visible" : "none",
+    );
+    map.setPaintProperty(FILL_LAYER_ID, "fill-opacity", [
+      "case",
+      ["==", ["get", "id"], selectedId ?? -1],
+      Math.min(display.footprintFillOpacity + 0.15, 0.75),
+      ["==", ["get", "id"], hoverId ?? -1],
+      Math.min(display.footprintFillOpacity + 0.1, 0.6),
+      display.footprintFillOpacity,
+    ]);
+  }
 
-  map.setPaintProperty(FILL_LAYER_ID, "fill-opacity", [
-    "case",
-    ["==", ["get", "id"], selectedId ?? -1],
-    0.35,
-    0.18,
-  ]);
+  if (map.getLayer(LINE_LAYER_ID)) {
+    map.setLayoutProperty(
+      LINE_LAYER_ID,
+      "visibility",
+      display.showFootprints && display.showFootprintLines ? "visible" : "none",
+    );
+    map.setPaintProperty(LINE_LAYER_ID, "line-width", display.footprintLineWidth);
+  }
+}
+
+function applySelection(
+  map: maplibregl.Map,
+  selectedId: number | null,
+  hoverId: number | null,
+) {
+  if (map.getLayer(SELECTED_LINE_LAYER_ID)) {
+    map.setFilter(SELECTED_LINE_LAYER_ID, [
+      "==",
+      ["get", "id"],
+      selectedId ?? -1,
+    ]);
+  }
+
+  if (map.getLayer(HOVER_LINE_LAYER_ID)) {
+    map.setFilter(HOVER_LINE_LAYER_ID, [
+      "all",
+      ["==", ["get", "id"], hoverId ?? -1],
+      ["!=", ["get", "id"], selectedId ?? -1],
+    ]);
+  }
 }
 
 function wmsSourceId(layerName: string) {
@@ -295,29 +373,45 @@ async function syncWfsOverlays(
   }
 }
 
-function bindFootprintInteractivity(
-  map: maplibregl.Map,
-  onSelect: (id: number | null) => void,
-) {
-  if (!map.getLayer(FILL_LAYER_ID)) {
-    return;
+function buildLayerPopupHtml(layer: RasterLayerItem): string {
+  const color = INDICATOR_COLORS[layer.indicator] ?? "#2563eb";
+  const mean =
+    typeof layer.stats.mean === "number" ? layer.stats.mean.toFixed(3) : "—";
+  const validPct =
+    layer.stats.valid_pixel_pct != null
+      ? `${layer.stats.valid_pixel_pct}% valid pixels`
+      : "";
+
+  return `
+    <div style="font-family: system-ui, sans-serif; font-size: 13px; line-height: 1.4; min-width: 200px;">
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+        <span style="width: 10px; height: 10px; border-radius: 9999px; background: ${color}; flex-shrink: 0;"></span>
+        <strong style="text-transform: capitalize;">${layer.indicator}</strong>
+        <span style="color: #64748b; font-size: 12px;">#${layer.id}</span>
+      </div>
+      <div style="color: #475569; text-transform: capitalize;">${layer.pilot_region}</div>
+      <div style="color: #64748b; font-size: 12px; margin-top: 4px;">
+        ${formatDate(layer.composite_start)} – ${formatDate(layer.composite_end)}
+      </div>
+      <div style="margin-top: 8px; font-size: 12px;">
+        <span style="color: #64748b;">Mean:</span> ${mean}
+        ${validPct ? `<span style="color: #94a3b8;"> · ${validPct}</span>` : ""}
+      </div>
+      ${
+        layer.public_url
+          ? `<a href="${layer.public_url}" target="_blank" rel="noreferrer" style="display: inline-block; margin-top: 8px; color: #2563eb; font-size: 12px;">Open COG ↗</a>`
+          : ""
+      }
+    </div>
+  `;
+}
+
+function layerCentroid(layer: RasterLayerItem): [number, number] | null {
+  const bbox = layer.stats.bbox;
+  if (!bbox) {
+    return null;
   }
-
-  map.on("click", FILL_LAYER_ID, (event) => {
-    const rawId = event.features?.[0]?.properties?.id;
-    const id = typeof rawId === "number" ? rawId : Number(rawId);
-    if (!Number.isNaN(id)) {
-      onSelect(id);
-    }
-  });
-
-  map.on("mouseenter", FILL_LAYER_ID, () => {
-    map.getCanvas().style.cursor = "pointer";
-  });
-
-  map.on("mouseleave", FILL_LAYER_ID, () => {
-    map.getCanvas().style.cursor = "";
-  });
+  return [(bbox.west + bbox.east) / 2, (bbox.south + bbox.north) / 2];
 }
 
 export function LayersMap({
@@ -326,15 +420,40 @@ export function LayersMap({
   onSelectLayer,
   wmsOverlays,
   wfsOverlays,
+  initialDisplay,
 }: LayersMapProps) {
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const popupRef = useRef<maplibregl.Popup | null>(null);
   const layersRef = useRef(layers);
   const selectedIdRef = useRef(selectedId);
   const onSelectRef = useRef(onSelectLayer);
+  const displayRef = useRef<MapDisplaySettings>({
+    ...DEFAULT_MAP_DISPLAY,
+    ...initialDisplay,
+  });
+  const hoverIdRef = useRef<number | null>(null);
   const wfsAbortRef = useRef<AbortController | null>(null);
+  const interactivityBoundRef = useRef(false);
+  const basemapRef = useRef(
+    initialDisplay?.basemapId ?? DEFAULT_MAP_DISPLAY.basemapId,
+  );
+
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [display, setDisplay] = useState<MapDisplaySettings>({
+    ...DEFAULT_MAP_DISPLAY,
+    ...initialDisplay,
+  });
+  const [hover, setHover] = useState<HoverState | null>(null);
+  const [cursor, setCursor] = useState<{
+    lng: number;
+    lat: number;
+    zoom: number;
+  } | null>(null);
+  const [viewState, setViewState] = useState({ zoom: 8, lat: 41.35 });
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
     layersRef.current = layers;
@@ -349,6 +468,208 @@ export function LayersMap({
   }, [onSelectLayer]);
 
   useEffect(() => {
+    displayRef.current = display;
+  }, [display]);
+
+  const syncMapContent = useCallback(
+    async (map: maplibregl.Map, signal?: AbortSignal) => {
+      addLayerSource(map, layersRef.current);
+      applySelection(map, selectedIdRef.current, hoverIdRef.current);
+      applyDisplaySettings(
+        map,
+        displayRef.current,
+        selectedIdRef.current,
+        hoverIdRef.current,
+      );
+      syncWmsOverlays(map, wmsOverlays);
+
+      if (signal) {
+        await syncWfsOverlays(map, wfsOverlays, signal);
+      } else {
+        const controller = new AbortController();
+        wfsAbortRef.current?.abort();
+        wfsAbortRef.current = controller;
+        await syncWfsOverlays(map, wfsOverlays, controller.signal);
+      }
+    },
+    [wfsOverlays, wmsOverlays],
+  );
+
+  const bindFootprintInteractivity = useCallback((map: maplibregl.Map) => {
+    if (!map.getLayer(FILL_LAYER_ID)) {
+      return;
+    }
+
+    if (interactivityBoundRef.current) {
+      return;
+    }
+    interactivityBoundRef.current = true;
+
+    map.on("click", FILL_LAYER_ID, (event) => {
+      const rawId = event.features?.[0]?.properties?.id;
+      const id = typeof rawId === "number" ? rawId : Number(rawId);
+      if (Number.isNaN(id)) {
+        return;
+      }
+
+      onSelectRef.current(id);
+
+      const layer = layersRef.current.find((item) => item.id === id);
+      if (!layer) {
+        return;
+      }
+
+      const centroid = layerCentroid(layer);
+      if (!centroid) {
+        return;
+      }
+
+      popupRef.current?.remove();
+      const popup = new maplibregl.Popup({
+        closeButton: true,
+        closeOnClick: true,
+        maxWidth: "280px",
+        offset: 12,
+      })
+        .setLngLat(centroid)
+        .setHTML(buildLayerPopupHtml(layer))
+        .addTo(map);
+      popupRef.current = popup;
+    });
+
+    map.on("mousemove", FILL_LAYER_ID, (event) => {
+      const feature = event.features?.[0];
+      const rawId = feature?.properties?.id;
+      const id = typeof rawId === "number" ? rawId : Number(rawId);
+      if (Number.isNaN(id)) {
+        return;
+      }
+
+      hoverIdRef.current = id;
+      applySelection(map, selectedIdRef.current, id);
+      applyDisplaySettings(
+        map,
+        displayRef.current,
+        selectedIdRef.current,
+        id,
+      );
+
+      const indicator =
+        typeof feature?.properties?.indicator === "string"
+          ? feature.properties.indicator
+          : "";
+      const pilotRegion =
+        typeof feature?.properties?.pilotRegion === "string"
+          ? feature.properties.pilotRegion
+          : "";
+
+      setHover({
+        id,
+        indicator,
+        pilotRegion,
+        x: event.point.x,
+        y: event.point.y,
+      });
+      map.getCanvas().style.cursor = "pointer";
+    });
+
+    map.on("mouseleave", FILL_LAYER_ID, () => {
+      hoverIdRef.current = null;
+      setHover(null);
+      applySelection(map, selectedIdRef.current, null);
+      applyDisplaySettings(
+        map,
+        displayRef.current,
+        selectedIdRef.current,
+        null,
+      );
+      map.getCanvas().style.cursor = "";
+    });
+
+    map.on("click", (event) => {
+      const interactiveLayers = [FILL_LAYER_ID].filter((layerId) =>
+        Boolean(map.getLayer(layerId)),
+      );
+      if (interactiveLayers.length === 0) {
+        return;
+      }
+      const features = map.queryRenderedFeatures(event.point, {
+        layers: interactiveLayers,
+      });
+      if (features.length === 0) {
+        onSelectRef.current(null);
+        popupRef.current?.remove();
+        popupRef.current = null;
+      }
+    });
+
+    map.on("mousemove", (event) => {
+      if (!displayRef.current.showCoordinates) {
+        return;
+      }
+      setCursor({
+        lng: event.lngLat.lng,
+        lat: event.lngLat.lat,
+        zoom: map.getZoom(),
+      });
+    });
+
+    map.on("move", () => {
+      if (!displayRef.current.showCoordinates) {
+        return;
+      }
+      setCursor((current) =>
+        current ? { ...current, zoom: map.getZoom() } : current,
+      );
+    });
+
+    map.on("mouseout", () => {
+      setCursor(null);
+    });
+  }, []);
+
+  const resetView = useCallback(() => {
+    const map = mapRef.current;
+    if (!isMapAlive(map)) {
+      return;
+    }
+    map.fitBounds(fitBoundsCoords(PILOT_MAP_BOUNDS), {
+      padding: 48,
+      duration: 800,
+    });
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const shell = shellRef.current;
+    if (!shell) {
+      return;
+    }
+
+    if (!document.fullscreenElement) {
+      await shell.requestFullscreen();
+      setIsFullscreen(true);
+    } else {
+      await document.exitFullscreen();
+      setIsFullscreen(false);
+    }
+
+    window.setTimeout(() => {
+      mapRef.current?.resize();
+    }, 150);
+  }, []);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+      mapRef.current?.resize();
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+    };
+  }, []);
+
+  useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) {
       return;
@@ -358,12 +679,24 @@ export function LayersMap({
 
     const map = new maplibregl.Map({
       container,
-      style: MAP_STYLE,
+      style: getBasemapStyle(displayRef.current.basemapId),
       center: [24.0, 41.35],
       zoom: 8,
+      attributionControl: { compact: true },
     });
 
     map.addControl(new maplibregl.NavigationControl(), "top-right");
+
+    const syncViewState = () => {
+      if (!isMapAlive(map)) {
+        return;
+      }
+      const center = map.getCenter();
+      setViewState({ zoom: map.getZoom(), lat: center.lat });
+    };
+
+    map.on("move", syncViewState);
+    map.on("zoom", syncViewState);
 
     map.on("error", (event) => {
       const message =
@@ -376,20 +709,27 @@ export function LayersMap({
       setMapError(message);
     });
 
-    map.on("load", () => {
+    const onStyleReady = () => {
       if (!isMapAlive(map)) {
         return;
       }
       map.resize();
+      if (basemapRef.current === displayRef.current.basemapId) {
+        void syncMapContent(map).then(() => {
+          bindFootprintInteractivity(map);
+          setMapError(null);
+          setMapReady(true);
+        });
+      }
+    };
+
+    map.on("load", () => {
       map.fitBounds(fitBoundsCoords(PILOT_MAP_BOUNDS), {
         padding: 48,
         duration: 0,
       });
-      addLayerSource(map, layersRef.current);
-      applySelection(map, selectedIdRef.current);
-      bindFootprintInteractivity(map, (id) => onSelectRef.current(id));
-      setMapError(null);
-      setMapReady(true);
+      syncViewState();
+      onStyleReady();
     });
 
     mapRef.current = map;
@@ -397,21 +737,53 @@ export function LayersMap({
     return () => {
       wfsAbortRef.current?.abort();
       wfsAbortRef.current = null;
+      popupRef.current?.remove();
+      popupRef.current = null;
+      interactivityBoundRef.current = false;
       map.remove();
       mapRef.current = null;
       setMapReady(false);
     };
-  }, []);
+  }, [bindFootprintInteractivity, syncMapContent]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!isMapAlive(map) || !map.isStyleLoaded()) {
+    if (!isMapAlive(map) || !mapReady) {
+      return;
+    }
+
+    if (basemapRef.current === display.basemapId) {
+      return;
+    }
+
+    basemapRef.current = display.basemapId;
+    interactivityBoundRef.current = false;
+    setMapReady(false);
+    popupRef.current?.remove();
+    popupRef.current = null;
+
+    map.setStyle(getBasemapStyle(display.basemapId));
+    map.once("style.load", () => {
+      if (!isMapAlive(map)) {
+        return;
+      }
+      void syncMapContent(map).then(() => {
+        bindFootprintInteractivity(map);
+        setMapReady(true);
+      });
+    });
+  }, [bindFootprintInteractivity, display.basemapId, mapReady, syncMapContent]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!isMapAlive(map) || !map.isStyleLoaded() || !mapReady) {
       return;
     }
 
     addLayerSource(map, layers);
-    applySelection(map, selectedId);
-  }, [layers, selectedId, mapReady]);
+    applySelection(map, selectedId, hoverIdRef.current);
+    applyDisplaySettings(map, display, selectedId, hoverIdRef.current);
+  }, [display, layers, mapReady, selectedId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -469,28 +841,61 @@ export function LayersMap({
     }
   }, [layers, selectedId, mapReady]);
 
+  const handleDisplayChange = useCallback((patch: Partial<MapDisplaySettings>) => {
+    if (patch.showCoordinates === false) {
+      setCursor(null);
+    }
+    setDisplay((current) => ({ ...current, ...patch }));
+  }, []);
+
   return (
-    <div className="relative h-full min-h-[420px] w-full overflow-hidden rounded-lg border border-border bg-muted">
+    <div
+      ref={shellRef}
+      className="relative h-full min-h-[420px] w-full overflow-hidden rounded-lg border border-border bg-muted"
+    >
       <div ref={containerRef} className="maplibre-layer-host absolute inset-0" />
+
+      <MapControls
+        display={display}
+        onDisplayChange={handleDisplayChange}
+        onResetView={resetView}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={() => void toggleFullscreen()}
+      />
+
       {mapError ? (
-        <div className="absolute inset-x-3 top-3 z-10 rounded-md border border-destructive/40 bg-background/95 px-3 py-2 text-sm text-destructive shadow-sm">
+        <div className="absolute right-3 top-14 z-10 max-w-sm rounded-md border border-destructive/40 bg-background/95 px-3 py-2 text-sm text-destructive shadow-sm">
           {mapError}
         </div>
       ) : null}
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
-        <p className="font-medium">Indicator legend</p>
-        <ul className="mt-1 space-y-0.5">
-          {Object.entries(INDICATOR_COLORS).map(([key, color]) => (
-            <li key={key} className="flex items-center gap-2 capitalize">
-              <span
-                className="inline-block size-2.5 rounded-full"
-                style={{ backgroundColor: color }}
-              />
-              {key}
-            </li>
-          ))}
-        </ul>
-      </div>
+
+      {hover && display.showFootprints ? (
+        <div
+          className="pointer-events-none absolute z-10 rounded-md border border-border/70 bg-background/95 px-2.5 py-1.5 text-xs shadow-md backdrop-blur"
+          style={{
+            left: hover.x + 14,
+            top: hover.y + 14,
+          }}
+        >
+          <p className="font-medium capitalize">
+            {hover.indicator}
+            <span className="ml-1.5 font-normal text-muted-foreground">
+              #{hover.id}
+            </span>
+          </p>
+          <p className="capitalize text-muted-foreground">{hover.pilotRegion}</p>
+        </div>
+      ) : null}
+
+      <MapInfoHud
+        legend={INDICATOR_COLORS}
+        display={display}
+        viewZoom={viewState.zoom}
+        viewLat={viewState.lat}
+        cursorLng={cursor?.lng ?? null}
+        cursorLat={cursor?.lat ?? null}
+        cursorZoom={cursor?.zoom ?? null}
+      />
     </div>
   );
 }

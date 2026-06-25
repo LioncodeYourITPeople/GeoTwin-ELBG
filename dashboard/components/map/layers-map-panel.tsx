@@ -231,7 +231,8 @@ export function LayersMapPanel({
         </h1>
         <p className="text-muted-foreground">
           Sentinel-derived indicator composites from openEO with OGC WMS/WFS
-          overlays from GeoServer — NDVI, NO₂, aerosol, LST, and reference layers.
+          overlays from GeoServer. Click footprints to inspect layers, hover for
+          quick previews, and use the map settings control to customize the view.
         </p>
       </div>
 
@@ -414,7 +415,7 @@ export function LayersMapPanel({
           </CardContent>
         </Card>
 
-        <div className="h-[min(72vh,720px)]">
+        <div className="h-[min(78vh,780px)] min-h-[480px]">
           <LayersMap
             layers={filteredLayers}
             selectedId={selectedId}
