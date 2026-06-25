@@ -183,7 +183,7 @@ export function FlowTestPanel({
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Satellite className="size-5 text-primary" />
-            <h1 className="text-3xl font-semibold tracking-tight">
+            <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
               NGSI-LD flow test
             </h1>
           </div>

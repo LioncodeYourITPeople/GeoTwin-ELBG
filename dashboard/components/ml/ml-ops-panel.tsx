@@ -23,6 +23,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { roleLabel, userHasMinRole } from "@/lib/api-test-roles";
 import { MLOPS_EXPERIMENTS, MLOPS_MODELS, MLOPS_STAGES } from "@/lib/ml-ops";
+import { LINK_HIGHLIGHT } from "@/lib/theme-highlights";
 import type {
   MlRun,
   MlRunListResponse,
@@ -210,7 +211,7 @@ export function MlOpsPanel({
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <GitBranch className="size-5 text-primary" />
-            <h1 className="text-3xl font-semibold tracking-tight">MLOps</h1>
+            <h1 className="page-title-accent text-3xl font-semibold tracking-tight">MLOps</h1>
           </div>
           <p className="max-w-2xl text-muted-foreground">
             Experiment tracking, model registry versions, and controlled promotion
@@ -251,7 +252,7 @@ export function MlOpsPanel({
             Train models from{" "}
             <Link
               href="/ml"
-              className="font-medium text-primary underline-offset-4 hover:underline"
+              className={LINK_HIGHLIGHT}
             >
               ML jobs
             </Link>

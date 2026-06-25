@@ -22,6 +22,7 @@ import {
 } from "@/lib/ogc-layers";
 import type { OgcLayerItem } from "@/lib/ogc-layer-types";
 import { cn } from "@/lib/utils";
+import { LINK_HIGHLIGHT, SELECTED_LIST_ITEM } from "@/lib/theme-highlights";
 
 import type { WfsOverlayState, WmsOverlayState } from "@/components/map/layers-map";
 
@@ -71,9 +72,7 @@ function LayerListItem({
       onClick={onSelect}
       className={cn(
         "w-full rounded-lg border px-3 py-2 text-left transition-colors",
-        selected
-          ? "border-primary bg-primary/5"
-          : "border-border/70 hover:bg-muted/50",
+        selected ? SELECTED_LIST_ITEM : "border-border/70 hover:bg-muted/50",
       )}
     >
       <div className="flex items-center gap-2">
@@ -226,7 +225,7 @@ export function LayersMapPanel({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="page-title-accent text-2xl font-semibold tracking-tight">
           Environmental layers
         </h1>
         <p className="text-muted-foreground">
@@ -404,7 +403,7 @@ export function LayersMapPanel({
                     href={selectedLayer.public_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-2 inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+                    className={cn("mt-2 inline-flex items-center gap-1", LINK_HIGHLIGHT)}
                   >
                     Open COG in Garage
                     <ExternalLink className="size-3.5" />

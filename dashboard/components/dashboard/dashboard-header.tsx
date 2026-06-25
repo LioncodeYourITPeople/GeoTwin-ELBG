@@ -53,7 +53,7 @@ export function DashboardHeader({ user, activePath = "/" }: DashboardHeaderProps
                 className={cn(
                   "rounded-md px-3 py-1.5 text-sm transition-colors",
                   activePath === item.href
-                    ? "bg-muted font-medium text-foreground"
+                    ? "bg-accent/50 font-medium text-foreground"
                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                 )}
               >

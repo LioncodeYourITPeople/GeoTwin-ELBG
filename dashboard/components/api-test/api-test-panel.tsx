@@ -27,6 +27,7 @@ import type {
   ApiTestSection,
 } from "@/lib/api-test-types";
 import { roleLabel, userHasMinRole } from "@/lib/api-test-roles";
+import { HIGHLIGHT_CALLOUT, LINK_HIGHLIGHT } from "@/lib/theme-highlights";
 import { cn } from "@/lib/utils";
 
 type ApiTestPanelProps = {
@@ -224,7 +225,7 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
       <section className="space-y-2">
         <div className="flex items-center gap-2">
           <FlaskConical className="size-5 text-primary" />
-          <h1 className="text-3xl font-semibold tracking-tight">
+          <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
             {category.title}
           </h1>
         </div>
@@ -236,13 +237,10 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
       </section>
 
       {category.id === "ml" ? (
-        <Card className="border-primary/20 bg-primary/5">
+        <Card className={HIGHLIGHT_CALLOUT}>
           <CardContent className="py-4 text-sm text-muted-foreground">
             For artifact status cards and grouped job tabs, use the dedicated{" "}
-            <Link
-              href="/ml"
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
+            <Link href="/ml" className={LINK_HIGHLIGHT}>
               ML jobs dashboard
             </Link>
             .

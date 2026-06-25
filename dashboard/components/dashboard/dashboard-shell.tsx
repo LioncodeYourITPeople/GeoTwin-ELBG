@@ -13,7 +13,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 import type { DashboardStats as DashboardStatsData } from "@/lib/dashboard-stats-types";
+import { highlightIconClass, LINK_HIGHLIGHT } from "@/lib/theme-highlights";
 import type { AuthUser } from "@/lib/session";
 
 type DashboardShellProps = {
@@ -58,7 +60,7 @@ export function DashboardShell({ user, stats }: DashboardShellProps) {
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
         <section className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">
+          <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
             Welcome back, {displayName.split(" ")[0]}
           </h1>
           <p className="max-w-2xl text-muted-foreground">
@@ -74,10 +76,15 @@ export function DashboardShell({ user, stats }: DashboardShellProps) {
         <Separator />
 
         <section className="grid gap-4 md:grid-cols-3">
-          {serviceCards.map((service) => (
+          {serviceCards.map((service, index) => (
             <Card key={service.title} className="border-border/70">
               <CardHeader>
-                <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div
+                  className={cn(
+                    "mb-2 flex size-10 items-center justify-center rounded-lg",
+                    highlightIconClass(index),
+                  )}
+                >
                   <service.icon className="size-5" />
                 </div>
                 <CardTitle>{service.title}</CardTitle>
@@ -87,7 +94,7 @@ export function DashboardShell({ user, stats }: DashboardShellProps) {
                 {service.href ? (
                   <Link
                     href={service.href}
-                    className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    className={cn("text-sm", LINK_HIGHLIGHT)}
                   >
                     {service.cta}
                   </Link>
@@ -107,43 +114,43 @@ export function DashboardShell({ user, stats }: DashboardShellProps) {
             <CardContent className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
               <Link
                 href="/ml"
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className={LINK_HIGHLIGHT}
               >
                 Machine learning jobs
               </Link>
               <Link
                 href="/mlops"
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className={LINK_HIGHLIGHT}
               >
                 MLOps registry
               </Link>
               <Link
                 href="/health"
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className={LINK_HIGHLIGHT}
               >
                 System health dashboard
               </Link>
               <Link
                 href="/tests"
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className={LINK_HIGHLIGHT}
               >
                 API test pages
               </Link>
               <Link
                 href="/catalog"
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className={LINK_HIGHLIGHT}
               >
                 Open data catalog
               </Link>
               <Link
                 href="/map"
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className={LINK_HIGHLIGHT}
               >
                 Environmental layers map
               </Link>
               <Link
                 href="/flow-test"
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className={LINK_HIGHLIGHT}
               >
                 NGSI-LD flow test
               </Link>

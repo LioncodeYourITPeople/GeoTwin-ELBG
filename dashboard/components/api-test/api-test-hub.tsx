@@ -12,6 +12,7 @@ import {
   Workflow,
 } from "lucide-react";
 
+import { highlightIconClass, LINK_HIGHLIGHT } from "@/lib/theme-highlights";
 import {
   Card,
   CardContent,
@@ -20,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { API_TEST_CATEGORIES } from "@/lib/api-test-presets";
+import { cn } from "@/lib/utils";
 
 const icons = {
   user: User,
@@ -37,7 +39,7 @@ export function ApiTestHub() {
       <section className="space-y-2">
         <div className="flex items-center gap-2">
           <FlaskConical className="size-5 text-primary" />
-          <h1 className="text-3xl font-semibold tracking-tight">API tests</h1>
+          <h1 className="page-title-accent text-3xl font-semibold tracking-tight">API tests</h1>
         </div>
         <p className="max-w-3xl text-muted-foreground">
           Exercise REST API endpoints through the authenticated dashboard proxy.
@@ -47,7 +49,7 @@ export function ApiTestHub() {
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
-        {API_TEST_CATEGORIES.map((category) => {
+        {API_TEST_CATEGORIES.map((category, index) => {
           const Icon = icons[category.icon as keyof typeof icons] ?? FlaskConical;
           const actionCount = category.sections.reduce(
             (total, section) => total + section.actions.length,
@@ -56,9 +58,14 @@ export function ApiTestHub() {
 
           return (
             <Link key={category.id} href={category.href} className="block">
-              <Card className="h-full border-border/70 transition-colors hover:border-primary/30 hover:bg-muted/20">
+              <Card className="h-full border-border/70 transition-colors hover:border-primary/20 hover:bg-muted/20">
                 <CardHeader>
-                  <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <div
+                    className={cn(
+                      "mb-2 flex size-10 items-center justify-center rounded-lg",
+                      highlightIconClass(index),
+                    )}
+                  >
                     <Icon className="size-5" />
                   </div>
                   <CardTitle>{category.title}</CardTitle>
@@ -85,25 +92,25 @@ export function ApiTestHub() {
         <CardContent className="flex flex-wrap gap-4 text-sm">
           <Link
             href="/health"
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className={LINK_HIGHLIGHT}
           >
             System health
           </Link>
           <Link
             href="/ml"
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className={LINK_HIGHLIGHT}
           >
             ML jobs dashboard
           </Link>
           <Link
             href="/mlops"
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className={LINK_HIGHLIGHT}
           >
             MLOps registry
           </Link>
           <Link
             href="/flow-test"
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className={LINK_HIGHLIGHT}
           >
             NGSI-LD flow test
           </Link>

@@ -17,6 +17,7 @@ import type {
   CatalogDatasetListResponse,
 } from "@/lib/catalog-types";
 import { cn } from "@/lib/utils";
+import { LINK_HIGHLIGHT, SELECTED_LIST_ITEM } from "@/lib/theme-highlights";
 
 type CatalogPanelProps = {
   initialDatasets: CatalogDatasetItem[];
@@ -41,9 +42,7 @@ function DatasetListItem({
       onClick={onSelect}
       className={cn(
         "w-full rounded-lg border px-3 py-2 text-left transition-colors",
-        selected
-          ? "border-primary bg-primary/5"
-          : "border-border/70 hover:bg-muted/50",
+        selected ? SELECTED_LIST_ITEM : "border-border/70 hover:bg-muted/50",
       )}
     >
       <p className="font-medium leading-snug">{dataset.title}</p>
@@ -176,7 +175,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <BookOpen className="size-6 text-primary" />
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="page-title-accent text-2xl font-semibold tracking-tight">
               Open data catalog
             </h1>
           </div>
@@ -186,7 +185,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
             DCAT-AP 3.0 export:{" "}
             <a
               href={`${API_BASE}/catalog.jsonld`}
-              className="font-medium text-primary underline-offset-4 hover:underline"
+              className={LINK_HIGHLIGHT}
               target="_blank"
               rel="noreferrer"
             >
@@ -329,7 +328,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                           href={distribution.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+                          className={cn("inline-flex shrink-0 items-center gap-1 text-sm", LINK_HIGHLIGHT)}
                         >
                           Open
                           <ExternalLink className="size-3.5" />

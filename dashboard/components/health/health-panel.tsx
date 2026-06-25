@@ -160,7 +160,7 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Activity className="size-5 text-primary" />
-            <h1 className="text-3xl font-semibold tracking-tight">
+            <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
               System health
             </h1>
           </div>

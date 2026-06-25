@@ -278,7 +278,7 @@ export function MapScaleBar({ zoom, lat, visible }: MapScaleBarProps) {
       )}
     >
       <div
-        className="h-0.5 rounded-full bg-foreground/80"
+        className="h-0.5 rounded-full bg-foreground/60"
         style={{ width: `${width}px` }}
       />
       <p className="mt-1 text-muted-foreground">{label}</p>

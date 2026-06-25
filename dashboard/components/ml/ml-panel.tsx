@@ -25,6 +25,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { roleLabel, userHasMinRole } from "@/lib/api-test-roles";
 import { ML_JOB_SECTIONS, ML_STATUS_ENDPOINTS } from "@/lib/ml-jobs";
+import { LINK_HIGHLIGHT } from "@/lib/theme-highlights";
 import type {
   ArtifactStatusResponse,
   MlArtifactStatus,
@@ -334,7 +335,7 @@ export function MlPanel({
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <BrainCircuit className="size-5 text-primary" />
-            <h1 className="text-3xl font-semibold tracking-tight">Machine learning</h1>
+            <h1 className="page-title-accent text-3xl font-semibold tracking-tight">Machine learning</h1>
           </div>
           <p className="max-w-2xl text-muted-foreground">
             Build training datasets, train LSTM pollution forecasts, and run Random
@@ -374,7 +375,7 @@ export function MlPanel({
             Individual endpoint presets are also available under{" "}
             <Link
               href="/tests/ml"
-              className="font-medium text-primary underline-offset-4 hover:underline"
+              className={LINK_HIGHLIGHT}
             >
               API tests → Machine learning
             </Link>
@@ -384,7 +385,7 @@ export function MlPanel({
             View experiment runs and promote models from{" "}
             <Link
               href="/mlops"
-              className="font-medium text-primary underline-offset-4 hover:underline"
+              className={LINK_HIGHLIGHT}
             >
               MLOps
             </Link>

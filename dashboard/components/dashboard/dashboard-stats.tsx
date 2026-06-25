@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { DashboardStatGroup } from "@/lib/dashboard-stats-types";
+import { highlightIconClass } from "@/lib/theme-highlights";
 import { cn } from "@/lib/utils";
 
 type DashboardStatsProps = {
@@ -41,7 +42,13 @@ function formatValue(value: number | string): string {
   return value;
 }
 
-function StatGroupCard({ group }: { group: DashboardStatGroup }) {
+function StatGroupCard({
+  group,
+  index,
+}: {
+  group: DashboardStatGroup;
+  index: number;
+}) {
   const Icon = groupIcons[group.id] ?? BarChart3;
   const title = group.href ? (
     <Link
@@ -58,7 +65,12 @@ function StatGroupCard({ group }: { group: DashboardStatGroup }) {
     <Card className="border-border/70">
       <CardHeader className="pb-3">
         <div className="flex items-start gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-lg",
+              highlightIconClass(index),
+            )}
+          >
             <Icon className="size-4" />
           </div>
           <div className="min-w-0 space-y-1">
@@ -115,8 +127,8 @@ export function DashboardStats({ groups }: DashboardStatsProps) {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {groups.map((group) => (
-          <StatGroupCard key={group.id} group={group} />
+        {groups.map((group, index) => (
+          <StatGroupCard key={group.id} group={group} index={index} />
         ))}
       </div>
     </section>
