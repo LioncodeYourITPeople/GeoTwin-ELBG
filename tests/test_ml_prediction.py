@@ -270,5 +270,5 @@ def test_tune_lstm_runs_small_grid(tmp_path: Path) -> None:
 def test_train_raises_without_windows(tmp_path: Path) -> None:
     paths = _write_synthetic_dataset(tmp_path, n_rows=10)
     config = LstmConfig(lookback_steps=24, forecast_steps=12, min_train_windows=1)
-    with pytest.raises(PredictionTrainError):
+    with pytest.raises(PredictionTrainError, match="lookback_steps=24"):
         train_lstm(paths, config, output_dir=tmp_path / "empty_model")

@@ -162,6 +162,19 @@ make cron.start                 # background scheduler (see cron/README.md)
 
 See `storage/pipelines/README.md` and `docs/ingestion/README.md`.
 
+### Machine learning
+
+Unified dataset build, LSTM forecasting, and Random Forest risk scoring:
+
+```bash
+make pipelines.all          # ingest data first
+make ml.build-dataset       # .geotwin/data/processed/training
+python -m ml train-lstm     # pollution forecaster
+make ml.train               # Random Forest risk classifier
+```
+
+Guide: [docs/ml/README.md](docs/ml/README.md) — training, API, dashboard, and using model outputs.
+
 ### Keycloak
 
 OAuth2 / OpenID Connect identity provider for local development.

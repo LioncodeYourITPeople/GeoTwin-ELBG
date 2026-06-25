@@ -13,13 +13,44 @@ from torch.utils.data import DataLoader
 
 from ml.prediction.config import DatasetPaths, LstmConfig, TrainResult
 from ml.prediction.dataset import SplitSequences, load_split_sequences, make_dataloader
-from ml.prediction.io import json_default
+from ml.prediction.io import json_default, load_split_frame
 from ml.prediction.metrics import compute_metrics
 from ml.prediction.model import EncoderDecoderLSTM
 
 
 class PredictionTrainError(RuntimeError):
     """Raised when training cannot proceed."""
+
+
+def _empty_train_windows_message(
+    paths: DatasetPaths,
+    sequences: SplitSequences,
+    config: LstmConfig,
+) -> str:
+    train_frame = load_split_frame(paths, "train")
+    min_rows = config.lookback_steps + config.forecast_steps
+    per_pilot = (
+        train_frame.groupby("pilot_case", sort=False).size().to_dict()
+        if not train_frame.empty
+        else {}
+    )
+    pilot_summary = ", ".join(
+        f"{pilot}={count}" for pilot, count in sorted(per_pilot.items())
+    ) or "no train rows"
+
+    parts = [
+        "No training sequence windows available.",
+        f"Need at least {min_rows} train rows per pilot "
+        f"(lookback_steps={config.lookback_steps} + "
+        f"forecast_steps={config.forecast_steps}); train split has {pilot_summary}.",
+    ]
+    if sequences.warnings:
+        parts.append("Warnings: " + "; ".join(sequences.warnings))
+    parts.append(
+        "Run POST /api/ml/datasets/build after ingestion pipelines, "
+        "or widen the date range / reduce lookback_steps and forecast_steps.",
+    )
+    return " ".join(parts)
 
 
 def _set_seed(seed: int) -> None:
@@ -101,7 +132,9 @@ def train_lstm(
     sequences = load_split_sequences(paths, config)
     warnings = list(sequences.warnings)
     if sequences.train.n_samples == 0:
-        raise PredictionTrainError("No training sequence windows available")
+        raise PredictionTrainError(
+            _empty_train_windows_message(paths, sequences, config),
+        )
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = build_model(sequences, config).to(device)

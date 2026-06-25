@@ -1,5 +1,7 @@
 # ML training dataset pipeline
 
+> **Start here:** [Training and using ML models](README.md) — end-to-end guide (ingestion → dataset → train → score).
+
 The `ml/data` package builds a unified training dataset from ingested GeoTwin sources: air-quality observations, CAMS meteorology, Sentinel raster indicators, OSM road-network covariates, and Eurostat demographic context.
 
 ## Prerequisites

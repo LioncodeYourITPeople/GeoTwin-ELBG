@@ -1,5 +1,7 @@
 # LSTM pollution forecasting (`ml/prediction`)
 
+> **Start here:** [Training and using ML models](README.md) — end-to-end guide.
+
 The `ml/prediction` package implements **Service 1 core**: an encoder–decoder LSTM that forecasts neighbourhood-scale air pollution **48–72 hours ahead** from the unified training dataset produced by [`ml/data`](Dataset.md).
 
 Default targets are `pm25` and `no2` (μg/m³). The model is trained on 6-hourly sequences and evaluated with RMSE/MAE at the 48h and 72h horizons.

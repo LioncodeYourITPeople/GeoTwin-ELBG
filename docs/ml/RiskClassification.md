@@ -1,5 +1,7 @@
 # Health risk classification (Random Forest)
 
+> **Start here:** [Training and using ML models](README.md) — end-to-end guide.
+
 The `ml/forest` package converts pollution observations into understandable health risk levels (low / moderate / high) per region and vulnerable population context.
 
 ## Risk categories
