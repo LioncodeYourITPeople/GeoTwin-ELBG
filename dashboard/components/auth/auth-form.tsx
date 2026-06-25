@@ -4,15 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { AppBrand } from "@/components/app-brand";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,14 +91,8 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
 
   return (
     <Card className="w-full max-w-md border-border/60 shadow-lg">
-      <CardHeader className="space-y-2 text-center">
-        <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-          GT
-        </div>
-        <CardTitle className="text-xl">GeoTwin</CardTitle>
-        <CardDescription>
-          Local Digital Twin for smart and sustainable communities
-        </CardDescription>
+      <CardHeader className="space-y-4 text-center">
+        <AppBrand className="mx-auto" size="lg" />
       </CardHeader>
       <CardContent>
         <Tabs defaultValue={initialTab}>

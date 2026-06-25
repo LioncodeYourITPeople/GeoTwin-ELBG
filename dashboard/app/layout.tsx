@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fira_Code, Outfit } from "next/font/google";
+import { Fira_Code, Outfit, Syne } from "next/font/google";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -10,6 +10,12 @@ const outfit = Outfit({
 const firaCode = Fira_Code({
   subsets: ["latin"],
   variable: "--font-mono",
+});
+
+const syne = Syne({
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  variable: "--font-brand",
 });
 
 export const metadata: Metadata = {
@@ -25,7 +31,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${outfit.variable} ${firaCode.variable} h-full antialiased`}
+      className={`${outfit.variable} ${firaCode.variable} ${syne.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
