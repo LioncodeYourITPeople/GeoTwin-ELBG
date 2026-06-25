@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import pandas as pd
@@ -61,11 +62,20 @@ def _source_frames(
     )
 
 
+@contextmanager
+def _mock_load_all_sources(sources: SourceFrames):
+    async def _load(_config: DatasetBuildConfig) -> SourceFrames:
+        return sources
+
+    with patch("ml.data.builder.load_all_sources", _load):
+        yield
+
+
 def test_build_training_dataset_end_to_end(tmp_path: Path) -> None:
     config = _build_config(tmp_path)
     sources = _source_frames(_pollution_frame())
 
-    with patch("ml.data.builder.run_async", return_value=sources):
+    with _mock_load_all_sources(sources):
         result = build_training_dataset(config)
 
     assert result.train_rows > 0
@@ -83,10 +93,11 @@ def test_strict_quality_gate_rejects_small_dataset(tmp_path: Path) -> None:
         min_history_steps=1,
         quality_gates=QualityGates.strict(),
     )
-    pollution = _pollution_frame().head(4)
+    pollution = _pollution_frame()
+    pollution = pollution[pollution["pilot_case"] == "nestos"].reset_index(drop=True)
     sources = _source_frames(pollution)
 
-    with patch("ml.data.builder.run_async", return_value=sources):
+    with _mock_load_all_sources(sources):
         with pytest.raises(DatasetBuildError, match="Training split"):
             build_training_dataset(config)
 

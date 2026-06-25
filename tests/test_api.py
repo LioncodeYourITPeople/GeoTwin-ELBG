@@ -126,6 +126,8 @@ def test_ml_jobs_list_for_researcher():
         assert "build-dataset" in job_ids
         assert "train-lstm" in job_ids
         assert "train-random-forest" in job_ids
+        assert "evaluate-random-forest" in job_ids
+        assert "score-random-forest" in job_ids
     finally:
         app.dependency_overrides.clear()
 

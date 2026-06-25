@@ -16,4 +16,3 @@ async def fresh_db_engine():
 
     await engine.dispose()
     yield engine
-    await engine.dispose()

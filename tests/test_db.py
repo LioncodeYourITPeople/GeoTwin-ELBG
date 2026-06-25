@@ -16,10 +16,9 @@ def test_database_settings_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.asyncio
 async def test_get_async_session_yields_session(fresh_db_engine) -> None:
-    gen = get_async_session()
-    session = await anext(gen)
-    assert session is not None
-    await gen.aclose()
+    async for session in get_async_session():
+        assert session is not None
+        return
 
 
 @pytest.mark.skipif(
