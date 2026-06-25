@@ -19,6 +19,7 @@ from app.routers.files import router as files_router
 from app.routers.layers import router as layers_router
 from app.routers.me import router as me_router
 from app.routers.ngsi_ld import router as ngsi_ld_router
+from app.routers.ml import router as ml_router
 from app.routers.pipelines import router as pipelines_router
 from app.routers.sources import router as sources_router
 from app.routers.catalog import catalog_jsonld, check_catalog_health, router as catalog_router
@@ -54,6 +55,7 @@ app.include_router(ngsi_ld_router, prefix="/api")
 app.include_router(broker_router, prefix="/api")
 app.include_router(files_router, prefix="/api")
 app.include_router(pipelines_router, prefix="/api")
+app.include_router(ml_router, prefix="/api")
 app.include_router(sources_router, prefix="/api")
 app.include_router(layers_router, prefix="/api")
 app.include_router(catalog_router, prefix="/api")

@@ -1,0 +1,373 @@
+"""Machine learning batch job routes."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends
+
+from auth.models import User
+from geotwin_paths import (
+    lstm_model_dir,
+    random_forest_model_dir,
+    training_dataset_dir,
+)
+from ml.data.builder import build_training_dataset
+from ml.data.config import DatasetBuildConfig, QualityGates, default_date_range
+from ml.fastapi import ml_http_exception
+from ml.forest.train import TrainConfig, train_random_forest
+from ml.prediction.backtest import (
+    backtest_lstm,
+    evaluate_lstm,
+    write_evaluation_report,
+)
+from ml.prediction.config import LstmConfig, TuneConfig
+from ml.prediction.export import export_model_bundle
+from ml.prediction.io import resolve_dataset_paths
+from ml.prediction.train import train_lstm
+from ml.prediction.tune import tune_lstm
+
+from app.dependencies.roles import RequireAdmin, RequireAuthenticated
+from app.schemas.ml import (
+    ArtifactStatusResponse,
+    BacktestLstmResponse,
+    BuildDatasetRequest,
+    BuildDatasetResponse,
+    EvaluateLstmResponse,
+    LstmConfigRequest,
+    LstmPathsRequest,
+    LstmTuneRequest,
+    MlJobInfo,
+    MlJobListResponse,
+    TrainLstmRequest,
+    TrainLstmResponse,
+    TrainRandomForestRequest,
+    TrainRandomForestResponse,
+    TuneLstmResponse,
+)
+
+router = APIRouter(prefix="/ml", tags=["ml"])
+
+_ML_JOBS: tuple[MlJobInfo, ...] = (
+    MlJobInfo(
+        id="build-dataset",
+        name="Build training dataset",
+        description="Assemble unified training parquet splits from ingested sources",
+        method="POST",
+        path="/api/ml/datasets/build",
+    ),
+    MlJobInfo(
+        id="train-lstm",
+        name="Train LSTM forecaster",
+        description="Train encoder-decoder LSTM, evaluate, and export model bundle",
+        method="POST",
+        path="/api/ml/models/lstm/train",
+    ),
+    MlJobInfo(
+        id="tune-lstm",
+        name="Tune LSTM hyperparameters",
+        description="Grid search LSTM hyperparameters, then evaluate and export",
+        method="POST",
+        path="/api/ml/models/lstm/tune",
+    ),
+    MlJobInfo(
+        id="evaluate-lstm",
+        name="Evaluate LSTM",
+        description="Evaluate a trained LSTM on train/val/test splits",
+        method="POST",
+        path="/api/ml/models/lstm/evaluate",
+    ),
+    MlJobInfo(
+        id="backtest-lstm",
+        name="Backtest LSTM",
+        description="Rolling-origin backtest on the held-out test split",
+        method="POST",
+        path="/api/ml/models/lstm/backtest",
+    ),
+    MlJobInfo(
+        id="train-random-forest",
+        name="Train Random Forest baseline",
+        description="Fit a multi-output Random Forest on exported parquet splits",
+        method="POST",
+        path="/api/ml/models/random-forest/train",
+    ),
+)
+
+
+def _ensure_utc(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def _lstm_config(request: LstmConfigRequest) -> LstmConfig:
+    return LstmConfig(
+        lookback_steps=request.lookback_steps,
+        forecast_steps=request.forecast_steps,
+        encoder_layers=request.encoder_layers,
+        decoder_layers=request.decoder_layers,
+        hidden_units=request.hidden_units,
+        learning_rate=request.learning_rate,
+        batch_size=request.batch_size,
+        max_epochs=request.max_epochs,
+        patience=request.patience,
+        seed=request.seed,
+    )
+
+
+def _read_json_artifact(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        raise FileNotFoundError(f"Artifact not found: {path}")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _run_build_dataset(request: BuildDatasetRequest) -> BuildDatasetResponse:
+    start, end = default_date_range()
+    if request.start is not None:
+        start = _ensure_utc(request.start)
+    if request.end is not None:
+        end = _ensure_utc(request.end)
+
+    output_dir = Path(request.output_dir or training_dataset_dir())
+    config = DatasetBuildConfig(
+        start=start,
+        end=end,
+        output_dir=output_dir,
+        pilot_cases=tuple(request.pilot_cases),
+        freq=request.freq,
+        cache_dir=Path(request.cache_dir),
+        drop_rows_without_weather=request.drop_rows_without_weather,
+        quality_gates=QualityGates.strict() if request.strict_quality else QualityGates(),
+    )
+    result = build_training_dataset(config)
+    return BuildDatasetResponse(
+        train_rows=result.train_rows,
+        val_rows=result.val_rows,
+        test_rows=result.test_rows,
+        output_dir=str(result.output_dir),
+        manifest_path=str(result.manifest_path),
+        warnings=result.warnings,
+    )
+
+
+def _run_train_lstm(request: TrainLstmRequest) -> TrainLstmResponse:
+    config = _lstm_config(request)
+    dataset_dir = Path(request.dataset_dir or training_dataset_dir())
+    output_dir = Path(request.output_dir or lstm_model_dir())
+    paths = resolve_dataset_paths(dataset_dir)
+
+    result = train_lstm(paths, config, output_dir=output_dir)
+    eval_report = evaluate_lstm(paths, output_dir, config)
+    export_model_bundle(
+        paths,
+        output_dir,
+        output_dir=output_dir,
+        evaluation_report=eval_report,
+    )
+    return TrainLstmResponse(
+        epochs_run=result.epochs_run,
+        best_val_rmse=result.best_val_rmse,
+        best_checkpoint=str(result.best_checkpoint),
+        output_dir=str(result.output_dir),
+        warnings=result.warnings,
+    )
+
+
+def _run_tune_lstm(request: LstmTuneRequest) -> TuneLstmResponse:
+    dataset_dir = Path(request.dataset_dir or training_dataset_dir())
+    output_dir = Path(request.output_dir or lstm_model_dir())
+    paths = resolve_dataset_paths(dataset_dir)
+    base_config = _lstm_config(request)
+    tune_config = TuneConfig(
+        max_epochs=request.tune_epochs,
+        patience=request.tune_patience,
+    )
+
+    best_config, tuning_results = tune_lstm(
+        paths,
+        base_config,
+        tune_config,
+        output_dir=output_dir,
+    )
+    eval_report = evaluate_lstm(paths, output_dir, best_config)
+    export_model_bundle(
+        paths,
+        output_dir,
+        output_dir=output_dir,
+        evaluation_report=eval_report,
+    )
+    return TuneLstmResponse(
+        best_val_rmse=tuning_results.get("best_val_rmse"),
+        output_dir=str(output_dir),
+        tuning_results=tuning_results,
+    )
+
+
+def _run_evaluate_lstm(request: LstmPathsRequest) -> EvaluateLstmResponse:
+    dataset_dir = Path(request.dataset_dir or training_dataset_dir())
+    model_dir = Path(request.model_dir or lstm_model_dir())
+    paths = resolve_dataset_paths(dataset_dir)
+    report = evaluate_lstm(paths, model_dir)
+    report_path = write_evaluation_report(
+        report,
+        model_dir / "evaluation_report.json",
+    )
+    return EvaluateLstmResponse(
+        report_path=str(report_path),
+        report=report,
+    )
+
+
+def _run_backtest_lstm(request: LstmPathsRequest) -> BacktestLstmResponse:
+    dataset_dir = Path(request.dataset_dir or training_dataset_dir())
+    model_dir = Path(request.model_dir or lstm_model_dir())
+    paths = resolve_dataset_paths(dataset_dir)
+    report = backtest_lstm(paths, model_dir)
+    report_path = write_evaluation_report(
+        report,
+        model_dir / "backtest_report.json",
+    )
+    return BacktestLstmResponse(
+        report_path=str(report_path),
+        report=report,
+    )
+
+
+def _run_train_random_forest(request: TrainRandomForestRequest) -> TrainRandomForestResponse:
+    dataset_dir = Path(request.dataset_dir or training_dataset_dir())
+    output_dir = Path(request.output_dir or random_forest_model_dir())
+    config = TrainConfig(
+        dataset_dir=dataset_dir,
+        output_dir=output_dir,
+        n_estimators=request.n_estimators,
+        max_depth=request.max_depth,
+        random_state=request.random_state,
+    )
+    result = train_random_forest(config)
+    return TrainRandomForestResponse(
+        output_dir=str(result.output_dir),
+        model_path=str(result.model_path),
+        metrics_path=str(result.metrics_path),
+        train_mae=result.train_mae,
+        val_mae=result.val_mae,
+        val_r2=result.val_r2,
+    )
+
+
+async def _run_in_thread(func, *args, **kwargs):
+    try:
+        return await asyncio.to_thread(func, *args, **kwargs)
+    except Exception as exc:
+        raise ml_http_exception(exc) from exc
+
+
+@router.get("/jobs", response_model=MlJobListResponse)
+async def list_ml_jobs(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> MlJobListResponse:
+    return MlJobListResponse(jobs=list(_ML_JOBS))
+
+
+@router.post("/datasets/build", response_model=BuildDatasetResponse)
+async def build_dataset(
+    request: BuildDatasetRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> BuildDatasetResponse:
+    return await _run_in_thread(_run_build_dataset, request)
+
+
+@router.get("/datasets/status", response_model=ArtifactStatusResponse)
+async def dataset_status(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> ArtifactStatusResponse:
+    manifest_path = training_dataset_dir() / "dataset_manifest.json"
+    if not manifest_path.exists():
+        return ArtifactStatusResponse(
+            path=str(manifest_path),
+            exists=False,
+        )
+    return ArtifactStatusResponse(
+        path=str(manifest_path),
+        exists=True,
+        data=_read_json_artifact(manifest_path),
+    )
+
+
+@router.post("/models/lstm/train", response_model=TrainLstmResponse)
+async def train_lstm_model(
+    request: TrainLstmRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> TrainLstmResponse:
+    return await _run_in_thread(_run_train_lstm, request)
+
+
+@router.post("/models/lstm/tune", response_model=TuneLstmResponse)
+async def tune_lstm_model(
+    request: LstmTuneRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> TuneLstmResponse:
+    return await _run_in_thread(_run_tune_lstm, request)
+
+
+@router.post("/models/lstm/evaluate", response_model=EvaluateLstmResponse)
+async def evaluate_lstm_model(
+    request: LstmPathsRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> EvaluateLstmResponse:
+    return await _run_in_thread(_run_evaluate_lstm, request)
+
+
+@router.post("/models/lstm/backtest", response_model=BacktestLstmResponse)
+async def backtest_lstm_model(
+    request: LstmPathsRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> BacktestLstmResponse:
+    return await _run_in_thread(_run_backtest_lstm, request)
+
+
+@router.get("/models/lstm/status", response_model=ArtifactStatusResponse)
+async def lstm_model_status(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> ArtifactStatusResponse:
+    manifest_path = lstm_model_dir() / "prediction_manifest.json"
+    if not manifest_path.exists():
+        training_meta = lstm_model_dir() / "training_meta.json"
+        if training_meta.exists():
+            manifest_path = training_meta
+        else:
+            return ArtifactStatusResponse(
+                path=str(manifest_path),
+                exists=False,
+            )
+    return ArtifactStatusResponse(
+        path=str(manifest_path),
+        exists=True,
+        data=_read_json_artifact(manifest_path),
+    )
+
+
+@router.post("/models/random-forest/train", response_model=TrainRandomForestResponse)
+async def train_random_forest_model(
+    request: TrainRandomForestRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> TrainRandomForestResponse:
+    return await _run_in_thread(_run_train_random_forest, request)
+
+
+@router.get("/models/random-forest/status", response_model=ArtifactStatusResponse)
+async def random_forest_model_status(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> ArtifactStatusResponse:
+    metrics_path = random_forest_model_dir() / "metrics.json"
+    if not metrics_path.exists():
+        return ArtifactStatusResponse(
+            path=str(metrics_path),
+            exists=False,
+        )
+    return ArtifactStatusResponse(
+        path=str(metrics_path),
+        exists=True,
+        data=_read_json_artifact(metrics_path),
+    )

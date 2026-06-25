@@ -113,3 +113,43 @@ def test_platform_status_for_researcher():
         assert payload["edc"] in {"ok", "unavailable", "not_configured"}
     finally:
         app.dependency_overrides.clear()
+
+
+def test_ml_jobs_list_for_researcher():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    try:
+        client = TestClient(app)
+        response = client.get("/api/ml/jobs")
+        assert response.status_code == 200
+        payload = response.json()
+        job_ids = {job["id"] for job in payload["jobs"]}
+        assert "build-dataset" in job_ids
+        assert "train-lstm" in job_ids
+        assert "train-random-forest" in job_ids
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_ml_jobs_require_authentication():
+    client = TestClient(app)
+    response = client.get("/api/ml/jobs")
+    assert response.status_code == 401
+
+
+def test_ml_dataset_status_for_researcher():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    try:
+        client = TestClient(app)
+        response = client.get("/api/ml/datasets/status")
+        assert response.status_code == 200
+        payload = response.json()
+        assert "exists" in payload
+        assert payload["path"].endswith("dataset_manifest.json")
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_ml_build_dataset_requires_authentication():
+    client = TestClient(app)
+    response = client.post("/api/ml/datasets/build", json={})
+    assert response.status_code == 401
