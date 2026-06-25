@@ -24,18 +24,24 @@ const serviceCards = [
     description:
       "48–72 hour air quality and health risk predictions powered by LSTM models.",
     icon: Sparkles,
+    href: "/ml",
+    cta: "Open ML jobs",
   },
   {
     title: "Policy scenario explorer",
     description:
       "Run what-if scenarios and compare projected outcomes before decisions.",
     icon: Map,
+    href: null,
+    cta: "Coming soon",
   },
   {
     title: "Community indicators",
     description:
       "Monitor sensors, satellite feeds, and official EU environmental datasets.",
     icon: Leaf,
+    href: "/map",
+    cta: "Open layers map",
   },
 ];
 
@@ -71,7 +77,16 @@ export function DashboardShell({ user }: DashboardShellProps) {
                 <CardDescription>{service.description}</CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="text-sm text-muted-foreground">Coming soon</p>
+                {service.href ? (
+                  <Link
+                    href={service.href}
+                    className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {service.cta}
+                  </Link>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{service.cta}</p>
+                )}
               </CardContent>
             </Card>
           ))}
@@ -83,6 +98,12 @@ export function DashboardShell({ user }: DashboardShellProps) {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+              <Link
+                href="/ml"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Machine learning jobs
+              </Link>
               <Link
                 href="/health"
                 className="font-medium text-primary underline-offset-4 hover:underline"

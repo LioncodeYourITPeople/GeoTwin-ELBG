@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import {
   CircleX,
@@ -233,6 +234,21 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
           {userRoles.length > 0 ? userRoles.join(", ") : "none detected"}
         </p>
       </section>
+
+      {category.id === "ml" ? (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardContent className="py-4 text-sm text-muted-foreground">
+            For artifact status cards and grouped job tabs, use the dedicated{" "}
+            <Link
+              href="/ml"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              ML jobs dashboard
+            </Link>
+            .
+          </CardContent>
+        </Card>
+      ) : null}
 
       {error ? (
         <Alert variant="destructive">

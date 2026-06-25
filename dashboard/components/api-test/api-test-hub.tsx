@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  BrainCircuit,
   Database,
   FlaskConical,
   FolderOpen,
@@ -27,6 +28,7 @@ const icons = {
   workflow: Workflow,
   database: Database,
   layers: Layers,
+  brain: BrainCircuit,
 } as const;
 
 export function ApiTestHub() {
@@ -86,6 +88,12 @@ export function ApiTestHub() {
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
             System health
+          </Link>
+          <Link
+            href="/ml"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            ML jobs dashboard
           </Link>
           <Link
             href="/flow-test"

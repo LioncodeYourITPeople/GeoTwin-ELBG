@@ -1,4 +1,5 @@
 import type { ApiTestCategory } from "@/lib/api-test-types";
+import { ML_JOB_SECTIONS, ML_STATUS_ENDPOINTS } from "@/lib/ml-jobs";
 
 const DEMO_ENTITY = JSON.stringify(
   {
@@ -418,6 +419,42 @@ export const API_TEST_CATEGORIES: ApiTestCategory[] = [
           },
         ],
       },
+    ],
+  },
+  {
+    id: "ml",
+    href: "/tests/ml",
+    title: "Machine learning",
+    description:
+      "Dataset build, LSTM forecasting, and Random Forest health risk scoring.",
+    icon: "brain",
+    sections: [
+      {
+        id: "status",
+        title: "Artifact status",
+        actions: ML_STATUS_ENDPOINTS.map((endpoint) => ({
+          id: `ml-status-${endpoint.id}`,
+          label: `GET ${endpoint.label} status`,
+          method: "GET" as const,
+          path: endpoint.path,
+          minRole: "authenticated" as const,
+        })),
+      },
+      ...ML_JOB_SECTIONS.map((section) => ({
+        id: section.id,
+        title: section.title,
+        description: section.description,
+        actions: section.actions.map((action) => ({
+          id: action.id,
+          label: action.label,
+          description: action.description,
+          method: action.method,
+          path: action.path,
+          body: action.body,
+          minRole: action.minRole,
+          slow: action.slow,
+        })),
+      })),
     ],
   },
   {
