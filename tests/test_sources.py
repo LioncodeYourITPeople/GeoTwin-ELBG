@@ -284,13 +284,60 @@ def test_cams_retrieve_request_payload() -> None:
 
 
 def test_build_pilot_forecast_request_uses_pilot_bbox() -> None:
-    from sources.cams.models import build_pilot_forecast_request
+    from sources.cams.models import build_pilot_forecast_request, build_pilot_pollutant_requests
 
     request = build_pilot_forecast_request(date="2024-06-01")
     assert request.dataset == "cams-global-atmospheric-composition-forecasts"
     assert request.area == [41.7, 23.0, 41.0, 25.0]
     assert request.type == ["forecast"]
     assert "particulate_matter_2.5um" in request.variable
+
+    particulate, gases = build_pilot_pollutant_requests(date="2024-06-01", time="12:00")
+    assert particulate.model_level is None
+    assert gases.model_level == ["1"]
+    assert set(particulate.variable) == {
+        "particulate_matter_2.5um",
+        "particulate_matter_10um",
+    }
+    assert set(gases.variable) == {"nitrogen_dioxide", "ozone", "sulphur_dioxide"}
+
+
+def test_resolve_cams_forecast_slot_clamps_unpublished_base_date() -> None:
+    from sources.cams.models import resolve_cams_forecast_slot
+
+    date_value, time_value = resolve_cams_forecast_slot(
+        datetime(2026, 6, 25, 10, 0, tzinfo=UTC),
+    )
+    assert date_value == "2026-06-24"
+    assert time_value in {"00:00", "12:00"}
+
+
+def test_resolve_cams_analysis_slot_uses_latest_available_cycle() -> None:
+    from sources.cams.models import resolve_cams_analysis_slot
+
+    date_value, time_value = resolve_cams_analysis_slot(
+        datetime(2024, 6, 1, 14, 30, tzinfo=UTC),
+    )
+    assert date_value == "2024-05-31"
+    assert time_value == "12:00"
+
+
+def test_resolve_cams_forecast_slot_rolls_to_previous_day() -> None:
+    from sources.cams.models import resolve_cams_forecast_slot
+
+    date_value, time_value = resolve_cams_forecast_slot(
+        datetime(2024, 6, 2, 1, 0, tzinfo=UTC),
+    )
+    assert date_value == "2024-06-01"
+    assert time_value == "12:00"
+
+
+def test_observed_at_from_request_parses_analysis_slot() -> None:
+    from sources.cams.models import build_pilot_forecast_request, observed_at_from_request
+
+    request = build_pilot_forecast_request(date="2024-06-01", time="12:00")
+    observed_at = observed_at_from_request(request)
+    assert observed_at == datetime(2024, 6, 1, 12, 0, tzinfo=UTC)
 
 
 @pytest.mark.asyncio

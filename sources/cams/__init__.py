@@ -5,6 +5,7 @@ from sources.cams.models import (
     CamsRetrieveRequest,
     CamsTask,
     build_pilot_forecast_request,
+    build_pilot_pollutant_requests,
 )
 from sources.cams.service import (
     cams_is_configured,
@@ -27,6 +28,7 @@ __all__ = [
     "CamsSettings",
     "CamsTask",
     "build_pilot_forecast_request",
+    "build_pilot_pollutant_requests",
     "cams_is_configured",
     "download_task",
     "fetch_pilot_observations",

@@ -1,12 +1,28 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 
 CAMS_FORECAST_DATASET = "cams-global-atmospheric-composition-forecasts"
+PILOT_RETRIEVE_AREA: tuple[float, float, float, float] = (41.7, 23.0, 41.0, 25.0)
+CAMS_FORECAST_CYCLES: tuple[int, ...] = (0, 12)
+CAMS_FORECAST_TYPE = "forecast"
+CAMS_DEFAULT_LEADTIME_HOUR = "0"
+CAMS_PUBLICATION_LAG_DAYS = 1
+CAMS_SURFACE_MODEL_LEVEL = "1"
+
+PILOT_PARTICULATE_VARIABLES: tuple[str, ...] = (
+    "particulate_matter_2.5um",
+    "particulate_matter_10um",
+)
+PILOT_GAS_VARIABLES: tuple[str, ...] = (
+    "nitrogen_dioxide",
+    "ozone",
+    "sulphur_dioxide",
+)
 
 METEOROLOGY_VARIABLES: tuple[str, ...] = (
     "2m_temperature",
@@ -30,6 +46,8 @@ class CamsRetrieveRequest(BaseModel):
     time: list[str] = Field(default_factory=list)
     type: list[str] | None = None
     leadtime_hour: list[str] | None = None
+    model_level: list[str] | None = None
+    pressure_level: list[str] | None = None
     level: list[str] | None = None
     area: list[float] | None = None
     data_format: str = "netcdf_zip"
@@ -47,8 +65,11 @@ class CamsRetrieveRequest(BaseModel):
             payload["type"] = self.type
         if self.leadtime_hour:
             payload["leadtime_hour"] = self.leadtime_hour
-        if self.level:
-            payload["level"] = self.level
+        model_levels = self.model_level or self.level
+        if model_levels:
+            payload["model_level"] = model_levels
+        if self.pressure_level:
+            payload["pressure_level"] = self.pressure_level
         if self.area:
             payload["area"] = self.area
         payload.update(self.extra)
@@ -91,49 +112,151 @@ class CamsObservation(BaseModel):
         return min(500, max(0, round(self.pm25 * 2.5)))
 
 
-def build_pilot_forecast_request(
+def resolve_cams_forecast_slot(
+    now: datetime | None = None,
     *,
-    date: str | None = None,
-    time: str = "12:00",
+    availability_lag_hours: int = 2,
+) -> tuple[str, str]:
+    """Return the latest likely-available CAMS forecast init (date ISO, time HH:MM UTC).
+
+    The ADS retrieve API for this dataset only accepts ``type=forecast`` and
+    init times ``00:00`` or ``12:00``. ``leadtime_hour=0`` then yields the
+    assimilated state at that cycle (near-real-time snapshot).
+    """
+    current = now or datetime.now(UTC)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=UTC)
+    else:
+        current = current.astimezone(UTC)
+
+    cutoff = current - timedelta(hours=availability_lag_hours)
+    slot_date = cutoff.date()
+    slot_hour = cutoff.hour
+
+    cycle_hour = CAMS_FORECAST_CYCLES[0]
+    for candidate in reversed(CAMS_FORECAST_CYCLES):
+        if slot_hour >= candidate:
+            cycle_hour = candidate
+            break
+    else:
+        slot_date = slot_date - timedelta(days=1)
+        cycle_hour = CAMS_FORECAST_CYCLES[-1]
+
+    latest_base_date = current.date() - timedelta(days=CAMS_PUBLICATION_LAG_DAYS)
+    if slot_date > latest_base_date:
+        slot_date = latest_base_date
+
+    return slot_date.isoformat(), f"{cycle_hour:02d}:00"
+
+
+def resolve_cams_analysis_slot(
+    now: datetime | None = None,
+    *,
+    availability_lag_hours: int = 2,
+) -> tuple[str, str]:
+    """Backward-compatible alias for :func:`resolve_cams_forecast_slot`."""
+    return resolve_cams_forecast_slot(
+        now,
+        availability_lag_hours=availability_lag_hours,
+    )
+
+
+def observed_at_from_request(request: CamsRetrieveRequest) -> datetime:
+    """Build a UTC timestamp from the first date/time entry in a retrieve request."""
+    date_value = request.date[0] if request.date else datetime.now(UTC).date().isoformat()
+    time_value = request.time[0] if request.time else "12:00"
+    date_part = date.fromisoformat(str(date_value).split("/", maxsplit=1)[0])
+    hour_text, minute_text, *_ = f"{time_value}:00".split(":")
+    return datetime(
+        date_part.year,
+        date_part.month,
+        date_part.day,
+        int(hour_text),
+        int(minute_text),
+        tzinfo=UTC,
+    )
+
+
+def _pilot_retrieve_request(
+    *,
+    variable: list[str],
+    date: str | None,
+    time: str | None,
+    retrieval_type: str,
+    model_level: list[str] | None = None,
 ) -> CamsRetrieveRequest:
-    """ADS request for Nestos + Sandanski pilot bounding box."""
-    if date is None:
-        date = datetime.now().astimezone().date().isoformat()
+    if date is None or time is None:
+        resolved_date, resolved_time = resolve_cams_forecast_slot()
+        date = date or resolved_date
+        time = time or resolved_time
 
     return CamsRetrieveRequest(
         dataset=CAMS_FORECAST_DATASET,
-        variable=[
-            "particulate_matter_2.5um",
-            "particulate_matter_10um",
-            "nitrogen_dioxide",
-            "ozone",
-            "sulphur_dioxide",
-        ],
+        variable=variable,
         date=[date],
         time=[time],
-        type=["forecast"],
-        leadtime_hour=["0"],
-        area=[41.7, 23.0, 41.0, 25.0],
+        type=[retrieval_type],
+        leadtime_hour=[CAMS_DEFAULT_LEADTIME_HOUR],
+        model_level=model_level,
+        area=list(PILOT_RETRIEVE_AREA),
         data_format="netcdf_zip",
+    )
+
+
+def build_pilot_pollutant_requests(
+    *,
+    date: str | None = None,
+    time: str | None = None,
+    retrieval_type: str = CAMS_FORECAST_TYPE,
+) -> list[CamsRetrieveRequest]:
+    """ADS requests for pilot pollutants (split per ADS variable constraints)."""
+    if date is None or time is None:
+        resolved_date, resolved_time = resolve_cams_forecast_slot()
+        date = date or resolved_date
+        time = time or resolved_time
+
+    return [
+        _pilot_retrieve_request(
+            variable=list(PILOT_PARTICULATE_VARIABLES),
+            date=date,
+            time=time,
+            retrieval_type=retrieval_type,
+        ),
+        _pilot_retrieve_request(
+            variable=list(PILOT_GAS_VARIABLES),
+            date=date,
+            time=time,
+            retrieval_type=retrieval_type,
+            model_level=[CAMS_SURFACE_MODEL_LEVEL],
+        ),
+    ]
+
+
+def build_pilot_forecast_request(
+    *,
+    date: str | None = None,
+    time: str | None = None,
+    retrieval_type: str = CAMS_FORECAST_TYPE,
+) -> CamsRetrieveRequest:
+    """ADS request for pilot particulate matter (single valid ADS combination)."""
+    return _pilot_retrieve_request(
+        variable=list(PILOT_PARTICULATE_VARIABLES),
+        date=date,
+        time=time,
+        retrieval_type=retrieval_type,
     )
 
 
 def build_pilot_meteorology_request(
     *,
     date: str | None = None,
-    time: str = "12:00",
+    time: str | None = "12:00",
+    retrieval_type: str = CAMS_FORECAST_TYPE,
 ) -> CamsRetrieveRequest:
     """ADS request for pilot-region meteorology (temperature, humidity, wind)."""
-    if date is None:
-        date = datetime.now().astimezone().date().isoformat()
-
-    return CamsRetrieveRequest(
-        dataset=CAMS_FORECAST_DATASET,
+    return _pilot_retrieve_request(
         variable=list(METEOROLOGY_VARIABLES),
-        date=[date],
-        time=[time],
-        type=["forecast"],
-        leadtime_hour=["0"],
-        area=[41.7, 23.0, 41.0, 25.0],
-        data_format="netcdf_zip",
+        date=date,
+        time=time,
+        retrieval_type=retrieval_type,
     )

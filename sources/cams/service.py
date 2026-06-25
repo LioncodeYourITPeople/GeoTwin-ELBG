@@ -12,10 +12,11 @@ from sources.cams.models import (
     CamsObservation,
     CamsRetrieveRequest,
     CamsTask,
-    build_pilot_forecast_request,
     build_pilot_meteorology_request,
+    build_pilot_pollutant_requests,
+    observed_at_from_request,
 )
-from sources.cams.parser import parse_pilot_observations
+from sources.cams.parser import merge_cams_observations, parse_pilot_observations
 from sources.client import create_http_client, get_json, post_json
 from sources.config import CamsSettings, get_cams_settings
 from sources.exceptions import SourceNotConfiguredError, SourceOperationError
@@ -295,14 +296,26 @@ async def fetch_pilot_observations(
 ) -> list[CamsObservation]:
     """Retrieve CAMS forecast data for pilot municipalities and sample pollutants."""
     cfg = settings or get_cams_settings()
-    retrieve_request = request or build_pilot_forecast_request()
-    payload = await retrieve_bytes(
-        retrieve_request,
-        settings=cfg,
-        poll_interval=poll_interval,
-        timeout=timeout,
-    )
-    return parse_pilot_observations(payload)
+    retrieve_requests = [request] if request else build_pilot_pollutant_requests()
+
+    observations: list[CamsObservation] | None = None
+    for retrieve_request in retrieve_requests:
+        payload = await retrieve_bytes(
+            retrieve_request,
+            settings=cfg,
+            poll_interval=poll_interval,
+            timeout=timeout,
+        )
+        batch = parse_pilot_observations(
+            payload,
+            observed_at=observed_at_from_request(retrieve_request),
+        )
+        observations = (
+            batch if observations is None else merge_cams_observations(observations, batch)
+        )
+
+    assert observations is not None
+    return observations
 
 
 async def fetch_pilot_meteorology(
@@ -324,7 +337,8 @@ async def fetch_pilot_meteorology(
         poll_interval=poll_interval,
         timeout=timeout,
     )
-    return parse_pilot_meteorology(payload, observed_at=observed_at)
+    timestamp = observed_at or observed_at_from_request(retrieve_request)
+    return parse_pilot_meteorology(payload, observed_at=timestamp)
 
 
 async def ping_cams(settings: CamsSettings | None = None) -> None:

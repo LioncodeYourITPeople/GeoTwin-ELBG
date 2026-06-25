@@ -69,6 +69,8 @@ def _sample_variable(
             candidate = float(data[0, lat_idx, lon_idx])
         elif data.ndim == 4:
             candidate = float(data[0, 0, lat_idx, lon_idx])
+        elif data.ndim == 5:
+            candidate = float(data[0, 0, 0, lat_idx, lon_idx])
         else:
             continue
         if _valid_value(variable, candidate):
@@ -135,6 +137,35 @@ def _iter_netcdf_datasets(data: bytes):
         yield dataset
     finally:
         dataset.close()
+
+
+def merge_cams_observations(
+    left: list[CamsObservation],
+    right: list[CamsObservation],
+) -> list[CamsObservation]:
+    """Merge pollutant fields from two observation lists keyed by site id."""
+    right_by_site = {item.site_id: item for item in right}
+    merged: list[CamsObservation] = []
+    for item in left:
+        other = right_by_site.get(item.site_id)
+        if other is None:
+            merged.append(item)
+            continue
+        merged.append(
+            CamsObservation(
+                site_id=item.site_id,
+                municipality=item.municipality,
+                longitude=item.longitude,
+                latitude=item.latitude,
+                pm25=item.pm25 if item.pm25 is not None else other.pm25,
+                pm10=item.pm10 if item.pm10 is not None else other.pm10,
+                no2=item.no2 if item.no2 is not None else other.no2,
+                o3=item.o3 if item.o3 is not None else other.o3,
+                so2=item.so2 if item.so2 is not None else other.so2,
+                observed_at=item.observed_at,
+            ),
+        )
+    return merged
 
 
 def parse_pilot_observations(

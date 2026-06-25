@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -12,6 +13,8 @@ from pipelines.config import get_pipeline_settings
 from sources.cams import cams_is_configured, fetch_pilot_observations
 from sources.cams.models import CamsObservation
 from sources.cams.pilot import PILOT_SITES
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -94,7 +97,8 @@ def _fetch_live_readings() -> list[CamsReading]:
             ),
         )
         return [_observation_to_reading(observation) for observation in observations]
-    except Exception:
+    except Exception as exc:
+        logger.warning("CAMS live fetch failed, using mock readings: %s", exc)
         return mock_cams_readings()
 
 
