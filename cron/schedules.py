@@ -92,6 +92,24 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
         description="Retrain Random Forest health risk classifier on latest dataset",
         runner="ml",
     ),
+    IngestionJob(
+        job_id="ml-forecast",
+        graph="run-inference",
+        schedule="30 6 * * *",
+        source="ml",
+        description="Run LSTM forecast + RF risk scoring, publish to Scorpio",
+        runner="ml",
+        args=("--mode", "full", "--publish"),
+    ),
+    IngestionJob(
+        job_id="ml-score",
+        graph="run-inference",
+        schedule="0 7 * * 1",
+        source="ml",
+        description="Run RF risk scoring after weekly retrain, publish to Scorpio",
+        runner="ml",
+        args=("--mode", "rf", "--publish"),
+    ),
 )
 
 

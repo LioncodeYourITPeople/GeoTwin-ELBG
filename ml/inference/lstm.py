@@ -1,0 +1,171 @@
+"""LSTM forecast inference for production serving."""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+
+from ml.inference.errors import ModelNotFoundError
+from ml.inference.features import build_inference_windows, scale_features
+from ml.prediction.config import LstmConfig
+from ml.prediction.export import _load_config, load_scripted_model
+from ml.prediction.io import load_scaler
+from ml.prediction.config import DatasetPaths
+
+logger = logging.getLogger(__name__)
+
+STEP_HOURS = 6
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastPoint:
+    pilot_case: str
+    horizon_hours: int
+    pm25: float
+    no2: float
+    origin_at: datetime
+    forecast_at: datetime
+    longitude: float
+    latitude: float
+    municipality: str
+    country_code: str
+
+
+@dataclass
+class LstmForecastResult:
+    model_dir: Path
+    model_version: str
+    forecasts: list[ForecastPoint] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    pilot_errors: dict[str, str] = field(default_factory=dict)
+
+
+def _load_prediction_manifest(model_dir: Path) -> dict:
+    manifest_path = model_dir / "prediction_manifest.json"
+    if not manifest_path.exists():
+        raise ModelNotFoundError(f"Missing prediction manifest: {manifest_path}")
+    return json.loads(manifest_path.read_text(encoding="utf-8"))
+
+
+def _horizon_to_step(horizon_hours: int, *, step_hours: int = STEP_HOURS) -> int:
+    step = horizon_hours // step_hours
+    if step < 1:
+        raise ValueError(f"horizon_hours must be >= {step_hours}")
+    return step
+
+
+def _step_to_datetime(origin: pd.Timestamp, step: int, *, step_hours: int = STEP_HOURS) -> datetime:
+    ts = origin + timedelta(hours=step * step_hours)
+    if isinstance(ts, pd.Timestamp):
+        return ts.to_pydatetime()
+    return ts
+
+
+def _pilot_metadata(frame: pd.DataFrame, pilot_case: str) -> dict[str, str | float]:
+    rows = frame[frame["pilot_case"] == pilot_case]
+    if rows.empty:
+        return {}
+    row = rows.iloc[-1]
+    return {
+        "longitude": float(row.get("longitude", 0.0)),
+        "latitude": float(row.get("latitude", 0.0)),
+        "municipality": str(row.get("municipality", pilot_case)),
+        "country_code": str(row.get("country_code", "GR")),
+    }
+
+
+def run_lstm_forecast(
+    featured_frame: pd.DataFrame,
+    *,
+    model_dir: Path,
+    dataset_dir: Path,
+    forecast_horizons_hours: tuple[int, ...] = (48, 72),
+) -> LstmForecastResult:
+    """Run TorchScript LSTM inference on the latest window per pilot case."""
+    model_dir = Path(model_dir)
+    manifest = _load_prediction_manifest(model_dir)
+    config = _load_config(model_dir, LstmConfig())
+    feature_columns = tuple(manifest.get("feature_columns", ()))
+    target_columns = tuple(manifest.get("target_columns", ("pm25", "no2")))
+    if not feature_columns:
+        raise ModelNotFoundError("prediction_manifest.json is missing feature_columns")
+
+    scaler = load_scaler(DatasetPaths.from_dir(dataset_dir))
+    scaled = scale_features(featured_frame, feature_columns, scaler)
+    windows = build_inference_windows(
+        scaled,
+        feature_columns=feature_columns,
+        config=config,
+    )
+
+    result = LstmForecastResult(
+        model_dir=model_dir,
+        model_version=str(manifest.get("model_version", "unknown")),
+    )
+    if windows.n_samples == 0:
+        result.warnings.append("No inference windows could be built")
+        return result
+
+    model = load_scripted_model(model_dir)
+    model.eval()
+
+    target_index = {name: idx for idx, name in enumerate(target_columns)}
+
+    with torch.no_grad():
+        features_tensor = torch.from_numpy(windows.features)
+        predictions = model(features_tensor).numpy()
+
+    for idx, pilot_case in enumerate(windows.pilot_cases):
+        meta = _pilot_metadata(featured_frame, pilot_case)
+        if not meta:
+            result.pilot_errors[pilot_case] = "missing pilot metadata"
+            continue
+
+        origin = windows.observed_at[idx]
+        origin_dt = origin.to_pydatetime() if hasattr(origin, "to_pydatetime") else origin
+
+        for horizon_hours in forecast_horizons_hours:
+            try:
+                step = _horizon_to_step(horizon_hours)
+            except ValueError as exc:
+                result.warnings.append(str(exc))
+                continue
+            if step > config.forecast_steps:
+                result.warnings.append(
+                    f"horizon {horizon_hours}h exceeds model forecast_steps={config.forecast_steps}",
+                )
+                continue
+
+            step_idx = step - 1
+            pm25 = float(predictions[idx, step_idx, target_index["pm25"]])
+            no2 = float(predictions[idx, step_idx, target_index["no2"]])
+            forecast_at = _step_to_datetime(origin, step)
+
+            result.forecasts.append(
+                ForecastPoint(
+                    pilot_case=pilot_case,
+                    horizon_hours=horizon_hours,
+                    pm25=pm25,
+                    no2=no2,
+                    origin_at=origin_dt,
+                    forecast_at=forecast_at,
+                    longitude=float(meta["longitude"]),
+                    latitude=float(meta["latitude"]),
+                    municipality=str(meta["municipality"]),
+                    country_code=str(meta["country_code"]),
+                ),
+            )
+
+    logger.info(
+        "LSTM forecast complete: %s points for %s pilot cases",
+        len(result.forecasts),
+        len(windows.pilot_cases),
+    )
+    return result

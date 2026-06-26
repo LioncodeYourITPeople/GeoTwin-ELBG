@@ -1,0 +1,276 @@
+"""Risk threshold alerts for inference outputs."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from broker.extensions import CountryCode, DataSource, PilotCase
+from broker.service import broker_is_configured, create_subscription, upsert_entity
+from broker.smart_models import build_air_quality_observed
+from broker.subscriptions import build_threshold_subscription
+from broker.validation import validate_entity_or_raise
+from broker.historization import record_entity_observation
+from ml.data.async_bridge import run_async, run_with_db, run_with_session
+from ml.forest.risk import RiskLevel, RiskThresholds, pollution_risk_index, risk_level_name
+from ml.inference.lstm import ForecastPoint, LstmForecastResult
+from ml.inference.risk import RiskScorePoint, RiskScoreResult
+
+logger = logging.getLogger(__name__)
+
+ALERT_SOURCE = "ml-inference-alert"
+SUBSCRIPTION_NAME = "geotwin-ml-risk-alerts"
+
+
+def _pilot_case_enum(pilot_case: str) -> PilotCase:
+    try:
+        return PilotCase(pilot_case)
+    except ValueError:
+        return PilotCase.NESTOS
+
+
+def _country_code(value: str) -> CountryCode:
+    try:
+        return CountryCode(value)
+    except ValueError:
+        return CountryCode.GR
+
+
+@dataclass(frozen=True, slots=True)
+class ThresholdBreach:
+    pilot_case: str
+    pollutant: str
+    value: float
+    threshold: float
+    risk_level: str
+    source: str
+    municipality: str
+    country_code: str
+    longitude: float
+    latitude: float
+    observed_at: datetime
+
+
+@dataclass
+class AlertResult:
+    breaches: list[ThresholdBreach] = field(default_factory=list)
+    alerts_published: int = 0
+    alerts_skipped_dedup: int = 0
+    subscription_id: str | None = None
+    errors: list[str] = field(default_factory=list)
+
+
+def _recent_alert_entity_ids(
+    pilot_case: str,
+    *,
+    dedup_hours: int,
+) -> bool:
+    """Return True if an alert was already published for this pilot within dedup window."""
+    from sqlalchemy import select
+
+    from db.models.ngsi_history import NgsiObservationHistory
+
+    cutoff = datetime.now(UTC) - timedelta(hours=dedup_hours)
+    entity_id = f"urn:ngsi-ld:AirQualityObserved:GeoTwin:local:alert-{pilot_case}"
+
+    async def _check(session) -> bool:
+        query = (
+            select(NgsiObservationHistory.id)
+            .where(
+                NgsiObservationHistory.entity_id == entity_id,
+                NgsiObservationHistory.observed_at >= cutoff,
+            )
+            .limit(1)
+        )
+        result = await session.execute(query)
+        return result.scalar_one_or_none() is not None
+
+    try:
+        return run_with_db(_check)
+    except Exception:
+        return False
+
+
+def _evaluate_pollutant(
+    pilot_case: str,
+    pollutant: str,
+    value: float | None,
+    *,
+    thresholds: RiskThresholds,
+    source: str,
+    municipality: str,
+    country_code: str,
+    longitude: float,
+    latitude: float,
+    observed_at: datetime,
+) -> ThresholdBreach | None:
+    if value is None:
+        return None
+
+    level = pollution_risk_index(
+        value if pollutant == "pm25" else None,
+        value if pollutant == "no2" else None,
+        thresholds=thresholds,
+    )
+    if level < RiskLevel.HIGH:
+        return None
+
+    threshold = thresholds.pm25_moderate if pollutant == "pm25" else thresholds.no2_moderate
+    return ThresholdBreach(
+        pilot_case=pilot_case,
+        pollutant=pollutant,
+        value=value,
+        threshold=threshold,
+        risk_level=risk_level_name(level),
+        source=source,
+        municipality=municipality,
+        country_code=country_code,
+        longitude=longitude,
+        latitude=latitude,
+        observed_at=observed_at,
+    )
+
+
+def collect_threshold_breaches(
+    *,
+    forecasts: LstmForecastResult | None = None,
+    risk_scores: RiskScoreResult | None = None,
+    thresholds: RiskThresholds | None = None,
+) -> list[ThresholdBreach]:
+    """Identify pollutant threshold breaches from forecast and risk outputs."""
+    cfg = thresholds or RiskThresholds()
+    breaches: list[ThresholdBreach] = []
+
+    if forecasts is not None:
+        for point in forecasts.forecasts:
+            for pollutant, value in (("pm25", point.pm25), ("no2", point.no2)):
+                breach = _evaluate_pollutant(
+                    point.pilot_case,
+                    pollutant,
+                    value,
+                    thresholds=cfg,
+                    source="lstm-forecast",
+                    municipality=point.municipality,
+                    country_code=point.country_code,
+                    longitude=point.longitude,
+                    latitude=point.latitude,
+                    observed_at=point.forecast_at,
+                )
+                if breach is not None:
+                    breaches.append(breach)
+
+    if risk_scores is not None:
+        for point in risk_scores.scores:
+            if point.predicted_risk_level != "high":
+                continue
+            for pollutant, value in (("pm25", point.pm25), ("no2", point.no2)):
+                breach = _evaluate_pollutant(
+                    point.pilot_case,
+                    pollutant,
+                    value,
+                    thresholds=cfg,
+                    source="random-forest",
+                    municipality=point.municipality,
+                    country_code=point.country_code,
+                    longitude=point.longitude,
+                    latitude=point.latitude,
+                    observed_at=point.observed_at,
+                )
+                if breach is not None:
+                    breaches.append(breach)
+
+    return breaches
+
+
+def alert_entity(breach: ThresholdBreach) -> dict[str, Any]:
+    """Build an NGSI-LD alert entity for a threshold breach."""
+    local_id = f"alert-{breach.pilot_case}"
+    entity = build_air_quality_observed(
+        local_id,
+        municipality=breach.municipality,
+        pilot_case=_pilot_case_enum(breach.pilot_case),
+        country_code=_country_code(breach.country_code),
+        data_source=DataSource.FORECAST,
+        coordinates=(breach.longitude, breach.latitude),
+        pm25=breach.value if breach.pollutant == "pm25" else 0.0,
+        no2=breach.value if breach.pollutant == "no2" else None,
+        air_quality_index=min(500, max(0, round(breach.value * 2.5))),
+        is_forecast=False,
+        date_observed=breach.observed_at,
+    )
+    entity["alertLevel"] = {"type": "Property", "value": breach.risk_level}
+    entity["thresholdBreached"] = {"type": "Property", "value": breach.pollutant}
+    entity["thresholdValue"] = {"type": "Property", "value": breach.threshold}
+    entity["alertSource"] = {"type": "Property", "value": breach.source}
+    return entity
+
+
+async def _publish_alert(entity: dict[str, Any]) -> None:
+    validate_entity_or_raise(entity)
+    if broker_is_configured():
+        await upsert_entity(entity)
+
+    async def _persist(session):
+        await record_entity_observation(session, entity, source=ALERT_SOURCE)
+
+    await run_with_session(_persist)
+
+
+async def _ensure_risk_subscription(callback_url: str) -> str | None:
+    if not broker_is_configured():
+        return None
+    subscription = build_threshold_subscription(
+        callback_url,
+        q="pm25>35",
+        name=SUBSCRIPTION_NAME,
+    )
+    return await create_subscription(subscription)
+
+
+def check_risk_thresholds(
+    *,
+    forecasts: LstmForecastResult | None = None,
+    risk_scores: RiskScoreResult | None = None,
+    thresholds: RiskThresholds | None = None,
+    dedup_hours: int = 6,
+    callback_url: str | None = None,
+) -> AlertResult:
+    """Evaluate thresholds, publish alert entities, and ensure Scorpio subscription."""
+    result = AlertResult()
+    breaches = collect_threshold_breaches(
+        forecasts=forecasts,
+        risk_scores=risk_scores,
+        thresholds=thresholds,
+    )
+    result.breaches = breaches
+
+    seen_pilots: set[str] = set()
+    for breach in breaches:
+        if breach.pilot_case in seen_pilots:
+            continue
+        if _recent_alert_entity_ids(breach.pilot_case, dedup_hours=dedup_hours):
+            result.alerts_skipped_dedup += 1
+            continue
+        seen_pilots.add(breach.pilot_case)
+        entity = alert_entity(breach)
+        try:
+            run_async(_publish_alert(entity))
+            result.alerts_published += 1
+        except Exception as exc:
+            result.errors.append(f"{breach.pilot_case}: {exc}")
+
+    if callback_url:
+        try:
+            result.subscription_id = run_async(_ensure_risk_subscription(callback_url))
+        except Exception as exc:
+            result.errors.append(f"subscription: {exc}")
+
+    logger.info(
+        "Risk alerts: %s breaches, %s published, %s deduped",
+        len(breaches),
+        result.alerts_published,
+        result.alerts_skipped_dedup,
+    )
+    return result

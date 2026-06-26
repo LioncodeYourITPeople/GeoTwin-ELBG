@@ -25,7 +25,8 @@ from ml.prediction.backtest import (
     write_evaluation_report,
 )
 from ml.prediction.config import LstmConfig, TuneConfig
-from ml.prediction.io import resolve_dataset_paths
+from ml.inference.config import InferenceConfig
+from ml.inference.orchestrator import run_inference_pipeline
 from ml.prediction.train import PredictionTrainError
 
 _DEFAULT_TRAINING_DIR = str(training_dataset_dir())
@@ -304,6 +305,40 @@ def _ops_promote_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_inference_command(args: argparse.Namespace) -> int:
+    config = InferenceConfig(
+        mode=args.mode,
+        publish=args.publish,
+        check_alerts=not args.no_alerts,
+        lstm_model_dir=Path(args.lstm_model_dir),
+        rf_model_dir=Path(args.rf_model_dir),
+        dataset_dir=Path(args.dataset_dir),
+        pilot_cases=tuple(args.pilot_case),
+    )
+    try:
+        result = run_inference_pipeline(config)
+    except Exception as exc:
+        logging.error("%s", exc)
+        return 1
+
+    run = result.run
+    print(
+        f"Inference {run.run_id} finished with status={run.status} "
+        f"duration_ms={run.metrics.get('duration_ms')}",
+    )
+    if result.forecast:
+        print(f"  forecast points: {len(result.forecast.forecasts)}")
+    if result.risk:
+        print(f"  risk scores: {len(result.risk.scores)}")
+    if result.alerts:
+        print(f"  alerts published: {result.alerts.alerts_published}")
+    if run.errors:
+        for error in run.errors:
+            logging.error("%s", error)
+        return 1
+    return 0 if run.status in {"success", "partial"} else 1
+
+
 def _add_lstm_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--dataset-dir",
@@ -486,6 +521,52 @@ def build_parser() -> argparse.ArgumentParser:
         help="Dataset split to score",
     )
     score_rf.set_defaults(handler=_score_rf_command)
+
+    run_inference = subparsers.add_parser(
+        "run-inference",
+        help="Run production ML inference (LSTM forecast and/or RF risk scoring)",
+    )
+    run_inference.add_argument(
+        "--mode",
+        choices=("full", "lstm", "rf"),
+        default="full",
+        help="Inference mode (default: full)",
+    )
+    run_inference.add_argument(
+        "--publish",
+        action="store_true",
+        help="Publish results to Scorpio and TimescaleDB",
+    )
+    run_inference.add_argument(
+        "--no-alerts",
+        action="store_true",
+        help="Skip risk threshold alert evaluation",
+    )
+    run_inference.add_argument(
+        "--dataset-dir",
+        default=_DEFAULT_TRAINING_DIR,
+        help="Directory with train/val/test parquet and manifest",
+    )
+    run_inference.add_argument(
+        "--lstm-model-dir",
+        default=_DEFAULT_LSTM_MODEL_DIR,
+        help="Directory containing LSTM production bundle",
+    )
+    run_inference.add_argument(
+        "--rf-model-dir",
+        default=_DEFAULT_RF_MODEL_DIR,
+        help="Directory containing Random Forest model.joblib",
+    )
+    run_inference.add_argument(
+        "--pilot-case",
+        action="append",
+        dest="pilot_case",
+        help="Pilot case to score (repeatable; default: nestos and sandanski)",
+    )
+    run_inference.set_defaults(
+        handler=_run_inference_command,
+        pilot_case=["nestos", "sandanski"],
+    )
 
     ops = subparsers.add_parser("ops", help="MLOps registry commands")
     ops_sub = ops.add_subparsers(dest="ops_command", required=True)

@@ -37,7 +37,9 @@ from ml.prediction.backtest import (
     write_evaluation_report,
 )
 from ml.prediction.config import LstmConfig, TuneConfig
-from ml.prediction.io import resolve_dataset_paths
+from ml.inference.config import InferenceConfig
+from ml.inference.orchestrator import inference_status, run_inference_pipeline
+from ml.inference.runs import get_inference_run, list_inference_runs
 
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated
 from app.schemas.ml import (
@@ -47,6 +49,11 @@ from app.schemas.ml import (
     BuildDatasetResponse,
     EvaluateLstmResponse,
     EvaluateRandomForestResponse,
+    InferenceRunDetailResponse,
+    InferenceRunListResponse,
+    InferenceRunRequest,
+    InferenceRunResponse,
+    InferenceStatusResponse,
     LstmConfigRequest,
     LstmPathsRequest,
     LstmTuneRequest,
@@ -126,6 +133,27 @@ _ML_JOBS: tuple[MlJobInfo, ...] = (
         description="Score risk levels and export red_zones.geojson for high-risk alerts",
         method="POST",
         path="/api/ml/models/random-forest/score",
+    ),
+    MlJobInfo(
+        id="run-inference",
+        name="Run ML inference pipeline",
+        description="Execute LSTM forecast and RF risk scoring, optionally publish to Scorpio",
+        method="POST",
+        path="/api/ml/inference/run",
+    ),
+    MlJobInfo(
+        id="inference-forecast",
+        name="Run LSTM forecast inference",
+        description="Execute LSTM forecast inference and optionally publish to Scorpio",
+        method="POST",
+        path="/api/ml/inference/forecast",
+    ),
+    MlJobInfo(
+        id="inference-score",
+        name="Run RF risk scoring inference",
+        description="Execute RF risk scoring and optionally publish to Scorpio",
+        method="POST",
+        path="/api/ml/inference/score",
     ),
 )
 
@@ -534,3 +562,132 @@ async def promote_model_registry_version(
         )
 
     return await _run_in_thread(_promote)
+
+
+def _inference_config_from_request(request: InferenceRunRequest) -> InferenceConfig:
+    return InferenceConfig(
+        mode=request.mode,  # type: ignore[arg-type]
+        publish=request.publish,
+        check_alerts=request.check_alerts,
+        pilot_cases=tuple(request.pilot_cases),
+        lstm_model_dir=Path(request.lstm_model_dir or lstm_model_dir()),
+        rf_model_dir=Path(request.rf_model_dir or random_forest_model_dir()),
+        dataset_dir=Path(request.dataset_dir or training_dataset_dir()),
+    )
+
+
+def _pipeline_to_response(result) -> InferenceRunResponse:
+    run = result.run
+    entities_published = 0
+    if result.forecast_publish:
+        entities_published += result.forecast_publish.entities_published
+    if result.risk_publish:
+        entities_published += result.risk_publish.entities_published
+    return InferenceRunResponse(
+        run_id=run.run_id,
+        mode=run.mode,
+        status=run.status,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        model_versions=run.model_versions,
+        metrics=run.metrics,
+        errors=run.errors,
+        warnings=result.warnings,
+        forecast_points=len(result.forecast.forecasts) if result.forecast else 0,
+        risk_scores=len(result.risk.scores) if result.risk else 0,
+        entities_published=entities_published,
+        alerts_triggered=result.alerts.alerts_published if result.alerts else 0,
+    )
+
+
+def _pipeline_to_detail_response(result) -> InferenceRunDetailResponse:
+    base = _pipeline_to_response(result)
+    return InferenceRunDetailResponse(
+        **base.model_dump(),
+        forecast_publish_errors=(
+            result.forecast_publish.errors if result.forecast_publish else []
+        ),
+        risk_publish_errors=result.risk_publish.errors if result.risk_publish else [],
+        alert_errors=result.alerts.errors if result.alerts else [],
+    )
+
+
+def _run_to_response(run) -> InferenceRunResponse:
+    return InferenceRunResponse(
+        run_id=run.run_id,
+        mode=run.mode,
+        status=run.status,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        model_versions=run.model_versions,
+        metrics=run.metrics,
+        errors=run.errors,
+        forecast_points=int(run.metrics.get("forecast_points", 0)),
+        risk_scores=int(run.metrics.get("risk_scores", 0)),
+        entities_published=int(
+            run.metrics.get("forecast_entities_published", 0)
+            + run.metrics.get("risk_entities_published", 0),
+        ),
+        alerts_triggered=int(run.metrics.get("alerts_triggered", 0)),
+    )
+
+
+def _run_inference(request: InferenceRunRequest) -> InferenceRunResponse:
+    config = _inference_config_from_request(request)
+    result = run_inference_pipeline(config)
+    return _pipeline_to_response(result)
+
+
+@router.post("/inference/run", response_model=InferenceRunResponse)
+async def run_inference(
+    request: InferenceRunRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> InferenceRunResponse:
+    request = InferenceRunRequest(**{**request.model_dump(), "mode": "full"})
+    return await _run_in_thread(_run_inference, request)
+
+
+@router.post("/inference/forecast", response_model=InferenceRunResponse)
+async def run_inference_forecast(
+    request: InferenceRunRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> InferenceRunResponse:
+    request = InferenceRunRequest(**{**request.model_dump(), "mode": "lstm"})
+    return await _run_in_thread(_run_inference, request)
+
+
+@router.post("/inference/score", response_model=InferenceRunResponse)
+async def run_inference_score(
+    request: InferenceRunRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> InferenceRunResponse:
+    request = InferenceRunRequest(**{**request.model_dump(), "mode": "rf"})
+    return await _run_in_thread(_run_inference, request)
+
+
+@router.get("/inference/runs", response_model=InferenceRunListResponse)
+async def list_inference_run_history(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+    limit: int = 20,
+) -> InferenceRunListResponse:
+    runs = await _run_in_thread(list_inference_runs, limit=limit)
+    return InferenceRunListResponse(runs=[_run_to_response(run) for run in runs])
+
+
+@router.get("/inference/runs/{run_id}", response_model=InferenceRunDetailResponse)
+async def get_inference_run_detail(
+    run_id: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> InferenceRunDetailResponse:
+    run = await _run_in_thread(get_inference_run, run_id)
+    if run is None:
+        raise ml_http_exception(FileNotFoundError(f"Inference run not found: {run_id}"))
+    return InferenceRunDetailResponse(**_run_to_response(run).model_dump())
+
+
+@router.get("/inference/status", response_model=InferenceStatusResponse)
+async def get_inference_status(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> InferenceStatusResponse:
+    status = await _run_in_thread(inference_status)
+    return InferenceStatusResponse(**status)

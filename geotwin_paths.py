@@ -57,3 +57,7 @@ def ml_models_dir(root: Path | None = None) -> Path:
 
 def ml_model_versions_dir(model_name: str, root: Path | None = None) -> Path:
     return ml_models_dir(root) / model_name / "versions"
+
+
+def inference_runs_dir(root: Path | None = None) -> Path:
+    return ml_dir(root) / "inference-runs"

@@ -199,3 +199,49 @@ class PromoteModelResponse(BaseModel):
     artifact_dir: str
     canonical_dir: str | None = None
     status: str = "completed"
+
+
+class InferenceRunRequest(BaseModel):
+    mode: str = "full"
+    publish: bool = False
+    check_alerts: bool = True
+    pilot_cases: list[str] = Field(default_factory=lambda: ["nestos", "sandanski"])
+    lstm_model_dir: str | None = None
+    rf_model_dir: str | None = None
+    dataset_dir: str | None = None
+
+
+class InferenceRunResponse(BaseModel):
+    run_id: str
+    mode: str
+    status: str
+    started_at: datetime
+    finished_at: datetime | None = None
+    model_versions: dict[str, Any] = Field(default_factory=dict)
+    metrics: dict[str, Any] = Field(default_factory=dict)
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    forecast_points: int = 0
+    risk_scores: int = 0
+    entities_published: int = 0
+    alerts_triggered: int = 0
+
+
+class InferenceRunDetailResponse(InferenceRunResponse):
+    forecast_publish_errors: list[str] = Field(default_factory=list)
+    risk_publish_errors: list[str] = Field(default_factory=list)
+    alert_errors: list[str] = Field(default_factory=list)
+
+
+class InferenceRunListResponse(BaseModel):
+    runs: list[InferenceRunResponse]
+
+
+class InferenceStatusResponse(BaseModel):
+    lstm_model_available: bool
+    rf_model_available: bool
+    lstm_model_dir: str
+    rf_model_dir: str
+    latest_run: dict[str, Any] | None = None
+    next_ml_forecast: str | None = None
+    next_ml_score: str | None = None

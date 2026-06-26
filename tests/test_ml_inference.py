@@ -1,0 +1,240 @@
+"""Tests for production ML inference."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+import joblib
+import numpy as np
+import pandas as pd
+import pytest
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.preprocessing import StandardScaler
+
+pytest.importorskip("torch")
+import torch
+
+from ml.forest.risk import RiskThresholds
+from ml.inference.alerts import collect_threshold_breaches
+from ml.inference.config import InferenceConfig
+from ml.inference.features import build_inference_windows, scale_features
+from ml.inference.lstm import ForecastPoint, run_lstm_forecast
+from ml.inference.orchestrator import run_inference_pipeline
+from ml.inference.publish import forecast_entity, risk_entity
+from ml.inference.risk import RiskScorePoint, run_risk_scoring
+from ml.prediction.config import DatasetPaths, LstmConfig
+from ml.prediction.export import export_model_bundle
+from ml.prediction.sequences import build_sequences
+from ml.prediction.train import train_lstm
+from tests.test_ml_prediction import _synthetic_frame, _write_synthetic_dataset
+
+
+def _featured_frame(*, n_rows: int = 120) -> pd.DataFrame:
+    return _synthetic_frame(n_rows=n_rows)
+
+
+def test_build_inference_windows_latest_only() -> None:
+    frame = _featured_frame(n_rows=80)
+    config = LstmConfig(lookback_steps=12, forecast_steps=8, min_train_windows=1)
+    windows = build_inference_windows(
+        frame,
+        feature_columns=("feat_a", "feat_b", "hour_sin", "hour_cos"),
+        config=config,
+    )
+    assert windows.n_samples == 1
+    assert windows.pilot_cases == ("nestos",)
+    assert windows.features.shape == (1, 12, 4)
+
+
+def test_build_inference_windows_single_per_pilot() -> None:
+    frame = _featured_frame(n_rows=80)
+    feature_columns = ("feat_a", "feat_b", "hour_sin", "hour_cos")
+    config = LstmConfig(lookback_steps=12, forecast_steps=8, min_train_windows=1)
+    all_windows = build_sequences(
+        frame,
+        feature_columns=feature_columns,
+        target_columns=("pm25", "no2"),
+        config=config,
+    )
+    latest = build_inference_windows(frame, feature_columns=feature_columns, config=config)
+    assert latest.n_samples == 1
+    assert all_windows.n_samples > 1
+    assert latest.features.shape[1] == config.lookback_steps
+
+
+def test_forecast_entity_shape() -> None:
+    point = ForecastPoint(
+        pilot_case="nestos",
+        horizon_hours=48,
+        pm25=42.0,
+        no2=30.0,
+        origin_at=datetime(2025, 6, 1, tzinfo=UTC),
+        forecast_at=datetime(2025, 6, 3, tzinfo=UTC),
+        longitude=24.692,
+        latitude=41.129,
+        municipality="Nestos",
+        country_code="GR",
+    )
+    entity = forecast_entity(point)
+    assert entity["id"].endswith("forecast-nestos-48h")
+    assert entity["isForecast"]["value"] is True
+    assert entity["forecastHorizonHours"]["value"] == 48
+    assert entity["pm25"]["value"] == 42.0
+
+
+def test_risk_entity_includes_extensions() -> None:
+    point = RiskScorePoint(
+        pilot_case="nestos",
+        predicted_risk_level="high",
+        vulnerability_score=0.85,
+        pm25=40.0,
+        no2=55.0,
+        observed_at=datetime(2025, 6, 1, tzinfo=UTC),
+        longitude=24.692,
+        latitude=41.129,
+        municipality="Nestos",
+        country_code="GR",
+    )
+    entity = risk_entity(point)
+    assert entity["vulnerabilityScore"]["value"] == 0.85
+    assert entity["predictedRiskLevel"]["value"] == "high"
+
+
+def test_collect_threshold_breaches_from_forecast() -> None:
+    from ml.inference.lstm import LstmForecastResult
+
+    forecast = LstmForecastResult(
+        model_dir=Path("."),
+        model_version="1",
+        forecasts=[
+            ForecastPoint(
+                pilot_case="nestos",
+                horizon_hours=48,
+                pm25=40.0,
+                no2=20.0,
+                origin_at=datetime(2025, 6, 1, tzinfo=UTC),
+                forecast_at=datetime(2025, 6, 3, tzinfo=UTC),
+                longitude=24.692,
+                latitude=41.129,
+                municipality="Nestos",
+                country_code="GR",
+            ),
+        ],
+    )
+    breaches = collect_threshold_breaches(
+        forecasts=forecast,
+        thresholds=RiskThresholds(),
+    )
+    assert len(breaches) == 1
+    assert breaches[0].pollutant == "pm25"
+
+
+def test_run_lstm_forecast_roundtrip(tmp_path: Path) -> None:
+    paths = _write_synthetic_dataset(tmp_path, n_rows=120)
+    config = LstmConfig(
+        lookback_steps=12,
+        forecast_steps=8,
+        hidden_units=16,
+        batch_size=8,
+        max_epochs=2,
+        patience=2,
+        min_train_windows=1,
+    )
+    model_dir = tmp_path / "lstm"
+    train_lstm(paths, config, output_dir=model_dir)
+    export_model_bundle(paths, model_dir, output_dir=model_dir)
+
+    frame = pd.read_parquet(paths.train_path)
+    manifest = json.loads(paths.manifest_path.read_text(encoding="utf-8"))
+    feature_columns = tuple(manifest["feature_columns"])
+    scaler = joblib.load(paths.scaler_path)
+    scaled = scale_features(frame, feature_columns, scaler)
+
+    result = run_lstm_forecast(
+        scaled,
+        model_dir=model_dir,
+        dataset_dir=paths.dataset_dir,
+        forecast_horizons_hours=(48,),
+    )
+    assert result.forecasts
+    assert result.forecasts[0].pm25 > 0
+
+
+def test_run_risk_scoring_with_trained_model(tmp_path: Path) -> None:
+    paths = _write_synthetic_dataset(tmp_path, n_rows=120)
+    frame = pd.read_parquet(paths.train_path)
+    feature_columns = tuple(
+        json.loads((paths.dataset_dir / "dataset_manifest.json").read_text())["feature_columns"],
+    )
+    from ml.forest.risk import classifier_feature_columns
+
+    clf_features = classifier_feature_columns(feature_columns)
+    labels = np.random.randint(0, 3, len(frame))
+    model = RandomForestClassifier(n_estimators=10, random_state=42)
+    model.fit(frame[list(clf_features)], labels)
+
+    model_dir = tmp_path / "rf"
+    model_dir.mkdir()
+    joblib.dump(model, model_dir / "model.joblib")
+
+    result = run_risk_scoring(
+        frame,
+        model_dir=model_dir,
+        dataset_dir=paths.dataset_dir,
+    )
+    assert len(result.scores) == 1
+    assert result.scores[0].pilot_case == "nestos"
+
+
+@patch("ml.inference.orchestrator.build_inference_frame")
+@patch("ml.inference.orchestrator.run_lstm_forecast")
+@patch("ml.inference.orchestrator.run_risk_scoring")
+@patch("ml.inference.orchestrator.publish_forecasts")
+@patch("ml.inference.orchestrator.publish_risk_scores")
+@patch("ml.inference.orchestrator.check_risk_thresholds")
+@patch("ml.inference.orchestrator.persist_run")
+def test_run_inference_pipeline_orchestrates_steps(
+    mock_persist,
+    mock_alerts,
+    mock_publish_risk,
+    mock_publish_forecast,
+    mock_rf,
+    mock_lstm,
+    mock_features,
+) -> None:
+    from ml.inference.alerts import AlertResult
+    from ml.inference.lstm import LstmForecastResult
+    from ml.inference.publish import PublishResult
+    from ml.inference.risk import RiskScoreResult
+
+    mock_features.return_value = _featured_frame()
+    mock_lstm.return_value = LstmForecastResult(
+        model_dir=Path("."),
+        model_version="v1",
+        forecasts=[],
+    )
+    mock_rf.return_value = RiskScoreResult(model_dir=Path("."), scores=[])
+    mock_publish_forecast.return_value = PublishResult()
+    mock_publish_risk.return_value = PublishResult()
+    mock_alerts.return_value = AlertResult()
+
+    with (
+        patch("ml.inference.orchestrator._model_available", return_value=True),
+        patch("ml.inference.orchestrator.start_run") as mock_start_run,
+    ):
+        mock_start_run.return_value.__enter__.return_value.log_param = lambda *a, **k: None
+        mock_start_run.return_value.__enter__.return_value.log_metrics = lambda *a, **k: None
+        result = run_inference_pipeline(
+            InferenceConfig(mode="full", publish=True),
+        )
+
+    mock_lstm.assert_called_once()
+    mock_rf.assert_called_once()
+    mock_publish_forecast.assert_called_once()
+    mock_publish_risk.assert_called_once()
+    mock_alerts.assert_called_once()
+    mock_persist.assert_called_once()
+    assert result.run.status in {"success", "partial", "failed"}

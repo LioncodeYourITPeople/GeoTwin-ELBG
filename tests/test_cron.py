@@ -17,7 +17,7 @@ from cron.schedules import (
 
 def test_validate_schedules():
     validate_schedules()
-    assert len(INGESTION_JOBS) == 10
+    assert len(INGESTION_JOBS) == 12
 
 
 def test_get_job_by_id_and_graph():
@@ -37,6 +37,24 @@ def test_ml_job_command_uses_ml_module():
     paths = resolve_runtime()
     command = IngestionScheduler(paths)._job_command(job)
     assert command[-4:] == ["ml", "build-dataset", "--strict", "--no-garage-limit"]
+
+
+def test_ml_forecast_job_command_uses_ml_module():
+    from cron.config import resolve_runtime
+    from cron.daemon import IngestionScheduler
+    from cron.schedules import get_job
+
+    job = get_job("ml-forecast")
+    assert job is not None
+    paths = resolve_runtime()
+    command = IngestionScheduler(paths)._job_command(job)
+    assert command[-5:] == [
+        "ml",
+        "run-inference",
+        "--mode",
+        "full",
+        "--publish",
+    ]
 
 
 def test_next_run_is_after_reference():
