@@ -22,13 +22,32 @@ def _discover_docs() -> dict[str, Path]:
     return files
 
 
+_MD_LINK_SUFFIX = re.compile(r"\.md(?=#|$)")
+
+
+def _rewrite_doc_links(html: str) -> str:
+    """Strip .md from relative hrefs so links match URL routes (no file extension)."""
+
+    def rewrite_href(match: re.Match[str]) -> str:
+        quote = match.group(1)
+        href = match.group(2)
+        if href.startswith(("http://", "https://", "mailto:", "#", "//")):
+            return match.group(0)
+        new_href = _MD_LINK_SUFFIX.sub("", href)
+        if new_href == href:
+            return match.group(0)
+        return f"href={quote}{new_href}{quote}"
+
+    return re.sub(r'href=(["\'])(.*?)\1', rewrite_href, html)
+
+
 def _render_md(md_path: Path) -> str:
     raw = md_path.read_text(encoding="utf-8")
     html_body = markdown.markdown(
         raw,
         extensions=["fenced_code", "codehilite", "tables", "toc"],
     )
-    return html_body
+    return _rewrite_doc_links(html_body)
 
 
 HTML_LAYOUT = """\
@@ -470,7 +489,7 @@ async def index():
             sections.append(
                 f'<a href="/{url_path}" class="index-card">'
                 f'<div class="title">{h1}</div>'
-                f'<div class="path">/{url_path}.md</div>'
+                f'<div class="path">/{url_path}</div>'
                 f"</a>"
             )
         sections.append("</div>")
