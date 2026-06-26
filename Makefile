@@ -215,6 +215,10 @@ ml.build-dataset: env install ## Build unified ML training dataset (requires inf
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml build-dataset --output .geotwin/data/processed/training
 
+ml.dummy-dataset: env install ## Build synthetic ML training dataset (no ingestion required)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml build-dummy-dataset --output .geotwin/data/processed/training
+
 ml.train: env install ## Train Random Forest health risk classifier on exported dataset artifacts
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml train-rf --dataset-dir .geotwin/data/processed/training --output .geotwin/data/processed/models/random_forest

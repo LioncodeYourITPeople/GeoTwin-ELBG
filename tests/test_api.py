@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 import pytest
+from unittest.mock import patch
 
 from auth.authorization import require_roles
 from auth.exceptions import AuthorizationError
@@ -150,6 +151,31 @@ def test_ml_jobs_list_for_researcher():
         assert "train-random-forest" in job_ids
         assert "evaluate-random-forest" in job_ids
         assert "score-random-forest" in job_ids
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_ml_ops_runs_for_researcher():
+    from datetime import UTC, datetime
+
+    from ml.ops.models import RunRecord, RunStatus
+
+    sample_run = RunRecord(
+        id="run-123",
+        experiment_name="lstm-forecast",
+        run_name="test",
+        status=RunStatus.FINISHED,
+        created_at=datetime.now(UTC),
+    )
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    try:
+        with patch("app.routers.ml.list_runs", return_value=[sample_run]):
+            client = TestClient(app)
+            response = client.get("/api/ml/ops/runs?experiment=lstm-forecast")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["runs"][0]["id"] == "run-123"
+        assert payload["runs"][0]["experiment_name"] == "lstm-forecast"
     finally:
         app.dependency_overrides.clear()
 

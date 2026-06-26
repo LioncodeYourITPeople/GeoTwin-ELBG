@@ -37,6 +37,7 @@ from ml.prediction.backtest import (
     write_evaluation_report,
 )
 from ml.prediction.config import LstmConfig, TuneConfig
+from ml.prediction.io import resolve_dataset_paths
 from ml.inference.config import InferenceConfig
 from ml.inference.orchestrator import inference_status, run_inference_pipeline
 from ml.inference.runs import get_inference_run, list_inference_runs
@@ -482,7 +483,7 @@ async def random_forest_model_status(
     )
 
 
-def _run_to_response(run) -> MlRunResponse:
+def _ml_run_to_response(run) -> MlRunResponse:
     return MlRunResponse(
         id=run.id,
         experiment_name=run.experiment_name,
@@ -519,7 +520,7 @@ async def list_ml_runs(
     limit: int = 100,
 ) -> MlRunListResponse:
     runs = list_runs(experiment, limit=limit)
-    return MlRunListResponse(runs=[_run_to_response(run) for run in runs])
+    return MlRunListResponse(runs=[_ml_run_to_response(run) for run in runs])
 
 
 @router.get("/ops/models/{model_name}/versions", response_model=ModelVersionListResponse)
@@ -612,7 +613,7 @@ def _pipeline_to_detail_response(result) -> InferenceRunDetailResponse:
     )
 
 
-def _run_to_response(run) -> InferenceRunResponse:
+def _inference_run_to_response(run) -> InferenceRunResponse:
     return InferenceRunResponse(
         run_id=run.run_id,
         mode=run.mode,
@@ -671,7 +672,7 @@ async def list_inference_run_history(
     limit: int = 20,
 ) -> InferenceRunListResponse:
     runs = await _run_in_thread(list_inference_runs, limit=limit)
-    return InferenceRunListResponse(runs=[_run_to_response(run) for run in runs])
+    return InferenceRunListResponse(runs=[_inference_run_to_response(run) for run in runs])
 
 
 @router.get("/inference/runs/{run_id}", response_model=InferenceRunDetailResponse)
@@ -682,7 +683,7 @@ async def get_inference_run_detail(
     run = await _run_in_thread(get_inference_run, run_id)
     if run is None:
         raise ml_http_exception(FileNotFoundError(f"Inference run not found: {run_id}"))
-    return InferenceRunDetailResponse(**_run_to_response(run).model_dump())
+    return InferenceRunDetailResponse(**_inference_run_to_response(run).model_dump())
 
 
 @router.get("/inference/status", response_model=InferenceStatusResponse)

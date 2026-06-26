@@ -11,6 +11,7 @@ from pathlib import Path
 from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
 from ml.data.builder import DatasetBuildError, build_training_dataset
 from ml.data.config import DatasetBuildConfig, default_date_range
+from ml.data.synthetic import DummyDatasetConfig, build_dummy_dataset
 from ml.forest.evaluate import evaluate_random_forest
 from ml.forest.score import ScoreConfig, score_random_forest
 from ml.forest.train import TrainConfig, TrainError
@@ -25,6 +26,7 @@ from ml.prediction.backtest import (
     write_evaluation_report,
 )
 from ml.prediction.config import LstmConfig, TuneConfig
+from ml.prediction.io import resolve_dataset_paths
 from ml.inference.config import InferenceConfig
 from ml.inference.orchestrator import run_inference_pipeline
 from ml.prediction.train import PredictionTrainError
@@ -37,6 +39,29 @@ _DEFAULT_RF_MODEL_DIR = str(random_forest_model_dir())
 def _parse_datetime(value: str) -> datetime:
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _build_dummy_dataset_command(args: argparse.Namespace) -> int:
+    config = DummyDatasetConfig(
+        output_dir=Path(args.output),
+        pilot_cases=tuple(args.pilot_case),
+        history_days=args.history_days,
+        freq=args.freq,
+        seed=args.seed,
+    )
+    try:
+        result = build_dummy_dataset(config, seed_db=args.seed_db)
+    except (DatasetBuildError, ValueError) as exc:
+        logging.error("%s", exc)
+        return 1
+
+    print(
+        f"Dummy dataset: train={result.train_rows} val={result.val_rows} "
+        f"test={result.test_rows} -> {result.output_dir}",
+    )
+    for warning in result.warnings:
+        logging.warning("%s", warning)
+    return 0
 
 
 def _build_dataset_command(args: argparse.Namespace) -> int:
@@ -394,6 +419,48 @@ def build_parser() -> argparse.ArgumentParser:
         help="Drop rows with missing meteorology columns",
     )
     build.set_defaults(handler=_build_dataset_command)
+
+    build_dummy = subparsers.add_parser(
+        "build-dummy-dataset",
+        help="Generate synthetic training dataset (no ingestion required)",
+    )
+    build_dummy.add_argument(
+        "--output",
+        default=_DEFAULT_TRAINING_DIR,
+        help="Output directory for parquet splits",
+    )
+    build_dummy.add_argument(
+        "--history-days",
+        type=int,
+        default=120,
+        help="Days of synthetic 6-hourly history per pilot case (default: 120)",
+    )
+    build_dummy.add_argument(
+        "--freq",
+        default="6h",
+        help="Resampling frequency (default: 6h)",
+    )
+    build_dummy.add_argument(
+        "--pilot-case",
+        action="append",
+        dest="pilot_case",
+        help="Pilot case to include (repeatable; default: nestos and sandanski)",
+    )
+    build_dummy.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed for reproducible synthetic series",
+    )
+    build_dummy.add_argument(
+        "--seed-db",
+        action="store_true",
+        help="Also persist air-quality rows to TimescaleDB (requires DATABASE_URL)",
+    )
+    build_dummy.set_defaults(
+        handler=_build_dummy_dataset_command,
+        pilot_case=["nestos", "sandanski"],
+    )
 
     train = subparsers.add_parser("train-lstm", help="Train encoder-decoder LSTM")
     _add_lstm_common_args(train)
