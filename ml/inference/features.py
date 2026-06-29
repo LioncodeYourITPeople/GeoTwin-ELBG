@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import logging
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -20,6 +22,53 @@ from ml.prediction.config import LstmConfig
 from ml.prediction.sequences import SequenceBatch
 
 logger = logging.getLogger(__name__)
+
+
+def _training_fill_values(dataset_dir: Path) -> pd.Series:
+    """Median feature values from the training split for missing-column imputation."""
+    dataset_dir = Path(dataset_dir)
+    train_path = dataset_dir / "train.parquet"
+    manifest_path = dataset_dir / "dataset_manifest.json"
+    if not train_path.is_file() or not manifest_path.is_file():
+        return pd.Series(dtype=float)
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    feature_columns = manifest.get("feature_columns", [])
+    train = pd.read_parquet(train_path)
+    columns = [column for column in feature_columns if column in train.columns]
+    if not columns:
+        return pd.Series(dtype=float)
+    return train[columns].median(numeric_only=True)
+
+
+def align_inference_columns(
+    frame: pd.DataFrame,
+    feature_columns: tuple[str, ...],
+    *,
+    fill_values: pd.Series | None = None,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Ensure all training feature columns exist before model inference."""
+    if frame.empty or not feature_columns:
+        return frame, []
+
+    aligned = frame.copy()
+    warnings: list[str] = []
+    missing = [column for column in feature_columns if column not in aligned.columns]
+    if not missing:
+        return aligned, warnings
+
+    fills = fill_values if fill_values is not None else pd.Series(dtype=float)
+    for column in missing:
+        if column in fills.index and pd.notna(fills[column]):
+            value = float(fills[column])
+        else:
+            value = 0.0
+        aligned[column] = np.float64(value)
+        message = f"Filled missing inference column '{column}' with {value}"
+        warnings.append(message)
+        logger.warning(message)
+
+    return aligned, warnings
 
 
 def build_inference_windows(
@@ -103,7 +152,10 @@ def scale_features(
     present = [col for col in feature_columns if col in scaled.columns]
     if not present:
         return scaled
-    scaled.loc[:, present] = scaler.transform(scaled[present].astype(float))
+    float_block = scaled[present].apply(pd.to_numeric, errors="coerce").astype(np.float64)
+    float_block[:] = scaler.transform(float_block)
+    for column in present:
+        scaled[column] = float_block[column].to_numpy()
     return scaled
 
 
@@ -128,6 +180,18 @@ async def _load_featured_frame(config: InferenceConfig) -> pd.DataFrame:
     featured = engineer_features(cleaned, build_config)
     if featured.empty:
         raise InsufficientDataError("Feature engineering removed all inference rows")
+
+    manifest_path = config.dataset_dir / "dataset_manifest.json"
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        feature_columns = tuple(manifest.get("feature_columns", ()))
+        fill_values = _training_fill_values(config.dataset_dir)
+        featured, _ = align_inference_columns(
+            featured,
+            feature_columns,
+            fill_values=fill_values,
+        )
+
     return featured
 
 

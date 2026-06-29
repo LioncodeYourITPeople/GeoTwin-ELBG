@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from datetime import UTC, datetime
@@ -29,6 +30,9 @@ from ml.prediction.config import LstmConfig, TuneConfig
 from ml.prediction.io import resolve_dataset_paths
 from ml.inference.config import InferenceConfig
 from ml.inference.orchestrator import run_inference_pipeline
+from ml.whatif.config import WhatIfConfig
+from ml.whatif.interventions import Intervention, ScenarioDefinition
+from ml.whatif.orchestrator import run_scenario_pipeline
 from ml.prediction.train import PredictionTrainError
 
 _DEFAULT_TRAINING_DIR = str(training_dataset_dir())
@@ -364,6 +368,46 @@ def _run_inference_command(args: argparse.Namespace) -> int:
     return 0 if run.status in {"success", "partial"} else 1
 
 
+def _parse_interventions(raw_items: list[str]) -> tuple[Intervention, ...]:
+    interventions: list[Intervention] = []
+    for raw in raw_items:
+        payload = json.loads(raw)
+        interventions.append(Intervention.from_dict(payload))
+    return tuple(interventions)
+
+
+def _run_scenario_command(args: argparse.Namespace) -> int:
+    scenario = ScenarioDefinition(
+        name=args.name,
+        description=args.description or "",
+        interventions=_parse_interventions(args.intervention),
+    )
+    config = WhatIfConfig(
+        scenario=scenario,
+        pilot_cases=tuple(args.pilot_case),
+        lstm_model_dir=Path(args.lstm_model_dir),
+        rf_model_dir=Path(args.rf_model_dir),
+        dataset_dir=Path(args.dataset_dir),
+    )
+    try:
+        result = run_scenario_pipeline(config)
+    except Exception as exc:
+        logging.error("%s", exc)
+        return 1
+
+    run = result.run
+    print(
+        f"Scenario {run.run_id} ({run.scenario_name}) finished with status={run.status} "
+        f"duration_ms={run.metrics.get('duration_ms')}",
+    )
+    print(f"  impacts: {len(result.impacts)}")
+    if run.errors:
+        for error in run.errors:
+            logging.error("%s", error)
+        return 1
+    return 0 if run.status in {"success", "partial"} else 1
+
+
 def _add_lstm_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--dataset-dir",
@@ -632,6 +676,45 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_inference.set_defaults(
         handler=_run_inference_command,
+        pilot_case=["nestos", "sandanski"],
+    )
+
+    run_scenario = subparsers.add_parser(
+        "run-scenario",
+        help="Run a what-if policy scenario simulation",
+    )
+    run_scenario.add_argument("--name", required=True, help="Scenario name")
+    run_scenario.add_argument("--description", default="", help="Scenario description")
+    run_scenario.add_argument(
+        "--intervention",
+        action="append",
+        dest="intervention",
+        default=[],
+        help='JSON intervention spec (repeatable), e.g. \'{"type":"traffic_reduction","params":{"percent":20}}\'',
+    )
+    run_scenario.add_argument(
+        "--dataset-dir",
+        default=_DEFAULT_TRAINING_DIR,
+        help="Directory with train/val/test parquet and manifest",
+    )
+    run_scenario.add_argument(
+        "--lstm-model-dir",
+        default=_DEFAULT_LSTM_MODEL_DIR,
+        help="Directory containing LSTM production bundle",
+    )
+    run_scenario.add_argument(
+        "--rf-model-dir",
+        default=_DEFAULT_RF_MODEL_DIR,
+        help="Directory containing Random Forest model.joblib",
+    )
+    run_scenario.add_argument(
+        "--pilot-case",
+        action="append",
+        dest="pilot_case",
+        help="Pilot case to simulate (repeatable; default: nestos and sandanski)",
+    )
+    run_scenario.set_defaults(
+        handler=_run_scenario_command,
         pilot_case=["nestos", "sandanski"],
     )
 

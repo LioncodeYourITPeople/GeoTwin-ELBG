@@ -16,6 +16,17 @@ from ml.data.garage import list_all_objects_by_prefix
 
 logger = logging.getLogger(__name__)
 
+_PILOT_EUROSTAT_DEFAULTS: dict[str, dict[str, float]] = {
+    "nestos": {
+        "elderly_share": 0.22,
+        "children_share": 0.16,
+    },
+    "sandanski": {
+        "elderly_share": 0.24,
+        "children_share": 0.17,
+    },
+}
+
 
 async def _download_json(key: str) -> dict[str, Any]:
     _, chunks = await get_object_stream(key)
@@ -38,6 +49,18 @@ def _flatten_eurostat_sidecar(payload: dict[str, Any]) -> dict[str, Any] | None:
     if isinstance(values, dict):
         for key, value in values.items():
             row[f"eurostat_{key}"] = _to_float(value)
+
+    defaults = _PILOT_EUROSTAT_DEFAULTS.get(str(pilot_case), {})
+    if "eurostat_elderly_share" not in row:
+        row["eurostat_elderly_share"] = defaults.get("elderly_share", 0.2)
+    if "eurostat_children_share" not in row:
+        row["eurostat_children_share"] = defaults.get("children_share", 0.18)
+    if "eurostat_1" not in row:
+        eurostat_0 = row.get("eurostat_0")
+        if eurostat_0 is not None:
+            row["eurostat_1"] = float(eurostat_0) * 0.8
+        else:
+            row["eurostat_1"] = 800.0
     return row
 
 

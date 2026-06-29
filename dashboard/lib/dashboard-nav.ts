@@ -7,6 +7,7 @@ import {
   GitBranch,
   Home,
   Layers,
+  Map as MapIcon,
   Satellite,
 } from "lucide-react";
 
@@ -48,6 +49,12 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
     items: [
       { href: "/ml", label: "ML jobs", shortLabel: "Jobs", icon: BrainCircuit },
       { href: "/mlops", label: "MLOps", icon: GitBranch },
+      {
+        href: "/scenarios",
+        label: "Scenarios",
+        shortLabel: "What-if",
+        icon: MapIcon,
+      },
     ],
   },
   {

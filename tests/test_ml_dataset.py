@@ -108,6 +108,21 @@ def test_flatten_osm_and_eurostat_sidecars() -> None:
     )
     assert euro is not None
     assert euro["eurostat_0"] == 1000.0
+    assert euro["eurostat_1"] == 2000.0
+    assert euro["eurostat_elderly_share"] == 0.24
+    assert euro["eurostat_children_share"] == 0.17
+
+    sparse = _flatten_eurostat_sidecar(
+        {
+            "type": "demographicContext",
+            "pilotCase": "nestos",
+            "values": {"0": 125430.0},
+        },
+    )
+    assert sparse is not None
+    assert sparse["eurostat_0"] == 125430.0
+    assert sparse["eurostat_1"] == pytest.approx(125430.0 * 0.8)
+    assert sparse["eurostat_elderly_share"] == 0.22
 
 
 def test_align_sources_merge_asof_satellite(tmp_path: Path) -> None:

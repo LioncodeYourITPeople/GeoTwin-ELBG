@@ -1,0 +1,170 @@
+"""Compute indicator impacts from scenario simulation results."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any, Literal
+
+from ml.forest.risk import RISK_LEVEL_NAMES
+from ml.inference.lstm import ForecastPoint, LstmForecastResult
+from ml.inference.risk import RiskScorePoint, RiskScoreResult
+from ml.whatif.simulate import SimulationResult
+
+Trend = Literal["improved", "worsened", "unchanged"]
+
+
+@dataclass(frozen=True, slots=True)
+class ImpactSummary:
+    pilot_case: str
+    horizon_hours: int
+    baseline_pm25: float
+    scenario_pm25: float
+    delta_pm25: float
+    delta_pm25_pct: float | None
+    baseline_no2: float
+    scenario_no2: float
+    delta_no2: float
+    delta_no2_pct: float | None
+    baseline_risk_level: str | None
+    scenario_risk_level: str | None
+    risk_level_change: str | None
+    trend: Trend
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _pct_delta(baseline: float, scenario: float) -> float | None:
+    if baseline == 0:
+        return None
+    return ((scenario - baseline) / baseline) * 100.0
+
+
+def _forecast_lookup(
+    forecasts: list[ForecastPoint],
+) -> dict[tuple[str, int], ForecastPoint]:
+    return {(point.pilot_case, point.horizon_hours): point for point in forecasts}
+
+
+def _risk_lookup(scores: list[RiskScorePoint]) -> dict[str, RiskScorePoint]:
+    return {point.pilot_case: point for point in scores}
+
+
+def _risk_level_change(baseline: str | None, scenario: str | None) -> str | None:
+    if baseline is None or scenario is None:
+        return None
+    if baseline == scenario:
+        return "unchanged"
+    try:
+        base_idx = RISK_LEVEL_NAMES.index(baseline)
+        scen_idx = RISK_LEVEL_NAMES.index(scenario)
+    except ValueError:
+        return f"{baseline}->{scenario}"
+    if scen_idx > base_idx:
+        return "increased"
+    if scen_idx < base_idx:
+        return "decreased"
+    return "unchanged"
+
+
+def _trend(delta_pm25: float, delta_no2: float, risk_change: str | None) -> Trend:
+    pollution_delta = (delta_pm25 + delta_no2) / 2.0
+    if pollution_delta < -0.01:
+        return "improved"
+    if pollution_delta > 0.01:
+        return "worsened"
+    if risk_change == "increased":
+        return "worsened"
+    if risk_change == "decreased":
+        return "improved"
+    return "unchanged"
+
+
+def compute_impacts(
+    simulation: SimulationResult,
+    *,
+    forecast_horizons_hours: tuple[int, ...] = (48, 72),
+) -> list[ImpactSummary]:
+    """Derive per-pilot, per-horizon impact summaries from a simulation."""
+    baseline_forecasts = _forecast_lookup(simulation.baseline_forecast.forecasts)
+    scenario_forecasts = _forecast_lookup(simulation.scenario_forecast.forecasts)
+    baseline_risks = _risk_lookup(simulation.baseline_risk.scores)
+    scenario_risks = _risk_lookup(simulation.scenario_risk.scores)
+
+    impacts: list[ImpactSummary] = []
+    pilot_cases = {
+        point.pilot_case
+        for point in simulation.scenario_forecast.forecasts
+    } | set(scenario_risks.keys())
+
+    for pilot_case in sorted(pilot_cases):
+        base_risk = baseline_risks.get(pilot_case)
+        scen_risk = scenario_risks.get(pilot_case)
+        risk_change = _risk_level_change(
+            base_risk.predicted_risk_level if base_risk else None,
+            scen_risk.predicted_risk_level if scen_risk else None,
+        )
+
+        for horizon_hours in forecast_horizons_hours:
+            base_point = baseline_forecasts.get((pilot_case, horizon_hours))
+            scen_point = scenario_forecasts.get((pilot_case, horizon_hours))
+            if base_point is None or scen_point is None:
+                continue
+
+            delta_pm25 = scen_point.pm25 - base_point.pm25
+            delta_no2 = scen_point.no2 - base_point.no2
+            impacts.append(
+                ImpactSummary(
+                    pilot_case=pilot_case,
+                    horizon_hours=horizon_hours,
+                    baseline_pm25=base_point.pm25,
+                    scenario_pm25=scen_point.pm25,
+                    delta_pm25=delta_pm25,
+                    delta_pm25_pct=_pct_delta(base_point.pm25, scen_point.pm25),
+                    baseline_no2=base_point.no2,
+                    scenario_no2=scen_point.no2,
+                    delta_no2=delta_no2,
+                    delta_no2_pct=_pct_delta(base_point.no2, scen_point.no2),
+                    baseline_risk_level=base_risk.predicted_risk_level if base_risk else None,
+                    scenario_risk_level=scen_risk.predicted_risk_level if scen_risk else None,
+                    risk_level_change=risk_change,
+                    trend=_trend(delta_pm25, delta_no2, risk_change),
+                ),
+            )
+
+    return impacts
+
+
+def impacts_to_dicts(impacts: list[ImpactSummary]) -> list[dict[str, Any]]:
+    return [impact.to_dict() for impact in impacts]
+
+
+def aggregate_metrics(
+    baseline_forecast: LstmForecastResult,
+    scenario_forecast: LstmForecastResult,
+    baseline_risk: RiskScoreResult,
+    scenario_risk: RiskScoreResult,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build baseline and scenario metric summaries for persistence."""
+    baseline = {
+        "forecast_points": len(baseline_forecast.forecasts),
+        "risk_scores": len(baseline_risk.scores),
+        "high_risk_pilots": list(baseline_risk.high_risk_pilots),
+        "avg_pm25": _avg_forecast(baseline_forecast, "pm25"),
+        "avg_no2": _avg_forecast(baseline_forecast, "no2"),
+    }
+    scenario = {
+        "forecast_points": len(scenario_forecast.forecasts),
+        "risk_scores": len(scenario_risk.scores),
+        "high_risk_pilots": list(scenario_risk.high_risk_pilots),
+        "avg_pm25": _avg_forecast(scenario_forecast, "pm25"),
+        "avg_no2": _avg_forecast(scenario_forecast, "no2"),
+    }
+    return baseline, scenario
+
+
+def _avg_forecast(result: LstmForecastResult, field: str) -> float | None:
+    if not result.forecasts:
+        return None
+    values = [getattr(point, field) for point in result.forecasts]
+    return float(sum(values) / len(values))

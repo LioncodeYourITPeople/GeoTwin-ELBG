@@ -20,7 +20,11 @@ import torch
 from ml.forest.risk import RiskThresholds
 from ml.inference.alerts import collect_threshold_breaches
 from ml.inference.config import InferenceConfig
-from ml.inference.features import build_inference_windows, scale_features
+from ml.inference.features import (
+    align_inference_columns,
+    build_inference_windows,
+    scale_features,
+)
 from ml.inference.lstm import ForecastPoint, run_lstm_forecast
 from ml.inference.orchestrator import run_inference_pipeline
 from ml.inference.publish import forecast_entity, risk_entity
@@ -34,6 +38,39 @@ from tests.test_ml_prediction import _synthetic_frame, _write_synthetic_dataset
 
 def _featured_frame(*, n_rows: int = 120) -> pd.DataFrame:
     return _synthetic_frame(n_rows=n_rows)
+
+
+def test_align_inference_columns_fills_missing_with_training_medians() -> None:
+    frame = pd.DataFrame(
+        {
+            "pilot_case": ["nestos"],
+            "feat_a": [1.0],
+            "feat_b": [2.0],
+        },
+    )
+    fill_values = pd.Series({"eurostat_1": 800.0, "eurostat_children_share": 0.18})
+    aligned, warnings = align_inference_columns(
+        frame,
+        ("feat_a", "feat_b", "eurostat_1", "eurostat_children_share"),
+        fill_values=fill_values,
+    )
+    assert aligned["eurostat_1"].iloc[0] == 800.0
+    assert aligned["eurostat_children_share"].iloc[0] == 0.18
+    assert len(warnings) == 2
+
+
+def test_scale_features_coerces_integer_columns() -> None:
+    frame = pd.DataFrame(
+        {
+            "feat_a": [1.0, 2.0, 3.0],
+            "month": pd.Series([6, 7, 8], dtype=np.int32),
+        },
+    )
+    scaler = StandardScaler()
+    scaler.fit(frame[["feat_a", "month"]].astype(float))
+    scaled = scale_features(frame, ("feat_a", "month"), scaler)
+    assert scaled["month"].dtype == np.float64
+    assert not np.isnan(scaled["month"]).any()
 
 
 def test_build_inference_windows_latest_only() -> None:

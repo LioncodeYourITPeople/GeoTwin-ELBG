@@ -1,6 +1,6 @@
 "use client";
 
-import { Leaf, Map, Sparkles } from "lucide-react";
+import { Leaf, Map as MapIcon, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
@@ -36,9 +36,9 @@ const serviceCards = [
     title: "Policy scenario explorer",
     description:
       "Run what-if scenarios and compare projected outcomes before decisions.",
-    icon: Map,
-    href: null,
-    cta: "Coming soon",
+    icon: MapIcon,
+    href: "/scenarios",
+    cta: "Open scenario explorer",
   },
   {
     title: "Community indicators",
@@ -123,6 +123,12 @@ export function DashboardShell({ user, stats }: DashboardShellProps) {
                 className={LINK_HIGHLIGHT}
               >
                 MLOps registry
+              </Link>
+              <Link
+                href="/scenarios"
+                className={LINK_HIGHLIGHT}
+              >
+                Policy scenario explorer
               </Link>
               <Link
                 href="/health"

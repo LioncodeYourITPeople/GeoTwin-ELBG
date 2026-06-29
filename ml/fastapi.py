@@ -8,6 +8,7 @@ from ml.forest.train import TrainError
 from ml.inference.errors import InferenceError, InsufficientDataError, ModelNotFoundError
 from ml.ops.promotion import PromotionError
 from ml.prediction.train import PredictionTrainError
+from ml.whatif.errors import InvalidInterventionError, ScenarioNotFoundError, WhatIfError
 
 
 def ml_http_exception(exc: Exception) -> HTTPException:
@@ -22,6 +23,9 @@ def ml_http_exception(exc: Exception) -> HTTPException:
             InferenceError,
             InsufficientDataError,
             ModelNotFoundError,
+            WhatIfError,
+            InvalidInterventionError,
+            ScenarioNotFoundError,
         ),
     ):
         return HTTPException(

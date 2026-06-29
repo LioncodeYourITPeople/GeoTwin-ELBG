@@ -61,3 +61,7 @@ def ml_model_versions_dir(model_name: str, root: Path | None = None) -> Path:
 
 def inference_runs_dir(root: Path | None = None) -> Path:
     return ml_dir(root) / "inference-runs"
+
+
+def scenario_runs_dir(root: Path | None = None) -> Path:
+    return ml_dir(root) / "scenario-runs"

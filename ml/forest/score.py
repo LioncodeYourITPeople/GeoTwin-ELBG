@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 
@@ -74,7 +75,9 @@ def score_risk_zones(
         return frame.copy()
 
     scored = frame.copy()
-    features = scored[list(feature_columns)]
+    features = scored[list(feature_columns)].apply(pd.to_numeric, errors="coerce").astype(
+        np.float64,
+    )
     predictions = model.predict(features)
     probabilities = model.predict_proba(features)
 
