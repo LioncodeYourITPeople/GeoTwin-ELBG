@@ -55,7 +55,6 @@ type InterventionDraft = {
 type ScenariosPanelProps = {
   initialInterventions: InterventionType[];
   initialRuns: ScenarioRun[];
-  userRoles: string[];
 };
 
 function formatTimestamp(value: string | null | undefined): string {
@@ -243,7 +242,6 @@ function ImpactsTable({ impacts }: { impacts: ImpactSummary[] }) {
 export function ScenariosPanel({
   initialInterventions,
   initialRuns,
-  userRoles,
 }: ScenariosPanelProps) {
   const interventionTypes = initialInterventions;
   const defaultType = interventionTypes[0]?.type ?? DEFAULT_INTERVENTION.type;
@@ -403,7 +401,7 @@ export function ScenariosPanel({
             </h1>
             <p className="text-muted-foreground">
               Run what-if simulations and compare projected air-quality impacts.
-              Access: {roleLabel(userRoles)}.
+              Access: {roleLabel("authenticated")}.
             </p>
           </div>
         </div>

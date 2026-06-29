@@ -32,7 +32,6 @@ export default async function ScenariosPage() {
         <ScenariosPanel
           initialInterventions={interventionsResponse.interventions}
           initialRuns={runsResponse.runs}
-          userRoles={user.roles}
         />
       </main>
     </div>

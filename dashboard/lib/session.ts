@@ -12,7 +12,6 @@ import {
   isSessionExpired,
   parseSessionCookie,
   SESSION_COOKIE,
-  sessionCookieOptions,
   shouldRefreshSession,
   type SessionData,
 } from "@/lib/session-core";
