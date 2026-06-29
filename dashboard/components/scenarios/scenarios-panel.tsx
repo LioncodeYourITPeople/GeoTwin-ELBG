@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SensitivityPanel } from "@/components/scenarios/sensitivity-panel";
 import { roleLabel } from "@/lib/api-test-roles";
 import {
   DEFAULT_INTERVENTION,
@@ -423,6 +424,7 @@ export function ScenariosPanel({
           <TabsTrigger value="run">Run scenario</TabsTrigger>
           <TabsTrigger value="history">Run history</TabsTrigger>
           <TabsTrigger value="compare">Compare</TabsTrigger>
+          <TabsTrigger value="sensitivity">Sensitivity</TabsTrigger>
         </TabsList>
 
         <TabsContent value="run" className="space-y-4">
@@ -923,6 +925,10 @@ export function ScenariosPanel({
               ) : null}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="sensitivity" className="space-y-4">
+          <SensitivityPanel interventionTypes={initialInterventions} />
         </TabsContent>
       </Tabs>
     </div>

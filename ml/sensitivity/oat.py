@@ -1,0 +1,88 @@
+"""One-at-a-time (OAT) sensitivity analysis."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any
+
+import numpy as np
+
+from ml.sensitivity.problem import SensitivityProblem
+from ml.sensitivity.types import OATEvaluator, SensitivityOutput
+
+
+@dataclass(frozen=True, slots=True)
+class OATCurve:
+    """Output curve for a single parameter sweep."""
+
+    parameter: str
+    label: str
+    values: list[float]
+    outputs: list[float]
+    impact_outputs: list[dict[str, Any]]
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class OATResult:
+    """Results from one-at-a-time sensitivity sweeps."""
+
+    curves: tuple[OATCurve, ...]
+    output_metric: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "output_metric": self.output_metric,
+            "curves": [curve.to_dict() for curve in self.curves],
+        }
+
+
+def _impact_to_dict(output: SensitivityOutput) -> dict[str, Any]:
+    return {
+        "delta_pm25": output.delta_pm25,
+        "delta_no2": output.delta_no2,
+        "delta_pm25_pct": output.delta_pm25_pct,
+        "delta_no2_pct": output.delta_no2_pct,
+    }
+
+
+def run_oat(
+    evaluator: OATEvaluator,
+    problem: SensitivityProblem,
+    *,
+    steps: int = 11,
+) -> OATResult:
+    """Sweep each parameter independently while others stay at baseline."""
+    if steps < 2:
+        raise ValueError("steps must be at least 2")
+
+    baseline_values = {
+        param.name: param.baseline_value for param in problem.parameters
+    }
+    curves: list[OATCurve] = []
+
+    for param in problem.parameters:
+        values = np.linspace(param.bounds[0], param.bounds[1], steps)
+        outputs: list[float] = []
+        impact_outputs: list[dict[str, Any]] = []
+
+        for value in values:
+            param_values = dict(baseline_values)
+            param_values[param.name] = float(value)
+            impact = evaluator.evaluate(param_values)
+            impact_outputs.append(_impact_to_dict(impact))
+            outputs.append(impact.metric_value(problem.output_metric))
+
+        curves.append(
+            OATCurve(
+                parameter=param.name,
+                label=param.label,
+                values=[float(value) for value in values],
+                outputs=outputs,
+                impact_outputs=impact_outputs,
+            ),
+        )
+
+    return OATResult(curves=tuple(curves), output_metric=problem.output_metric)

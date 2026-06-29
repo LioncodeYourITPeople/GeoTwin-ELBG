@@ -65,3 +65,7 @@ def inference_runs_dir(root: Path | None = None) -> Path:
 
 def scenario_runs_dir(root: Path | None = None) -> Path:
     return ml_dir(root) / "scenario-runs"
+
+
+def sensitivity_studies_dir(root: Path | None = None) -> Path:
+    return ml_dir(root) / "sensitivity-studies"

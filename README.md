@@ -10,6 +10,15 @@ Local Digital Twin platform for smart and sustainable communities.
 - GNU Make (optional, for convenience targets)
 - Python 3.11 or 3.12
 
+`netCDF4` (CAMS ingestion) is installed from a prebuilt wheel when you run `source scripts/sourceme` or `make install`. If pip tries to compile it and fails with missing HDF5 headers, run:
+
+```bash
+pip install --only-binary=:all: 'netCDF4>=1.6.0'
+pip install -r requirements.txt
+```
+
+Or install system libraries: `brew install hdf5` (then set `HDF5_DIR=$(brew --prefix hdf5)`).
+
 ### Setup
 
 Copy the example env file and adjust values if needed:

@@ -1,0 +1,171 @@
+"""Quantify policy impact at reference parameter values."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any
+
+import numpy as np
+
+from ml.sensitivity.oat import OATCurve, OATResult
+from ml.sensitivity.problem import SensitivityParameter, SensitivityProblem
+from ml.sensitivity.types import SobolResult
+
+
+@dataclass(frozen=True, slots=True)
+class QuantifiedImpact:
+    """Human-readable impact estimate for a policy lever."""
+
+    parameter: str
+    label: str
+    at_value: float
+    unit: str
+    absolute_delta_pm25: float
+    absolute_delta_no2: float
+    relative_delta_pm25_pct: float | None
+    relative_delta_no2_pct: float | None
+    elasticity: float | None
+    importance_share_pct: float | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _interpolate_impact(curve: OATCurve, at_value: float) -> dict[str, float | None]:
+    values = np.array(curve.values, dtype=float)
+    if at_value <= values[0]:
+        index = 0
+    elif at_value >= values[-1]:
+        index = -1
+    else:
+        pm25 = np.interp(
+            at_value,
+            values,
+            [item["delta_pm25"] for item in curve.impact_outputs],
+        )
+        no2 = np.interp(
+            at_value,
+            values,
+            [item["delta_no2"] for item in curve.impact_outputs],
+        )
+        pm25_pct_values = [
+            item["delta_pm25_pct"]
+            for item in curve.impact_outputs
+            if item["delta_pm25_pct"] is not None
+        ]
+        no2_pct_values = [
+            item["delta_no2_pct"]
+            for item in curve.impact_outputs
+            if item["delta_no2_pct"] is not None
+        ]
+        pm25_pct = (
+            float(np.interp(at_value, values[: len(pm25_pct_values)], pm25_pct_values))
+            if pm25_pct_values
+            else None
+        )
+        no2_pct = (
+            float(np.interp(at_value, values[: len(no2_pct_values)], no2_pct_values))
+            if no2_pct_values
+            else None
+        )
+        return {
+            "delta_pm25": float(pm25),
+            "delta_no2": float(no2),
+            "delta_pm25_pct": pm25_pct,
+            "delta_no2_pct": no2_pct,
+        }
+
+    impact = curve.impact_outputs[index]
+    return {
+        "delta_pm25": float(impact["delta_pm25"]),
+        "delta_no2": float(impact["delta_no2"]),
+        "delta_pm25_pct": impact["delta_pm25_pct"],
+        "delta_no2_pct": impact["delta_no2_pct"],
+    }
+
+
+def _elasticity(curve: OATCurve, at_value: float, metric_key: str) -> float | None:
+    values = np.array(curve.values, dtype=float)
+    if len(values) < 2:
+        return None
+
+    metric_values = np.array(
+        [
+            item[metric_key] if item[metric_key] is not None else 0.0
+            for item in curve.impact_outputs
+        ],
+        dtype=float,
+    )
+    if at_value <= values[0] or at_value >= values[-1]:
+        return None
+
+    delta_x = values[1] - values[0]
+    if delta_x == 0:
+        return None
+
+    metric_at = float(np.interp(at_value, values, metric_values))
+    metric_before = float(np.interp(at_value - delta_x, values, metric_values))
+    delta_y = metric_at - metric_before
+    if metric_before == 0:
+        return delta_y / delta_x if delta_x else None
+    return (delta_y / metric_before) / (delta_x / at_value) if at_value else None
+
+
+def quantify_oat_impact(
+    curve: OATCurve,
+    param: SensitivityParameter,
+    *,
+    at_value: float | None = None,
+    importance_share_pct: float | None = None,
+) -> QuantifiedImpact:
+    """Estimate pollution impact at a reference parameter value."""
+    reference = at_value if at_value is not None else param.baseline_value
+    impact = _interpolate_impact(curve, reference)
+    metric_key = "delta_pm25_pct"
+    elasticity = _elasticity(curve, reference, metric_key)
+
+    return QuantifiedImpact(
+        parameter=curve.parameter,
+        label=param.label,
+        at_value=reference,
+        unit=param.unit,
+        absolute_delta_pm25=float(impact["delta_pm25"]),
+        absolute_delta_no2=float(impact["delta_no2"]),
+        relative_delta_pm25_pct=impact["delta_pm25_pct"],
+        relative_delta_no2_pct=impact["delta_no2_pct"],
+        elasticity=elasticity,
+        importance_share_pct=importance_share_pct,
+    )
+
+
+def quantify_from_oat(
+    oat_result: OATResult,
+    problem: SensitivityProblem,
+    sobol_result: SobolResult | None = None,
+) -> list[QuantifiedImpact]:
+    """Quantify impacts for all OAT curves at the problem reference value."""
+    importance: dict[str, float] = {}
+    if sobol_result is not None:
+        total = sum(max(value, 0.0) for value in sobol_result.total_order.values())
+        if total > 0:
+            for name, value in sobol_result.total_order.items():
+                importance[name] = (max(value, 0.0) / total) * 100.0
+
+    param_by_name = {param.name: param for param in problem.parameters}
+    impacts: list[QuantifiedImpact] = []
+    for curve in oat_result.curves:
+        param = param_by_name.get(curve.parameter)
+        if param is None:
+            continue
+        at_value = problem.reference_value
+        if param.unit == "%":
+            at_value = problem.reference_value
+        impacts.append(
+            quantify_oat_impact(
+                curve,
+                param,
+                at_value=at_value,
+                importance_share_pct=importance.get(curve.parameter),
+            ),
+        )
+    return impacts

@@ -1,0 +1,50 @@
+"""Shared sensitivity analysis types."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any, Protocol
+
+import numpy as np
+
+from ml.sensitivity.problem import OutputMetric
+
+
+@dataclass(frozen=True, slots=True)
+class SensitivityOutput:
+    """Aggregated impact metrics from a single parameter evaluation."""
+
+    delta_pm25: float
+    delta_no2: float
+    delta_pm25_pct: float | None
+    delta_no2_pct: float | None
+
+    def metric_value(self, metric: OutputMetric) -> float:
+        value = getattr(self, metric)
+        if value is None:
+            return 0.0
+        return float(value)
+
+
+@dataclass(frozen=True, slots=True)
+class SobolResult:
+    """Sobol first- and total-order sensitivity indices."""
+
+    parameters: tuple[str, ...]
+    labels: tuple[str, ...]
+    first_order: dict[str, float]
+    total_order: dict[str, float]
+    first_order_conf: dict[str, float]
+    total_order_conf: dict[str, float]
+    n_samples: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+class OATEvaluator(Protocol):
+    def evaluate(self, param_values: dict[str, float]) -> SensitivityOutput: ...
+
+
+class BatchEvaluator(Protocol):
+    def evaluate_batch(self, samples: np.ndarray) -> np.ndarray: ...

@@ -82,6 +82,7 @@ $(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requ
 	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
 	$$PY -m venv $(VENV_DIR)
 	$(PIP) install --upgrade pip
+	$(PIP) install --only-binary=:all: 'netCDF4>=1.6.0'
 	$(PIP) install -r requirements.txt
 
 install: $(VENV_DIR)/bin/activate ## Create venv and install Python dependencies

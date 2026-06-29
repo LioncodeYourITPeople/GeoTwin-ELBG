@@ -103,3 +103,99 @@ class ScenarioCompareResponse(BaseModel):
     baseline_scenario_name: str
     entries: list[ScenarioComparisonEntryResponse]
     ranked_by_pm25_improvement: list[str]
+
+
+class SensitivityParameterSpec(BaseModel):
+    intervention_type: str
+    param_key: str
+    bounds: list[float] | None = None
+
+
+class SensitivityStudyRequest(BaseModel):
+    name: str = "Sensitivity study"
+    parameters: list[SensitivityParameterSpec] = Field(default_factory=list)
+    methods: list[str] = Field(default_factory=lambda: ["oat", "sobol"])
+    oat_steps: int = 11
+    sobol_samples: int = 128
+    reference_percent: float = 20.0
+    output_metric: str = "delta_pm25_pct"
+    ranking_method: str = "combined"
+    pilot_cases: list[str] = Field(default_factory=lambda: ["nestos", "sandanski"])
+    forecast_horizons_hours: list[int] = Field(default_factory=lambda: [48, 72])
+    lstm_model_dir: str | None = None
+    rf_model_dir: str | None = None
+    dataset_dir: str | None = None
+    history_days: int = 90
+
+
+class QuantifiedImpactResponse(BaseModel):
+    parameter: str
+    label: str
+    at_value: float
+    unit: str
+    absolute_delta_pm25: float
+    absolute_delta_no2: float
+    relative_delta_pm25_pct: float | None = None
+    relative_delta_no2_pct: float | None = None
+    elasticity: float | None = None
+    importance_share_pct: float | None = None
+
+
+class FactorRankingResponse(BaseModel):
+    rank: int
+    factor_id: str
+    label: str
+    impact_pm25_pct: float | None = None
+    impact_pm25_abs: float
+    direction: str
+    confidence: str
+    score: float
+    importance_share_pct: float | None = None
+
+
+class OATCurveResponse(BaseModel):
+    parameter: str
+    label: str
+    values: list[float]
+    outputs: list[float]
+    impact_outputs: list[dict[str, Any]]
+
+
+class OATResultResponse(BaseModel):
+    output_metric: str
+    curves: list[OATCurveResponse]
+
+
+class SobolResultResponse(BaseModel):
+    parameters: list[str]
+    labels: list[str]
+    first_order: dict[str, float]
+    total_order: dict[str, float]
+    first_order_conf: dict[str, float]
+    total_order_conf: dict[str, float]
+    n_samples: int
+
+
+class SensitivitySummaryResponse(BaseModel):
+    headline: str
+    bullets: list[str]
+    caveat: str
+    locale: str
+
+
+class SensitivityStudyResponse(BaseModel):
+    study_id: str
+    name: str
+    status: str
+    started_at: datetime
+    finished_at: datetime | None = None
+    methods: list[str] = Field(default_factory=list)
+    problem: dict[str, Any] = Field(default_factory=dict)
+    metrics: dict[str, Any] = Field(default_factory=dict)
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    oat_result: OATResultResponse | None = None
+    sobol_result: SobolResultResponse | None = None
+    quantified_impacts: list[QuantifiedImpactResponse] = Field(default_factory=list)
+    rankings: list[FactorRankingResponse] = Field(default_factory=list)
+    summary: SensitivitySummaryResponse | None = None

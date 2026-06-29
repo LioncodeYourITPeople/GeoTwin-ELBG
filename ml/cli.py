@@ -30,6 +30,8 @@ from ml.prediction.config import LstmConfig, TuneConfig
 from ml.prediction.io import resolve_dataset_paths
 from ml.inference.config import InferenceConfig
 from ml.inference.orchestrator import run_inference_pipeline
+from ml.sensitivity.orchestrator import run_sensitivity_study, sensitivity_config
+from ml.sensitivity.problem import problem_from_specs
 from ml.whatif.config import WhatIfConfig
 from ml.whatif.interventions import Intervention, ScenarioDefinition
 from ml.whatif.orchestrator import run_scenario_pipeline
@@ -408,6 +410,79 @@ def _run_scenario_command(args: argparse.Namespace) -> int:
     return 0 if run.status in {"success", "partial"} else 1
 
 
+def _parse_sensitivity_params(raw_specs: list[str]) -> list[dict[str, object]]:
+    specs: list[dict[str, object]] = []
+    for raw in raw_specs:
+        parts = raw.split(":")
+        name_parts = parts[0].split(".", 1)
+        if len(name_parts) != 2:
+            raise ValueError(
+                f"Invalid param spec {raw!r}; expected intervention.param or "
+                "intervention.param:min:max",
+            )
+        entry: dict[str, object] = {
+            "intervention_type": name_parts[0],
+            "param_key": name_parts[1],
+        }
+        if len(parts) >= 3:
+            entry["bounds"] = [float(parts[1]), float(parts[2])]
+        specs.append(entry)
+    return specs
+
+
+def _sensitivity_study_command(args: argparse.Namespace) -> int:
+    try:
+        specs = _parse_sensitivity_params(args.param)
+    except ValueError as exc:
+        logging.error("%s", exc)
+        return 1
+
+    problem = problem_from_specs(
+        specs,
+        output_metric=args.output_metric,  # type: ignore[arg-type]
+        reference_value=args.reference_percent,
+    )
+    config = sensitivity_config(
+        problem,
+        pilot_cases=tuple(args.pilot_case),
+        lstm_model_dir=Path(args.lstm_model_dir),
+        rf_model_dir=Path(args.rf_model_dir),
+        dataset_dir=Path(args.dataset_dir),
+    )
+    methods = tuple(args.method)
+    try:
+        result = run_sensitivity_study(
+            config,
+            problem,
+            name=args.name,
+            methods=methods,  # type: ignore[arg-type]
+            oat_steps=args.oat_steps,
+            sobol_samples=args.sobol_samples,
+            ranking_method=args.ranking_method,
+        )
+    except Exception as exc:
+        logging.error("%s", exc)
+        return 1
+
+    study = result.study
+    print(
+        f"Sensitivity study {study.study_id} ({study.name}) "
+        f"finished with status={study.status} duration_ms={study.metrics.get('duration_ms')}",
+    )
+    if result.summary:
+        print(f"  headline: {result.summary.headline}")
+    print(f"  rankings: {len(result.rankings)}")
+    for ranking in result.rankings[:3]:
+        pct = ranking.impact_pm25_pct
+        pct_label = f"{pct:.1f}%" if pct is not None else "n/a"
+        print(f"    #{ranking.rank} {ranking.label}: {pct_label} PM2.5")
+    if study.errors:
+        for error in study.errors:
+            logging.error("%s", error)
+        return 1
+    return 0 if study.status in {"success", "partial"} else 1
+
+
 def _add_lstm_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--dataset-dir",
@@ -715,6 +790,65 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_scenario.set_defaults(
         handler=_run_scenario_command,
+        pilot_case=["nestos", "sandanski"],
+    )
+
+    sensitivity_study = subparsers.add_parser(
+        "sensitivity-study",
+        help="Run policy sensitivity analysis (OAT and/or Sobol)",
+    )
+    sensitivity_study.add_argument("--name", default="Sensitivity study")
+    sensitivity_study.add_argument(
+        "--param",
+        action="append",
+        dest="param",
+        default=[],
+        help="Parameter spec intervention.param or intervention.param:min:max (repeatable)",
+    )
+    sensitivity_study.add_argument(
+        "--method",
+        action="append",
+        dest="method",
+        default=["oat", "sobol"],
+        choices=["oat", "sobol"],
+        help="Analysis method (repeatable)",
+    )
+    sensitivity_study.add_argument("--oat-steps", type=int, default=11)
+    sensitivity_study.add_argument("--sobol-samples", type=int, default=128)
+    sensitivity_study.add_argument("--reference-percent", type=float, default=20.0)
+    sensitivity_study.add_argument(
+        "--output-metric",
+        default="delta_pm25_pct",
+        choices=["delta_pm25", "delta_no2", "delta_pm25_pct", "delta_no2_pct"],
+    )
+    sensitivity_study.add_argument(
+        "--ranking-method",
+        default="combined",
+        choices=["oat", "sobol", "combined"],
+    )
+    sensitivity_study.add_argument(
+        "--dataset-dir",
+        default=_DEFAULT_TRAINING_DIR,
+        help="Directory with train/val/test parquet and manifest",
+    )
+    sensitivity_study.add_argument(
+        "--lstm-model-dir",
+        default=_DEFAULT_LSTM_MODEL_DIR,
+        help="Directory containing LSTM production bundle",
+    )
+    sensitivity_study.add_argument(
+        "--rf-model-dir",
+        default=_DEFAULT_RF_MODEL_DIR,
+        help="Directory containing Random Forest model.joblib",
+    )
+    sensitivity_study.add_argument(
+        "--pilot-case",
+        action="append",
+        dest="pilot_case",
+        help="Pilot case to simulate (repeatable; default: nestos and sandanski)",
+    )
+    sensitivity_study.set_defaults(
+        handler=_sensitivity_study_command,
         pilot_case=["nestos", "sandanski"],
     )
 

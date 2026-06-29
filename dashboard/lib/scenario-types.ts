@@ -97,3 +97,81 @@ export type ScenarioRunRequest = {
   forecast_horizons_hours: number[];
   history_days?: number;
 };
+
+export type SensitivityParameterSpec = {
+  intervention_type: string;
+  param_key: string;
+  bounds?: number[];
+};
+
+export type SensitivityStudyRequest = {
+  name: string;
+  parameters: SensitivityParameterSpec[];
+  methods: string[];
+  oat_steps: number;
+  sobol_samples: number;
+  reference_percent: number;
+  output_metric: string;
+  ranking_method: string;
+  pilot_cases: string[];
+  forecast_horizons_hours: number[];
+  history_days?: number;
+};
+
+export type QuantifiedImpact = {
+  parameter: string;
+  label: string;
+  at_value: number;
+  unit: string;
+  absolute_delta_pm25: number;
+  absolute_delta_no2: number;
+  relative_delta_pm25_pct: number | null;
+  relative_delta_no2_pct: number | null;
+  elasticity: number | null;
+  importance_share_pct: number | null;
+};
+
+export type FactorRanking = {
+  rank: number;
+  factor_id: string;
+  label: string;
+  impact_pm25_pct: number | null;
+  impact_pm25_abs: number;
+  direction: string;
+  confidence: string;
+  score: number;
+  importance_share_pct: number | null;
+};
+
+export type OATCurve = {
+  parameter: string;
+  label: string;
+  values: number[];
+  outputs: number[];
+  impact_outputs: Array<Record<string, number | null>>;
+};
+
+export type SensitivitySummary = {
+  headline: string;
+  bullets: string[];
+  caveat: string;
+  locale: string;
+};
+
+export type SensitivityStudyResponse = {
+  study_id: string;
+  name: string;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  methods: string[];
+  problem: Record<string, unknown>;
+  metrics: Record<string, unknown>;
+  errors: string[];
+  warnings: string[];
+  oat_result: { output_metric: string; curves: OATCurve[] } | null;
+  sobol_result: Record<string, unknown> | null;
+  quantified_impacts: QuantifiedImpact[];
+  rankings: FactorRanking[];
+  summary: SensitivitySummary | null;
+};

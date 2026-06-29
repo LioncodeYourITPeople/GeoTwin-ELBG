@@ -11,6 +11,9 @@ from fastapi import APIRouter, Depends
 from auth.models import User
 from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
 from ml.fastapi import ml_http_exception
+from ml.sensitivity.orchestrator import run_sensitivity_study, sensitivity_config
+from ml.sensitivity.problem import problem_from_specs
+from ml.sensitivity.runs import get_sensitivity_study
 from ml.whatif.compare import compare_scenario_runs
 from ml.whatif.config import WhatIfConfig
 from ml.whatif.interventions import Intervention, ScenarioDefinition, list_intervention_types
@@ -29,6 +32,14 @@ from app.schemas.scenarios import (
     ScenarioRunListResponse,
     ScenarioRunRequest,
     ScenarioRunResponse,
+    SensitivityStudyRequest,
+    SensitivityStudyResponse,
+    SensitivitySummaryResponse,
+    QuantifiedImpactResponse,
+    FactorRankingResponse,
+    OATResultResponse,
+    OATCurveResponse,
+    SobolResultResponse,
 )
 
 router = APIRouter(prefix="/ml/scenarios", tags=["ml-scenarios"])
@@ -162,3 +173,87 @@ async def compare_scenarios(
         ],
         ranked_by_pm25_improvement=comparison.ranked_by_pm25_improvement,
     )
+
+
+def _study_to_response(study, *, warnings: list[str] | None = None) -> SensitivityStudyResponse:
+    if hasattr(study, "study"):
+        study_obj = study.study
+        extra_warnings = list(getattr(study, "warnings", []) or [])
+    else:
+        study_obj = study
+        extra_warnings = []
+
+    summary = study_obj.summary or {}
+    oat = study_obj.oat_result
+    sobol = study_obj.sobol_result
+    all_warnings = list(study_obj.warnings) + extra_warnings
+    if warnings:
+        all_warnings.extend(warnings)
+
+    return SensitivityStudyResponse(
+        study_id=study_obj.study_id,
+        name=study_obj.name,
+        status=study_obj.status,
+        started_at=study_obj.started_at,
+        finished_at=study_obj.finished_at,
+        methods=study_obj.methods,
+        problem=study_obj.problem,
+        metrics=study_obj.metrics,
+        errors=study_obj.errors,
+        warnings=all_warnings,
+        oat_result=OATResultResponse(**oat) if oat else None,
+        sobol_result=SobolResultResponse(**sobol) if sobol else None,
+        quantified_impacts=[
+            QuantifiedImpactResponse(**item) for item in study_obj.quantified_impacts
+        ],
+        rankings=[FactorRankingResponse(**item) for item in study_obj.rankings],
+        summary=SensitivitySummaryResponse(**summary) if summary else None,
+    )
+
+
+def _execute_sensitivity(request: SensitivityStudyRequest) -> SensitivityStudyResponse:
+    specs = [item.model_dump() for item in request.parameters]
+    problem = problem_from_specs(
+        specs,
+        output_metric=request.output_metric,  # type: ignore[arg-type]
+        reference_value=request.reference_percent,
+    )
+    config = sensitivity_config(
+        problem,
+        pilot_cases=tuple(request.pilot_cases),
+        forecast_horizons_hours=tuple(request.forecast_horizons_hours),
+        lstm_model_dir=Path(request.lstm_model_dir or lstm_model_dir()),
+        rf_model_dir=Path(request.rf_model_dir or random_forest_model_dir()),
+        dataset_dir=Path(request.dataset_dir or training_dataset_dir()),
+        history_days=request.history_days,
+    )
+    methods = tuple(request.methods)  # type: ignore[arg-type]
+    result = run_sensitivity_study(
+        config,
+        problem,
+        name=request.name,
+        methods=methods,
+        oat_steps=request.oat_steps,
+        sobol_samples=request.sobol_samples,
+        ranking_method=request.ranking_method,
+    )
+    return _study_to_response(result)
+
+
+@router.post("/sensitivity", response_model=SensitivityStudyResponse)
+async def run_sensitivity_study_endpoint(
+    request: SensitivityStudyRequest,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> SensitivityStudyResponse:
+    return await _run_in_thread(_execute_sensitivity, request)
+
+
+@router.get("/sensitivity/{study_id}", response_model=SensitivityStudyResponse)
+async def get_sensitivity_study_endpoint(
+    study_id: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> SensitivityStudyResponse:
+    study = await _run_in_thread(get_sensitivity_study, study_id)
+    if study is None:
+        raise ml_http_exception(FileNotFoundError(f"Sensitivity study not found: {study_id}"))
+    return _study_to_response(study)
