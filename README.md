@@ -13,8 +13,8 @@ Local Digital Twin platform for smart and sustainable communities.
 `netCDF4` (CAMS ingestion) is installed from a prebuilt wheel when you run `source scripts/sourceme` or `make install`. If pip tries to compile it and fails with missing HDF5 headers, run:
 
 ```bash
-pip install --only-binary=:all: 'netCDF4>=1.6.0'
-pip install -r requirements.txt
+pip install --only-binary=:all: 'netCDF4>=1.7.1'
+PIP_ONLY_BINARY=netCDF4 pip install -r requirements.txt
 ```
 
 Or install system libraries: `brew install hdf5` (then set `HDF5_DIR=$(brew --prefix hdf5)`).
@@ -40,8 +40,8 @@ Add a module's dependencies in `<module>/requirements.txt`, then reference it fr
 Install without sourcing (e.g. CI):
 
 ```bash
-make install      # runtime dependencies
-make install.dev  # includes pytest
+INSTALL_DEV=1 bash scripts/install-python-deps.sh
+# or: make install.dev
 make test
 ```
 

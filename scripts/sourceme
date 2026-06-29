@@ -61,19 +61,10 @@ if [[ ! -f "${REPO_ROOT}/requirements.txt" ]]; then
 fi
 
 echo "[sourceme] Installing Python dependencies"
-pip install --upgrade pip >/dev/null
-# netCDF4 has prebuilt wheels on macOS; avoid a source build that requires system HDF5.
-pip install --only-binary=:all: 'netCDF4>=1.6.0' || {
-  echo "[sourceme] netCDF4 wheel install failed; install HDF5 (e.g. brew install hdf5) and retry." >&2
-  _sourceme_fail "Could not install netCDF4."
-}
-pip install -r "${REPO_ROOT}/requirements.txt"
-
-if [[ "${SOURCEME_DEV:-}" == "1" ]]; then
-  if [[ -f "${REPO_ROOT}/requirements-dev.txt" ]]; then
-    echo "[sourceme] Installing dev dependencies"
-    pip install -r "${REPO_ROOT}/requirements-dev.txt"
-  fi
+if [[ "${SOURCEME_DEV:-}" == "1" && -f "${REPO_ROOT}/requirements-dev.txt" ]]; then
+  INSTALL_DEV=1 bash "${SOURCEME_DIR}/install-python-deps.sh"
+else
+  INSTALL_DEV=0 bash "${SOURCEME_DIR}/install-python-deps.sh"
 fi
 
 # Load shared environment variables when present.

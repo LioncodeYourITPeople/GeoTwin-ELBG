@@ -78,12 +78,10 @@ env: ## Copy .env.example to .env if missing
 sourceme: ## Print the command to activate the shared Python environment
 	@echo "source scripts/sourceme"
 
-$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt storage/pipelines/requirements.txt sources/requirements.txt rest/requirements.txt docs/service/requirements.txt
+$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt storage/pipelines/requirements.txt sources/requirements.txt rest/requirements.txt docs/service/requirements.txt ml/requirements.txt
 	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
 	$$PY -m venv $(VENV_DIR)
-	$(PIP) install --upgrade pip
-	$(PIP) install --only-binary=:all: 'netCDF4>=1.6.0'
-	$(PIP) install -r requirements.txt
+	INSTALL_DEV=0 PATH="$(abspath $(VENV_DIR))/bin:$$PATH" bash scripts/install-python-deps.sh
 
 install: $(VENV_DIR)/bin/activate ## Create venv and install Python dependencies
 

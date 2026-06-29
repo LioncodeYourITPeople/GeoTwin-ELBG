@@ -40,6 +40,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y libhdf5-dev pkg-config
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -52,12 +55,17 @@ jobs:
             storage/db/requirements.txt
             storage/files/requirements.txt
             storage/broker/requirements.txt
+            storage/pipelines/requirements.txt
+            sources/requirements.txt
             rest/requirements.txt
+            cron/requirements.txt
+            catalog/requirements.txt
+            ml/requirements.txt
+            docs/service/requirements.txt
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
+          INSTALL_DEV=1 bash scripts/install-python-deps.sh
 
       - name: Apply migrations
         working-directory: storage/db
