@@ -1,7 +1,8 @@
 /** Subtle icon badge — single restrained style for cards and stat groups. */
 export const ICON_BADGE = "bg-primary/10 text-primary";
 
-export function highlightIconClass(): string {
+export function highlightIconClass(index = 0): string {
+  void index;
   return ICON_BADGE;
 }
 
