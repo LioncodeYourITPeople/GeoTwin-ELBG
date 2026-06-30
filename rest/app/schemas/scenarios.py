@@ -199,3 +199,17 @@ class SensitivityStudyResponse(BaseModel):
     quantified_impacts: list[QuantifiedImpactResponse] = Field(default_factory=list)
     rankings: list[FactorRankingResponse] = Field(default_factory=list)
     summary: SensitivitySummaryResponse | None = None
+
+
+class SensitivityStudySummaryResponse(BaseModel):
+    study_id: str
+    name: str
+    status: str
+    started_at: datetime
+    finished_at: datetime | None = None
+    methods: list[str] = Field(default_factory=list)
+    headline: str | None = None
+
+
+class SensitivityStudyListResponse(BaseModel):
+    studies: list[SensitivityStudySummaryResponse]

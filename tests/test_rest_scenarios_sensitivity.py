@@ -131,3 +131,22 @@ def test_sensitivity_study_get_not_found() -> None:
         assert response.status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_sensitivity_study_list_for_authenticated_user() -> None:
+    sample = _sample_study_result().study
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    try:
+        with patch(
+            "app.routers.scenarios.list_sensitivity_studies",
+            return_value=[sample],
+        ):
+            client = TestClient(app)
+            response = client.get("/api/ml/scenarios/sensitivity/studies")
+        assert response.status_code == 200
+        payload = response.json()
+        assert len(payload["studies"]) == 1
+        assert payload["studies"][0]["study_id"] == sample.study_id
+        assert payload["studies"][0]["headline"] == sample.summary["headline"]
+    finally:
+        app.dependency_overrides.clear()

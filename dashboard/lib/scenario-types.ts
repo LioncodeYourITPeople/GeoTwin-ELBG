@@ -175,3 +175,17 @@ export type SensitivityStudyResponse = {
   rankings: FactorRanking[];
   summary: SensitivitySummary | null;
 };
+
+export type SensitivityStudySummary = {
+  study_id: string;
+  name: string;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  methods: string[];
+  headline: string | null;
+};
+
+export type SensitivityStudyListResponse = {
+  studies: SensitivityStudySummary[];
+};

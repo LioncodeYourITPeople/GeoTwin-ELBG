@@ -1,0 +1,217 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect } from "react";
+
+import { AppBrand } from "@/components/app-brand";
+import { LogoutButton } from "@/components/dashboard/logout-button";
+import {
+  DASHBOARD_NAV_GROUPS,
+  getUserInitials,
+  isDashboardNavActive,
+  type DashboardNavItem,
+} from "@/lib/dashboard-nav";
+import { cn } from "@/lib/utils";
+import type { AuthUser } from "@/lib/session";
+
+type DashboardSidebarProps = {
+  user: AuthUser;
+  activePath: string;
+  mobileOpen: boolean;
+  onMobileOpenChange: (open: boolean) => void;
+};
+
+function SidebarNavLink({
+  item,
+  activePath,
+  nested = false,
+  onNavigate,
+}: {
+  item: DashboardNavItem;
+  activePath: string;
+  nested?: boolean;
+  onNavigate?: () => void;
+}) {
+  const active = isDashboardNavActive(item.href, activePath, item.match);
+  const Icon = item.icon;
+
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      onClick={onNavigate}
+      className={cn(
+        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+        nested ? "pl-9" : "",
+        active
+          ? "bg-primary/10 font-medium text-foreground"
+          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+      )}
+    >
+      <Icon className="size-4 shrink-0 opacity-80" />
+      <span className="truncate">{item.label}</span>
+    </Link>
+  );
+}
+
+function SidebarNavItem({
+  item,
+  activePath,
+  onNavigate,
+}: {
+  item: DashboardNavItem;
+  activePath: string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <div className="space-y-0.5">
+      <SidebarNavLink item={item} activePath={activePath} onNavigate={onNavigate} />
+      {item.children ? (
+        <div className="space-y-0.5">
+          {item.children.map((child) => (
+            <SidebarNavLink
+              key={child.href}
+              item={child}
+              activePath={activePath}
+              nested
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SidebarContent({
+  user,
+  activePath,
+  onNavigate,
+}: {
+  user: AuthUser;
+  activePath: string;
+  onNavigate?: () => void;
+}) {
+  const displayName =
+    user.name ?? user.username ?? user.email ?? "GeoTwin user";
+  const initials = getUserInitials(displayName);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="border-b border-border/60 px-4 py-4">
+        <Link
+          href="/"
+          className="inline-block transition-opacity hover:opacity-80"
+          onClick={onNavigate}
+        >
+          <AppBrand size="sm" />
+        </Link>
+      </div>
+
+      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-4">
+        <div className="space-y-6">
+          {DASHBOARD_NAV_GROUPS.map((group) => (
+            <div key={group.id} className="space-y-1">
+              <p className="px-3 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => (
+                  <SidebarNavItem
+                    key={item.href}
+                    item={item}
+                    activePath={activePath}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </nav>
+
+      <div className="border-t border-border/60 p-3">
+        <div
+          className="mb-3 flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/25 p-2.5"
+          title={user.email ?? displayName}
+        >
+          <div
+            className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary"
+            aria-hidden
+          >
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium leading-tight">
+              {displayName}
+            </p>
+            {user.email ? (
+              <p className="truncate text-xs text-muted-foreground">
+                {user.email}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <LogoutButton className="w-full" />
+      </div>
+    </div>
+  );
+}
+
+export function DashboardSidebar({
+  user,
+  activePath,
+  mobileOpen,
+  onMobileOpenChange,
+}: DashboardSidebarProps) {
+  useEffect(() => {
+    onMobileOpenChange(false);
+  }, [activePath, onMobileOpenChange]);
+
+  useEffect(() => {
+    if (!mobileOpen) {
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onMobileOpenChange(false);
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen, onMobileOpenChange]);
+
+  return (
+    <>
+      <aside className="hidden w-60 shrink-0 border-r border-border/80 bg-background lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:flex-col">
+        <SidebarContent user={user} activePath={activePath} />
+      </aside>
+
+      {mobileOpen ? (
+        <>
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            className="fixed inset-0 z-40 bg-foreground/15 backdrop-blur-[1px] lg:hidden"
+            onClick={() => onMobileOpenChange(false)}
+          />
+          <aside className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border/80 bg-background shadow-lg lg:hidden">
+            <SidebarContent
+              user={user}
+              activePath={activePath}
+              onNavigate={() => onMobileOpenChange(false)}
+            />
+          </aside>
+        </>
+      ) : null}
+    </>
+  );
+}

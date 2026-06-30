@@ -13,7 +13,7 @@ from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_data
 from ml.fastapi import ml_http_exception
 from ml.sensitivity.orchestrator import run_sensitivity_study, sensitivity_config
 from ml.sensitivity.problem import problem_from_specs
-from ml.sensitivity.runs import get_sensitivity_study
+from ml.sensitivity.runs import get_sensitivity_study, list_sensitivity_studies
 from ml.whatif.compare import compare_scenario_runs
 from ml.whatif.config import WhatIfConfig
 from ml.whatif.interventions import Intervention, ScenarioDefinition, list_intervention_types
@@ -34,6 +34,8 @@ from app.schemas.scenarios import (
     ScenarioRunResponse,
     SensitivityStudyRequest,
     SensitivityStudyResponse,
+    SensitivityStudyListResponse,
+    SensitivityStudySummaryResponse,
     SensitivitySummaryResponse,
     QuantifiedImpactResponse,
     FactorRankingResponse,
@@ -246,6 +248,28 @@ async def run_sensitivity_study_endpoint(
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> SensitivityStudyResponse:
     return await _run_in_thread(_execute_sensitivity, request)
+
+
+@router.get("/sensitivity/studies", response_model=SensitivityStudyListResponse)
+async def list_sensitivity_study_history(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+    limit: int = 20,
+) -> SensitivityStudyListResponse:
+    studies = await _run_in_thread(list_sensitivity_studies, limit=limit)
+    return SensitivityStudyListResponse(
+        studies=[
+            SensitivityStudySummaryResponse(
+                study_id=study.study_id,
+                name=study.name,
+                status=study.status,
+                started_at=study.started_at,
+                finished_at=study.finished_at,
+                methods=study.methods,
+                headline=(study.summary or {}).get("headline"),
+            )
+            for study in studies
+        ],
+    )
 
 
 @router.get("/sensitivity/{study_id}", response_model=SensitivityStudyResponse)

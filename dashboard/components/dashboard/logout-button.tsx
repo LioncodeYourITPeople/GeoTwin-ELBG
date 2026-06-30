@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
-export function LogoutButton() {
+export function LogoutButton({ className }: { className?: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -22,6 +22,7 @@ export function LogoutButton() {
       size="sm"
       onClick={handleLogout}
       disabled={loading}
+      className={className}
     >
       {loading ? "Signing out..." : "Sign out"}
     </Button>

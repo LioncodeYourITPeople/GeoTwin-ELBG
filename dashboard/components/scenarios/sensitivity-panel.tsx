@@ -1,7 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
-import { BarChart3, LoaderCircle, Play } from "lucide-react";
+import {
+  BarChart3,
+  ExternalLink,
+  History,
+  LoaderCircle,
+  Play,
+} from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,17 +21,28 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FORECAST_HORIZONS, PILOT_CASES } from "@/lib/scenarios";
+import {
+  fetchSensitivityStudies,
+  fetchSensitivityStudy,
+  FORECAST_HORIZONS,
+  PILOT_CASES,
+  runSensitivityStudy,
+} from "@/lib/scenarios";
 import type {
   FactorRanking,
   InterventionType,
+  OATCurve,
+  QuantifiedImpact,
   SensitivityStudyRequest,
   SensitivityStudyResponse,
+  SensitivityStudySummary,
 } from "@/lib/scenario-types";
 import { cn } from "@/lib/utils";
 
 type SensitivityPanelProps = {
   interventionTypes: InterventionType[];
+  initialStudies?: SensitivityStudySummary[];
+  showPageHeader?: boolean;
 };
 
 const DEFAULT_SENSITIVITY_PARAMS = [
@@ -41,11 +59,31 @@ function formatPct(value: number | null | undefined): string {
   return `${sign}${value.toFixed(1)}%`;
 }
 
+function formatTimestamp(value: string | null | undefined): string {
+  if (!value) {
+    return "—";
+  }
+  return new Date(value).toLocaleString();
+}
+
 function directionClass(direction: string): string {
   switch (direction) {
     case "reduces":
       return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
     case "increases":
+      return "bg-red-500/15 text-red-700 dark:text-red-300";
+    default:
+      return "bg-muted text-muted-foreground";
+  }
+}
+
+function statusClass(status: string): string {
+  switch (status) {
+    case "success":
+      return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+    case "partial":
+      return "bg-amber-500/15 text-amber-800 dark:text-amber-200";
+    case "failed":
       return "bg-red-500/15 text-red-700 dark:text-red-300";
     default:
       return "bg-muted text-muted-foreground";
@@ -63,29 +101,6 @@ function numericParamOptions(types: InterventionType[]) {
         label: `${item.label} (${paramKey})`,
       })),
   );
-}
-
-async function runSensitivityStudy(
-  request: SensitivityStudyRequest,
-): Promise<SensitivityStudyResponse> {
-  const response = await fetch("/api/backend/api/ml/scenarios/sensitivity", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-    cache: "no-store",
-  });
-  const raw = await response.text();
-  if (!response.ok) {
-    let message = raw;
-    try {
-      const parsed = JSON.parse(raw) as { detail?: string };
-      message = parsed.detail ?? raw;
-    } catch {
-      // keep raw
-    }
-    throw new Error(message || `Sensitivity study failed (${response.status})`);
-  }
-  return JSON.parse(raw) as SensitivityStudyResponse;
 }
 
 function TornadoChart({ rankings }: { rankings: FactorRanking[] }) {
@@ -126,7 +141,85 @@ function TornadoChart({ rankings }: { rankings: FactorRanking[] }) {
   );
 }
 
-export function SensitivityPanel({ interventionTypes }: SensitivityPanelProps) {
+function OATCurveChart({ curve }: { curve: OATCurve }) {
+  const points = useMemo(() => {
+    if (curve.values.length < 2) {
+      return "";
+    }
+    const width = 280;
+    const height = 80;
+    const padding = 8;
+    const minX = Math.min(...curve.values);
+    const maxX = Math.max(...curve.values);
+    const minY = Math.min(...curve.outputs);
+    const maxY = Math.max(...curve.outputs);
+    const spanX = maxX - minX || 1;
+    const spanY = maxY - minY || 1;
+
+    return curve.values
+      .map((x, index) => {
+        const y = curve.outputs[index];
+        const px =
+          padding + ((x - minX) / spanX) * (width - padding * 2);
+        const py =
+          height - padding - ((y - minY) / spanY) * (height - padding * 2);
+        return `${px},${py}`;
+      })
+      .join(" ");
+  }, [curve.outputs, curve.values]);
+
+  return (
+    <div className="rounded-lg border border-border/60 p-3">
+      <p className="mb-2 text-sm font-medium">{curve.label}</p>
+      <svg
+        viewBox="0 0 280 80"
+        className="h-20 w-full text-sky-600 dark:text-sky-400"
+        role="img"
+        aria-label={`OAT curve for ${curve.label}`}
+      >
+        <polyline
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          points={points}
+        />
+      </svg>
+      <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+        <span>{curve.values[0]?.toFixed(0)}%</span>
+        <span>{curve.values[curve.values.length - 1]?.toFixed(0)}%</span>
+      </div>
+    </div>
+  );
+}
+
+function QuantifiedImpactGrid({ impacts }: { impacts: QuantifiedImpact[] }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {impacts.map((impact) => (
+        <div
+          key={impact.parameter}
+          className="rounded-lg border border-border/60 bg-muted/30 p-3"
+        >
+          <p className="text-sm font-medium">{impact.label}</p>
+          <p className="mt-1 text-2xl font-semibold tracking-tight">
+            {formatPct(impact.relative_delta_pm25_pct)}
+          </p>
+          <p className="text-xs text-muted-foreground">PM2.5 at {impact.at_value}%</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {impact.absolute_delta_pm25.toFixed(2)} µg/m³ · NO2{" "}
+            {impact.absolute_delta_no2.toFixed(2)} µg/m³
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SensitivityPanel({
+  interventionTypes,
+  initialStudies = [],
+  showPageHeader = false,
+}: SensitivityPanelProps) {
   const paramOptions = useMemo(
     () => numericParamOptions(interventionTypes),
     [interventionTypes],
@@ -148,8 +241,10 @@ export function SensitivityPanel({ interventionTypes }: SensitivityPanelProps) {
   const [methodSobol, setMethodSobol] = useState(true);
   const [selectedParams, setSelectedParams] = useState<Set<string>>(defaultSelected);
   const [loading, setLoading] = useState(false);
+  const [loadingStudyId, setLoadingStudyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SensitivityStudyResponse | null>(null);
+  const [studies, setStudies] = useState<SensitivityStudySummary[]>(initialStudies);
 
   const toggleParam = (id: string) => {
     setSelectedParams((current) => {
@@ -162,6 +257,15 @@ export function SensitivityPanel({ interventionTypes }: SensitivityPanelProps) {
       return next;
     });
   };
+
+  const refreshStudies = useCallback(async () => {
+    try {
+      const payload = await fetchSensitivityStudies();
+      setStudies(payload.studies);
+    } catch {
+      // history is optional
+    }
+  }, []);
 
   const handleRun = useCallback(async () => {
     setLoading(true);
@@ -207,6 +311,7 @@ export function SensitivityPanel({ interventionTypes }: SensitivityPanelProps) {
       if (response.errors.length > 0) {
         setError(response.errors.join("; "));
       }
+      await refreshStudies();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sensitivity study failed");
     } finally {
@@ -218,18 +323,67 @@ export function SensitivityPanel({ interventionTypes }: SensitivityPanelProps) {
     oatSteps,
     paramOptions,
     referencePercent,
+    refreshStudies,
     selectedParams,
     studyName,
   ]);
 
+  const loadStudy = useCallback(async (studyId: string) => {
+    setLoadingStudyId(studyId);
+    setError(null);
+    try {
+      const response = await fetchSensitivityStudy(studyId);
+      setResult(response);
+      if (response.errors.length > 0) {
+        setError(response.errors.join("; "));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load study");
+    } finally {
+      setLoadingStudyId(null);
+    }
+  }, []);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {showPageHeader ? (
+        <section className="space-y-2">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-lg bg-violet-500/15 text-violet-700 dark:text-violet-300">
+              <BarChart3 className="size-5" />
+            </div>
+            <div>
+              <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
+                Policy sensitivity analysis
+              </h1>
+              <p className="text-muted-foreground">
+                See which policy levers matter most and how much they change
+                projected air quality.
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Compare how strongly each policy parameter affects PM2.5 outcomes.
+          </p>
+          <Link
+            href="/scenarios/sensitivity"
+            className="inline-flex items-center gap-1 text-sm text-sky-700 hover:underline dark:text-sky-300"
+          >
+            Open full view
+            <ExternalLink className="size-3.5" />
+          </Link>
+        </div>
+      )}
+
       <Alert>
-        <AlertTitle>Model-based sensitivity analysis</AlertTitle>
+        <AlertTitle>Model-based estimates</AlertTitle>
         <AlertDescription>
-          Global analysis (Sobol) may take several minutes. Results show how
-          each policy lever affects projected PM2.5 — use them to prioritise
-          interventions, not as exact forecasts.
+          OAT sweeps vary one lever at a time; Sobol ranks global influence.
+          Global analysis may take several minutes. Results help prioritise
+          policies — they are not exact forecasts.
         </AlertDescription>
       </Alert>
 
@@ -316,14 +470,19 @@ export function SensitivityPanel({ interventionTypes }: SensitivityPanelProps) {
                 ))}
               </div>
             </div>
-            <Button onClick={() => void handleRun()} disabled={loading}>
+            <Button onClick={() => void handleRun()} disabled={loading} className="w-full">
               {loading ? (
                 <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <Play className="size-4" />
               )}
-              Run sensitivity study
+              {loading ? "Running study…" : "Run sensitivity study"}
             </Button>
+            {loading ? (
+              <p className="text-xs text-muted-foreground">
+                Sobol analysis can take a few minutes. Keep this tab open.
+              </p>
+            ) : null}
           </CardContent>
         </Card>
 
@@ -344,6 +503,20 @@ export function SensitivityPanel({ interventionTypes }: SensitivityPanelProps) {
               </p>
             ) : (
               <>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-xs font-medium capitalize",
+                      statusClass(result.status),
+                    )}
+                  >
+                    {result.status}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {formatTimestamp(result.finished_at ?? result.started_at)}
+                  </span>
+                </div>
+
                 {result.summary ? (
                   <div className="space-y-2 rounded-lg bg-muted/50 p-4">
                     <p className="font-medium">{result.summary.headline}</p>
@@ -366,6 +539,38 @@ export function SensitivityPanel({ interventionTypes }: SensitivityPanelProps) {
           </CardContent>
         </Card>
       </div>
+
+      {result && result.quantified_impacts.length > 0 ? (
+        <Card className="border-border/70">
+          <CardHeader>
+            <CardTitle>Impact at reference level</CardTitle>
+            <CardDescription>
+              Estimated pollution change at {referencePercent}% intervention for
+              each policy lever.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <QuantifiedImpactGrid impacts={result.quantified_impacts} />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {result?.oat_result?.curves.length ? (
+        <Card className="border-border/70">
+          <CardHeader>
+            <CardTitle>One-at-a-time response curves</CardTitle>
+            <CardDescription>
+              How projected PM2.5 changes as each parameter is swept from minimum
+              to maximum.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {result.oat_result.curves.map((curve) => (
+              <OATCurveChart key={curve.parameter} curve={curve} />
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {result && result.rankings.length > 0 ? (
         <Card className="border-border/70">
@@ -411,6 +616,73 @@ export function SensitivityPanel({ interventionTypes }: SensitivityPanelProps) {
                         : "—"}
                     </td>
                     <td className="py-2 capitalize">{row.confidence}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {showPageHeader && studies.length > 0 ? (
+        <Card className="border-border/70">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <History className="size-5" />
+              Study history
+            </CardTitle>
+            <CardDescription>
+              Reload a previous sensitivity study saved on the server.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-muted-foreground">
+                  <th className="pb-2 pr-4">Name</th>
+                  <th className="pb-2 pr-4">Status</th>
+                  <th className="pb-2 pr-4">Methods</th>
+                  <th className="pb-2 pr-4">Finished</th>
+                  <th className="pb-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {studies.map((study) => (
+                  <tr key={study.study_id} className="border-b border-border/50">
+                    <td className="py-2 pr-4">
+                      <div className="font-medium">{study.name}</div>
+                      {study.headline ? (
+                        <div className="text-xs text-muted-foreground line-clamp-1">
+                          {study.headline}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="py-2 pr-4">
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-xs font-medium capitalize",
+                          statusClass(study.status),
+                        )}
+                      >
+                        {study.status}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-4">{study.methods.join(", ")}</td>
+                    <td className="py-2 pr-4">{formatTimestamp(study.finished_at)}</td>
+                    <td className="py-2 text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={loadingStudyId === study.study_id}
+                        onClick={() => void loadStudy(study.study_id)}
+                      >
+                        {loadingStudyId === study.study_id ? (
+                          <LoaderCircle className="size-4 animate-spin" />
+                        ) : (
+                          "Load"
+                        )}
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

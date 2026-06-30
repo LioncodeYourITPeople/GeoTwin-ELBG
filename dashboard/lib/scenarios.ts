@@ -1,5 +1,11 @@
 /** Defaults and helpers for the policy scenario explorer. */
 
+import type {
+  SensitivityStudyListResponse,
+  SensitivityStudyRequest,
+  SensitivityStudyResponse,
+} from "@/lib/scenario-types";
+
 export const PILOT_CASES = ["nestos", "sandanski"] as const;
 
 export const FORECAST_HORIZONS = [48, 72] as const;
@@ -54,4 +60,58 @@ export function parseInterventionParams(
     }
   }
   return params;
+}
+
+async function parseApiError(response: Response, fallback: string): Promise<string> {
+  const raw = await response.text();
+  try {
+    const parsed = JSON.parse(raw) as { detail?: string };
+    return parsed.detail ?? raw;
+  } catch {
+    return raw || fallback;
+  }
+}
+
+export async function runSensitivityStudy(
+  request: SensitivityStudyRequest,
+): Promise<SensitivityStudyResponse> {
+  const response = await fetch("/api/backend/api/ml/scenarios/sensitivity", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(
+      await parseApiError(response, `Sensitivity study failed (${response.status})`),
+    );
+  }
+  return (await response.json()) as SensitivityStudyResponse;
+}
+
+export async function fetchSensitivityStudies(): Promise<SensitivityStudyListResponse> {
+  const response = await fetch("/api/backend/api/ml/scenarios/sensitivity/studies", {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(
+      await parseApiError(response, `Failed to load studies (${response.status})`),
+    );
+  }
+  return (await response.json()) as SensitivityStudyListResponse;
+}
+
+export async function fetchSensitivityStudy(
+  studyId: string,
+): Promise<SensitivityStudyResponse> {
+  const response = await fetch(
+    `/api/backend/api/ml/scenarios/sensitivity/${encodeURIComponent(studyId)}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) {
+    throw new Error(
+      await parseApiError(response, `Failed to load study (${response.status})`),
+    );
+  }
+  return (await response.json()) as SensitivityStudyResponse;
 }

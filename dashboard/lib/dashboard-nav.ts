@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  BarChart3,
   BookOpen,
   BrainCircuit,
   FlaskConical,
@@ -11,11 +12,15 @@ import {
   Satellite,
 } from "lucide-react";
 
+export type DashboardNavMatch = "exact" | "prefix";
+
 export type DashboardNavItem = {
   href: string;
   label: string;
   shortLabel?: string;
   icon: LucideIcon;
+  match?: DashboardNavMatch;
+  children?: DashboardNavItem[];
 };
 
 export type DashboardNavGroup = {
@@ -28,7 +33,7 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
   {
     id: "overview",
     label: "Overview",
-    items: [{ href: "/", label: "Home", icon: Home }],
+    items: [{ href: "/", label: "Home", icon: Home, match: "exact" }],
   },
   {
     id: "data",
@@ -54,6 +59,15 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         label: "Scenarios",
         shortLabel: "What-if",
         icon: MapIcon,
+        match: "exact",
+        children: [
+          {
+            href: "/scenarios/sensitivity",
+            label: "Sensitivity analysis",
+            shortLabel: "Sensitivity",
+            icon: BarChart3,
+          },
+        ],
       },
     ],
   },
@@ -83,15 +97,43 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
   },
 ];
 
-export const DASHBOARD_NAV_ITEMS = DASHBOARD_NAV_GROUPS.flatMap(
-  (group) => group.items,
+function flattenNavItems(items: DashboardNavItem[]): DashboardNavItem[] {
+  return items.flatMap((item) => [
+    item,
+    ...(item.children ? flattenNavItems(item.children) : []),
+  ]);
+}
+
+export const DASHBOARD_NAV_ITEMS = DASHBOARD_NAV_GROUPS.flatMap((group) =>
+  flattenNavItems(group.items),
 );
 
-export function isDashboardNavActive(href: string, activePath: string): boolean {
+export function isDashboardNavActive(
+  href: string,
+  activePath: string,
+  match: DashboardNavMatch = "prefix",
+): boolean {
   if (href === "/") {
     return activePath === "/";
   }
+  if (match === "exact") {
+    return activePath === href;
+  }
   return activePath === href || activePath.startsWith(`${href}/`);
+}
+
+export function isDashboardNavBranchActive(
+  item: DashboardNavItem,
+  activePath: string,
+): boolean {
+  if (isDashboardNavActive(item.href, activePath, item.match)) {
+    return true;
+  }
+  return (
+    item.children?.some((child) =>
+      isDashboardNavActive(child.href, activePath, child.match),
+    ) ?? false
+  );
 }
 
 export function getDashboardNavLabel(
