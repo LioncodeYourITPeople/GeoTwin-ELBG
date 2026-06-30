@@ -28,3 +28,7 @@ export function keycloakForgotPasswordUrl(config: KeycloakPublicConfig): string 
   });
   return `${config.url}/realms/${config.realm}/login-actions/reset-credentials?${params}`;
 }
+
+export function keycloakAccountUrl(config: KeycloakPublicConfig): string {
+  return `${config.url}/realms/${config.realm}/account/`;
+}

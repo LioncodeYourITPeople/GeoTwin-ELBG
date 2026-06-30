@@ -11,6 +11,10 @@ import {
   isDashboardNavActive,
   type DashboardNavItem,
 } from "@/lib/dashboard-nav";
+import {
+  getKeycloakPublicConfig,
+  keycloakAccountUrl,
+} from "@/lib/keycloak-config";
 import { cn } from "@/lib/utils";
 import type { AuthUser } from "@/lib/session";
 
@@ -95,6 +99,7 @@ function SidebarContent({
   const displayName =
     user.name ?? user.username ?? user.email ?? "GeoTwin user";
   const initials = getUserInitials(displayName);
+  const accountUrl = keycloakAccountUrl(getKeycloakPublicConfig());
 
   return (
     <div className="flex h-full flex-col">
@@ -131,9 +136,11 @@ function SidebarContent({
       </nav>
 
       <div className="border-t border-border/60 p-3">
-        <div
-          className="mb-3 flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/25 p-2.5"
-          title={user.email ?? displayName}
+        <a
+          href={accountUrl}
+          className="mb-3 flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/25 p-2.5 transition-colors hover:border-primary/30 hover:bg-muted/40"
+          title={`Manage account (${user.email ?? displayName})`}
+          aria-label="Open Keycloak account settings"
         >
           <div
             className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary"
@@ -151,7 +158,7 @@ function SidebarContent({
               </p>
             ) : null}
           </div>
-        </div>
+        </a>
         <LogoutButton className="w-full" />
       </div>
     </div>
