@@ -1,0 +1,9 @@
+# Resolver constraints to avoid slow pip backtracking in CI/local installs.
+# packaging is upgraded after bonobo (see install-python-deps.sh).
+netCDF4==1.7.2
+numpy>=1.26,<3
+pandas>=2.2,<3
+pydantic>=2,<3
+torch>=2.2
+scikit-learn>=1.5
+pyarrow>=17.0

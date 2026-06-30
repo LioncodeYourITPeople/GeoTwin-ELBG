@@ -1,4 +1,5 @@
 # Aggregated Python dependencies for all modules.
+# Prefer: bash scripts/install-python-deps.sh  (single fast resolve + constraints)
 # Module-specific lists live alongside each package.
 -r auth/requirements.txt
 -r storage/db/requirements.txt

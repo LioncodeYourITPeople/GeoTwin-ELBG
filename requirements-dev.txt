@@ -1,4 +1,6 @@
--r requirements.txt
+# Dev/test tools only. Install runtime deps first via:
+#   bash scripts/install-python-deps.sh
+# or: make install
 
 httpx2>=2.4
 pytest>=8

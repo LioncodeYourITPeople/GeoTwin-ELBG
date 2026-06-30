@@ -35,6 +35,8 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://geotwin:geotwin@localhost:5432/geotwin
       GEOTWIN_INTEGRATION: "1"
       SCORPIO_ENABLED: "false"
+      PIP_ONLY_BINARY: netCDF4
+      PKG_CONFIG_PATH: /usr/lib/x86_64-linux-gnu/pkgconfig
 
     steps:
       - name: Checkout
@@ -43,6 +45,11 @@ jobs:
       - name: Install system libraries
         run: sudo apt-get update && sudo apt-get install -y libhdf5-dev pkg-config
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -50,18 +57,8 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements.txt
+            requirements-constraints.txt
             requirements-dev.txt
-            auth/requirements.txt
-            storage/db/requirements.txt
-            storage/files/requirements.txt
-            storage/broker/requirements.txt
-            storage/pipelines/requirements.txt
-            sources/requirements.txt
-            rest/requirements.txt
-            cron/requirements.txt
-            catalog/requirements.txt
-            ml/requirements.txt
-            docs/service/requirements.txt
 
       - name: Install dependencies
         run: |

@@ -2,3 +2,5 @@ bonobo>=0.6.3,<0.7
 setuptools>=68,<81
 rasterio>=1.3
 numpy>=1.26
+
+# bonobo is installed with --no-deps in scripts/install-python-deps.sh (packaging conflict).
