@@ -71,3 +71,9 @@ export const REFERENCE_WMS_LAYERS = [
   "sandanski_landuse",
   "sandanski_osm_roads",
 ] as const;
+
+export function referenceWmsLayersForRegion(pilotRegion: string): string[] {
+  return REFERENCE_WMS_LAYERS.filter((layerName) =>
+    layerName.startsWith(`${pilotRegion}_`),
+  );
+}

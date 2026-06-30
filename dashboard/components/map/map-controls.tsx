@@ -15,6 +15,7 @@ import {
   BASEMAP_PRESETS,
   type MapDisplaySettings,
 } from "@/lib/map-config";
+import type { IndicatorMeta } from "@/lib/layer-indicators";
 import { cn } from "@/lib/utils";
 
 type MapControlsProps = {
@@ -314,8 +315,52 @@ export function MapLegend({ items, visible }: MapLegendProps) {
   );
 }
 
+type RasterIndicatorLegendProps = {
+  meta: IndicatorMeta;
+  visible: boolean;
+};
+
+export function RasterIndicatorLegend({
+  meta,
+  visible,
+}: RasterIndicatorLegendProps) {
+  if (!visible) {
+    return null;
+  }
+
+  const gradient = meta.legendStops
+    .map((stop) => stop.color)
+    .join(", ");
+
+  return (
+    <div className="max-w-[220px] rounded-md border border-border/70 bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
+      <p className="font-medium">{meta.shortLabel} scale</p>
+      <p className="mt-0.5 text-[0.65rem] text-muted-foreground">{meta.unit}</p>
+      <div
+        className="mt-2 h-2.5 w-full rounded-full"
+        style={{
+          background: `linear-gradient(to right, ${gradient})`,
+        }}
+      />
+      <ul className="mt-1.5 space-y-0.5 text-muted-foreground">
+        {meta.legendStops.map((stop) => (
+          <li key={stop.label} className="flex items-center gap-2">
+            <span
+              className="inline-block size-2 shrink-0 rounded-sm"
+              style={{ backgroundColor: stop.color }}
+            />
+            <span>{stop.label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 type MapInfoHudProps = {
   legend: Record<string, string>;
+  indicatorMeta?: IndicatorMeta | null;
+  showRasterLegend?: boolean;
   display: MapDisplaySettings;
   viewZoom: number;
   viewLat: number;
@@ -326,6 +371,8 @@ type MapInfoHudProps = {
 
 export function MapInfoHud({
   legend,
+  indicatorMeta = null,
+  showRasterLegend = false,
   display,
   viewZoom,
   viewLat,
@@ -333,14 +380,21 @@ export function MapInfoHud({
   cursorLat,
   cursorZoom,
 }: MapInfoHudProps) {
-  const showLeftHud = display.showScale || display.showLegend;
+  const showLeftHud =
+    display.showScale ||
+    display.showLegend ||
+    (showRasterLegend && indicatorMeta != null);
 
   return (
     <>
       {showLeftHud ? (
-        <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[200px] flex-col items-start gap-2">
+        <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[220px] flex-col items-start gap-2">
           <MapScaleBar zoom={viewZoom} lat={viewLat} visible={display.showScale} />
-          <MapLegend items={legend} visible={display.showLegend} />
+          {showRasterLegend && indicatorMeta ? (
+            <RasterIndicatorLegend meta={indicatorMeta} visible />
+          ) : (
+            <MapLegend items={legend} visible={display.showLegend} />
+          )}
         </div>
       ) : null}
 

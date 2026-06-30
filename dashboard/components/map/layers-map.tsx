@@ -10,6 +10,8 @@ import {
   fitBoundsCoords,
   layersToFeatureCollection,
 } from "@/lib/layer-geojson";
+import type { IndicatorMeta } from "@/lib/layer-indicators";
+import { formatIndicatorValue } from "@/lib/layer-indicators";
 import type { RasterLayerItem } from "@/lib/layer-types";
 import {
   DEFAULT_MAP_DISPLAY,
@@ -87,10 +89,13 @@ export type WfsOverlayState = {
 
 type LayersMapProps = {
   layers: RasterLayerItem[];
+  selectedLayer: RasterLayerItem | null;
   selectedId: number | null;
   onSelectLayer: (id: number | null) => void;
   wmsOverlays: WmsOverlayState[];
   wfsOverlays: WfsOverlayState[];
+  indicatorMeta?: IndicatorMeta | null;
+  showRasterLegend?: boolean;
   initialDisplay?: Partial<MapDisplaySettings>;
 };
 
@@ -416,10 +421,13 @@ function layerCentroid(layer: RasterLayerItem): [number, number] | null {
 
 export function LayersMap({
   layers,
+  selectedLayer,
   selectedId,
   onSelectLayer,
   wmsOverlays,
   wfsOverlays,
+  indicatorMeta = null,
+  showRasterLegend = false,
   initialDisplay,
 }: LayersMapProps) {
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -869,6 +877,35 @@ export function LayersMap({
         </div>
       ) : null}
 
+      {selectedLayer ? (
+        <div className="pointer-events-none absolute right-3 top-14 z-10 max-w-xs rounded-md border border-border/70 bg-background/95 px-3 py-2 text-xs shadow-md backdrop-blur">
+          <p className="font-medium">
+            {indicatorMeta?.label ?? selectedLayer.indicator}
+          </p>
+          <p className="mt-0.5 capitalize text-muted-foreground">
+            {selectedLayer.pilot_region} · {formatDate(selectedLayer.composite_end)}
+          </p>
+          {typeof selectedLayer.stats.mean === "number" ? (
+            <p className="mt-1.5">
+              <span className="text-muted-foreground">Mean: </span>
+              {formatIndicatorValue(
+                selectedLayer.indicator,
+                selectedLayer.stats.mean,
+              )}
+            </p>
+          ) : null}
+          {showRasterLegend ? (
+            <p className="mt-1 text-muted-foreground">
+              Color ramp shows spatial variation within the outline.
+            </p>
+          ) : (
+            <p className="mt-1 text-amber-700 dark:text-amber-300">
+              Enable the raster overlay to see values on the map.
+            </p>
+          )}
+        </div>
+      ) : null}
+
       {hover && display.showFootprints ? (
         <div
           className="pointer-events-none absolute z-10 rounded-md border border-border/70 bg-background/95 px-2.5 py-1.5 text-xs shadow-md backdrop-blur"
@@ -889,6 +926,8 @@ export function LayersMap({
 
       <MapInfoHud
         legend={INDICATOR_COLORS}
+        indicatorMeta={indicatorMeta}
+        showRasterLegend={showRasterLegend}
         display={display}
         viewZoom={viewState.zoom}
         viewLat={viewState.lat}
