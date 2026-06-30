@@ -23,6 +23,16 @@ def _discover_docs() -> dict[str, Path]:
 
 
 _MD_LINK_SUFFIX = re.compile(r"\.md(?=#|$)")
+_MERMAID_BLOCK = re.compile(r"```mermaid\s*\n(.*?)\n```", re.DOTALL)
+
+
+def _prepare_mermaid(raw: str) -> str:
+    """Replace fenced mermaid blocks with divs before markdown/codehilite runs."""
+
+    def repl(match: re.Match[str]) -> str:
+        return f'<div class="mermaid">\n{match.group(1).strip()}\n</div>'
+
+    return _MERMAID_BLOCK.sub(repl, raw)
 
 
 def _rewrite_doc_links(html: str) -> str:
@@ -43,6 +53,7 @@ def _rewrite_doc_links(html: str) -> str:
 
 def _render_md(md_path: Path) -> str:
     raw = md_path.read_text(encoding="utf-8")
+    raw = _prepare_mermaid(raw)
     html_body = markdown.markdown(
         raw,
         extensions=["fenced_code", "codehilite", "tables", "toc"],
@@ -324,6 +335,152 @@ HTML_LAYOUT = """\
     margin: 1.5rem 0;
   }}
 
+  /* mermaid diagrams */
+  .doc-card .mermaid {{
+    margin: 1.25rem 0;
+    padding: 1rem;
+    background: var(--slate-50);
+    border: 1px solid var(--slate-200);
+    border-radius: 8px;
+    overflow-x: auto;
+    text-align: center;
+    cursor: zoom-in;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }}
+  .doc-card .mermaid:hover {{
+    border-color: var(--blue-500);
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.12);
+  }}
+  .doc-card .mermaid:focus-visible {{
+    outline: 2px solid var(--blue-500);
+    outline-offset: 2px;
+  }}
+  .mermaid-hint {{
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.75rem;
+    color: var(--slate-400);
+    text-align: center;
+  }}
+
+  /* mermaid explorer dialog */
+  .mermaid-dialog {{
+    border: none;
+    border-radius: 12px;
+    padding: 0;
+    width: min(96vw, 1200px);
+    height: min(92vh, 900px);
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    box-shadow: 0 25px 50px rgba(15, 23, 42, 0.25);
+  }}
+  .mermaid-dialog[open] {{
+    display: flex;
+    flex-direction: column;
+  }}
+  .mermaid-dialog::backdrop {{
+    background: rgba(15, 23, 42, 0.55);
+  }}
+  .mermaid-dialog-header {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 1.25rem;
+    border-bottom: 1px solid var(--slate-200);
+    background: var(--slate-50);
+    border-radius: 12px 12px 0 0;
+    flex-shrink: 0;
+  }}
+  .mermaid-dialog-title {{
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--slate-800);
+  }}
+  .mermaid-dialog-toolbar {{
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }}
+  .mermaid-dialog-toolbar button {{
+    border: 1px solid var(--slate-200);
+    background: #fff;
+    color: var(--slate-700);
+    border-radius: 6px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+    line-height: 1.2;
+  }}
+  .mermaid-dialog-toolbar button:hover {{
+    border-color: var(--blue-500);
+    color: var(--blue-700);
+    background: var(--blue-50);
+  }}
+  .mermaid-dialog-close {{
+    border: none;
+    background: transparent;
+    color: var(--slate-500);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0.15rem 0.35rem;
+    border-radius: 6px;
+  }}
+  .mermaid-dialog-close:hover {{
+    background: var(--slate-200);
+    color: var(--slate-800);
+  }}
+  .mermaid-dialog-body {{
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }}
+  .mermaid-dialog-viewport {{
+    flex: 1;
+    overflow: hidden;
+    cursor: grab;
+    background:
+      radial-gradient(circle at 1px 1px, var(--slate-200) 1px, transparent 0);
+    background-size: 20px 20px;
+    background-color: #fff;
+    position: relative;
+    touch-action: none;
+  }}
+  .mermaid-dialog-viewport.is-dragging {{
+    cursor: grabbing;
+  }}
+  .mermaid-dialog-canvas {{
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform-origin: center center;
+    will-change: transform;
+  }}
+  .mermaid-dialog-canvas .mermaid {{
+    margin: 0;
+    padding: 1.5rem;
+    border: none;
+    background: transparent;
+    cursor: inherit;
+  }}
+  .mermaid-dialog-footer {{
+    padding: 0.5rem 1.25rem;
+    border-top: 1px solid var(--slate-200);
+    font-size: 0.75rem;
+    color: var(--slate-400);
+    background: var(--slate-50);
+    border-radius: 0 0 12px 12px;
+    flex-shrink: 0;
+  }}
+
   /* edit link */
   .edit-link {{
     display: inline-flex;
@@ -398,6 +555,167 @@ HTML_LAYOUT = """\
 </div>
 </main>
 </div>
+<dialog id="mermaid-dialog" class="mermaid-dialog" aria-labelledby="mermaid-dialog-title">
+  <div class="mermaid-dialog-header">
+    <span id="mermaid-dialog-title" class="mermaid-dialog-title">Diagram</span>
+    <div class="mermaid-dialog-toolbar">
+      <button type="button" id="mermaid-zoom-out" title="Zoom out">−</button>
+      <button type="button" id="mermaid-zoom-reset" title="Reset view">Reset</button>
+      <button type="button" id="mermaid-zoom-in" title="Zoom in">+</button>
+      <button type="button" id="mermaid-zoom-fit" title="Fit to view">Fit</button>
+      <button type="button" class="mermaid-dialog-close" id="mermaid-dialog-close" title="Close" aria-label="Close">&times;</button>
+    </div>
+  </div>
+  <div class="mermaid-dialog-body">
+    <div class="mermaid-dialog-viewport" id="mermaid-dialog-viewport">
+      <div class="mermaid-dialog-canvas" id="mermaid-dialog-canvas"></div>
+    </div>
+    <div class="mermaid-dialog-footer">Scroll to zoom · drag to pan · Esc to close</div>
+  </div>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+(function () {{
+  const dialog = document.getElementById("mermaid-dialog");
+  const viewport = document.getElementById("mermaid-dialog-viewport");
+  const canvas = document.getElementById("mermaid-dialog-canvas");
+  const zoomInBtn = document.getElementById("mermaid-zoom-in");
+  const zoomOutBtn = document.getElementById("mermaid-zoom-out");
+  const zoomResetBtn = document.getElementById("mermaid-zoom-reset");
+  const zoomFitBtn = document.getElementById("mermaid-zoom-fit");
+  const closeBtn = document.getElementById("mermaid-dialog-close");
+
+  let scale = 1;
+  let panX = 0;
+  let panY = 0;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let panStartX = 0;
+  let panStartY = 0;
+
+  function applyTransform() {{
+    canvas.style.transform = "translate(calc(-50% + " + panX + "px), calc(-50% + " + panY + "px)) scale(" + scale + ")";
+  }}
+
+  function resetView() {{
+    scale = 1;
+    panX = 0;
+    panY = 0;
+    applyTransform();
+  }}
+
+  function fitToView() {{
+    const svg = canvas.querySelector("svg");
+    if (!svg || !viewport) return;
+    const pad = 48;
+    const vw = viewport.clientWidth - pad;
+    const vh = viewport.clientHeight - pad;
+    const bbox = svg.getBBox();
+    const svgW = bbox.width || 1;
+    const svgH = bbox.height || 1;
+    scale = Math.min(vw / svgW, vh / svgH, 2);
+    panX = 0;
+    panY = 0;
+    applyTransform();
+  }}
+
+  function zoomBy(factor) {{
+    scale = Math.min(5, Math.max(0.15, scale * factor));
+    applyTransform();
+  }}
+
+  function closeDialog() {{
+    if (dialog.open) dialog.close();
+    canvas.innerHTML = "";
+    resetView();
+  }}
+
+  async function openDialog(source) {{
+    const id = "mermaid-modal-" + Date.now();
+    const node = document.createElement("div");
+    node.className = "mermaid";
+    node.id = id;
+    node.textContent = source;
+    canvas.innerHTML = "";
+    canvas.appendChild(node);
+    resetView();
+    dialog.showModal();
+    await mermaid.run({{ nodes: [node] }});
+    fitToView();
+  }}
+
+  function wirePreview(el) {{
+    const source = el.textContent.trim();
+    if (!source) return;
+    el.dataset.mermaidSource = source;
+    el.setAttribute("role", "button");
+    el.setAttribute("tabindex", "0");
+    el.setAttribute("aria-label", "Open diagram to explore");
+    el.addEventListener("click", function () {{ openDialog(el.dataset.mermaidSource); }});
+    el.addEventListener("keydown", function (e) {{
+      if (e.key === "Enter" || e.key === " ") {{
+        e.preventDefault();
+        openDialog(el.dataset.mermaidSource);
+      }}
+    }});
+    const hint = document.createElement("span");
+    hint.className = "mermaid-hint";
+    hint.textContent = "Click to explore";
+    el.insertAdjacentElement("afterend", hint);
+  }}
+
+  viewport.addEventListener("wheel", function (e) {{
+    if (!dialog.open) return;
+    e.preventDefault();
+    zoomBy(e.deltaY > 0 ? 0.9 : 1.1);
+  }}, {{ passive: false }});
+
+  viewport.addEventListener("mousedown", function (e) {{
+    if (!dialog.open || e.button !== 0) return;
+    dragging = true;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    panStartX = panX;
+    panStartY = panY;
+    viewport.classList.add("is-dragging");
+  }});
+
+  window.addEventListener("mousemove", function (e) {{
+    if (!dragging) return;
+    panX = panStartX + (e.clientX - dragStartX);
+    panY = panStartY + (e.clientY - dragStartY);
+    applyTransform();
+  }});
+
+  window.addEventListener("mouseup", function () {{
+    dragging = false;
+    viewport.classList.remove("is-dragging");
+  }});
+
+  zoomInBtn.addEventListener("click", function () {{ zoomBy(1.2); }});
+  zoomOutBtn.addEventListener("click", function () {{ zoomBy(1 / 1.2); }});
+  zoomResetBtn.addEventListener("click", resetView);
+  zoomFitBtn.addEventListener("click", fitToView);
+  closeBtn.addEventListener("click", closeDialog);
+  dialog.addEventListener("close", closeDialog);
+  dialog.addEventListener("click", function (e) {{
+    if (e.target === dialog) closeDialog();
+  }});
+  dialog.addEventListener("cancel", function (e) {{
+    e.preventDefault();
+    closeDialog();
+  }});
+
+  mermaid.initialize({{ startOnLoad: false, theme: "neutral", securityLevel: "loose" }});
+
+  const previews = document.querySelectorAll(".doc-card .mermaid");
+  previews.forEach(wirePreview);
+  mermaid.run({{ nodes: previews }}).catch(function (err) {{
+    console.error("Mermaid render failed:", err);
+  }});
+}})();
+</script>
 </body>
 </html>"""
 
