@@ -70,17 +70,14 @@ function canUseMapStyle(map: maplibregl.Map | null): map is maplibregl.Map {
   }
 }
 
-function safeGetLayer(
-  map: maplibregl.Map,
-  layerId: string,
-): maplibregl.LayerSpecification | undefined {
+function hasLayer(map: maplibregl.Map, layerId: string): boolean {
   if (!canUseMapStyle(map)) {
-    return undefined;
+    return false;
   }
   try {
-    return map.getLayer(layerId);
+    return map.getLayer(layerId) != null;
   } catch {
-    return undefined;
+    return false;
   }
 }
 
@@ -220,13 +217,13 @@ function applyDisplaySettings(
   const footprintVisibility = display.showFootprints ? "visible" : "none";
 
   for (const layerId of [FILL_LAYER_ID, LINE_LAYER_ID, HOVER_LINE_LAYER_ID, SELECTED_LINE_LAYER_ID]) {
-    if (!safeGetLayer(map, layerId)) {
+    if (!hasLayer(map, layerId)) {
       continue;
     }
     map.setLayoutProperty(layerId, "visibility", footprintVisibility);
   }
 
-  if (safeGetLayer(map, FILL_LAYER_ID)) {
+  if (hasLayer(map, FILL_LAYER_ID)) {
     map.setLayoutProperty(
       FILL_LAYER_ID,
       "visibility",
@@ -242,7 +239,7 @@ function applyDisplaySettings(
     ]);
   }
 
-  if (safeGetLayer(map, LINE_LAYER_ID)) {
+  if (hasLayer(map, LINE_LAYER_ID)) {
     map.setLayoutProperty(
       LINE_LAYER_ID,
       "visibility",
@@ -261,7 +258,7 @@ function applySelection(
     return;
   }
 
-  if (safeGetLayer(map, SELECTED_LINE_LAYER_ID)) {
+  if (hasLayer(map, SELECTED_LINE_LAYER_ID)) {
     map.setFilter(SELECTED_LINE_LAYER_ID, [
       "==",
       ["get", "id"],
@@ -269,7 +266,7 @@ function applySelection(
     ]);
   }
 
-  if (safeGetLayer(map, HOVER_LINE_LAYER_ID)) {
+  if (hasLayer(map, HOVER_LINE_LAYER_ID)) {
     map.setFilter(HOVER_LINE_LAYER_ID, [
       "all",
       ["==", ["get", "id"], hoverId ?? -1],
@@ -293,7 +290,7 @@ function removeWmsOverlay(map: maplibregl.Map, layerName: string) {
 
   const sourceId = wmsSourceId(layerName);
   const rasterLayerId = wmsLayerId(layerName);
-  if (safeGetLayer(map, rasterLayerId)) {
+  if (hasLayer(map, rasterLayerId)) {
     map.removeLayer(rasterLayerId);
   }
   if (map.getSource(sourceId)) {
@@ -308,7 +305,7 @@ function removeWfsOverlay(map: maplibregl.Map, overlayId: string) {
 
   const sourceId = `${WFS_SOURCE_PREFIX}${overlayId}`;
   const circleLayerId = `${WFS_LAYER_PREFIX}${overlayId}`;
-  if (safeGetLayer(map, circleLayerId)) {
+  if (hasLayer(map, circleLayerId)) {
     map.removeLayer(circleLayerId);
   }
   if (map.getSource(sourceId)) {
@@ -351,7 +348,7 @@ function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
         tiles: [buildWmsTileUrl(overlay.layerName)],
         tileSize: 256,
       });
-      const beforeId = safeGetLayer(map, FILL_LAYER_ID) ? FILL_LAYER_ID : undefined;
+      const beforeId = hasLayer(map, FILL_LAYER_ID) ? FILL_LAYER_ID : undefined;
       map.addLayer(
         {
           id: rasterLayerId,
@@ -363,7 +360,7 @@ function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
         },
         beforeId,
       );
-    } else if (safeGetLayer(map, rasterLayerId)) {
+    } else if (hasLayer(map, rasterLayerId)) {
       map.setPaintProperty(rasterLayerId, "raster-opacity", overlay.opacity);
       map.setLayoutProperty(rasterLayerId, "visibility", "visible");
     }
@@ -575,7 +572,7 @@ export function LayersMap({
   );
 
   const bindFootprintInteractivity = useCallback((map: maplibregl.Map) => {
-    if (!safeGetLayer(map, FILL_LAYER_ID)) {
+    if (!hasLayer(map, FILL_LAYER_ID)) {
       return;
     }
 
@@ -683,7 +680,7 @@ export function LayersMap({
       }
 
       const interactiveLayers = [FILL_LAYER_ID].filter((layerId) =>
-        Boolean(safeGetLayer(map, layerId)),
+        Boolean(hasLayer(map, layerId)),
       );
       if (interactiveLayers.length === 0) {
         return;
