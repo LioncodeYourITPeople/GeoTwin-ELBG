@@ -5,6 +5,7 @@ import { BookOpen, ExternalLink, LoaderCircle, RefreshCw, Search } from "lucide-
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -170,16 +171,12 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
   }, []);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <BookOpen className="size-6 text-primary" />
-            <h1 className="page-title-accent text-2xl font-semibold tracking-tight">
-              Open data catalog
-            </h1>
-          </div>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+    <div className="space-y-6">
+      <PageHeader
+        icon={BookOpen}
+        title="Open data catalog"
+        description={
+          <>
             Searchable metadata for GeoTwin ingestion pipelines. Distributions
             link to Garage storage, REST APIs, and Scorpio NGSI-LD endpoints.
             DCAT-AP 3.0 export:{" "}
@@ -191,23 +188,24 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
             >
               catalog.jsonld
             </a>
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void refreshDatasets()}
-          disabled={loading}
-        >
-          {loading ? (
-            <LoaderCircle className="size-4 animate-spin" />
-          ) : (
-            <RefreshCw className="size-4" />
-          )}
-          Refresh
-        </Button>
-      </div>
+          </>
+        }
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void refreshDatasets()}
+            disabled={loading}
+          >
+            {loading ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <RefreshCw className="size-4" />
+            )}
+            Refresh
+          </Button>
+        }
+      />
 
       {error ? (
         <Alert variant="destructive">

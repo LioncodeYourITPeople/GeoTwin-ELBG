@@ -13,6 +13,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -207,36 +208,38 @@ export function MlOpsPanel({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <GitBranch className="size-5 text-primary" />
-            <h1 className="page-title-accent text-3xl font-semibold tracking-tight">MLOps</h1>
-          </div>
-          <p className="max-w-2xl text-muted-foreground">
+      <PageHeader
+        icon={GitBranch}
+        title="MLOps"
+        description={
+          <>
             Experiment tracking, model registry versions, and controlled promotion
             to staging or production. Registry data lives under{" "}
             <code className="rounded bg-muted px-1 py-0.5 text-xs">.geotwin/ml/</code>.
-          </p>
-          <p className="text-sm text-muted-foreground">
+          </>
+        }
+        meta={
+          <>
             View access: {roleLabel("authenticated")}
             {isAdmin ? " · promotion requires admin" : " · promotion requires admin"}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void refreshAll()}
-          disabled={isRefreshing || promotingKey !== null}
-        >
-          {isRefreshing ? (
-            <LoaderCircle className="size-4 animate-spin" />
-          ) : (
-            <RefreshCw className="size-4" />
-          )}
-          Refresh
-        </Button>
-      </section>
+          </>
+        }
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void refreshAll()}
+            disabled={isRefreshing || promotingKey !== null}
+          >
+            {isRefreshing ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <RefreshCw className="size-4" />
+            )}
+            Refresh
+          </Button>
+        }
+      />
 
       {error ? (
         <Alert variant="destructive">

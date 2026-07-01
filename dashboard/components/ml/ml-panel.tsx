@@ -15,6 +15,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -331,35 +332,32 @@ export function MlPanel({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <BrainCircuit className="size-5 text-primary" />
-            <h1 className="page-title-accent text-3xl font-semibold tracking-tight">Machine learning</h1>
-          </div>
-          <p className="max-w-2xl text-muted-foreground">
-            Build training datasets, train LSTM pollution forecasts, and run Random
-            Forest health risk classification with red-zone export.
-          </p>
-          <p className="text-sm text-muted-foreground">
+      <PageHeader
+        icon={BrainCircuit}
+        title="Machine learning"
+        description="Build training datasets, train LSTM pollution forecasts, and run Random Forest health risk classification with red-zone export."
+        meta={
+          <>
             Your roles: {userRoles.length > 0 ? userRoles.join(", ") : "none detected"}
             {!isAdmin ? " · training jobs require admin" : null}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void refreshStatuses()}
-          disabled={isRefreshingStatus || runningId !== null}
-        >
-          {isRefreshingStatus ? (
-            <LoaderCircle className="size-4 animate-spin" />
-          ) : (
-            <RefreshCw className="size-4" />
-          )}
-          Refresh artifacts
-        </Button>
-      </section>
+          </>
+        }
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void refreshStatuses()}
+            disabled={isRefreshingStatus || runningId !== null}
+          >
+            {isRefreshingStatus ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <RefreshCw className="size-4" />
+            )}
+            Refresh artifacts
+          </Button>
+        }
+      />
 
       {error ? (
         <Alert variant="destructive">

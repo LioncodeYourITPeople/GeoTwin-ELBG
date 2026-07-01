@@ -13,6 +13,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -391,26 +392,12 @@ export function ScenariosPanel({
 
   return (
     <div className="space-y-6">
-      <section className="space-y-2">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300">
-            <MapIcon className="size-5" />
-          </div>
-          <div>
-            <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
-              Policy scenario explorer
-            </h1>
-            <p className="text-muted-foreground">
-              Run what-if simulations and compare projected air-quality impacts.
-              Access: {roleLabel("authenticated")}.
-            </p>
-          </div>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Results are statistical estimates from Service 1 models (LSTM + risk
-          scoring), not physics-based simulations.
-        </p>
-      </section>
+      <PageHeader
+        icon={MapIcon}
+        title="Policy scenario explorer"
+        description="Run what-if simulations and compare projected air-quality impacts."
+        meta={`Access: ${roleLabel("authenticated")}. Results are statistical estimates from Service 1 models (LSTM + risk scoring), not physics-based simulations.`}
+      />
 
       {error ? (
         <Alert variant="destructive">

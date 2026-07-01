@@ -12,6 +12,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -347,22 +348,11 @@ export function SensitivityPanel({
   return (
     <div className="space-y-6">
       {showPageHeader ? (
-        <section className="space-y-2">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-violet-500/15 text-violet-700 dark:text-violet-300">
-              <BarChart3 className="size-5" />
-            </div>
-            <div>
-              <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
-                Policy sensitivity analysis
-              </h1>
-              <p className="text-muted-foreground">
-                See which policy levers matter most and how much they change
-                projected air quality.
-              </p>
-            </div>
-          </div>
-        </section>
+        <PageHeader
+          icon={BarChart3}
+          title="Policy sensitivity analysis"
+          description="See which policy levers matter most and how much they change projected air quality."
+        />
       ) : (
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">

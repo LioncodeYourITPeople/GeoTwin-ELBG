@@ -11,6 +11,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -222,19 +223,12 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
 
   return (
     <div className="space-y-6">
-      <section className="space-y-2">
-        <div className="flex items-center gap-2">
-          <FlaskConical className="size-5 text-primary" />
-          <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
-            {category.title}
-          </h1>
-        </div>
-        <p className="max-w-3xl text-muted-foreground">{category.description}</p>
-        <p className="text-sm text-muted-foreground">
-          Your roles:{" "}
-          {userRoles.length > 0 ? userRoles.join(", ") : "none detected"}
-        </p>
-      </section>
+      <PageHeader
+        icon={FlaskConical}
+        title={category.title}
+        description={category.description}
+        meta={`Your roles: ${userRoles.length > 0 ? userRoles.join(", ") : "none detected"}`}
+      />
 
       {category.id === "ml" ? (
         <Card className={HIGHLIGHT_CALLOUT}>

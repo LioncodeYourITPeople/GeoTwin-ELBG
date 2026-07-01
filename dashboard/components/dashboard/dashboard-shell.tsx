@@ -1,9 +1,10 @@
 "use client";
 
-import { BarChart3, Leaf, Map as MapIcon, Sparkles } from "lucide-react";
+import { BarChart3, LayoutDashboard, Leaf, Map as MapIcon, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -63,15 +64,11 @@ export function DashboardShell({ user, stats }: DashboardShellProps) {
 
   return (
     <>
-      <section className="space-y-2">
-        <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
-          Welcome back, {displayName.split(" ")[0]}
-        </h1>
-        <p className="max-w-2xl text-muted-foreground">
-          Your dashboard for environmental monitoring, predictive alerts, and
-          policy scenario analysis across pilot municipalities.
-        </p>
-      </section>
+      <PageHeader
+        icon={LayoutDashboard}
+        title={`Welcome back, ${displayName.split(" ")[0]}`}
+        description="Your dashboard for environmental monitoring, predictive alerts, and policy scenario analysis across pilot municipalities."
+      />
 
       <Separator className="my-8" />
 

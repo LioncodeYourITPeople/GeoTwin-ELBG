@@ -13,6 +13,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -156,38 +157,27 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Activity className="size-5 text-primary" />
-            <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
-              System health
-            </h1>
-          </div>
-          <p className="max-w-2xl text-muted-foreground">
-            Live status for platform services and external data sources. Checks
-            run from the dashboard server against your local infrastructure and
-            the REST API.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Last checked: {formatCheckedAt(health.checkedAt)}
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void refresh()}
-          disabled={isRefreshing}
-        >
-          {isRefreshing ? (
-            <LoaderCircle className="size-4 animate-spin" />
-          ) : (
-            <RefreshCw className="size-4" />
-          )}
-          Refresh
-        </Button>
-      </section>
+      <PageHeader
+        icon={Activity}
+        title="System health"
+        description="Live status for platform services and external data sources. Checks run from the dashboard server against your local infrastructure and the REST API."
+        meta={`Last checked: ${formatCheckedAt(health.checkedAt)}`}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void refresh()}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <RefreshCw className="size-4" />
+            )}
+            Refresh
+          </Button>
+        }
+      />
 
       {error ? (
         <Alert variant="destructive">

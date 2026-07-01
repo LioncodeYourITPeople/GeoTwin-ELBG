@@ -20,6 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { PageHeader } from "@/components/page-header";
 import { API_TEST_CATEGORIES } from "@/lib/api-test-presets";
 import { cn } from "@/lib/utils";
 
@@ -36,17 +37,11 @@ const icons = {
 export function ApiTestHub() {
   return (
     <div className="space-y-6">
-      <section className="space-y-2">
-        <div className="flex items-center gap-2">
-          <FlaskConical className="size-5 text-primary" />
-          <h1 className="page-title-accent text-3xl font-semibold tracking-tight">API tests</h1>
-        </div>
-        <p className="max-w-3xl text-muted-foreground">
-          Exercise REST API endpoints through the authenticated dashboard proxy.
-          Presets mirror backend routes for NGSI-LD, Garage, pipelines, external
-          sources, and platform integrations.
-        </p>
-      </section>
+      <PageHeader
+        icon={FlaskConical}
+        title="API tests"
+        description="Exercise REST API endpoints through the authenticated dashboard proxy. Presets mirror backend routes for NGSI-LD, Garage, pipelines, external sources, and platform integrations."
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         {API_TEST_CATEGORIES.map((category, index) => {

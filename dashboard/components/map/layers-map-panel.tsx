@@ -6,6 +6,7 @@ import { ExternalLink, Layers, LoaderCircle, RefreshCw } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -376,18 +377,12 @@ export function LayersMapPanel({
   }, [indicatorFilter, regionFilter]);
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <h1 className="page-title-accent text-2xl font-semibold tracking-tight">
-          Environmental layers
-        </h1>
-        <p className="max-w-3xl text-muted-foreground">
-          Pick an indicator and composite period from the catalog. The map shows the
-          actual Sentinel raster for the selected layer, with regional reference
-          context underneath. Summary statistics describe the whole pilot area —
-          use the color scale on the map to see spatial variation.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        icon={Layers}
+        title="Environmental layers"
+        description="Pick an indicator and composite period from the catalog. The map shows the actual Sentinel raster for the selected layer, with regional reference context underneath. Summary statistics describe the whole pilot area — use the color scale on the map to see spatial variation."
+      />
 
       {error ? (
         <Alert variant="destructive">

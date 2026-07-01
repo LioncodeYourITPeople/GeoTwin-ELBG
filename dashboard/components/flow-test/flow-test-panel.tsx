@@ -15,6 +15,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import {
   Card,
   CardContent,
@@ -179,40 +180,32 @@ export function FlowTestPanel({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Satellite className="size-5 text-primary" />
-            <h1 className="page-title-accent text-3xl font-semibold tracking-tight">
-              NGSI-LD flow test
-            </h1>
-          </div>
-          <p className="max-w-2xl text-muted-foreground">
-            Seeds FIWARE Smart Data Model entities in Scorpio, registers
-            subscriptions to the REST API, publishes an update, and verifies
-            historization in TimescaleDB and Scorpio PostGIS.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void loadStatus()}
-            disabled={isRunning}
-          >
-            <RefreshCw className="size-4" />
-            Refresh
-          </Button>
-          <Button type="button" onClick={() => void runFlowTest()} disabled={isRunning}>
-            {isRunning ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <Play className="size-4" />
-            )}
-            Run flow test
-          </Button>
-        </div>
-      </section>
+      <PageHeader
+        icon={Satellite}
+        title="NGSI-LD flow test"
+        description="Seeds FIWARE Smart Data Model entities in Scorpio, registers subscriptions to the REST API, publishes an update, and verifies historization in TimescaleDB and Scorpio PostGIS."
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void loadStatus()}
+              disabled={isRunning}
+            >
+              <RefreshCw className="size-4" />
+              Refresh
+            </Button>
+            <Button type="button" onClick={() => void runFlowTest()} disabled={isRunning}>
+              {isRunning ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <Play className="size-4" />
+              )}
+              Run flow test
+            </Button>
+          </>
+        }
+      />
 
       {error ? (
         <Alert variant="destructive">
