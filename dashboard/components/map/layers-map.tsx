@@ -64,7 +64,7 @@ function canUseMapStyle(map: maplibregl.Map | null): map is maplibregl.Map {
     return false;
   }
   try {
-    return map.isStyleLoaded();
+    return map.isStyleLoaded() === true;
   } catch {
     return false;
   }
