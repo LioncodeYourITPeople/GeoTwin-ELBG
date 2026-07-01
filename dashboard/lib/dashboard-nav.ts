@@ -4,6 +4,7 @@ import {
   BarChart3,
   BookOpen,
   BrainCircuit,
+  ClipboardCheck,
   FlaskConical,
   GitBranch,
   Home,
@@ -68,6 +69,18 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
             icon: BarChart3,
           },
         ],
+      },
+    ],
+  },
+  {
+    id: "governance",
+    label: "Governance",
+    items: [
+      {
+        href: "/proposals",
+        label: "Proposals",
+        shortLabel: "Review",
+        icon: ClipboardCheck,
       },
     ],
   },

@@ -135,6 +135,9 @@ def run_sensitivity_study(
     status = _resolve_status(result)
     study.finish(status)  # type: ignore[arg-type]
     persist_sensitivity_study(study)
+    from ml.governance.proposals import create_proposal_from_sensitivity_study_sync
+
+    create_proposal_from_sensitivity_study_sync(study)
     logger.info(
         "Sensitivity study_id=%s finished status=%s duration_ms=%s",
         study.study_id,

@@ -113,6 +113,9 @@ def run_scenario_pipeline(config: WhatIfConfig) -> ScenarioPipelineResult:
     status = _resolve_status(result)
     run.finish(status)
     persist_scenario_run(run)
+    from ml.governance.proposals import create_proposal_from_scenario_run_sync
+
+    create_proposal_from_scenario_run_sync(run)
     logger.info(
         "Scenario run_id=%s finished status=%s duration_ms=%s",
         run.run_id,

@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { AppBrand } from "@/components/app-brand";
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar";
 import { LogoutButton } from "@/components/dashboard/logout-button";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AuthUser } from "@/lib/session";
@@ -14,9 +15,14 @@ import type { AuthUser } from "@/lib/session";
 type DashboardChromeProps = {
   user: AuthUser;
   children: ReactNode;
+  initialUnreadCount?: number;
 };
 
-export function DashboardChrome({ user, children }: DashboardChromeProps) {
+export function DashboardChrome({
+  user,
+  children,
+  initialUnreadCount = 0,
+}: DashboardChromeProps) {
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mainClassName = pathname === "/map" ? "max-w-7xl" : undefined;
@@ -28,6 +34,7 @@ export function DashboardChrome({ user, children }: DashboardChromeProps) {
         activePath={pathname}
         mobileOpen={mobileNavOpen}
         onMobileOpenChange={setMobileNavOpen}
+        initialUnreadCount={initialUnreadCount}
       />
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
@@ -46,7 +53,8 @@ export function DashboardChrome({ user, children }: DashboardChromeProps) {
             <Menu className="size-4" />
           </Button>
           <AppBrand size="sm" />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <NotificationBell initialUnreadCount={initialUnreadCount} />
             <LogoutButton />
           </div>
         </header>

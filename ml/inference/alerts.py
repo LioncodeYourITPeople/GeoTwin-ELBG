@@ -258,6 +258,9 @@ def check_risk_thresholds(
         try:
             run_async(_publish_alert(entity))
             result.alerts_published += 1
+            from ml.governance.proposals import create_proposal_from_alert_sync
+
+            create_proposal_from_alert_sync(breach)
         except Exception as exc:
             result.errors.append(f"{breach.pilot_case}: {exc}")
 

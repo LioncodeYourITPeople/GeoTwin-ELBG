@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 import { AppBrand } from "@/components/app-brand";
 import { LogoutButton } from "@/components/dashboard/logout-button";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import {
   DASHBOARD_NAV_GROUPS,
   getUserInitials,
@@ -23,6 +24,7 @@ type DashboardSidebarProps = {
   activePath: string;
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
+  initialUnreadCount?: number;
 };
 
 function SidebarNavLink({
@@ -91,10 +93,12 @@ function SidebarContent({
   user,
   activePath,
   onNavigate,
+  initialUnreadCount,
 }: {
   user: AuthUser;
   activePath: string;
   onNavigate?: () => void;
+  initialUnreadCount?: number;
 }) {
   const displayName =
     user.name ?? user.username ?? user.email ?? "GeoTwin user";
@@ -159,6 +163,9 @@ function SidebarContent({
             ) : null}
           </div>
         </a>
+        <div className="mb-3 flex justify-end">
+          <NotificationBell initialUnreadCount={initialUnreadCount} />
+        </div>
         <LogoutButton className="w-full" />
       </div>
     </div>
@@ -170,6 +177,7 @@ export function DashboardSidebar({
   activePath,
   mobileOpen,
   onMobileOpenChange,
+  initialUnreadCount = 0,
 }: DashboardSidebarProps) {
   useEffect(() => {
     onMobileOpenChange(false);
@@ -199,7 +207,11 @@ export function DashboardSidebar({
   return (
     <>
       <aside className="hidden w-60 shrink-0 border-r border-border/80 bg-background lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:flex-col">
-        <SidebarContent user={user} activePath={activePath} />
+        <SidebarContent
+          user={user}
+          activePath={activePath}
+          initialUnreadCount={initialUnreadCount}
+        />
       </aside>
 
       {mobileOpen ? (
@@ -215,6 +227,7 @@ export function DashboardSidebar({
               user={user}
               activePath={activePath}
               onNavigate={() => onMobileOpenChange(false)}
+              initialUnreadCount={initialUnreadCount}
             />
           </aside>
         </>

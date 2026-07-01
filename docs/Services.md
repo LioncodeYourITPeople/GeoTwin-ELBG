@@ -327,6 +327,66 @@ See [docs/Backup-Retention-DR.md](Backup-Retention-DR.md).
 
 ---
 
+## Human oversight & proposal workflow
+
+GeoTwin implements **human-in-the-loop governance** for all advisory AI outputs. The system proposes; municipal operators (`municipal-employee`, `admin`) decide.
+
+### Workflow
+
+| Status | Meaning |
+| --- | --- |
+| `pending_review` | Auto-created from an AI output |
+| `under_review` | A reviewer has commented or been assigned |
+| `approved` | Accepted as proposed |
+| `adapted` | Accepted with operator modifications |
+| `rejected` | Declined with documented rationale |
+
+Valid transitions: `pending_review → under_review → {approved, adapted, rejected}`. Terminal states are immutable.
+
+### AI sources
+
+Proposals are created automatically from:
+
+1. **Inference risk alerts** (`ml/inference/alerts.py`) — threshold breaches from LSTM forecasts and RF risk scores
+2. **What-if scenario runs** (`ml/whatif/orchestrator.py`) — policy intervention impact estimates
+3. **Sensitivity studies** (`ml/sensitivity/orchestrator.py`) — ranked prescriptive policy levers
+
+Creation is **idempotent** per `(source_type, source_id)`.
+
+### API & UI
+
+| Surface | Path |
+| --- | --- |
+| REST API | `GET/POST /api/proposals`, `POST /api/proposals/{id}/decide`, `GET /api/notifications` |
+| Dashboard | `/proposals`, `/proposals/{id}` |
+| In-app notifications | Bell icon in dashboard chrome (role-targeted) |
+
+### Audit trail
+
+Every lifecycle event (`created`, `comment_added`, `assigned`, `status_changed`, `adapted`) is appended to `proposal_audit_events` in the same database transaction. Events are read-only via `GET /api/proposals/{id}/audit`.
+
+### EU AI Act (Limited Risk) transparency
+
+Each proposal stores a `transparency` JSON block:
+
+- `ai_system_role`: `advisory` (non-binding)
+- `risk_classification`: `limited_risk`
+- `regulation_refs`: links to `eu-ai-act` in the sources registry
+- Model versions, confidence, and SHAP explainability metadata
+- Bilingual disclaimer (EN/EL) shown in the review UI
+
+Approved proposals record **proof of human authorization**; they do not auto-trigger external municipal systems in the pilot.
+
+### Database migration
+
+```bash
+make migrate
+```
+
+Tables: `proposals`, `proposal_comments`, `proposal_audit_events`, `user_notifications`.
+
+---
+
 ## Related documentation
 
 | Topic | Document |
