@@ -14,6 +14,8 @@ from auth.models import User
 from geotwin_paths import (
     lstm_model_dir,
     random_forest_model_dir,
+    relative_path,
+    relativize_paths,
     training_dataset_dir,
 )
 from ml.data.builder import build_training_dataset
@@ -184,6 +186,19 @@ def _read_json_artifact(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _artifact_status(path: Path) -> ArtifactStatusResponse:
+    if not path.exists():
+        return ArtifactStatusResponse(
+            path=relative_path(path),
+            exists=False,
+        )
+    return ArtifactStatusResponse(
+        path=relative_path(path),
+        exists=True,
+        data=relativize_paths(_read_json_artifact(path)),
+    )
+
+
 def _run_build_dataset(request: BuildDatasetRequest) -> BuildDatasetResponse:
     start, end = default_date_range()
     if request.start is not None:
@@ -207,8 +222,8 @@ def _run_build_dataset(request: BuildDatasetRequest) -> BuildDatasetResponse:
         train_rows=result.train_rows,
         val_rows=result.val_rows,
         test_rows=result.test_rows,
-        output_dir=str(result.output_dir),
-        manifest_path=str(result.manifest_path),
+        output_dir=relative_path(result.output_dir),
+        manifest_path=relative_path(result.manifest_path),
         warnings=result.warnings,
     )
 
@@ -224,8 +239,8 @@ def _run_train_lstm(request: TrainLstmRequest) -> TrainLstmResponse:
     return TrainLstmResponse(
         epochs_run=result.epochs_run,
         best_val_rmse=result.best_val_rmse,
-        best_checkpoint=str(result.best_checkpoint),
-        output_dir=str(result.output_dir),
+        best_checkpoint=relative_path(result.best_checkpoint),
+        output_dir=relative_path(result.output_dir),
         warnings=result.warnings,
         run_id=pipeline.run_id,
         model_version=pipeline.model_version,
@@ -250,8 +265,8 @@ def _run_tune_lstm(request: LstmTuneRequest) -> TuneLstmResponse:
     )
     return TuneLstmResponse(
         best_val_rmse=pipeline.tuning_results.get("best_val_rmse"),
-        output_dir=str(output_dir),
-        tuning_results=pipeline.tuning_results,
+        output_dir=relative_path(output_dir),
+        tuning_results=relativize_paths(pipeline.tuning_results),
         run_id=pipeline.run_id,
         model_version=pipeline.model_version,
     )
@@ -267,8 +282,8 @@ def _run_evaluate_lstm(request: LstmPathsRequest) -> EvaluateLstmResponse:
         model_dir / "evaluation_report.json",
     )
     return EvaluateLstmResponse(
-        report_path=str(report_path),
-        report=report,
+        report_path=relative_path(report_path),
+        report=relativize_paths(report),
     )
 
 
@@ -282,8 +297,8 @@ def _run_backtest_lstm(request: LstmPathsRequest) -> BacktestLstmResponse:
         model_dir / "backtest_report.json",
     )
     return BacktestLstmResponse(
-        report_path=str(report_path),
-        report=report,
+        report_path=relative_path(report_path),
+        report=relativize_paths(report),
     )
 
 
@@ -300,9 +315,9 @@ def _run_train_random_forest(request: TrainRandomForestRequest) -> TrainRandomFo
     pipeline = train_random_forest_pipeline(config)
     result = pipeline.train_result
     return TrainRandomForestResponse(
-        output_dir=str(result.output_dir),
-        model_path=str(result.model_path),
-        metrics_path=str(result.metrics_path),
+        output_dir=relative_path(result.output_dir),
+        model_path=relative_path(result.model_path),
+        metrics_path=relative_path(result.metrics_path),
         train_accuracy=result.train_accuracy,
         val_accuracy=result.val_accuracy,
         val_metrics=result.val_metrics,
@@ -321,8 +336,8 @@ def _run_evaluate_random_forest(
     report_path = model_dir / "evaluation_report.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     return EvaluateRandomForestResponse(
-        report_path=str(report_path),
-        report=report,
+        report_path=relative_path(report_path),
+        report=relativize_paths(report),
     )
 
 
@@ -341,9 +356,9 @@ def _run_score_random_forest(
         ),
     )
     return ScoreRandomForestResponse(
-        output_dir=str(result.output_dir),
-        scores_path=str(result.scores_path),
-        red_zones_path=str(result.red_zones_path),
+        output_dir=relative_path(result.output_dir),
+        scores_path=relative_path(result.scores_path),
+        red_zones_path=relative_path(result.red_zones_path),
         total_rows=result.total_rows,
         high_risk_rows=result.high_risk_rows,
         high_risk_by_pilot=result.high_risk_by_pilot,
@@ -376,17 +391,7 @@ async def build_dataset(
 async def dataset_status(
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> ArtifactStatusResponse:
-    manifest_path = training_dataset_dir() / "dataset_manifest.json"
-    if not manifest_path.exists():
-        return ArtifactStatusResponse(
-            path=str(manifest_path),
-            exists=False,
-        )
-    return ArtifactStatusResponse(
-        path=str(manifest_path),
-        exists=True,
-        data=_read_json_artifact(manifest_path),
-    )
+    return _artifact_status(training_dataset_dir() / "dataset_manifest.json")
 
 
 @router.post("/models/lstm/train", response_model=TrainLstmResponse)
@@ -430,16 +435,7 @@ async def lstm_model_status(
         training_meta = lstm_model_dir() / "training_meta.json"
         if training_meta.exists():
             manifest_path = training_meta
-        else:
-            return ArtifactStatusResponse(
-                path=str(manifest_path),
-                exists=False,
-            )
-    return ArtifactStatusResponse(
-        path=str(manifest_path),
-        exists=True,
-        data=_read_json_artifact(manifest_path),
-    )
+    return _artifact_status(manifest_path)
 
 
 @router.post("/models/random-forest/train", response_model=TrainRandomForestResponse)
@@ -470,17 +466,7 @@ async def score_random_forest_model(
 async def random_forest_model_status(
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> ArtifactStatusResponse:
-    metrics_path = random_forest_model_dir() / "metrics.json"
-    if not metrics_path.exists():
-        return ArtifactStatusResponse(
-            path=str(metrics_path),
-            exists=False,
-        )
-    return ArtifactStatusResponse(
-        path=str(metrics_path),
-        exists=True,
-        data=_read_json_artifact(metrics_path),
-    )
+    return _artifact_status(random_forest_model_dir() / "metrics.json")
 
 
 def _ml_run_to_response(run) -> MlRunResponse:

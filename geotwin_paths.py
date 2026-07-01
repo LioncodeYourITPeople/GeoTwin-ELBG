@@ -3,12 +3,54 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 STATE_DIR_NAME = ".geotwin"
 
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parent
+
+
+def relative_path(path: Path | str, *, root: Path | None = None) -> str:
+    """Return ``path`` relative to the repository root for display in APIs/UI."""
+    candidate = Path(path)
+    base = (root or repo_root()).resolve()
+    try:
+        return candidate.resolve().relative_to(base).as_posix()
+    except ValueError:
+        normalized = candidate.as_posix()
+        marker = f"/{STATE_DIR_NAME}/"
+        idx = normalized.find(marker)
+        if idx >= 0:
+            return normalized[idx + 1 :]
+        if normalized.startswith(f"{STATE_DIR_NAME}/"):
+            return normalized
+        return candidate.name
+
+
+def relativize_paths(value: Any, *, root: Path | None = None) -> Any:
+    """Recursively rewrite absolute filesystem path strings as repo-relative paths."""
+    base = (root or repo_root()).resolve()
+
+    def _looks_like_path(text: str) -> bool:
+        if text.startswith("/"):
+            return True
+        return len(text) > 1 and text[1] == ":"
+
+    def _convert(item: Any) -> Any:
+        if isinstance(item, dict):
+            return {key: _convert(val) for key, val in item.items()}
+        if isinstance(item, list):
+            return [_convert(val) for val in item]
+        if isinstance(item, str) and _looks_like_path(item):
+            try:
+                return Path(item).resolve().relative_to(base).as_posix()
+            except ValueError:
+                return relative_path(item, root=base)
+        return item
+
+    return _convert(value)
 
 
 def state_dir(root: Path | None = None) -> Path:

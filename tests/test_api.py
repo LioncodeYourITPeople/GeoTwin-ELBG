@@ -195,6 +195,8 @@ def test_ml_dataset_status_for_researcher():
         payload = response.json()
         assert "exists" in payload
         assert payload["path"].endswith("dataset_manifest.json")
+        assert not payload["path"].startswith("/Users")
+        assert payload["path"].startswith(".geotwin/")
     finally:
         app.dependency_overrides.clear()
 
