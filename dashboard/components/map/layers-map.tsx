@@ -59,12 +59,50 @@ function isMapAlive(map: maplibregl.Map | null): map is maplibregl.Map {
   }
 }
 
+function canUseMapStyle(map: maplibregl.Map | null): map is maplibregl.Map {
+  if (!isMapAlive(map)) {
+    return false;
+  }
+  try {
+    return map.isStyleLoaded();
+  } catch {
+    return false;
+  }
+}
+
+function safeGetLayer(
+  map: maplibregl.Map,
+  layerId: string,
+): maplibregl.LayerSpecification | undefined {
+  if (!canUseMapStyle(map)) {
+    return undefined;
+  }
+  try {
+    return map.getLayer(layerId);
+  } catch {
+    return undefined;
+  }
+}
+
+function safeGetStyleLayers(map: maplibregl.Map): { id: string }[] {
+  if (!canUseMapStyle(map)) {
+    return [];
+  }
+  try {
+    return map.getStyle().layers ?? [];
+  } catch {
+    return [];
+  }
+}
+
 function isIgnorableMapError(message: string): boolean {
   return (
     message.includes("not, or is no longer, usable") ||
     message.includes("Failed to fetch") ||
     message.includes("could not be decoded") ||
-    message.includes("AJAXError")
+    message.includes("AJAXError") ||
+    message.includes("this.style is undefined") ||
+    message.includes("Style is not done loading")
   );
 }
 
@@ -109,6 +147,10 @@ type HoverState = {
 };
 
 function addLayerSource(map: maplibregl.Map, layers: RasterLayerItem[]) {
+  if (!canUseMapStyle(map)) {
+    return;
+  }
+
   const data = layersToFeatureCollection(layers);
 
   if (map.getSource(SOURCE_ID)) {
@@ -171,16 +213,20 @@ function applyDisplaySettings(
   selectedId: number | null,
   hoverId: number | null,
 ) {
+  if (!canUseMapStyle(map)) {
+    return;
+  }
+
   const footprintVisibility = display.showFootprints ? "visible" : "none";
 
   for (const layerId of [FILL_LAYER_ID, LINE_LAYER_ID, HOVER_LINE_LAYER_ID, SELECTED_LINE_LAYER_ID]) {
-    if (!map.getLayer(layerId)) {
+    if (!safeGetLayer(map, layerId)) {
       continue;
     }
     map.setLayoutProperty(layerId, "visibility", footprintVisibility);
   }
 
-  if (map.getLayer(FILL_LAYER_ID)) {
+  if (safeGetLayer(map, FILL_LAYER_ID)) {
     map.setLayoutProperty(
       FILL_LAYER_ID,
       "visibility",
@@ -196,7 +242,7 @@ function applyDisplaySettings(
     ]);
   }
 
-  if (map.getLayer(LINE_LAYER_ID)) {
+  if (safeGetLayer(map, LINE_LAYER_ID)) {
     map.setLayoutProperty(
       LINE_LAYER_ID,
       "visibility",
@@ -211,7 +257,11 @@ function applySelection(
   selectedId: number | null,
   hoverId: number | null,
 ) {
-  if (map.getLayer(SELECTED_LINE_LAYER_ID)) {
+  if (!canUseMapStyle(map)) {
+    return;
+  }
+
+  if (safeGetLayer(map, SELECTED_LINE_LAYER_ID)) {
     map.setFilter(SELECTED_LINE_LAYER_ID, [
       "==",
       ["get", "id"],
@@ -219,7 +269,7 @@ function applySelection(
     ]);
   }
 
-  if (map.getLayer(HOVER_LINE_LAYER_ID)) {
+  if (safeGetLayer(map, HOVER_LINE_LAYER_ID)) {
     map.setFilter(HOVER_LINE_LAYER_ID, [
       "all",
       ["==", ["get", "id"], hoverId ?? -1],
@@ -237,9 +287,13 @@ function wmsLayerId(layerName: string) {
 }
 
 function removeWmsOverlay(map: maplibregl.Map, layerName: string) {
+  if (!canUseMapStyle(map)) {
+    return;
+  }
+
   const sourceId = wmsSourceId(layerName);
   const rasterLayerId = wmsLayerId(layerName);
-  if (map.getLayer(rasterLayerId)) {
+  if (safeGetLayer(map, rasterLayerId)) {
     map.removeLayer(rasterLayerId);
   }
   if (map.getSource(sourceId)) {
@@ -248,9 +302,13 @@ function removeWmsOverlay(map: maplibregl.Map, layerName: string) {
 }
 
 function removeWfsOverlay(map: maplibregl.Map, overlayId: string) {
+  if (!canUseMapStyle(map)) {
+    return;
+  }
+
   const sourceId = `${WFS_SOURCE_PREFIX}${overlayId}`;
   const circleLayerId = `${WFS_LAYER_PREFIX}${overlayId}`;
-  if (map.getLayer(circleLayerId)) {
+  if (safeGetLayer(map, circleLayerId)) {
     map.removeLayer(circleLayerId);
   }
   if (map.getSource(sourceId)) {
@@ -259,11 +317,15 @@ function removeWfsOverlay(map: maplibregl.Map, overlayId: string) {
 }
 
 function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
+  if (!canUseMapStyle(map)) {
+    return;
+  }
+
   const activeVisible = new Set(
     overlays.filter((overlay) => overlay.visible).map((overlay) => overlay.layerName),
   );
 
-  const existing = (map.getStyle().layers ?? [])
+  const existing = safeGetStyleLayers(map)
     .map((layer) => layer.id)
     .filter((id) => id.startsWith(`${WMS_SOURCE_PREFIX}layer-`))
     .map((id) => id.slice(`${WMS_SOURCE_PREFIX}layer-`.length));
@@ -289,7 +351,7 @@ function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
         tiles: [buildWmsTileUrl(overlay.layerName)],
         tileSize: 256,
       });
-      const beforeId = map.getLayer(FILL_LAYER_ID) ? FILL_LAYER_ID : undefined;
+      const beforeId = safeGetLayer(map, FILL_LAYER_ID) ? FILL_LAYER_ID : undefined;
       map.addLayer(
         {
           id: rasterLayerId,
@@ -301,7 +363,7 @@ function syncWmsOverlays(map: maplibregl.Map, overlays: WmsOverlayState[]) {
         },
         beforeId,
       );
-    } else if (map.getLayer(rasterLayerId)) {
+    } else if (safeGetLayer(map, rasterLayerId)) {
       map.setPaintProperty(rasterLayerId, "raster-opacity", overlay.opacity);
       map.setLayoutProperty(rasterLayerId, "visibility", "visible");
     }
@@ -313,11 +375,15 @@ async function syncWfsOverlays(
   overlays: WfsOverlayState[],
   signal: AbortSignal,
 ) {
+  if (!canUseMapStyle(map)) {
+    return;
+  }
+
   const activeVisible = new Set(
     overlays.filter((overlay) => overlay.visible).map((overlay) => overlay.id),
   );
 
-  const existing = (map.getStyle().layers ?? [])
+  const existing = safeGetStyleLayers(map)
     .map((layer) => layer.id)
     .filter((id) => id.startsWith(WFS_LAYER_PREFIX))
     .map((id) => id.slice(WFS_LAYER_PREFIX.length));
@@ -329,7 +395,7 @@ async function syncWfsOverlays(
   }
 
   for (const overlay of overlays) {
-    if (signal.aborted || !isMapAlive(map)) {
+    if (signal.aborted || !canUseMapStyle(map)) {
       return;
     }
 
@@ -349,11 +415,11 @@ async function syncWfsOverlays(
       const response = await fetch(buildWfsGeoJsonUrl(overlay.typename), {
         signal,
       });
-      if (!response.ok || signal.aborted || !isMapAlive(map)) {
+      if (!response.ok || signal.aborted || !canUseMapStyle(map)) {
         continue;
       }
       const data = await response.json();
-      if (signal.aborted || !isMapAlive(map)) {
+      if (signal.aborted || !canUseMapStyle(map)) {
         return;
       }
       map.addSource(sourceId, {
@@ -482,6 +548,10 @@ export function LayersMap({
 
   const syncMapContent = useCallback(
     async (map: maplibregl.Map, signal?: AbortSignal) => {
+      if (!canUseMapStyle(map)) {
+        return;
+      }
+
       addLayerSource(map, layersRef.current);
       applySelection(map, selectedIdRef.current, hoverIdRef.current);
       applyDisplaySettings(
@@ -505,7 +575,7 @@ export function LayersMap({
   );
 
   const bindFootprintInteractivity = useCallback((map: maplibregl.Map) => {
-    if (!map.getLayer(FILL_LAYER_ID)) {
+    if (!safeGetLayer(map, FILL_LAYER_ID)) {
       return;
     }
 
@@ -515,6 +585,9 @@ export function LayersMap({
     interactivityBoundRef.current = true;
 
     map.on("click", FILL_LAYER_ID, (event) => {
+      if (!canUseMapStyle(map)) {
+        return;
+      }
       const rawId = event.features?.[0]?.properties?.id;
       const id = typeof rawId === "number" ? rawId : Number(rawId);
       if (Number.isNaN(id)) {
@@ -547,6 +620,10 @@ export function LayersMap({
     });
 
     map.on("mousemove", FILL_LAYER_ID, (event) => {
+      if (!canUseMapStyle(map)) {
+        return;
+      }
+
       const feature = event.features?.[0];
       const rawId = feature?.properties?.id;
       const id = typeof rawId === "number" ? rawId : Number(rawId);
@@ -583,6 +660,11 @@ export function LayersMap({
     });
 
     map.on("mouseleave", FILL_LAYER_ID, () => {
+      if (!canUseMapStyle(map)) {
+        setHover(null);
+        return;
+      }
+
       hoverIdRef.current = null;
       setHover(null);
       applySelection(map, selectedIdRef.current, null);
@@ -596,8 +678,12 @@ export function LayersMap({
     });
 
     map.on("click", (event) => {
+      if (!canUseMapStyle(map)) {
+        return;
+      }
+
       const interactiveLayers = [FILL_LAYER_ID].filter((layerId) =>
-        Boolean(map.getLayer(layerId)),
+        Boolean(safeGetLayer(map, layerId)),
       );
       if (interactiveLayers.length === 0) {
         return;
@@ -613,7 +699,7 @@ export function LayersMap({
     });
 
     map.on("mousemove", (event) => {
-      if (!displayRef.current.showCoordinates) {
+      if (!canUseMapStyle(map) || !displayRef.current.showCoordinates) {
         return;
       }
       setCursor({
@@ -624,7 +710,7 @@ export function LayersMap({
     });
 
     map.on("move", () => {
-      if (!displayRef.current.showCoordinates) {
+      if (!canUseMapStyle(map) || !displayRef.current.showCoordinates) {
         return;
       }
       setCursor((current) =>
@@ -719,7 +805,7 @@ export function LayersMap({
     });
 
     const onStyleReady = () => {
-      if (!isMapAlive(map)) {
+      if (!canUseMapStyle(map)) {
         return;
       }
       map.resize();
@@ -768,12 +854,14 @@ export function LayersMap({
     basemapRef.current = display.basemapId;
     interactivityBoundRef.current = false;
     setMapReady(false);
+    setHover(null);
+    hoverIdRef.current = null;
     popupRef.current?.remove();
     popupRef.current = null;
 
     map.setStyle(getBasemapStyle(display.basemapId));
     map.once("style.load", () => {
-      if (!isMapAlive(map)) {
+      if (!canUseMapStyle(map)) {
         return;
       }
       void syncMapContent(map).then(() => {
@@ -785,7 +873,7 @@ export function LayersMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!isMapAlive(map) || !map.isStyleLoaded() || !mapReady) {
+    if (!canUseMapStyle(map) || !mapReady) {
       return;
     }
 
@@ -796,7 +884,7 @@ export function LayersMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!isMapAlive(map) || !mapReady || !map.isStyleLoaded()) {
+    if (!canUseMapStyle(map) || !mapReady) {
       return;
     }
 
@@ -809,7 +897,7 @@ export function LayersMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!isMapAlive(map) || !mapReady || !map.isStyleLoaded()) {
+    if (!canUseMapStyle(map) || !mapReady) {
       return;
     }
 
