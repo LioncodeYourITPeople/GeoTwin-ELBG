@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Info, MapPin } from "lucide-react";
 import maplibregl from "maplibre-gl";
 
-import { MapControls, MapInfoHud } from "@/components/map/map-controls";
+import { MapControls, CollapsibleMapInfoBox, MapInfoHud } from "@/components/map/map-controls";
 import {
   INDICATOR_COLORS,
   PILOT_MAP_BOUNDS,
@@ -869,6 +870,47 @@ export function LayersMap({
         onResetView={resetView}
         isFullscreen={isFullscreen}
         onToggleFullscreen={() => void toggleFullscreen()}
+        belowToolbar={
+          selectedLayer ? (
+            <CollapsibleMapInfoBox
+              visible={display.showLayerInfo}
+              onVisibleChange={(showLayerInfo) =>
+                handleDisplayChange({ showLayerInfo })
+              }
+              collapsedLabel="Show layer summary"
+              collapsedIcon={<Info className="size-3.5" />}
+              className="w-full max-w-xs"
+            >
+              <div className="rounded-md border border-border/70 bg-background/95 px-3 py-2 text-xs shadow-md backdrop-blur">
+                <p className="font-medium">
+                  {indicatorMeta?.label ?? selectedLayer.indicator}
+                </p>
+                <p className="mt-0.5 capitalize text-muted-foreground">
+                  {selectedLayer.pilot_region} ·{" "}
+                  {formatDate(selectedLayer.composite_end)}
+                </p>
+                {typeof selectedLayer.stats.mean === "number" ? (
+                  <p className="mt-1.5">
+                    <span className="text-muted-foreground">Mean: </span>
+                    {formatIndicatorValue(
+                      selectedLayer.indicator,
+                      selectedLayer.stats.mean,
+                    )}
+                  </p>
+                ) : null}
+                {showRasterLegend ? (
+                  <p className="mt-1 text-muted-foreground">
+                    Color ramp shows spatial variation within the outline.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-amber-700 dark:text-amber-300">
+                    Enable the raster overlay to see values on the map.
+                  </p>
+                )}
+              </div>
+            </CollapsibleMapInfoBox>
+          ) : null
+        }
       />
 
       {mapError ? (
@@ -877,51 +919,31 @@ export function LayersMap({
         </div>
       ) : null}
 
-      {selectedLayer ? (
-        <div className="pointer-events-none absolute right-3 top-14 z-10 max-w-xs rounded-md border border-border/70 bg-background/95 px-3 py-2 text-xs shadow-md backdrop-blur">
-          <p className="font-medium">
-            {indicatorMeta?.label ?? selectedLayer.indicator}
-          </p>
-          <p className="mt-0.5 capitalize text-muted-foreground">
-            {selectedLayer.pilot_region} · {formatDate(selectedLayer.composite_end)}
-          </p>
-          {typeof selectedLayer.stats.mean === "number" ? (
-            <p className="mt-1.5">
-              <span className="text-muted-foreground">Mean: </span>
-              {formatIndicatorValue(
-                selectedLayer.indicator,
-                selectedLayer.stats.mean,
-              )}
-            </p>
-          ) : null}
-          {showRasterLegend ? (
-            <p className="mt-1 text-muted-foreground">
-              Color ramp shows spatial variation within the outline.
-            </p>
-          ) : (
-            <p className="mt-1 text-amber-700 dark:text-amber-300">
-              Enable the raster overlay to see values on the map.
-            </p>
-          )}
-        </div>
-      ) : null}
-
-      {hover && display.showFootprints ? (
-        <div
-          className="pointer-events-none absolute z-10 rounded-md border border-border/70 bg-background/95 px-2.5 py-1.5 text-xs shadow-md backdrop-blur"
+      {hover && display.showFootprints && display.showHoverInfo ? (
+        <CollapsibleMapInfoBox
+          visible
+          onVisibleChange={(showHoverInfo) =>
+            handleDisplayChange({ showHoverInfo })
+          }
+          collapsedLabel="Show footprint hover tooltip"
+          collapsedIcon={<MapPin className="size-3.5" />}
+          showRestoreButton={false}
+          className="absolute z-10"
           style={{
             left: hover.x + 14,
             top: hover.y + 14,
           }}
         >
-          <p className="font-medium capitalize">
-            {hover.indicator}
-            <span className="ml-1.5 font-normal text-muted-foreground">
-              #{hover.id}
-            </span>
-          </p>
-          <p className="capitalize text-muted-foreground">{hover.pilotRegion}</p>
-        </div>
+          <div className="rounded-md border border-border/70 bg-background/95 px-2.5 py-1.5 text-xs shadow-md backdrop-blur">
+            <p className="font-medium capitalize">
+              {hover.indicator}
+              <span className="ml-1.5 font-normal text-muted-foreground">
+                #{hover.id}
+              </span>
+            </p>
+            <p className="capitalize text-muted-foreground">{hover.pilotRegion}</p>
+          </div>
+        </CollapsibleMapInfoBox>
       ) : null}
 
       <MapInfoHud

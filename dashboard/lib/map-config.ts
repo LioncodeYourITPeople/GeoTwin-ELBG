@@ -61,6 +61,8 @@ export type MapDisplaySettings = {
   showLegend: boolean;
   showCoordinates: boolean;
   showScale: boolean;
+  showLayerInfo: boolean;
+  showHoverInfo: boolean;
 };
 
 export const DEFAULT_MAP_DISPLAY: MapDisplaySettings = {
@@ -73,6 +75,8 @@ export const DEFAULT_MAP_DISPLAY: MapDisplaySettings = {
   showLegend: true,
   showCoordinates: true,
   showScale: true,
+  showLayerInfo: true,
+  showHoverInfo: true,
 };
 
 export function getBasemapPreset(id: string): BasemapPreset {

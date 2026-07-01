@@ -7,8 +7,9 @@ import {
   Minimize2,
   RotateCcw,
   Settings2,
+  X,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,7 @@ type MapControlsProps = {
   onResetView: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
+  belowToolbar?: ReactNode;
 };
 
 export function MapControls({
@@ -32,6 +34,7 @@ export function MapControls({
   onResetView,
   isFullscreen,
   onToggleFullscreen,
+  belowToolbar,
 }: MapControlsProps) {
   const [showSettings, setShowSettings] = useState(false);
 
@@ -78,6 +81,8 @@ export function MapControls({
           <span className="sr-only">Map settings</span>
         </Button>
       </div>
+
+      {belowToolbar}
 
       {showSettings ? (
         <div className="w-72 rounded-lg border border-border/80 bg-background/95 p-3 shadow-md backdrop-blur">
@@ -210,10 +215,95 @@ export function MapControls({
                 />
                 Scale bar
               </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={display.showLayerInfo}
+                  onChange={(event) =>
+                    onDisplayChange({ showLayerInfo: event.target.checked })
+                  }
+                />
+                Layer summary
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={display.showHoverInfo}
+                  onChange={(event) =>
+                    onDisplayChange({ showHoverInfo: event.target.checked })
+                  }
+                />
+                Footprint hover tooltip
+              </label>
             </div>
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+type CollapsibleMapInfoBoxProps = {
+  visible: boolean;
+  onVisibleChange: (visible: boolean) => void;
+  collapsedLabel: string;
+  collapsedIcon?: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+  showRestoreButton?: boolean;
+  children: ReactNode;
+};
+
+export function CollapsibleMapInfoBox({
+  visible,
+  onVisibleChange,
+  collapsedLabel,
+  collapsedIcon,
+  className,
+  style,
+  showRestoreButton = true,
+  children,
+}: CollapsibleMapInfoBoxProps) {
+  if (!visible) {
+    if (!showRestoreButton) {
+      return null;
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={() => onVisibleChange(true)}
+        className={cn(
+          "pointer-events-auto flex size-8 shrink-0 items-center justify-center rounded-md border border-border/70",
+          "bg-background/90 shadow-sm backdrop-blur",
+          "text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground",
+        )}
+        style={style}
+        title={collapsedLabel}
+        aria-label={collapsedLabel}
+      >
+        {collapsedIcon}
+        <span className="sr-only">{collapsedLabel}</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className={cn("group relative", className)} style={style}>
+      {children}
+      <button
+        type="button"
+        onClick={() => onVisibleChange(false)}
+        className={cn(
+          "absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full",
+          "border border-border/70 bg-background text-muted-foreground shadow-sm",
+          "opacity-80 transition-opacity hover:bg-muted hover:text-foreground hover:opacity-100",
+        )}
+        title="Hide"
+        aria-label="Hide"
+      >
+        <X className="size-3" />
+      </button>
     </div>
   );
 }
@@ -391,7 +481,7 @@ export function MapInfoHud({
         <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[220px] flex-col items-start gap-2">
           <MapScaleBar zoom={viewZoom} lat={viewLat} visible={display.showScale} />
           {showRasterLegend && indicatorMeta ? (
-            <RasterIndicatorLegend meta={indicatorMeta} visible />
+            <RasterIndicatorLegend meta={indicatorMeta} visible={display.showLegend} />
           ) : (
             <MapLegend items={legend} visible={display.showLegend} />
           )}
