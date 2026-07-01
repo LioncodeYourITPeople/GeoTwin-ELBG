@@ -13,6 +13,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { PageHeader } from "@/components/page-header";
 import {
   Card,
@@ -22,7 +23,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { roleLabel, userHasMinRole } from "@/lib/api-test-roles";
+import { userHasMinRole } from "@/lib/api-test-roles";
 import {
   EU_AI_ACT_URL,
   PROPOSAL_STATUS_LABELS,
@@ -290,12 +291,13 @@ export function ProposalReviewPanel({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" size="sm" asChild>
-          <Link href="/proposals">
-            <ArrowLeft className="size-4" />
-            Back to proposals
-          </Link>
-        </Button>
+        <Link
+          href="/proposals"
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        >
+          <ArrowLeft className="size-4" />
+          Back to proposals
+        </Link>
         <span
           className={cn(
             "rounded-full px-2.5 py-0.5 text-xs font-medium",
@@ -427,8 +429,13 @@ export function ProposalReviewPanel({
               <CardHeader>
                 <CardTitle>Decision</CardTitle>
                 <CardDescription>
-                  Your role: {roleLabel(userRoles)}. Record approve, adapt, or reject with
-                  rationale.
+                  Your role:{" "}
+                  {userRoles.includes("admin")
+                    ? "admin"
+                    : userRoles.includes("municipal-employee")
+                      ? "municipal-employee"
+                      : "researcher"}
+                  . Record approve, adapt, or reject with rationale.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
