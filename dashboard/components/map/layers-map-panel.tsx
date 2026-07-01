@@ -356,7 +356,17 @@ export function LayersMapPanel({
         { cache: "no-store" },
       );
       if (!response.ok) {
-        throw new Error(`Failed to load layers (${response.status})`);
+        const detail = await response.text();
+        throw new Error(
+          detail.slice(0, 200) || `Failed to load layers (${response.status})`,
+        );
+      }
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.includes("application/json")) {
+        const detail = await response.text();
+        throw new Error(
+          detail.slice(0, 200) || "Layer catalog returned a non-JSON response",
+        );
       }
       const payload = (await response.json()) as RasterLayerListResponse;
       setLayers(payload.items);

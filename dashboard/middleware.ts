@@ -22,6 +22,24 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+function isApiPath(pathname: string): boolean {
+  return pathname.startsWith("/api/");
+}
+
+function unauthorizedApiResponse(): NextResponse {
+  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+}
+
+function authFailureResponse(
+  request: NextRequest,
+  pathname: string,
+): NextResponse {
+  if (isApiPath(pathname)) {
+    return unauthorizedApiResponse();
+  }
+  return loginRedirect(request, pathname);
+}
+
 function loginRedirect(request: NextRequest, pathname: string): NextResponse {
   const loginUrl = new URL("/login", request.url);
   loginUrl.searchParams.set("next", pathname);
@@ -40,7 +58,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (!session) {
-    return loginRedirect(request, pathname);
+    return authFailureResponse(request, pathname);
   }
 
   if (shouldRefreshSession(session)) {
@@ -57,12 +75,12 @@ export async function middleware(request: NextRequest) {
       );
       return response;
     } catch {
-      return loginRedirect(request, pathname);
+      return authFailureResponse(request, pathname);
     }
   }
 
   if (isSessionExpired(session)) {
-    return loginRedirect(request, pathname);
+    return authFailureResponse(request, pathname);
   }
 
   return NextResponse.next();

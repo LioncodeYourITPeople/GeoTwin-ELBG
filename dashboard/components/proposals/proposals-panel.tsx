@@ -19,12 +19,15 @@ import {
   SOURCE_TYPE_LABELS,
   type Proposal,
   type ProposalListResponse,
+  type SeedProposalsResponse,
 } from "@/lib/proposal-types";
+import { userHasMinRole } from "@/lib/api-test-roles";
 import { cn } from "@/lib/utils";
 import { LINK_HIGHLIGHT, SELECTED_LIST_ITEM } from "@/lib/theme-highlights";
 
 type ProposalsPanelProps = {
   initialProposals: Proposal[];
+  userRoles: string[];
 };
 
 function statusBadgeClass(status: string): string {
@@ -47,13 +50,19 @@ function formatTimestamp(value: string | null | undefined): string {
   return new Date(value).toLocaleString();
 }
 
-export function ProposalsPanel({ initialProposals }: ProposalsPanelProps) {
+export function ProposalsPanel({
+  initialProposals,
+  userRoles,
+}: ProposalsPanelProps) {
   const [proposals, setProposals] = useState(initialProposals);
   const [statusFilter, setStatusFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
   const [pilotFilter, setPilotFilter] = useState("all");
   const [loading, setLoading] = useState(false);
+  const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [seedMessage, setSeedMessage] = useState<string | null>(null);
+  const isOperator = userHasMinRole(userRoles, "operator");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -80,6 +89,45 @@ export function ProposalsPanel({ initialProposals }: ProposalsPanelProps) {
     }
   }, [pilotFilter, sourceFilter, statusFilter]);
 
+  const seedDemoProposals = useCallback(
+    async (fresh: boolean) => {
+      setSeeding(true);
+      setError(null);
+      setSeedMessage(null);
+      try {
+        const response = await fetch("/api/backend/api/proposals/seed", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fresh }),
+          cache: "no-store",
+        });
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+        const payload = (await response.json()) as SeedProposalsResponse;
+        const createdCount = payload.created.length;
+        const skippedCount = payload.skipped_source_ids.length;
+        if (createdCount > 0) {
+          setSeedMessage(
+            `Created ${createdCount} demo proposal(s) covering risk alerts, scenarios, and sensitivity studies.`,
+          );
+        } else if (skippedCount > 0) {
+          setSeedMessage(
+            "Demo proposals already exist. Use “Seed fresh demos” to add another set.",
+          );
+        } else {
+          setSeedMessage("No demo proposals were created.");
+        }
+        await refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to seed demo proposals");
+      } finally {
+        setSeeding(false);
+      }
+    },
+    [refresh],
+  );
+
   const filtered = useMemo(() => proposals, [proposals]);
 
   return (
@@ -97,6 +145,13 @@ export function ProposalsPanel({ initialProposals }: ProposalsPanelProps) {
         </Alert>
       ) : null}
 
+      {seedMessage ? (
+        <Alert>
+          <AlertTitle>Demo proposals</AlertTitle>
+          <AlertDescription>{seedMessage}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div>
@@ -105,20 +160,47 @@ export function ProposalsPanel({ initialProposals }: ProposalsPanelProps) {
               Approve, adapt, or reject AI outputs before any municipal action.
             </CardDescription>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void refresh()}
-            disabled={loading}
-          >
-            {loading ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <RefreshCw className="size-4" />
-            )}
-            Refresh
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {isOperator ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={seeding || loading}
+                  onClick={() => void seedDemoProposals(false)}
+                >
+                  {seeding ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : null}
+                  Seed demo proposals
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={seeding || loading}
+                  onClick={() => void seedDemoProposals(true)}
+                >
+                  Seed fresh demos
+                </Button>
+              </>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void refresh()}
+              disabled={loading || seeding}
+            >
+              {loading ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
+              Refresh
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-2">

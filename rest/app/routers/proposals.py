@@ -22,6 +22,7 @@ from ml.governance.proposals import (
     mark_notification_read,
     unread_notification_count,
 )
+from ml.governance.seed import seed_demo_proposals
 
 from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAuthenticated, RequireOperator
@@ -38,6 +39,8 @@ from app.schemas.proposals import (
     ProposalDetailResponse,
     ProposalListResponse,
     ProposalResponse,
+    SeedProposalsRequest,
+    SeedProposalsResponse,
     UnreadCountResponse,
 )
 
@@ -141,6 +144,25 @@ async def create_proposal_route(
             detail="Proposal already exists for this source",
         )
     return _proposal_response(proposal)
+
+
+@router.post("/proposals/seed", response_model=SeedProposalsResponse)
+async def seed_demo_proposals_route(
+    request: SeedProposalsRequest,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    user: Annotated[User, Depends(RequireOperator)],
+) -> SeedProposalsResponse:
+    """Create demo proposals for all three AI source types (pilot/testing)."""
+    result = await seed_demo_proposals(session, fresh=request.fresh, created_by=user)
+    created_proposals: list[ProposalResponse] = []
+    for proposal_id in result["created"]:
+        proposal, _comments = await get_proposal_detail(session, proposal_id)
+        if proposal is not None:
+            created_proposals.append(_proposal_response(proposal))
+    return SeedProposalsResponse(
+        created=created_proposals,
+        skipped_source_ids=result["skipped"],
+    )
 
 
 @router.post("/proposals/{proposal_id}/comments", response_model=ProposalCommentResponse)

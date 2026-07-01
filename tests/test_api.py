@@ -205,3 +205,34 @@ def test_ml_build_dataset_requires_authentication():
     client = TestClient(app)
     response = client.post("/api/ml/datasets/build", json={})
     assert response.status_code == 401
+
+
+def test_layer_stats_serialization_is_valid_json():
+    import json
+    import math
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from app.routers.layers import _serialize_layer
+
+    layer = SimpleNamespace(
+        id=1,
+        indicator="ndvi",
+        pilot_region="nestos",
+        observed_at=datetime(2024, 6, 1, tzinfo=UTC),
+        composite_start=datetime(2024, 5, 1, tzinfo=UTC),
+        composite_end=datetime(2024, 6, 1, tzinfo=UTC),
+        storage_key="layers/ndvi.tif",
+        public_url=None,
+        crs="EPSG:4326",
+        stats={"mean": float("nan"), "max": float("inf"), "min": 0.1},
+        source_job_id="job-1",
+        created_at=datetime(2024, 6, 2, tzinfo=UTC),
+    )
+    item = _serialize_layer(layer)
+    encoded = json.dumps(item.model_dump())
+    parsed = json.loads(encoded)
+    assert parsed["stats"]["mean"] is None
+    assert parsed["stats"]["max"] is None
+    assert parsed["stats"]["min"] == 0.1
+    assert "NaN" not in encoded

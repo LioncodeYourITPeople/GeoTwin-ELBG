@@ -1,5 +1,6 @@
 """Environmental raster layer catalog API."""
 
+import math
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -41,6 +42,19 @@ class RasterLayerBBoxResponse(BaseModel):
     properties: dict[str, Any]
 
 
+def _json_safe_value(value: Any) -> Any:
+    """Replace NaN/Inf floats so responses are valid RFC 8259 JSON."""
+    if isinstance(value, float):
+        if math.isnan(value) or math.isinf(value):
+            return None
+        return value
+    if isinstance(value, dict):
+        return {key: _json_safe_value(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_json_safe_value(item) for item in value]
+    return value
+
+
 def _serialize_layer(layer: Any) -> RasterLayerItem:
     return RasterLayerItem(
         id=layer.id,
@@ -52,7 +66,7 @@ def _serialize_layer(layer: Any) -> RasterLayerItem:
         storage_key=layer.storage_key,
         public_url=layer.public_url,
         crs=layer.crs,
-        stats=layer.stats,
+        stats=_json_safe_value(layer.stats or {}),
         source_job_id=layer.source_job_id,
         created_at=layer.created_at.isoformat(),
     )

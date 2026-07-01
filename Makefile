@@ -63,7 +63,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
 	pipelines.reference-geodata pipelines.scorpio-sync \
-	ml.build-dataset ml.train \
+	ml.build-dataset ml.train governance.seed-proposals \
 	geoserver.up geoserver.down geoserver.logs geoserver.wait geoserver.setup \
 	infra.up infra.down infra.logs dev.docs
 
@@ -221,6 +221,10 @@ ml.dummy-dataset: env install ## Build synthetic ML training dataset (no ingesti
 ml.train: env install ## Train Random Forest health risk classifier on exported dataset artifacts
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml train-rf --dataset-dir .geotwin/data/processed/training --output .geotwin/data/processed/models/random_forest
+
+governance.seed-proposals: env install ## Seed demo proposals for human-oversight review (all 3 AI source types)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml seed-proposals $(if $(FRESH),--fresh,)
 
 cron.start: env install ## Start ingestion scheduler in background (python -m cron start)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

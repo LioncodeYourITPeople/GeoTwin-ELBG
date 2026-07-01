@@ -93,6 +93,11 @@ export type UnreadCountResponse = {
   count: number;
 };
 
+export type SeedProposalsResponse = {
+  created: Proposal[];
+  skipped_source_ids: string[];
+};
+
 export const PROPOSAL_STATUS_LABELS: Record<string, string> = {
   pending_review: "Pending review",
   under_review: "Under review",

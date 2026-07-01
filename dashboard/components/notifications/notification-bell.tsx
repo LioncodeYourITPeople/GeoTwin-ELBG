@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Bell, LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -15,13 +16,60 @@ type NotificationBellProps = {
   initialUnreadCount?: number;
 };
 
+type PanelPosition = {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+};
+
+const PANEL_WIDTH = 320;
+const VIEWPORT_MARGIN = 8;
+const MIN_PANEL_HEIGHT = 120;
+
+function computePanelPosition(trigger: HTMLElement): PanelPosition {
+  const width = Math.min(PANEL_WIDTH, window.innerWidth - VIEWPORT_MARGIN * 2);
+  const rect = trigger.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_MARGIN;
+  const spaceAbove = rect.top - VIEWPORT_MARGIN;
+  const openAbove = spaceBelow < MIN_PANEL_HEIGHT && spaceAbove > spaceBelow;
+
+  const maxHeight = Math.min(
+    320,
+    Math.max(MIN_PANEL_HEIGHT, (openAbove ? spaceAbove : spaceBelow) - VIEWPORT_MARGIN),
+  );
+
+  const top = openAbove
+    ? Math.max(VIEWPORT_MARGIN, rect.top - maxHeight - VIEWPORT_MARGIN)
+    : Math.min(
+        window.innerHeight - maxHeight - VIEWPORT_MARGIN,
+        rect.bottom + VIEWPORT_MARGIN,
+      );
+
+  let left = rect.right - width;
+  left = Math.max(
+    VIEWPORT_MARGIN,
+    Math.min(left, window.innerWidth - width - VIEWPORT_MARGIN),
+  );
+
+  return { top, left, width, maxHeight };
+}
+
 export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellProps) {
+  const triggerRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
+  const [panelPosition, setPanelPosition] = useState<PanelPosition | null>(null);
   const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
   const [loading, setLoading] = useState(false);
   const [notifications, setNotifications] = useState<
     NotificationListResponse["notifications"]
   >([]);
+
+  const syncPanelPosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    setPanelPosition(computePanelPosition(trigger));
+  }, []);
 
   const refreshCount = useCallback(async () => {
     try {
@@ -51,18 +99,40 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
   }, []);
 
   useEffect(() => {
+    if (!open) return;
+
+    syncPanelPosition();
+    const onLayoutChange = () => syncPanelPosition();
+    window.addEventListener("resize", onLayoutChange);
+    window.addEventListener("scroll", onLayoutChange, true);
+    return () => {
+      window.removeEventListener("resize", onLayoutChange);
+      window.removeEventListener("scroll", onLayoutChange, true);
+    };
+  }, [open, syncPanelPosition, notifications.length, loading]);
+
+  useEffect(() => {
     const interval = window.setInterval(() => {
       void refreshCount();
     }, 60_000);
     return () => window.clearInterval(interval);
   }, [refreshCount]);
 
+  const closePanel = useCallback(() => {
+    setOpen(false);
+    setPanelPosition(null);
+  }, []);
+
   const toggleOpen = async () => {
-    const next = !open;
-    setOpen(next);
-    if (next) {
-      await Promise.all([refreshCount(), loadNotifications()]);
+    if (open) {
+      closePanel();
+      return;
     }
+
+    setOpen(true);
+    requestAnimationFrame(() => syncPanelPosition());
+    await Promise.all([refreshCount(), loadNotifications()]);
+    requestAnimationFrame(() => syncPanelPosition());
   };
 
   const markRead = async (notificationId: string) => {
@@ -74,86 +144,108 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
     await loadNotifications();
   };
 
+  const panel =
+    open && panelPosition && typeof document !== "undefined"
+      ? createPortal(
+          <>
+            <button
+              type="button"
+              className="fixed inset-0 z-[100] cursor-default bg-transparent"
+              aria-label="Close notifications"
+              onClick={closePanel}
+            />
+            <div
+              role="dialog"
+              aria-label="Notifications"
+              className="fixed z-[110] flex flex-col overflow-hidden rounded-lg border border-border bg-background shadow-lg"
+              style={{
+                top: panelPosition.top,
+                left: panelPosition.left,
+                width: panelPosition.width,
+                maxHeight: panelPosition.maxHeight,
+              }}
+            >
+              <div className="shrink-0 border-b px-3 py-2 text-sm font-medium">
+                Notifications
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                {loading ? (
+                  <div className="flex items-center justify-center py-6 text-muted-foreground">
+                    <LoaderCircle className="size-4 animate-spin" />
+                  </div>
+                ) : notifications.length === 0 ? (
+                  <p className="px-3 py-4 text-sm text-muted-foreground">
+                    No notifications.
+                  </p>
+                ) : (
+                  <ul>
+                    {notifications.map((item) => (
+                      <li
+                        key={item.notification_id}
+                        className={cn(
+                          "border-b border-border/50 px-3 py-2 text-sm last:border-0",
+                          !item.read_at && "bg-muted/40",
+                        )}
+                      >
+                        <p className="font-medium leading-snug">{item.title}</p>
+                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                          {item.body}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {item.proposal_id ? (
+                            <Link
+                              href={`/proposals/${item.proposal_id}`}
+                              className="text-xs underline-offset-4 hover:underline"
+                              onClick={() => {
+                                void markRead(item.notification_id);
+                                closePanel();
+                              }}
+                            >
+                              View proposal
+                            </Link>
+                          ) : null}
+                          {!item.read_at ? (
+                            <button
+                              type="button"
+                              className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                              onClick={() => void markRead(item.notification_id)}
+                            >
+                              Mark read
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </>,
+          document.body,
+        )
+      : null;
+
   return (
-    <div className="relative">
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-sm"
-        aria-label="Notifications"
-        aria-expanded={open}
-        onClick={() => void toggleOpen()}
-      >
-        <Bell className="size-4" />
+    <>
+      <span ref={triggerRef} className="relative inline-flex">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          aria-label="Notifications"
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          onClick={() => void toggleOpen()}
+        >
+          <Bell className="size-4" />
+        </Button>
         {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white">
+          <span className="pointer-events-none absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         ) : null}
-      </Button>
-
-      {open ? (
-        <>
-          <button
-            type="button"
-            className="fixed inset-0 z-40 cursor-default"
-            aria-label="Close notifications"
-            onClick={() => setOpen(false)}
-          />
-          <div className="absolute right-0 z-50 mt-2 w-80 rounded-lg border border-border bg-background shadow-lg">
-            <div className="border-b px-3 py-2 text-sm font-medium">Notifications</div>
-            <div className="max-h-80 overflow-y-auto">
-              {loading ? (
-                <div className="flex items-center justify-center py-6 text-muted-foreground">
-                  <LoaderCircle className="size-4 animate-spin" />
-                </div>
-              ) : notifications.length === 0 ? (
-                <p className="px-3 py-4 text-sm text-muted-foreground">No notifications.</p>
-              ) : (
-                <ul>
-                  {notifications.map((item) => (
-                    <li
-                      key={item.notification_id}
-                      className={cn(
-                        "border-b border-border/50 px-3 py-2 text-sm last:border-0",
-                        !item.read_at && "bg-muted/40",
-                      )}
-                    >
-                      <p className="font-medium leading-snug">{item.title}</p>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                        {item.body}
-                      </p>
-                      <div className="mt-2 flex gap-2">
-                        {item.proposal_id ? (
-                          <Link
-                            href={`/proposals/${item.proposal_id}`}
-                            className="text-xs underline-offset-4 hover:underline"
-                            onClick={() => {
-                              void markRead(item.notification_id);
-                              setOpen(false);
-                            }}
-                          >
-                            View proposal
-                          </Link>
-                        ) : null}
-                        {!item.read_at ? (
-                          <button
-                            type="button"
-                            className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-                            onClick={() => void markRead(item.notification_id)}
-                          >
-                            Mark read
-                          </button>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </>
-      ) : null}
-    </div>
+      </span>
+      {panel}
+    </>
   );
 }

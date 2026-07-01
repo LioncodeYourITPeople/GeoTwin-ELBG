@@ -124,3 +124,15 @@ class NotificationListResponse(BaseModel):
 
 class UnreadCountResponse(BaseModel):
     count: int
+
+
+class SeedProposalsRequest(BaseModel):
+    fresh: bool = Field(
+        default=False,
+        description="When true, create new demo proposals with unique source IDs",
+    )
+
+
+class SeedProposalsResponse(BaseModel):
+    created: list[ProposalResponse] = Field(default_factory=list)
+    skipped_source_ids: list[str] = Field(default_factory=list)

@@ -36,6 +36,7 @@ from ml.whatif.config import WhatIfConfig
 from ml.whatif.interventions import Intervention, ScenarioDefinition
 from ml.whatif.orchestrator import run_scenario_pipeline
 from ml.prediction.train import PredictionTrainError
+from ml.governance.seed import seed_demo_proposals_sync
 
 _DEFAULT_TRAINING_DIR = str(training_dataset_dir())
 _DEFAULT_LSTM_MODEL_DIR = str(lstm_model_dir())
@@ -483,6 +484,28 @@ def _sensitivity_study_command(args: argparse.Namespace) -> int:
     return 0 if study.status in {"success", "partial"} else 1
 
 
+def _seed_proposals_command(args: argparse.Namespace) -> int:
+    try:
+        result = seed_demo_proposals_sync(fresh=args.fresh)
+    except Exception as exc:
+        logging.error("Could not seed demo proposals: %s", exc)
+        return 1
+
+    created = result.get("created", [])
+    skipped = result.get("skipped", [])
+    print(f"Created {len(created)} demo proposal(s)")
+    for proposal_id in created:
+        print(f"  - {proposal_id}")
+    if skipped:
+        print(f"Skipped {len(skipped)} existing demo source(s) (use --fresh to add more)")
+        for source_id in skipped:
+            print(f"  - {source_id}")
+    if not created and not skipped:
+        logging.error("No demo proposals were created")
+        return 1
+    return 0
+
+
 def _add_lstm_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--dataset-dir",
@@ -875,6 +898,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     promote.add_argument("--skip-gates", action="store_true")
     promote.set_defaults(handler=_ops_promote_command)
+
+    seed_proposals = subparsers.add_parser(
+        "seed-proposals",
+        help="Seed demo human-oversight proposals (risk alert, scenario, sensitivity)",
+    )
+    seed_proposals.add_argument(
+        "--fresh",
+        action="store_true",
+        help="Create new demo proposals with unique source IDs",
+    )
+    seed_proposals.set_defaults(handler=_seed_proposals_command)
 
     return parser
 

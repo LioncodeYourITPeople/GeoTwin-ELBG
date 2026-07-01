@@ -385,6 +385,19 @@ make migrate
 
 Tables: `proposals`, `proposal_comments`, `proposal_audit_events`, `user_notifications`.
 
+### Demo / test data
+
+Seed three demo proposals (risk alert, what-if scenario, sensitivity study) without running ML pipelines:
+
+```bash
+make governance.seed-proposals           # idempotent — skips if demos already exist
+make governance.seed-proposals FRESH=1   # always creates a new demo set
+```
+
+Or from the dashboard: **Governance → Proposals → Seed demo proposals** (operators only).
+
+API: `POST /api/proposals/seed` with body `{ "fresh": false }`.
+
 ---
 
 ## Related documentation
