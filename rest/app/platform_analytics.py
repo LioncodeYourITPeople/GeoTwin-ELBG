@@ -24,6 +24,7 @@ from broker.historization import (
     count_observations_by_day_and_pilot,
     count_observations_by_entity_type,
 )
+from broker.ngsi_attrs import infer_pilot_case
 from broker.schemas import EntityQuery
 from broker.service import broker_is_configured, query_entities
 from catalog.dcat import AccessLevel, list_datasets
@@ -167,9 +168,8 @@ async def _live_entity_counts_by_pilot() -> dict[str, int]:
         except BrokerError:
             continue
         for entity in entities:
-            pilot = entity.get("pilotCase", {})
-            pilot_value = pilot.get("value") if isinstance(pilot, dict) else None
-            if isinstance(pilot_value, str) and pilot_value in counts:
+            pilot_value = infer_pilot_case(entity)
+            if pilot_value in counts:
                 counts[pilot_value] += 1
     return counts
 
