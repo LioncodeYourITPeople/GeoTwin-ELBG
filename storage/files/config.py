@@ -72,3 +72,13 @@ def build_public_object_url(storage_key: str, settings: GarageSettings | None = 
     port_suffix = f":{port}" if port else ""
     key = storage_key.lstrip("/")
     return f"{scheme}://{cfg.garage_web_host}{port_suffix}/{key}"
+
+
+def build_garage_web_base_url(settings: GarageSettings | None = None) -> str:
+    """Root URL for the Garage website endpoint (virtual-host based, not localhost)."""
+    cfg = settings or get_garage_settings()
+    parsed = urlparse(cfg.garage_web_public_endpoint)
+    scheme = parsed.scheme or "http"
+    port = parsed.port
+    port_suffix = f":{port}" if port else ""
+    return f"{scheme}://{cfg.garage_web_host}{port_suffix}/"

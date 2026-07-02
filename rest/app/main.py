@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 from fastapi import FastAPI, Response
+from fastapi.responses import HTMLResponse
 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -13,6 +14,7 @@ from files.service import garage_is_configured, ping_garage
 from sources.health import check_all_sources_report
 
 from app.core.config import get_settings
+from app.infra_portal import render_infra_portal_html
 from app.platform_health import check_platform_dependencies
 from app.routers.broker import router as broker_router
 from app.routers.files import router as files_router
@@ -66,6 +68,11 @@ app.include_router(open_data_router, prefix="/api")
 app.include_router(ogc_router, prefix="/api")
 app.include_router(platform_router, prefix="/api")
 app.include_router(proposals_router, prefix="/api")
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+async def infra_portal() -> str:
+    return render_infra_portal_html()
 
 
 @app.get("/catalog.jsonld")

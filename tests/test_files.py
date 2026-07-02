@@ -1,6 +1,6 @@
 import pytest
 
-from files.config import GarageSettings, build_public_object_url, get_garage_settings
+from files.config import GarageSettings, build_garage_web_base_url, build_public_object_url, get_garage_settings
 from files.service import garage_is_configured
 
 
@@ -34,3 +34,14 @@ def test_build_public_object_url() -> None:
     )
     url = build_public_object_url("media/map.png", settings)
     assert url == "http://geotwin-media.web.garage.localhost:3902/media/map.png"
+
+
+def test_build_garage_web_base_url() -> None:
+    settings = GarageSettings(
+        garage_web_public_endpoint="http://localhost:3902",
+        garage_web_host="geotwin-media.web.garage.localhost",
+        garage_bucket="geotwin-media",
+    )
+    assert build_garage_web_base_url(settings) == (
+        "http://geotwin-media.web.garage.localhost:3902/"
+    )

@@ -290,7 +290,7 @@ Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
 | --- | --- | --- |
 | `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, upstream sources, EDC |
 | `GET http://localhost:8000/api/platform/status` | JWT | EDC detail |
-| `GET http://localhost:9090/ngsi-ld/v1/entities?limit=1` | Public | Scorpio (400 JSON = up) |
+| `GET http://localhost:9090/ngsi-ld/v1/entities?type=AirQualityObserved&limit=1` | Public | Scorpio (200 JSON = up) |
 | `GET http://localhost:8000/api/catalog/datasets` | Public | Open data catalog |
 | `GET http://localhost:8000/catalog.jsonld` | Public | DCAT-AP 3.0 export |
 | Dashboard health panel | Session | Aggregates API + infra |

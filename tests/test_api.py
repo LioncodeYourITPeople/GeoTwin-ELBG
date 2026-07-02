@@ -36,6 +36,22 @@ def test_health_check():
     assert payload["edc"] in {"ok", "unavailable", "not_configured"}
 
 
+def test_root_serves_infra_portal():
+    client = TestClient(app)
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    body = response.text
+    assert "GeoTwin infrastructure" in body
+    assert 'href="/docs"' in body
+    assert "Keycloak admin" in body
+    assert "GeoServer web console" in body
+    assert "GeoTwin dashboard" in body
+    assert "geotwin-media.web.garage.localhost:3902/" in body
+    assert "ngsi-ld/v1/entities?type=AirQualityObserved&amp;limit=1" in body
+    assert 'href="/api/ogc/layers"' in body
+
+
 def test_me_requires_authentication():
     client = TestClient(app)
     response = client.get("/api/me")
