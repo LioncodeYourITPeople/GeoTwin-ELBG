@@ -92,7 +92,7 @@ def build_infra_link_groups() -> tuple[InfraLinkGroup, ...]:
             external=False,
         ),
     ]
-    if broker.is_configured and broker.scorpio_url:
+    if broker.scorpio_url.strip():
         scorpio_base = broker.scorpio_url.rstrip("/")
         data_links.insert(
             0,
