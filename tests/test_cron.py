@@ -17,7 +17,19 @@ from cron.schedules import (
 
 def test_validate_schedules():
     validate_schedules()
-    assert len(INGESTION_JOBS) == 12
+    assert len(INGESTION_JOBS) == 13
+
+
+def test_municipal_reports_job_command_uses_reports_module():
+    from cron.config import resolve_runtime
+    from cron.daemon import IngestionScheduler
+    from cron.schedules import get_job
+
+    job = get_job("municipal-reports")
+    assert job is not None
+    paths = resolve_runtime()
+    command = IngestionScheduler(paths)._job_command(job)
+    assert command[-2:] == ["reports", "generate-all"]
 
 
 def test_get_job_by_id_and_graph():
