@@ -1,9 +1,9 @@
 """Persist NGSI-LD observations to TimescaleDB."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import Float, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models.ngsi_history import NgsiObservationHistory
@@ -85,6 +85,112 @@ async def list_recent_observations(
         query = query.where(NgsiObservationHistory.entity_type == entity_type)
     result = await session.execute(query)
     return list(result.scalars().all())
+
+
+async def count_observations_by_day(
+    session: AsyncSession,
+    *,
+    days: int = 14,
+    pilot_cases: tuple[str, ...] | None = None,
+) -> dict[str, int]:
+    """Count historized observations grouped by calendar day (UTC)."""
+    since = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    since = since - timedelta(days=days - 1)
+
+    day_bucket = func.date_trunc("day", NgsiObservationHistory.observed_at)
+    query = (
+        select(
+            day_bucket.label("day"),
+            func.count(NgsiObservationHistory.id).label("observation_count"),
+        )
+        .where(NgsiObservationHistory.observed_at >= since)
+        .group_by(day_bucket)
+        .order_by(day_bucket)
+    )
+    if pilot_cases:
+        pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
+        query = query.where(pilot_case.in_(pilot_cases))
+
+    result = await session.execute(query)
+    return {
+        row.day.strftime("%Y-%m-%d"): int(row.observation_count or 0)
+        for row in result.all()
+        if row.day is not None
+    }
+
+
+async def count_observations_by_day_and_pilot(
+    session: AsyncSession,
+    *,
+    days: int = 14,
+    pilot_cases: tuple[str, ...],
+) -> dict[str, dict[str, int]]:
+    """Count observations per day per pilot case."""
+    since = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    since = since - timedelta(days=days - 1)
+
+    pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
+    day_bucket = func.date_trunc("day", NgsiObservationHistory.observed_at)
+    query = (
+        select(
+            day_bucket.label("day"),
+            pilot_case.label("pilot_case"),
+            func.count(NgsiObservationHistory.id).label("observation_count"),
+        )
+        .where(NgsiObservationHistory.observed_at >= since)
+        .where(pilot_case.in_(pilot_cases))
+        .group_by(day_bucket, pilot_case)
+        .order_by(day_bucket, pilot_case)
+    )
+    result = await session.execute(query)
+    counts: dict[str, dict[str, int]] = {case: {} for case in pilot_cases}
+    for row in result.all():
+        if row.day is None or not row.pilot_case:
+            continue
+        day_key = row.day.strftime("%Y-%m-%d")
+        counts.setdefault(row.pilot_case, {})[day_key] = int(row.observation_count or 0)
+    return counts
+
+
+async def air_quality_kpis_by_pilot(
+    session: AsyncSession,
+    *,
+    pilot_cases: tuple[str, ...],
+    days: int = 30,
+) -> dict[str, dict[str, float | int | None]]:
+    """Average and max pollutant readings per pilot case."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
+    pm25 = cast(NgsiObservationHistory.payload["pm25"]["value"].as_string(), Float)
+    no2 = cast(NgsiObservationHistory.payload["no2"]["value"].as_string(), Float)
+
+    query = (
+        select(
+            pilot_case.label("pilot_case"),
+            func.avg(pm25).label("pm25_avg"),
+            func.max(pm25).label("pm25_max"),
+            func.avg(no2).label("no2_avg"),
+            func.max(no2).label("no2_max"),
+            func.count(NgsiObservationHistory.id).label("observations"),
+        )
+        .where(NgsiObservationHistory.entity_type == "AirQualityObserved")
+        .where(NgsiObservationHistory.observed_at >= since)
+        .where(pilot_case.in_(pilot_cases))
+        .group_by(pilot_case)
+    )
+    result = await session.execute(query)
+    kpis: dict[str, dict[str, float | int | None]] = {}
+    for row in result.all():
+        if not row.pilot_case:
+            continue
+        kpis[row.pilot_case] = {
+            "pm25_avg": float(row.pm25_avg) if row.pm25_avg is not None else None,
+            "pm25_max": float(row.pm25_max) if row.pm25_max is not None else None,
+            "no2_avg": float(row.no2_avg) if row.no2_avg is not None else None,
+            "no2_max": float(row.no2_max) if row.no2_max is not None else None,
+            "observations": int(row.observations or 0),
+        }
+    return kpis
 
 
 async def count_observations_since(

@@ -213,6 +213,27 @@ def assign_realm_roles_to_user(
         raise RuntimeError(f"Failed to map roles to user {user_id}: {detail}")
 
 
+def set_user_attributes(
+    token: str,
+    realm: str,
+    user_id: str,
+    attributes: dict[str, list[str]],
+) -> None:
+    status, user = _admin_request("GET", f"/admin/realms/{realm}/users/{user_id}", token)
+    if status != 200 or not isinstance(user, dict):
+        raise RuntimeError(f"Failed to load user {user_id} (HTTP {status})")
+    payload = {key: user.get(key) for key in ("username", "email", "firstName", "lastName", "enabled")}
+    payload["attributes"] = attributes
+    code, detail = _admin_request(
+        "PUT",
+        f"/admin/realms/{realm}/users/{user_id}",
+        token,
+        payload,
+    )
+    if code not in (200, 204):
+        raise RuntimeError(f"Failed to update user {user_id}: {detail}")
+
+
 def bootstrap_geotwin_roles_and_groups(
     token: str | None = None,
     realm: str | None = None,
@@ -254,9 +275,15 @@ def bootstrap_geotwin_roles_and_groups(
             str(demo_user["id"]),
             list(DEMO_USER_REALM_ROLES),
         )
+        set_user_attributes(
+            admin_token,
+            realm_name,
+            str(demo_user["id"]),
+            {"pilotCase": ["nestos"]},
+        )
         print(
             f"[keycloak_roles] Demo user '{demo_username}' "
-            f"roles: {', '.join(DEMO_USER_REALM_ROLES)}",
+            f"roles: {', '.join(DEMO_USER_REALM_ROLES)}; pilotCase=nestos",
         )
 
 

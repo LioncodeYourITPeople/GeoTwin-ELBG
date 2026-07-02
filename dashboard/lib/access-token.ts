@@ -5,6 +5,8 @@ type AccessTokenClaims = {
   email?: string;
   name?: string;
   preferred_username?: string;
+  pilotCase?: string;
+  pilot_case?: string;
   realm_access?: { roles?: string[] };
   resource_access?: Record<string, { roles?: string[] }>;
 };
@@ -22,6 +24,18 @@ function decodePayload(accessToken: string): AccessTokenClaims | null {
   } catch {
     return null;
   }
+}
+
+export function pilotCaseFromAccessToken(accessToken: string): string | null {
+  const payload = decodePayload(accessToken);
+  if (!payload) {
+    return null;
+  }
+  const value = payload.pilotCase ?? payload.pilot_case;
+  if (typeof value === "string" && value.trim()) {
+    return value.trim().toLowerCase();
+  }
+  return null;
 }
 
 export function rolesFromAccessToken(accessToken: string): string[] {
@@ -64,5 +78,6 @@ export function userFromAccessToken(accessToken: string): AuthUser | null {
     name: payload.name ?? null,
     username: payload.preferred_username ?? null,
     roles: rolesFromAccessToken(accessToken),
+    pilotCase: pilotCaseFromAccessToken(accessToken),
   };
 }

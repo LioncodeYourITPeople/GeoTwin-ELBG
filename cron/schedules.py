@@ -110,6 +110,14 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
         runner="ml",
         args=("--mode", "rf", "--publish"),
     ),
+    IngestionJob(
+        job_id="municipal-reports",
+        graph="generate-all",
+        schedule="0 8 * * 1",
+        source="reports",
+        description="Weekly municipal analytics CSV reports",
+        runner="report",
+    ),
 )
 
 

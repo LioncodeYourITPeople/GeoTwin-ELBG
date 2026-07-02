@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import type { KeycloakUserInfo } from "@/lib/keycloak";
 import { fetchUserInfo } from "@/lib/keycloak";
 import { refreshAccessToken } from "@/lib/keycloak-token";
-import { userFromAccessToken } from "@/lib/access-token";
+import { pilotCaseFromAccessToken, rolesFromAccessToken, userFromAccessToken } from "@/lib/access-token";
 import {
   buildSession,
   cookieOptionsForSession,
@@ -29,6 +29,7 @@ export type AuthUser = {
   name: string | null;
   username: string | null;
   roles: string[];
+  pilotCase: string | null;
 };
 
 async function refreshSession(session: SessionData): Promise<SessionData | null> {
@@ -99,6 +100,7 @@ export function mapUserInfo(userInfo: KeycloakUserInfo): AuthUser {
     name: userInfo.name ?? null,
     username: userInfo.preferred_username ?? null,
     roles: [],
+    pilotCase: null,
   };
 }
 

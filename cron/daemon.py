@@ -116,6 +116,8 @@ class IngestionScheduler:
     def _job_command(self, job: IngestionJob) -> list[str]:
         if job.runner == "ml":
             return [str(self.paths.python), "-m", "ml", job.graph, *job.args]
+        if job.runner == "report":
+            return [str(self.paths.python), "-m", "reports", job.graph, *job.args]
         return [str(self.paths.python), "-m", "pipelines.run", job.graph]
 
     def _start_job(self, job: IngestionJob) -> None:

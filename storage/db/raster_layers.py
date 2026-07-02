@@ -35,7 +35,11 @@ async def count_raster_layers(session: AsyncSession) -> int:
     return int(result.scalar_one())
 
 
-async def count_raster_layers_by_indicator(session: AsyncSession) -> dict[str, int]:
+async def count_raster_layers_by_indicator(
+    session: AsyncSession,
+    *,
+    pilot_region: str | None = None,
+) -> dict[str, int]:
     query = (
         select(
             EnvironmentalRasterLayer.indicator,
@@ -44,8 +48,23 @@ async def count_raster_layers_by_indicator(session: AsyncSession) -> dict[str, i
         .group_by(EnvironmentalRasterLayer.indicator)
         .order_by(EnvironmentalRasterLayer.indicator)
     )
+    if pilot_region:
+        query = query.where(EnvironmentalRasterLayer.pilot_region == pilot_region)
     result = await session.execute(query)
     return {indicator: count for indicator, count in result.all()}
+
+
+async def count_raster_layers_by_pilot_region(session: AsyncSession) -> dict[str, int]:
+    query = (
+        select(
+            EnvironmentalRasterLayer.pilot_region,
+            func.count(EnvironmentalRasterLayer.id),
+        )
+        .group_by(EnvironmentalRasterLayer.pilot_region)
+        .order_by(EnvironmentalRasterLayer.pilot_region)
+    )
+    result = await session.execute(query)
+    return {region: count for region, count in result.all() if region}
 
 
 async def list_raster_layers(

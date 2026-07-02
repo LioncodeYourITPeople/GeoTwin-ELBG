@@ -115,6 +115,19 @@ def load_air_quality_entity(entity: dict[str, Any]) -> LoadResult:
     return load_entity(entity, sidecar_prefix=settings.cams_sidecar_prefix)
 
 
+def load_weather_entity(entity: dict[str, Any]) -> LoadResult:
+    """Load WeatherObserved entities from the CAMS pipeline."""
+    settings = get_pipeline_settings()
+    return load_entity(entity, sidecar_prefix=settings.cams_weather_sidecar_prefix)
+
+
+def load_cams_entity(entity: dict[str, Any]) -> LoadResult:
+    """Route CAMS NGSI-LD entities to the correct sidecar prefix."""
+    if entity.get("type") == "WeatherObserved":
+        return load_weather_entity(entity)
+    return load_air_quality_entity(entity)
+
+
 def load_eea_entity(entity: dict[str, Any]) -> LoadResult:
     settings = get_pipeline_settings()
     return load_entity(entity, sidecar_prefix=settings.eea_sidecar_prefix)

@@ -7,7 +7,7 @@ from typing import Any
 
 from geoalchemy2.shape import from_shape
 from shapely.geometry import MultiLineString, MultiPolygon, Point, shape
-from sqlalchemy import delete, func
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -177,3 +177,38 @@ async def upsert_scorpio_locations(
     await session.execute(stmt)
     await session.commit()
     return len(records)
+
+
+async def scorpio_summary_by_pilot_region(
+    session: AsyncSession,
+    *,
+    pilot_regions: tuple[str, ...] | None = None,
+) -> dict[str, dict[str, float | int | None]]:
+    query = (
+        select(
+            ScorpioLocation.pilot_region,
+            func.count(ScorpioLocation.id).label("entities"),
+            func.avg(ScorpioLocation.pm25).label("pm25_avg"),
+            func.avg(ScorpioLocation.no2).label("no2_avg"),
+            func.avg(ScorpioLocation.vulnerability_score).label("vulnerability_avg"),
+        )
+        .where(ScorpioLocation.pilot_region.is_not(None))
+        .group_by(ScorpioLocation.pilot_region)
+    )
+    if pilot_regions:
+        query = query.where(ScorpioLocation.pilot_region.in_(pilot_regions))
+
+    result = await session.execute(query)
+    summary: dict[str, dict[str, float | int | None]] = {}
+    for row in result.all():
+        if not row.pilot_region:
+            continue
+        summary[row.pilot_region] = {
+            "entities": int(row.entities or 0),
+            "pm25_avg": float(row.pm25_avg) if row.pm25_avg is not None else None,
+            "no2_avg": float(row.no2_avg) if row.no2_avg is not None else None,
+            "vulnerability_avg": (
+                float(row.vulnerability_avg) if row.vulnerability_avg is not None else None
+            ),
+        }
+    return summary

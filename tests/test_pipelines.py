@@ -2,12 +2,22 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from broker.context import ENTITY_TYPE_AIR_QUALITY
+from broker.context import ENTITY_TYPE_AIR_QUALITY, ENTITY_TYPE_WEATHER
 from broker.extensions import CountryCode, DataSource, PilotCase
 from pipelines.config import get_pipeline_settings
-from pipelines.nodes.extract import extract_cams_readings, mock_cams_readings
-from pipelines.nodes.load import LoadResult, load_air_quality_entity
-from pipelines.nodes.transform import transform_cams_reading
+from pipelines.nodes.extract import (
+    CamsWeatherReading,
+    extract_cams_ingestion_rows,
+    extract_cams_readings,
+    mock_cams_readings,
+    mock_cams_weather_readings,
+)
+from pipelines.nodes.load import LoadResult, load_air_quality_entity, load_cams_entity, load_weather_entity
+from pipelines.nodes.transform import (
+    transform_cams_ingestion_row,
+    transform_cams_reading,
+    transform_cams_weather_reading,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -31,6 +41,77 @@ def test_extract_cams_readings_yields_all_rows() -> None:
     assert len(rows) == 2
     assert rows[0].local_id == "nestos-aq-001"
     assert rows[1].local_id == "sandanski-aq-001"
+
+
+def test_mock_cams_weather_readings_cover_pilot_municipalities() -> None:
+    readings = mock_cams_weather_readings()
+    assert len(readings) == 2
+    assert {reading.local_id for reading in readings} == {
+        "nestos-weather-001",
+        "sandanski-weather-001",
+    }
+
+
+def test_extract_cams_ingestion_rows_include_air_quality_and_weather() -> None:
+    rows = list(extract_cams_ingestion_rows())
+    assert len(rows) == 4
+    assert [row.kind for row in rows] == [
+        "air_quality",
+        "air_quality",
+        "weather",
+        "weather",
+    ]
+
+
+def test_transform_cams_weather_reading_builds_weather_entity() -> None:
+    reading = mock_cams_weather_readings()[0]
+    entity = transform_cams_weather_reading(reading)
+
+    assert entity["type"] == ENTITY_TYPE_WEATHER
+    assert entity["id"] == "urn:ngsi-ld:WeatherObserved:GeoTwin:local:nestos-weather-001"
+    assert entity["temperature"]["value"] == 24.5
+    assert entity["relativeHumidity"]["value"] == 58.0
+    assert entity["windSpeed"]["value"] == 2.4
+    assert entity["pilotCase"]["value"] == PilotCase.NESTOS.value
+
+
+def test_transform_cams_weather_reading_converts_kelvin_to_celsius() -> None:
+    reading = mock_cams_weather_readings()[0]
+    kelvin_reading = CamsWeatherReading(
+        local_id=reading.local_id,
+        municipality=reading.municipality,
+        pilot_case=reading.pilot_case,
+        country_code=reading.country_code,
+        coordinates=reading.coordinates,
+        temperature=295.0,
+        relative_humidity=0.58,
+        wind_speed=reading.wind_speed,
+        observed_at=reading.observed_at,
+    )
+    entity = transform_cams_weather_reading(kelvin_reading)
+    assert entity["temperature"]["value"] == pytest.approx(21.85, rel=1e-3)
+    assert entity["relativeHumidity"]["value"] == 58.0
+
+
+def test_transform_cams_ingestion_row_dispatches_by_kind() -> None:
+    aq_row = next(iter(extract_cams_ingestion_rows()))
+    assert aq_row.kind == "air_quality"
+    aq_entity = transform_cams_ingestion_row(aq_row)
+    assert aq_entity["type"] == ENTITY_TYPE_AIR_QUALITY
+
+    weather_row = list(extract_cams_ingestion_rows())[2]
+    weather_entity = transform_cams_ingestion_row(weather_row)
+    assert weather_entity["type"] == ENTITY_TYPE_WEATHER
+
+
+def test_load_cams_entity_routes_weather_entities(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PIPELINES_DRY_RUN", "true")
+    get_pipeline_settings.cache_clear()
+
+    weather_entity = transform_cams_weather_reading(mock_cams_weather_readings()[0])
+    result = load_cams_entity(weather_entity)
+    assert result.entity_id == weather_entity["id"]
+    assert result.timescale is False
 
 
 @patch("pipelines.nodes.extract.fetch_pilot_observations", new_callable=AsyncMock)

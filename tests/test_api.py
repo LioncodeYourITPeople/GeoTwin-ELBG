@@ -111,6 +111,23 @@ def test_platform_overview_requires_authentication():
 
 
 @pytest.mark.asyncio
+async def test_platform_analytics_build(fresh_db_engine):
+    from app.platform_analytics import build_platform_analytics
+    from db.session import get_async_session
+
+    user = User(sub="test-user", username="tester", roles=frozenset({ROLE_ADMIN}))
+
+    async for session in get_async_session():
+        analytics = await build_platform_analytics(session, user)
+        assert analytics.profile == "admin"
+        assert set(analytics.allowed_pilot_cases) == {"nestos", "sandanski"}
+        assert len(analytics.regional_comparison) == 2
+        assert len(analytics.observations_by_day) == 14
+        assert len(analytics.regional_observation_trends) == 28
+        break
+
+
+@pytest.mark.asyncio
 async def test_platform_overview_build(fresh_db_engine):
     from app.platform_overview import build_platform_overview
     from db.session import get_async_session

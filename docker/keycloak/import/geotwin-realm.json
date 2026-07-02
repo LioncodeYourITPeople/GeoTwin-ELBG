@@ -48,7 +48,23 @@
         "+"
       ],
       "protocol": "openid-connect",
-      "fullScopeAllowed": true
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "pilotCase",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "pilotCase",
+            "claim.name": "pilotCase",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
     },
     {
       "clientId": "geotwin-api",
@@ -72,10 +88,64 @@
       "firstName": "Demo",
       "lastName": "User",
       "realmRoles": ["municipal-employee"],
+      "attributes": {
+        "pilotCase": ["nestos"]
+      },
       "credentials": [
         {
           "type": "password",
           "value": "demo1234",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "researcher",
+      "enabled": true,
+      "email": "researcher@geotwin.local",
+      "emailVerified": true,
+      "firstName": "Research",
+      "lastName": "Analyst",
+      "realmRoles": ["researcher"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "researcher1234",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@geotwin.local",
+      "emailVerified": true,
+      "firstName": "Platform",
+      "lastName": "Admin",
+      "realmRoles": ["admin"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin1234",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "sandanski",
+      "enabled": true,
+      "email": "sandanski@geotwin.local",
+      "emailVerified": true,
+      "firstName": "Sandanski",
+      "lastName": "Municipality",
+      "realmRoles": ["municipal-employee"],
+      "attributes": {
+        "pilotCase": ["sandanski"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "sandanski1234",
           "temporary": false
         }
       ]

@@ -23,6 +23,10 @@ class PipelineSettings(BaseSettings):
         default="pipelines/cams",
         validation_alias="PIPELINES_CAMS_SIDECAR_PREFIX",
     )
+    cams_weather_sidecar_prefix: str = Field(
+        default="pipelines/cams/weather",
+        validation_alias="PIPELINES_CAMS_WEATHER_SIDECAR_PREFIX",
+    )
     eea_sidecar_prefix: str = Field(
         default="pipelines/eea",
         validation_alias="PIPELINES_EEA_SIDECAR_PREFIX",

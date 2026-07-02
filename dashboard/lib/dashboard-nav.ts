@@ -34,7 +34,15 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
   {
     id: "overview",
     label: "Overview",
-    items: [{ href: "/", label: "Home", icon: Home, match: "exact" }],
+    items: [
+      { href: "/", label: "Home", icon: Home, match: "exact" },
+      {
+        href: "/analytics",
+        label: "Analytics & reports",
+        shortLabel: "Analytics",
+        icon: BarChart3,
+      },
+    ],
   },
   {
     id: "data",

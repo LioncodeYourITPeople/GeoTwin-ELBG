@@ -10,6 +10,7 @@ from sources.cams.models import (
 from sources.cams.service import (
     cams_is_configured,
     download_task,
+    fetch_pilot_meteorology,
     fetch_pilot_observations,
     get_task,
     list_datasets,
@@ -31,6 +32,7 @@ __all__ = [
     "build_pilot_pollutant_requests",
     "cams_is_configured",
     "download_task",
+    "fetch_pilot_meteorology",
     "fetch_pilot_observations",
     "get_cams_settings",
     "get_task",
