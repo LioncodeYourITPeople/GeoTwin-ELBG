@@ -27,6 +27,8 @@ from broker.historization import (
 from broker.ngsi_attrs import infer_pilot_case
 from broker.schemas import EntityQuery
 from broker.service import broker_is_configured, query_entities
+from broker.context import ENTITY_TYPE_POINT_OF_INTEREST
+from broker.ngsi_attrs import infer_pilot_case, ngsi_property_value
 from catalog.dcat import AccessLevel, list_datasets
 from cron.schedules import INGESTION_JOBS
 from db.geospatial_publication import scorpio_summary_by_pilot_region
@@ -157,6 +159,43 @@ def _pollutant_kpi_points(
     return points
 
 
+async def _vulnerability_avg_by_pilot() -> dict[str, float]:
+    averages: dict[str, list[float]] = {
+        region.region_id: [] for region in PILOT_REGIONS
+    }
+    if not broker_is_configured():
+        return {}
+
+    try:
+        entities = await query_entities(
+            EntityQuery(type=ENTITY_TYPE_POINT_OF_INTEREST, limit=1000),
+        )
+    except BrokerError:
+        return {}
+
+    for entity in entities:
+        raw_score = ngsi_property_value(
+            entity,
+            "vulnerabilityScore",
+            entity_type=ENTITY_TYPE_POINT_OF_INTEREST,
+        )
+        if raw_score is None:
+            continue
+        try:
+            score = float(raw_score)
+        except (TypeError, ValueError):
+            continue
+        pilot_case = infer_pilot_case(entity)
+        if pilot_case in averages:
+            averages[pilot_case].append(score)
+
+    return {
+        pilot_case: sum(values) / len(values)
+        for pilot_case, values in averages.items()
+        if values
+    }
+
+
 async def _live_entity_counts_by_pilot() -> dict[str, int]:
     counts: dict[str, int] = {region.region_id: 0 for region in PILOT_REGIONS}
     if not broker_is_configured():
@@ -211,12 +250,17 @@ def _build_regional_comparison(
     aq_kpis: dict[str, dict[str, float | int | None]],
     layers_by_region: dict[str, int],
     live_by_pilot: dict[str, int],
+    vulnerability_by_pilot: dict[str, float],
     scorpio_summary: dict[str, dict[str, float | int | None]],
 ) -> list[RegionalComparisonRow]:
     rows: list[RegionalComparisonRow] = []
     for pilot_case in pilot_cases:
         metrics = aq_kpis.get(pilot_case, {})
         scorpio = scorpio_summary.get(pilot_case, {})
+        vulnerability_avg = vulnerability_by_pilot.get(pilot_case)
+        if vulnerability_avg is None:
+            raw = scorpio.get("vulnerability_avg")
+            vulnerability_avg = float(raw) if raw is not None else None
         rows.append(
             RegionalComparisonRow(
                 municipality=municipality_label(pilot_case),
@@ -226,7 +270,7 @@ def _build_regional_comparison(
                 observations=int(metrics.get("observations") or 0),
                 raster_layers=layers_by_region.get(pilot_case, 0),
                 live_entities=live_by_pilot.get(pilot_case, 0),
-                vulnerability_avg=scorpio.get("vulnerability_avg"),  # type: ignore[arg-type]
+                vulnerability_avg=vulnerability_avg,
             ),
         )
     return rows
@@ -269,6 +313,7 @@ async def build_platform_analytics(
     scorpio_summary = await scorpio_summary_by_pilot_region(session, pilot_regions=pilot_cases)
     live_by_pilot = await _live_entity_counts_by_pilot()
     live_counts = await _live_entity_counts()
+    vulnerability_by_pilot = await _vulnerability_avg_by_pilot()
 
     open_datasets = [
         dataset
@@ -294,6 +339,7 @@ async def build_platform_analytics(
                     aq_kpis=aq_kpis,
                     layers_by_region=filtered_layers_by_region,
                     live_by_pilot=filtered_live_by_pilot,
+                    vulnerability_by_pilot=vulnerability_by_pilot,
                     scorpio_summary=scorpio_summary,
                 )
             ),
@@ -335,6 +381,7 @@ async def build_platform_analytics(
             aq_kpis=aq_kpis,
             layers_by_region=filtered_layers_by_region,
             live_by_pilot=filtered_live_by_pilot,
+            vulnerability_by_pilot=vulnerability_by_pilot,
             scorpio_summary=scorpio_summary,
         ),
         layers_by_pilot_region=[

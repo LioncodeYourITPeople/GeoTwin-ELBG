@@ -8,6 +8,7 @@ from typing import Any
 
 from broker.schemas import EntityQuery
 from broker.service import broker_is_configured, query_entities
+from broker.ngsi_attrs import infer_pilot_case, ngsi_property_value
 from db.geospatial_publication import ScorpioLocationRecord, upsert_scorpio_locations
 from pipelines.async_bridge import run_pipeline_async
 from sources.pilot_regions import PILOT_REGIONS
@@ -28,11 +29,16 @@ def _coords_from_entity(entity: dict[str, Any]) -> tuple[float, float] | None:
     location = entity.get("location") or {}
     value = location.get("value") if isinstance(location, dict) else None
     if not isinstance(value, dict):
-        return None
-    coords = value.get("coordinates")
-    if not isinstance(coords, list) or len(coords) < 2:
-        return None
-    return float(coords[0]), float(coords[1])
+        value = ngsi_property_value(entity, "location")
+    if isinstance(value, dict) and value.get("type") == "Point":
+        coords = value.get("coordinates")
+        if isinstance(coords, list) and len(coords) >= 2:
+            return float(coords[0]), float(coords[1])
+    if isinstance(value, dict):
+        coords = value.get("coordinates")
+        if isinstance(coords, list) and len(coords) >= 2:
+            return float(coords[0]), float(coords[1])
+    return None
 
 
 def _pilot_region_for_point(longitude: float, latitude: float) -> str | None:
@@ -40,16 +46,6 @@ def _pilot_region_for_point(longitude: float, latitude: float) -> str | None:
         bbox = region.bbox
         if bbox.west <= longitude <= bbox.east and bbox.south <= latitude <= bbox.north:
             return region.region_id
-    return None
-
-
-def _property_value(entity: dict[str, Any], name: str) -> Any:
-    prop = entity.get(name)
-    if isinstance(prop, dict):
-        value = prop.get("value")
-        if isinstance(value, dict) and "@value" in value:
-            return value["@value"]
-        return value
     return None
 
 
@@ -83,14 +79,23 @@ async def _sync_entities(session: AsyncSession) -> ScorpioSyncResult:
                 ScorpioLocationRecord(
                     entity_id=entity_id,
                     entity_type=entity_type,
-                    pilot_region=_pilot_region_for_point(longitude, latitude),
+                    pilot_region=infer_pilot_case(entity)
+                    or _pilot_region_for_point(longitude, latitude),
                     longitude=longitude,
                     latitude=latitude,
-                    vulnerability_score=_property_value(entity, "vulnerabilityScore"),
-                    pm25=_property_value(entity, "pm25"),
-                    no2=_property_value(entity, "no2"),
-                    observed_at=_parse_observed_at(_property_value(entity, "dateObserved")),
-                    properties={"name": _property_value(entity, "name")},
+                    vulnerability_score=ngsi_property_value(
+                        entity,
+                        "vulnerabilityScore",
+                        entity_type=entity_type,
+                    ),
+                    pm25=ngsi_property_value(entity, "pm25", entity_type=entity_type),
+                    no2=ngsi_property_value(entity, "no2", entity_type=entity_type),
+                    observed_at=_parse_observed_at(
+                        ngsi_property_value(entity, "dateObserved", entity_type=entity_type),
+                    ),
+                    properties={
+                        "name": ngsi_property_value(entity, "name", entity_type=entity_type),
+                    },
                 ),
             )
 

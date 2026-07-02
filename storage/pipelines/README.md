@@ -59,6 +59,7 @@ Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_U
 | `sentinel_openeo` | openEO NDVI / NO₂ / aerosol / LST composites → Garage COG + PostGIS |
 | `reference_geodata` | OSM roads, EEA land use, INSPIRE admin boundaries → PostGIS (GeoServer) |
 | `scorpio_to_postgis` | Scorpio entity locations → PostGIS `scorpio_locations` (WFS) |
+| `vulnerable_facilities` | Demo schools and hospitals with `vulnerabilityScore` → Scorpio + TimescaleDB |
 | `all` | Run every graph sequentially |
 
 ## Usage

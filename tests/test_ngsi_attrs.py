@@ -30,3 +30,15 @@ def test_infer_pilot_case_falls_back_to_entity_id() -> None:
         "type": "WeatherObserved",
     }
     assert infer_pilot_case(entity) == "sandanski"
+
+
+def test_ngsi_property_value_reads_expanded_vulnerability_score() -> None:
+    entity = {
+        "type": "PointOfInterest",
+        GEOTWIN_TERMS["vulnerabilityScore"]: {"type": "Property", "value": 0.72},
+    }
+    assert ngsi_property_value(
+        entity,
+        "vulnerabilityScore",
+        entity_type="PointOfInterest",
+    ) == 0.72

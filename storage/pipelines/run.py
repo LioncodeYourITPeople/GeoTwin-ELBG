@@ -17,10 +17,12 @@ from pipelines.graphs.reference_geodata import get_reference_geodata_graph
 from pipelines.graphs.scorpio_to_postgis import get_scorpio_to_postgis_graph
 from pipelines.graphs.sentinel_catalog import get_sentinel_catalog_graph
 from pipelines.graphs.sentinel_openeo import get_sentinel_openeo_graph
+from pipelines.graphs.vulnerable_facilities import get_vulnerable_facilities_graph
 
 GRAPH_BUILDERS: dict[str, Callable[[], bonobo.Graph]] = {
     "cams_demo": get_cams_demo_graph,
     "eea_stations": get_eea_stations_graph,
+    "vulnerable_facilities": get_vulnerable_facilities_graph,
     "osm_roads": get_osm_roads_graph,
     "eurostat_context": get_eurostat_context_graph,
     "sentinel_catalog": get_sentinel_catalog_graph,
@@ -32,6 +34,7 @@ GRAPH_BUILDERS: dict[str, Callable[[], bonobo.Graph]] = {
 ALL_GRAPHS = (
     "cams_demo",
     "eea_stations",
+    "vulnerable_facilities",
     "osm_roads",
     "eurostat_context",
     "sentinel_catalog",
