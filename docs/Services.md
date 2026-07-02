@@ -84,7 +84,7 @@ flowchart TB
 | Service | Container | Default URL / port | Role |
 | --- | --- | --- | --- |
 | **postgres** | `geotwin-postgres` | `localhost:5432` | App database (TimescaleDB/ParadeDB): NGSI history, raster catalog, app data |
-| **garage** | `geotwin-garage` | S3 `:3900`, web `:3902`, admin `:3903` | S3-compatible object storage (sidecars, COGs, uploads) |
+| **garage** | `geotwin-garage` | S3 `:3900`, web `:3902` (vhost), admin `:3903` | S3-compatible object storage (sidecars, COGs, uploads). Public objects are served at `http://{bucket}.web.garage.localhost:3902/` after `make garage.setup` — not at `http://localhost:3902/`. |
 | **scorpio-db** | `geotwin-scorpio-db` | `localhost:5434` | PostGIS backing store for Scorpio |
 | **scorpio** | `geotwin-scorpio` | `http://localhost:9090` | FIWARE NGSI-LD context broker |
 | **keycloak** | `geotwin-keycloak` | `http://localhost:8080` | OAuth2/OIDC identity provider (`geotwin` realm) |
@@ -100,9 +100,9 @@ Optional Kafka overlay (`docker/scorpio/compose.kafka.yml`, started via `make sc
 
 | Process | Default URL | Role | Start command |
 | --- | --- | --- | --- |
-| **REST API** | `http://localhost:8000` | FastAPI backend: auth, NGSI-LD proxy, files, layers, open-data catalog, health | `make dev.backend` |
+| **REST API** | `http://localhost:8000` | FastAPI backend: auth, NGSI-LD proxy, files, layers, open-data catalog, analytics, health. Root `GET /` serves an infrastructure link page. | `make dev.backend` |
 | **Dashboard** | `http://localhost:3000` | Next.js UI + BFF proxy to API | `make dev.dashboard` |
-| **Ingestion scheduler** | — | Cron-driven Bonobo pipeline runner | `make cron.start` |
+| **Ingestion scheduler** | — | Cron-driven pipeline, ML, and municipal report jobs | `make cron.start` |
 
 The **open data catalog** is served by the REST API (DCAT-AP 3.0 export from `catalog/datasets.yaml`). There is no separate catalog container or sync job — the manifest is read at request time.
 
@@ -160,7 +160,7 @@ make dev.backend                 # serves /api/catalog/* and /catalog.jsonld
 make dev.dashboard               # optional browse UI at /catalog
 ```
 
-Details: [docs/catalog/README.md](catalog/README.md).
+Details: [docs/Catalog.md](Catalog.md).
 
 ### 4. Ingestion only (pipelines)
 
@@ -220,7 +220,7 @@ make keycloak.up.solo      # stops Scorpio first, then Keycloak
 | `make cron.stop` | Stop background scheduler |
 | `make cron.status` | Scheduler status (JSON) |
 | `make cron.list` | Scheduled jobs table |
-| `make cron.run-now JOB=cams` | Run one pipeline immediately |
+| `make cron.run-now JOB=cams` | Run one scheduled job immediately (`municipal-reports`, `ml-train`, …) |
 
 Health / setup checks:
 
@@ -255,11 +255,11 @@ make pipelines.scorpio-sync
 | --- | --- |
 | 3000 | Dashboard |
 | 3900 | Garage S3 API |
-| 3902 | Garage web (public objects) |
+| 3902 | Garage web (public objects via `{bucket}.web.garage.localhost`) |
 | 3903 | Garage admin |
 | 5432 | App Postgres |
 | 5434 | Scorpio PostGIS |
-| 8000 | REST API (+ open data catalog) |
+| 8000 | REST API (infra portal at `/`, catalog, analytics) |
 | 8080 | Keycloak |
 | 8081 | GeoServer (WMS/WFS/WCS) |
 | 9090 | Scorpio NGSI-LD |
@@ -288,7 +288,8 @@ Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
 
 | Endpoint | Auth | Checks |
 | --- | --- | --- |
-| `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, upstream sources, EDC |
+| `GET http://localhost:8000/` | Public | Infrastructure landing page (dashboard, Keycloak, GeoServer, Garage, Scorpio links) |
+| `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, GeoServer, upstream sources, EDC |
 | `GET http://localhost:8000/api/platform/status` | JWT | EDC detail |
 | `GET http://localhost:9090/ngsi-ld/v1/entities?type=AirQualityObserved&limit=1` | Public | Scorpio (200 JSON = up) |
 | `GET http://localhost:8000/api/catalog/datasets` | Public | Open data catalog |
@@ -324,6 +325,39 @@ make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dum
 ```
 
 See [docs/Backup-Retention-DR.md](Backup-Retention-DR.md).
+
+---
+
+## Municipal analytics & reports
+
+Role-based analytics dashboards and scheduled CSV reports (no separate BI server). Data comes from PostGIS/TimescaleDB historization and live Scorpio aggregates.
+
+### Roles & scope
+
+| Role | Dashboard view | `pilotCase` |
+| --- | --- | --- |
+| `admin` | Platform-wide metrics and regional comparison | All pilots |
+| `municipal-employee` | Single municipality dashboard | Required (`nestos` or `sandanski` via Keycloak user attribute) |
+| `researcher` | Cross-border regional comparison | — |
+
+### API & UI
+
+| Surface | Path |
+| --- | --- |
+| Dashboard | `/analytics` (nav: **Analytics & reports**) |
+| Analytics JSON | `GET /api/platform/analytics` |
+| CSV export | `GET /api/platform/analytics/export` (`municipal-employee`, `admin`) |
+| Report list | `GET /api/platform/reports` |
+| Generate report | `POST /api/platform/reports/generate` |
+| Scheduled reports | Cron job `municipal-reports` (Mondays 08:00 UTC) → `python -m reports generate-all` |
+
+Manual report generation:
+
+```bash
+python -m reports generate-all
+```
+
+Charts cover historized observations (including `WeatherObserved` from the CAMS pipeline), live entity counts, raster layers, and regional trends.
 
 ---
 
@@ -404,7 +438,7 @@ API: `POST /api/proposals/seed` with body `{ "fresh": false }`.
 
 | Topic | Document |
 | --- | --- |
-| Open data catalog | [docs/catalog/README.md](catalog/README.md) |
+| Open data catalog | [docs/Catalog.md](Catalog.md) |
 | Ingestion pipelines | [storage/pipelines/README.md](../storage/pipelines/README.md) |
 | Ingestion architecture | [docs/ingestion/README.md](ingestion/README.md) |
 | NiFi flow mapping (production) | [docs/ingestion/nifi-flows.md](ingestion/nifi-flows.md) |

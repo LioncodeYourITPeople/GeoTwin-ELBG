@@ -59,8 +59,13 @@ All times are **UTC** (standard 5-field cron syntax).
 | `sentinel-indicators` | `sentinel_openeo` | `0 5 * * 1` | openEO NDVI / NO₂ / aerosol / LST composites (Mondays) |
 | `reference-geodata` | `reference_geodata` | `0 3 * * 0` | Reference vector layers for GeoServer (OSM, EEA, INSPIRE) |
 | `scorpio-sync` | `scorpio_to_postgis` | `30 2 * * *` | Sync Scorpio entity locations to PostGIS for WFS |
+| `ml-dataset` | `build-dataset` | `0 6 * * *` | Rebuild unified ML training dataset |
+| `ml-train` | `train-rf` | `30 6 * * 1` | Retrain Random Forest risk classifier (Mondays) |
+| `ml-forecast` | `run-inference` | `30 6 * * *` | LSTM forecast + RF scoring, publish to Scorpio |
+| `ml-score` | `run-inference` | `0 7 * * 1` | RF risk scoring after weekly retrain (Mondays) |
+| `municipal-reports` | `generate-all` | `0 8 * * 1` | Weekly municipal analytics CSV reports (Mondays) |
 
-Schedules are defined in `cron/schedules.py`.
+Schedules are defined in `cron/schedules.py`. Jobs with `runner: ml` invoke `python -m ml …`; `runner: report` invokes `python -m reports …`; all others use `python -m pipelines.run …`.
 
 ## Runtime files
 
@@ -87,7 +92,10 @@ The daemon loads `.env` from the repo root and sets `PYTHONPATH` to `.:storage`,
 
 - **No burst on start** — jobs are armed at startup; the first run happens at the next cron tick, not immediately.
 - **Concurrency** — if a job is still running when its next slot arrives, the new run is skipped (overlapping runs are not started).
-- **Pipelines** — each run executes `python -m pipelines.run <graph>` in a subprocess; exit codes are logged to `.geotwin/cron.log`.
+- **Pipelines** — ingestion jobs run `python -m pipelines.run <graph>` in a subprocess.
+- **ML jobs** — run `python -m ml <command>` (`build-dataset`, `train-rf`, `run-inference`, …).
+- **Reports** — `municipal-reports` runs `python -m reports generate-all` for all pilot municipalities.
+- Exit codes are logged to `.geotwin/cron.log`.
 
 ## Related docs
 

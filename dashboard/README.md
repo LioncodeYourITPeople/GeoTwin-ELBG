@@ -24,19 +24,38 @@ On first run, `make dev.dashboard` copies `dashboard/.env.example` to `dashboard
 | `/login` | Sign in |
 | `/signup` | Create account |
 | `/forgot-password` | Password reset |
-| `/` | Main dashboard (protected) — operations links to health, catalog, map |
-| `/health` | System health panel (API + infrastructure status) |
-| `/catalog` | Open data catalog (DCAT-AP datasets) |
+| `/` | Home dashboard (protected) — quick links to operations and data views |
+| `/analytics` | Municipal analytics & reports — role-based charts, regional comparison, CSV export |
 | `/map` | MapLibre map — raster layers + GeoServer WMS/WFS overlays |
-| `/flow-test` | NGSI-LD entity flow test (broker write/read) |
+| `/catalog` | Open data catalog (DCAT-AP datasets) |
+| `/ml` | ML jobs — dataset build, LSTM training, RF training, inference runs |
+| `/mlops` | MLOps — experiment runs, model registry, promote to staging/production |
+| `/scenarios` | What-if policy scenarios |
+| `/scenarios/sensitivity` | Sensitivity analysis — ranked policy levers |
+| `/proposals` | Human-in-the-loop AI proposal review queue |
+| `/proposals/[id]` | Single proposal review, comments, audit trail |
+| `/health` | System health panel (API + infrastructure status) |
 | `/tests` | API test hub (grouped backend route checks) |
 | `/tests/[category]` | Category-specific API test panel |
+| `/flow-test` | NGSI-LD entity flow test (broker write/read) |
 
 ## Auth flow
 
 - **Sign in** — password grant against Keycloak (`geotwin-dashboard` client).
 - **Sign up** — creates a user via the Keycloak Admin API, then signs in.
+- **Post-login redirect** — unauthenticated visits to a protected route redirect to `/login?next=<path>`; after sign-in the dashboard returns to that path (e.g. `/login?next=%2Fmap` → `/map`).
 - Session is stored in an httpOnly cookie (`geotwin_session`) for up to 7 days. Access tokens are refreshed automatically while the Keycloak SSO session remains valid.
+
+### Demo logins
+
+After `make keycloak.reimport`:
+
+| User | Password | Role | Analytics scope |
+| --- | --- | --- | --- |
+| `demo` | `demo1234` | `municipal-employee` | Nestos municipality |
+| `sandanski` | `sandanski1234` | `municipal-employee` | Sandanski municipality |
+| `researcher` | `researcher1234` | `researcher` | Cross-border regional comparison |
+| `admin` | `admin1234` | `admin` | Platform-wide |
 
 ## Keycloak requirements
 
@@ -45,6 +64,7 @@ Run `make keycloak.setup` after starting Keycloak. It configures:
 - Realm: `geotwin`
 - Client `geotwin-dashboard` — public client with direct access grants (dev login form)
 - Client `geotwin-api` — bearer-only (REST API JWT validation)
+- `pilotCase` user attribute mapped into JWT claims for municipal employees
 
 For production, prefer the authorization code flow with PKCE instead of direct access grants.
 

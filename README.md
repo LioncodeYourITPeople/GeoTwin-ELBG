@@ -57,7 +57,7 @@ Start the REST API (after `source scripts/sourceme` or `make install`):
 make dev.backend
 ```
 
-API: http://localhost:8000 — docs at http://localhost:8000/docs
+API: http://localhost:8000 — infrastructure links at http://localhost:8000/ — OpenAPI at http://localhost:8000/docs
 
 ### Backup & disaster recovery
 
@@ -104,7 +104,7 @@ S3-compatible object storage for local development.
 | Endpoint | URL |
 | --- | --- |
 | S3 API | http://localhost:3900 |
-| Web (public objects) | http://localhost:3902 |
+| Web (public objects) | http://geotwin-media.web.garage.localhost:3902/ (virtual-host; not `localhost:3902`) |
 | Admin API | http://localhost:3903 |
 
 After starting Garage, enable public read on the media bucket:
@@ -161,7 +161,7 @@ Python ETL graphs for external data ingestion (CAMS, EEA, OSM, Eurostat, Sentine
 ```bash
 make infra.up migrate
 make pipelines.all              # every graph
-make pipelines.cams             # CAMS → Scorpio + TimescaleDB + Garage
+make pipelines.cams             # CAMS air quality + weather → Scorpio + TimescaleDB + Garage
 make pipelines.sentinel         # Sentinel STAC catalog metadata
 make pipelines.sentinel-openeo  # openEO NDVI / NO₂ / aerosol / LST composites
 make pipelines.reference-geodata  # OSM / EEA / INSPIRE vectors → PostGIS
@@ -203,7 +203,16 @@ make keycloak.logs
 make keycloak.down
 ```
 
-On first start, Keycloak imports the `geotwin` realm from `docker/keycloak/import/geotwin-realm.json` (dashboard + API clients, realm roles). `make keycloak.setup` also creates groups (`admin`, `municipal-employees`, `researchers`) and maps them to roles. JWT `realm_access.roles` uses slugs: `admin`, `municipal-employee`, `researcher`.
+On first start, Keycloak imports the `geotwin` realm from `docker/keycloak/import/geotwin-realm.json` (dashboard + API clients, realm roles). `make keycloak.setup` also creates groups (`admin`, `municipal-employees`, `researchers`) and maps them to roles. JWT `realm_access.roles` uses slugs: `admin`, `municipal-employee`, `researcher`. Municipal employees carry a `pilotCase` user attribute (`nestos` or `sandanski`) for scoped analytics.
+
+Demo users (after `make keycloak.reimport`):
+
+| User | Password | Role | Pilot |
+| --- | --- | --- | --- |
+| `demo` | `demo1234` | `municipal-employee` | `nestos` |
+| `sandanski` | `sandanski1234` | `municipal-employee` | `sandanski` |
+| `researcher` | `researcher1234` | `researcher` | — |
+| `admin` | `admin1234` | `admin` | — |
 
 If the container stays up but port 8080 never responds, check `make keycloak.logs` for `Killed` — that usually means the Docker VM ran out of memory. Stop Scorpio (`make scorpio.down`) or increase Colima/Docker memory, then run `make keycloak.up` again.
 
@@ -219,13 +228,21 @@ FastAPI backend for GeoTwin services. Uses the shared `auth` module for Keycloak
 
 | Endpoint group | Auth | Description |
 | --- | --- | --- |
-| `GET /health` | Public | Health check (database, Garage, Scorpio, catalog, sources, EDC) |
+| `GET /` | Public | Infrastructure landing page (links to dashboards, Keycloak, GeoServer, Garage, Scorpio) |
+| `GET /health` | Public | Health check (database, Garage, Scorpio, catalog, GeoServer, sources, EDC) |
+| `GET /catalog.jsonld` | Public | DCAT-AP 3.0 catalog export |
 | `GET /api/me` | Bearer JWT + role | Current user profile + roles |
 | `GET/POST/PATCH/DELETE /api/ngsi-ld/*` | Bearer JWT + role | Scorpio entities, subscriptions, historization, flow test |
+| `GET /api/open/*` | Public | Open NGSI-LD proxy, observation history, OGC layer registry |
 | `GET/PUT/DELETE /api/files/*` | Bearer JWT + role | Garage object storage |
 | `GET/POST /api/pipelines/*` | Admin | Bonobo ingestion pipeline list/run |
+| `GET/POST /api/ml/*` | Bearer JWT + role | ML datasets, training, inference, model registry |
+| `GET/POST /api/scenarios/*` | Bearer JWT + role | What-if scenarios and sensitivity studies |
+| `GET/POST /api/proposals/*` | Bearer JWT + role | Human-in-the-loop AI proposal review |
 | `GET/POST /api/sources/*` | Bearer JWT + role | External data source proxies (CAMS, EEA, OSM, …) |
-| `GET /api/platform/status` | Bearer JWT + role | EDC connectivity |
+| `GET /api/platform/*` | Bearer JWT + role | Platform overview, analytics, municipal reports, EDC status |
+| `GET /api/catalog/*` | Public / JWT | Open data catalog (public list; authenticated full list) |
+| `GET /api/ogc/*` | Bearer JWT + role | OGC WMS/WFS capabilities proxy |
 | `GET /docs` | Public | OpenAPI UI |
 
 ```bash

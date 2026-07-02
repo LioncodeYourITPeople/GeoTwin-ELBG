@@ -51,7 +51,7 @@ Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_U
 
 | Graph | Description |
 | --- | --- |
-| `cams_demo` | CAMS ADS forecast → `AirQualityObserved` → Scorpio + TimescaleDB + Garage |
+| `cams_demo` | CAMS ADS forecast → `AirQualityObserved` + `WeatherObserved` → Scorpio + TimescaleDB + Garage |
 | `eea_stations` | EEA reference stations → `PointOfInterest` → Scorpio + TimescaleDB + Garage |
 | `osm_roads` | OSM road network summary → Garage sidecar |
 | `eurostat_context` | Eurostat demographic snapshot → Garage sidecar |
