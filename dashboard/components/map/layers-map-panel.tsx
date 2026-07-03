@@ -36,7 +36,7 @@ function MapLoadingFallback() {
   const t = useTranslations("map");
   return (
     <div className="flex h-full min-h-[420px] items-center justify-center rounded-lg border border-border bg-muted text-sm text-muted-foreground">
-      {t('loading_map')}
+      {t("loading_map")}
     </div>
   );
 }
@@ -51,8 +51,10 @@ const LayersMap = dynamic(
 );
 
 type LayersMapPanelProps = {
-  initialLayers: RasterLayerItem[];
+  initialLayers?: RasterLayerItem[];
   initialOgcLayers?: OgcLayerItem[];
+  pageTitle?: string;
+  pageDescription?: string;
 };
 
 const INDICATORS = ["all", "ndvi", "no2", "aerosol", "lst"] as const;
@@ -111,7 +113,7 @@ function LayerGroup({
       {sorted.length > 1 ? (
         <div className="mt-3 space-y-1">
           <p className="text-xs font-medium text-muted-foreground">
-            {t('composite_periods')}
+            {t("composite_periods")}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {sorted.map((layer) => {
@@ -145,7 +147,7 @@ function LayerGroup({
               : "border-border/70 hover:bg-muted/50",
           )}
         >
-          <span className="text-muted-foreground">{t('composite_ending')} </span>
+          <span className="text-muted-foreground">{t("composite_ending")} </span>
           {formatDate(latest.composite_end)}
         </button>
       ) : null}
@@ -189,7 +191,7 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
         {typeof layer.stats.mean === "number" ? (
           <div>
-            <dt className="text-muted-foreground">Regional mean</dt>
+            <dt className="text-muted-foreground">{t("regional_mean")}</dt>
             <dd className="font-medium">
               {formatIndicatorValue(layer.indicator, layer.stats.mean)}
             </dd>
@@ -197,19 +199,19 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
         ) : null}
         {typeof layer.stats.min === "number" ? (
           <div>
-            <dt className="text-muted-foreground">Minimum</dt>
+            <dt className="text-muted-foreground">{t("minimum")}</dt>
             <dd>{formatIndicatorValue(layer.indicator, layer.stats.min)}</dd>
           </div>
         ) : null}
         {typeof layer.stats.max === "number" ? (
           <div>
-            <dt className="text-muted-foreground">Maximum</dt>
+            <dt className="text-muted-foreground">{t("maximum")}</dt>
             <dd>{formatIndicatorValue(layer.indicator, layer.stats.max)}</dd>
           </div>
         ) : null}
         {layer.stats.valid_pixel_pct != null ? (
           <div>
-            <dt className="text-muted-foreground">Valid coverage</dt>
+            <dt className="text-muted-foreground">{t("valid_coverage")}</dt>
             <dd>{layer.stats.valid_pixel_pct}%</dd>
           </div>
         ) : null}
@@ -226,7 +228,7 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
           rel="noreferrer"
           className={cn("inline-flex items-center gap-1 text-xs", LINK_HIGHLIGHT)}
         >
-          Open raw GeoTIFF (COG)
+          {t("open_cog")}
           <ExternalLink className="size-3.5" />
         </a>
       ) : null}
@@ -235,10 +237,13 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
 }
 
 export function LayersMapPanel({
-  initialLayers,
+  initialLayers = [],
   initialOgcLayers = [],
+  pageTitle,
+  pageDescription,
 }: LayersMapPanelProps) {
-  const [layers, setLayers] = useState(initialLayers);
+  const t = useTranslations("map");
+  const [layers, setLayers] = useState<RasterLayerItem[]>(initialLayers);
   const [ogcLayers] = useState(initialOgcLayers);
   const [showReferenceOverlays, setShowReferenceOverlays] = useState(true);
   const [showRasterOverlay, setShowRasterOverlay] = useState(true);
@@ -400,24 +405,21 @@ export function LayersMapPanel({
     <div className="space-y-6">
       <PageHeader
         icon={Layers}
-        title="Environmental layers"
-        description="Pick an indicator and composite period from the catalog. The map shows the actual Sentinel raster for the selected layer, with regional reference context underneath. Summary statistics describe the whole pilot area — use the color scale on the map to see spatial variation."
+        title={pageTitle ?? t("page_title_environmental")}
+        description={pageDescription ?? t("page_desc_environmental")}
       />
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>Could not load layers</AlertTitle>
+          <AlertTitle>{t("load_error")}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
       {!showRasterOverlay && selectedLayer ? (
         <Alert>
-          <AlertTitle>Raster overlay is off</AlertTitle>
-          <AlertDescription>
-            Turn on &quot;Show indicator raster&quot; below to see the spatial
-            pattern instead of only the data extent outline.
-          </AlertDescription>
+          <AlertTitle>{t("raster_overlay_off")}</AlertTitle>
+          <AlertDescription>{t("raster_overlay_off_desc")}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -428,12 +430,12 @@ export function LayersMapPanel({
               <div>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Layers className="size-4" />
-                  Layer catalog
+                  {t("layer_catalog")}
                 </CardTitle>
                 <CardDescription>
-                  {layerGroups.length} indicator
-                  {layerGroups.length === 1 ? "" : "s"} · {filteredLayers.length}{" "}
-                  composite{filteredLayers.length === 1 ? "" : "s"}
+                  {layerGroups.length} {t("layer_catalog_desc_indicators", { count: layerGroups.length })}
+                  {" · "}
+                  {filteredLayers.length} {t("layer_catalog_desc_composites", { count: filteredLayers.length })}
                 </CardDescription>
               </div>
               <Button
@@ -447,14 +449,14 @@ export function LayersMapPanel({
                 ) : (
                   <RefreshCw className="size-4" />
                 )}
-                Refresh
+                {t("refresh_layers")}
               </Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">Indicator</span>
+                <span className="text-muted-foreground">{t("filter_by_indicator")}</span>
                 <select
                   className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
                   value={indicatorFilter}
@@ -467,14 +469,14 @@ export function LayersMapPanel({
                   {INDICATORS.map((value) => (
                     <option key={value} value={value}>
                       {value === "all"
-                        ? "All indicators"
+                        ? t("all_indicators")
                         : (getIndicatorMeta(value)?.shortLabel ?? value)}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">Region</span>
+                <span className="text-muted-foreground">{t("filter_by_region")}</span>
                 <select
                   className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
                   value={regionFilter}
@@ -486,7 +488,7 @@ export function LayersMapPanel({
                 >
                   {REGIONS.map((value) => (
                     <option key={value} value={value}>
-                      {value === "all" ? "All regions" : value}
+                      {value === "all" ? t("all_regions") : value}
                     </option>
                   ))}
                 </select>
@@ -494,14 +496,14 @@ export function LayersMapPanel({
             </div>
 
             <div className="space-y-2 rounded-lg border border-border/70 p-3">
-              <p className="text-sm font-medium">Map overlays</p>
+              <p className="text-sm font-medium">{t("map_overlays")}</p>
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={showRasterOverlay}
                   onChange={(event) => setShowRasterOverlay(event.target.checked)}
                 />
-                Show indicator raster (WMS)
+                {t("show_raster")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -509,7 +511,7 @@ export function LayersMapPanel({
                   checked={showReferenceOverlays}
                   onChange={(event) => setShowReferenceOverlays(event.target.checked)}
                 />
-                Regional reference (roads, land use, boundaries)
+                {t("show_reference")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -517,7 +519,7 @@ export function LayersMapPanel({
                   checked={showVulnerabilityWfs}
                   onChange={(event) => setShowVulnerabilityWfs(event.target.checked)}
                 />
-                Vulnerability facilities (WFS)
+                {t("show_vulnerability")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -525,10 +527,10 @@ export function LayersMapPanel({
                   checked={showAqWfs}
                   onChange={(event) => setShowAqWfs(event.target.checked)}
                 />
-                Air quality stations (WFS)
+                {t("show_stations")}
               </label>
               <label className="block space-y-1 text-xs">
-                <span className="text-muted-foreground">Raster opacity</span>
+                <span className="text-muted-foreground">{t("raster_opacity")}</span>
                 <input
                   type="range"
                   min={0.2}
@@ -542,19 +544,15 @@ export function LayersMapPanel({
               </label>
               {ogcLayers.length > 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  {ogcLayers.length} OGC layers registered
-                  {Object.keys(OGC_GROUP_LABELS).length > 0 ? " (GeoServer)" : ""}
+                  {ogcLayers.length} {t("ogc_layers_registered")}
+                  {Object.keys(OGC_GROUP_LABELS).length > 0 ? ` ${t("ogc_layers_geoserver")}` : ""}
                 </p>
               ) : null}
             </div>
 
             {layerGroups.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No layers match the current filters. Run{" "}
-                <code className="rounded bg-muted px-1 py-0.5 text-xs">
-                  make pipelines.sentinel-openeo
-                </code>{" "}
-                to generate composites.
+                {t("no_layers_match")}
               </p>
             ) : (
               <div className="max-h-[36vh] space-y-2 overflow-y-auto pr-1">

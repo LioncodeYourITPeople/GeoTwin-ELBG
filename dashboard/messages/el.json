@@ -358,6 +358,8 @@
     "raster_overlay_off_desc": "Ενεργοποιήστε την \"Εμφάνιση raster δείκτη\" στον πίνακα ρυθμίσεων για να δείτε περιβαλλοντικά δεδομένα στον χάρτη.",
     "layer_catalog": "Κατάλογος επιπέδων",
     "layer_catalog_desc": "{indicators} δείκτης{plural}, {composites} σύνθεση{plural2}",
+    "layer_catalog_desc_indicators": "{count} δείκτης{plural}",
+    "layer_catalog_desc_composites": "{count} σύνθεση{plural}",
     "all_indicators": "Όλοι οι δείκτες",
     "all_regions": "Όλες οι περιοχές",
     "map_overlays": "Επικαλύψεις χάρτη",

@@ -49,10 +49,10 @@ export function MapControls({
           size="sm"
           className="h-8 px-2"
           onClick={onResetView}
-          title={t('reset_view_title')}
+          title={t("reset_view_title")}
         >
           <RotateCcw className="size-4" />
-          <span className="sr-only">{t('reset_view')}</span>
+          <span className="sr-only">{t("reset_view")}</span>
         </Button>
         <Button
           type="button"
@@ -60,7 +60,7 @@ export function MapControls({
           size="sm"
           className="h-8 px-2"
           onClick={onToggleFullscreen}
-          title={isFullscreen ? t('exit_fullscreen') : t('fullscreen')}
+          title={isFullscreen ? t("exit_fullscreen") : t("fullscreen")}
         >
           {isFullscreen ? (
             <Minimize2 className="size-4" />
@@ -68,7 +68,7 @@ export function MapControls({
             <Maximize2 className="size-4" />
           )}
           <span className="sr-only">
-            {isFullscreen ? t('exit_fullscreen') : t('fullscreen')}
+            {isFullscreen ? t("exit_fullscreen") : t("fullscreen")}
           </span>
         </Button>
         <Button
@@ -77,10 +77,10 @@ export function MapControls({
           size="sm"
           className="h-8 px-2"
           onClick={() => setShowSettings((open) => !open)}
-          title={t('map_settings_title')}
+          title={t("map_settings_title")}
         >
           <Settings2 className="size-4" />
-          <span className="sr-only">{t('map_settings')}</span>
+          <span className="sr-only">{t("map_settings")}</span>
         </Button>
       </div>
 
@@ -90,12 +90,12 @@ export function MapControls({
         <div className="w-72 rounded-lg border border-border/80 bg-background/95 p-3 shadow-md backdrop-blur">
           <p className="flex items-center gap-2 text-sm font-medium">
             <Layers className="size-4" />
-            Map display
+            {t("map_display")}
           </p>
 
           <div className="mt-3 space-y-3">
             <label className="block space-y-1.5 text-xs">
-              <span className="text-muted-foreground">Basemap</span>
+              <span className="text-muted-foreground">{t("basemap")}</span>
               <select
                 className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
                 value={display.basemapId}
@@ -112,7 +112,7 @@ export function MapControls({
             </label>
 
             <div className="space-y-2 rounded-md border border-border/60 p-2.5">
-              <p className="text-xs font-medium">Layer footprints</p>
+              <p className="text-xs font-medium">{t("layer_footprints")}</p>
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -121,7 +121,7 @@ export function MapControls({
                     onDisplayChange({ showFootprints: event.target.checked })
                   }
                 />
-                Show footprints
+                {t("show_footprints")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -132,7 +132,7 @@ export function MapControls({
                     onDisplayChange({ showFootprintFill: event.target.checked })
                   }
                 />
-                Fill
+                {t("fill")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -143,11 +143,11 @@ export function MapControls({
                     onDisplayChange({ showFootprintLines: event.target.checked })
                   }
                 />
-                Outlines
+                {t("outlines")}
               </label>
               <label className="block space-y-1 text-xs">
                 <span className="text-muted-foreground">
-                  Fill opacity ({Math.round(display.footprintFillOpacity * 100)}%)
+                  {t("fill_opacity", { pct: Math.round(display.footprintFillOpacity * 100) })}
                 </span>
                 <input
                   type="range"
@@ -166,7 +166,7 @@ export function MapControls({
               </label>
               <label className="block space-y-1 text-xs">
                 <span className="text-muted-foreground">
-                  Line width ({display.footprintLineWidth.toFixed(1)}px)
+                  {t("line_width", { px: display.footprintLineWidth.toFixed(1) })}
                 </span>
                 <input
                   type="range"
@@ -186,7 +186,7 @@ export function MapControls({
             </div>
 
             <div className="space-y-2 rounded-md border border-border/60 p-2.5">
-              <p className="text-xs font-medium">Overlays</p>
+              <p className="text-xs font-medium">{t("overlays")}</p>
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -195,7 +195,7 @@ export function MapControls({
                     onDisplayChange({ showLegend: event.target.checked })
                   }
                 />
-                Indicator legend
+                {t("indicator_legend")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -205,7 +205,7 @@ export function MapControls({
                     onDisplayChange({ showCoordinates: event.target.checked })
                   }
                 />
-                Cursor coordinates
+                {t("cursor_coordinates")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -215,7 +215,7 @@ export function MapControls({
                     onDisplayChange({ showScale: event.target.checked })
                   }
                 />
-                Scale bar
+                {t("scale_bar")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -225,7 +225,7 @@ export function MapControls({
                     onDisplayChange({ showLayerInfo: event.target.checked })
                   }
                 />
-                Layer summary
+                {t("layer_summary")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -235,7 +235,7 @@ export function MapControls({
                     onDisplayChange({ showHoverInfo: event.target.checked })
                   }
                 />
-                Footprint hover tooltip
+                {t("footprint_hover")}
               </label>
             </div>
           </div>
@@ -385,13 +385,14 @@ type MapLegendProps = {
 };
 
 export function MapLegend({ items, visible }: MapLegendProps) {
+  const t = useTranslations("map");
   if (!visible) {
     return null;
   }
 
   return (
     <div className="rounded-md border border-border/70 bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
-      <p className="font-medium">Indicator legend</p>
+      <p className="font-medium">{t("legend")}</p>
       <ul className="mt-1 space-y-0.5">
         {Object.entries(items).map(([key, color]) => (
           <li key={key} className="flex items-center gap-2 capitalize">

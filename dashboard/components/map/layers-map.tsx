@@ -495,6 +495,7 @@ export function LayersMap({
   showRasterLegend = false,
   initialDisplay,
 }: LayersMapProps) {
+  const t = useTranslations("map");
   const shellRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -963,7 +964,7 @@ export function LayersMap({
               onVisibleChange={(showLayerInfo) =>
                 handleDisplayChange({ showLayerInfo })
               }
-              collapsedLabel="Show layer summary"
+              collapsedLabel={t("show_layer_summary")}
               collapsedIcon={<Info className="size-3.5" />}
               className="w-full max-w-xs"
             >
@@ -986,11 +987,11 @@ export function LayersMap({
                 ) : null}
                 {showRasterLegend ? (
                   <p className="mt-1 text-muted-foreground">
-                    Color ramp shows spatial variation within the outline.
+                    {t("color_ramp_desc")}
                   </p>
                 ) : (
                   <p className="mt-1 text-amber-700 dark:text-amber-300">
-                    Enable the raster overlay to see values on the map.
+                    {t("raster_overlay_hint")}
                   </p>
                 )}
               </div>
@@ -1011,7 +1012,7 @@ export function LayersMap({
           onVisibleChange={(showHoverInfo) =>
             handleDisplayChange({ showHoverInfo })
           }
-          collapsedLabel="Show footprint hover tooltip"
+          collapsedLabel={t("show_footprint_tooltip")}
           collapsedIcon={<MapPin className="size-3.5" />}
           showRestoreButton={false}
           className="absolute z-10"

@@ -358,6 +358,8 @@
     "raster_overlay_off_desc": "Turn on \"Show indicator raster\" in the settings panel to see environmental data on the map.",
     "layer_catalog": "Layer catalog",
     "layer_catalog_desc": "{indicators} indicator{plural}, {composites} composite{plural2}",
+    "layer_catalog_desc_indicators": "{count} indicator{plural}",
+    "layer_catalog_desc_composites": "{count} composite{plural}",
     "all_indicators": "All indicators",
     "all_regions": "All regions",
     "map_overlays": "Map overlays",
