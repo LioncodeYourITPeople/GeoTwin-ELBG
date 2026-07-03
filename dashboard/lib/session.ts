@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import type { KeycloakUserInfo } from "@/lib/keycloak";
 import { fetchUserInfo } from "@/lib/keycloak";
 import { refreshAccessToken } from "@/lib/keycloak-token";
-import { pilotCaseFromAccessToken, rolesFromAccessToken, userFromAccessToken } from "@/lib/access-token";
+import { userFromAccessToken } from "@/lib/access-token";
 import {
   buildSession,
   cookieOptionsForSession,

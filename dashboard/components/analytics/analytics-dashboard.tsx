@@ -111,7 +111,7 @@ function pivotRegionalTrends(points: RegionalTrendPoint[]) {
 function buildRegionalKpiCards(
   rows: RegionalComparisonRow[],
   profile: PlatformAnalytics["profile"],
-  t: (key: string, values?: Record<string, any>) => string,
+  t: (key: string, values?: Record<string, string | number | Date>) => string,
 ): KpiCard[] {
   const primary = rows[0];
   if (!primary) {
@@ -526,7 +526,7 @@ export function AnalyticsDashboard({
               <YAxis {...CHART_AXIS} width={40} />
               <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               <Bar dataKey="value" name="µg/m³" radius={[4, 4, 0, 0]}>
-                {analytics.pollutant_kpis.map((point, index) => (
+                {analytics.pollutant_kpis.map((point) => (
                   <Cell
                     key={`${point.name}-${point.category}`}
                     fill={point.category === "NO₂ avg" ? "var(--chart-2)" : "var(--chart-1)"}

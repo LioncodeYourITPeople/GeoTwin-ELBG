@@ -215,15 +215,9 @@ export function ScenariosPanel({
   const [error, setError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
-  const [runTick, setRunTick] = useState(0);
+  const [runElapsedSeconds, setRunElapsedSeconds] = useState(0);
   const runStartedAtRef = useRef<number | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const runElapsedSeconds =
-    isRunning && runStartedAtRef.current
-      ? Math.floor((Date.now() - runStartedAtRef.current) / 1000)
-      : 0;
-  void runTick;
 
   useEffect(() => {
     void fetchScenarioReadiness()
@@ -235,14 +229,24 @@ export function ScenariosPanel({
 
   useEffect(() => {
     if (!isRunning) {
-      runStartedAtRef.current = null;
       return;
     }
+
     runStartedAtRef.current = Date.now();
-    const timer = window.setInterval(() => {
-      setRunTick((value) => value + 1);
-    }, 1000);
-    return () => window.clearInterval(timer);
+    const updateElapsed = () => {
+      if (runStartedAtRef.current !== null) {
+        setRunElapsedSeconds(
+          Math.floor((Date.now() - runStartedAtRef.current) / 1000),
+        );
+      }
+    };
+
+    updateElapsed();
+    const timer = window.setInterval(updateElapsed, 1000);
+    return () => {
+      window.clearInterval(timer);
+      runStartedAtRef.current = null;
+    };
   }, [isRunning]);
 
   const refreshRuns = useCallback(async () => {
@@ -273,6 +277,7 @@ export function ScenariosPanel({
   const handleRun = useCallback(
     async (request: ReturnType<typeof buildScenarioRunRequest>) => {
       setIsRunning(true);
+      setRunElapsedSeconds(0);
       setValidationError(null);
       setError(null);
       try {
@@ -287,6 +292,7 @@ export function ScenariosPanel({
         setError(exc instanceof Error ? exc.message : "Scenario run failed");
       } finally {
         setIsRunning(false);
+        setRunElapsedSeconds(0);
       }
     },
     [],

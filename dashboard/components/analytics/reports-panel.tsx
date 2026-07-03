@@ -66,7 +66,7 @@ export function ReportsPanel({
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [t]);
 
   const generateReport = useCallback(async () => {
     if (!canExportAnalytics(user.roles)) {
@@ -89,7 +89,7 @@ export function ReportsPanel({
     } finally {
       setBusy(false);
     }
-  }, [primaryPilotCase, refreshReports, user.roles]);
+  }, [primaryPilotCase, refreshReports, t, user.roles]);
 
   return (
     <section className="space-y-4">

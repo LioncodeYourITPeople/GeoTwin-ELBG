@@ -25,10 +25,6 @@ type CatalogPanelProps = {
   initialDatasets: CatalogDatasetItem[];
 };
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_BACKEND_URL?.replace(/\/$/, "") ??
-  "http://localhost:8000";
-
 function DatasetListItem({
   dataset,
   selected,
@@ -38,7 +34,7 @@ function DatasetListItem({
   dataset: CatalogDatasetItem;
   selected: boolean;
   onSelect: () => void;
-  t: (key: string, values?: Record<string, any>) => string;
+  t: (key: string, values?: Record<string, string | number | Date>) => string;
 }) {
   return (
     <button

@@ -48,9 +48,14 @@ export function ScenarioResultsMap({
   const t = useTranslations("scenarios");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const popupContextRef = useRef({ scenarioName, t });
   const horizons = availableHorizons(impacts);
   const [selectedHorizon, setSelectedHorizon] = useState<number | null>(null);
   const horizonHours = selectedHorizon ?? horizons[0] ?? 48;
+
+  useEffect(() => {
+    popupContextRef.current = { scenarioName, t };
+  }, [scenarioName, t]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) {
@@ -95,16 +100,17 @@ export function ScenarioResultsMap({
           return;
         }
         const props = feature.properties;
+        const { scenarioName: name, t: translate } = popupContextRef.current;
         popup
           .setLngLat(event.lngLat)
           .setHTML(
             `<div style="font-size:12px;line-height:1.4">
               <strong>${props.municipality}</strong><br/>
-              ${scenarioName ? `${scenarioName}<br/>` : ""}
-              ${t('horizon_label')} ${props.horizon_hours}h<br/>
+              ${name ? `${name}<br/>` : ""}
+              ${translate("horizon_label")} ${props.horizon_hours}h<br/>
               PM2.5: ${props.baseline_pm25 ?? "—"} → ${props.scenario_pm25 ?? "—"}<br/>
-              ${t('delta_pm25')}: ${formatDelta(Number(props.delta_pm25))}<br/>
-              ${t('trend')}: ${props.trend}
+              ${translate("delta_pm25")}: ${formatDelta(Number(props.delta_pm25))}<br/>
+              ${translate("trend")}: ${props.trend}
             </div>`,
           )
           .addTo(map);
@@ -119,6 +125,8 @@ export function ScenarioResultsMap({
       map.remove();
       mapRef.current = null;
     };
+    // Map initializes once; impact data updates via the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only map setup
   }, []);
 
   useEffect(() => {

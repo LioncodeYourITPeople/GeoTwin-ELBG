@@ -199,7 +199,7 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
     } finally {
       setRunningId(null);
     }
-  }, []);
+  }, [t]);
 
   const handleCustomRun = useCallback(async () => {
     const path = customPath.startsWith("/") ? customPath : `/${customPath}`;
@@ -211,7 +211,7 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
       body: customBody || undefined,
       minRole: "authenticated",
     });
-  }, [customBody, customMethod, customPath, handleRun]);
+  }, [customBody, customMethod, customPath, handleRun, t]);
 
   const statusClass = useMemo(() => {
     if (!result) {

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import {
   ArrowUpCircle,
@@ -25,7 +24,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { roleLabel, userHasMinRole } from "@/lib/api-test-roles";
 import { MLOPS_EXPERIMENTS, MLOPS_MODELS, MLOPS_STAGES } from "@/lib/ml-ops";
-import { LINK_HIGHLIGHT } from "@/lib/theme-highlights";
 import type {
   MlRun,
   MlRunListResponse,

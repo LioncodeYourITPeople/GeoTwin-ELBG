@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -27,7 +26,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { roleLabel, userHasMinRole } from "@/lib/api-test-roles";
 import { ML_JOB_SECTIONS, ML_STATUS_ENDPOINTS } from "@/lib/ml-jobs";
-import { LINK_HIGHLIGHT } from "@/lib/theme-highlights";
 import type {
   ArtifactStatusResponse,
   MlArtifactStatus,

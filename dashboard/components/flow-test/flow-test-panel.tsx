@@ -126,7 +126,7 @@ export function FlowTestPanel({
           : t('load_status_error'),
       );
     }
-  }, []);
+  }, [t]);
 
   const runFlowTest = useCallback(async () => {
     setIsRunning(true);
@@ -160,7 +160,7 @@ export function FlowTestPanel({
     } finally {
       setIsRunning(false);
     }
-  }, [loadStatus]);
+  }, [loadStatus, t]);
 
   const copyResults = useCallback(async () => {
     if (!report) {
