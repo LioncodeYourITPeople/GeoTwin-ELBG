@@ -14,6 +14,7 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { PageHeader } from "@/components/page-header";
 import {
   Card,
@@ -165,32 +166,34 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
     <ImpactsTable impacts={run.impacts} />
 
     <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" size="sm" asChild>
-        <a href={exportRunUrl(run.run_id, "csv")}>
-          <Download className="size-4" />
-          {t('csv')}
-        </a>
-      </Button>
-      <Button type="button" variant="outline" size="sm" asChild>
-        <a href={exportRunUrl(run.run_id, "json")}>
-          <Download className="size-4" />
-          {t('json')}
-        </a>
-      </Button>
-      <Button type="button" variant="outline" size="sm" asChild>
-        <Link href={runBriefUrl(run.run_id)}>
-          <FileText className="size-4" />
-          {t('decision_brief')}
-        </Link>
-      </Button>
-      <Button type="button" variant="ghost" size="sm" asChild>
-        <a
-          href={`/proposals?source_type=scenario_run&source_id=${encodeURIComponent(run.run_id)}`}
-        >
-          <ExternalLink className="size-4" />
-          {t('governance_proposal')}
-        </a>
-      </Button>
+      <a
+        href={exportRunUrl(run.run_id, "csv")}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+      >
+        <Download className="size-4" />
+        {t("csv")}
+      </a>
+      <a
+        href={exportRunUrl(run.run_id, "json")}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+      >
+        <Download className="size-4" />
+        {t("json")}
+      </a>
+      <Link
+        href={runBriefUrl(run.run_id)}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+      >
+        <FileText className="size-4" />
+        {t("decision_brief")}
+      </Link>
+      <a
+        href={`/proposals?source_type=scenario_run&source_id=${encodeURIComponent(run.run_id)}`}
+        className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+      >
+        <ExternalLink className="size-4" />
+        {t("governance_proposal")}
+      </a>
     </div>
   </div>
   );

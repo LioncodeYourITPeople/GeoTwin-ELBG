@@ -4,11 +4,12 @@ import { getTranslations } from "next-intl/server";
 
 import { PrintBriefButton } from "@/components/scenarios/print-brief-button";
 import { ScenarioImpactCharts } from "@/components/scenarios/scenario-impact-charts";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { backendJson } from "@/lib/backend";
 import type { ScenarioRunDetail } from "@/lib/scenario-types";
 import { exportRunUrl } from "@/lib/scenarios";
 import { formatDelta, formatTimestamp, statusBadgeClass } from "@/lib/scenario-utils";
+import { cn } from "@/lib/utils";
 
 type BriefPageProps = {
   params: Promise<{ id: string }>;
@@ -40,13 +41,19 @@ export default async function ScenarioBriefPage({ params }: BriefPageProps) {
       `}</style>
 
       <div className="no-print flex flex-wrap gap-2">
-        <Button type="button" variant="outline" asChild>
-          <Link href="/scenarios">{t('back_to_scenarios')}</Link>
-        </Button>
+        <Link
+          href="/scenarios"
+          className={cn(buttonVariants({ variant: "outline" }))}
+        >
+          {t("back_to_scenarios")}
+        </Link>
         <PrintBriefButton />
-        <Button type="button" variant="outline" asChild>
-          <a href={exportRunUrl(run.run_id, "csv")}>{t('csv')}</a>
-        </Button>
+        <a
+          href={exportRunUrl(run.run_id, "csv")}
+          className={cn(buttonVariants({ variant: "outline" }))}
+        >
+          {t("csv")}
+        </a>
       </div>
 
       <header className="space-y-2 border-b border-border pb-4">

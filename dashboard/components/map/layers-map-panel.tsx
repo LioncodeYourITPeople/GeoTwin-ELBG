@@ -433,9 +433,13 @@ export function LayersMapPanel({
                   {t("layer_catalog")}
                 </CardTitle>
                 <CardDescription>
-                  {layerGroups.length} {t("layer_catalog_desc_indicators", { count: layerGroups.length })}
+                  {t("layer_catalog_desc_indicators", {
+                    count: layerGroups.length,
+                  })}
                   {" · "}
-                  {filteredLayers.length} {t("layer_catalog_desc_composites", { count: filteredLayers.length })}
+                  {t("layer_catalog_desc_composites", {
+                    count: filteredLayers.length,
+                  })}
                 </CardDescription>
               </div>
               <Button

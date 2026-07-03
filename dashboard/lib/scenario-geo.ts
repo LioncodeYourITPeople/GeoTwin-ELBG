@@ -1,5 +1,7 @@
 /** GeoJSON helpers for scenario impact map symbology. */
 
+import type { Feature, FeatureCollection, Point } from "geojson";
+
 import type { ImpactSummary } from "@/lib/scenario-types";
 
 export type PilotCentroid = {
@@ -56,7 +58,7 @@ export function markerRadius(deltaPm25: number): number {
 export function buildImpactFeatureCollection(
   impacts: ImpactSummary[],
   horizonHours: number,
-) {
+): FeatureCollection<Point> {
   const byPilot = new Map(
     impactsForHorizon(impacts, horizonHours).map((impact) => [
       impact.pilot_case,
@@ -64,7 +66,7 @@ export function buildImpactFeatureCollection(
     ]),
   );
 
-  const features = PILOT_CENTROIDS.map((pilot) => {
+  const features: Feature<Point>[] = PILOT_CENTROIDS.map((pilot) => {
     const impact = byPilot.get(pilot.pilot_case);
     const delta = impact?.delta_pm25 ?? 0;
     return {
