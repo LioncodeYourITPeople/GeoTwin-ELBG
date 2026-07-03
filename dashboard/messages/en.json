@@ -148,6 +148,8 @@
     "export_csv": "Export CSV",
     "unavailable_title": "Analytics data unavailable",
     "unavailable_desc": "Could not load analytics data. The API may be unreachable or your session may have expired.",
+    "loading_title": "Preparing analytics",
+    "loading_desc": "Collecting and calculating platform analytics across pilot regions. This may take a moment.",
     "key_indicators": "Key indicators",
     "env_kpis": "Environmental KPIs for your municipality (last 30 days).",
     "regional_kpis": "Regional environmental KPIs across pilot municipalities.",
