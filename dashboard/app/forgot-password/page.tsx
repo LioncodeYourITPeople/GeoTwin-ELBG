@@ -1,18 +1,25 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 import { AuthPageShell } from "@/components/auth/auth-form";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage() {
+  const t = await getTranslations("auth");
+
   return (
     <AuthPageShell>
       <div className="space-y-4">
         <ForgotPasswordForm />
-        <p className="text-center text-sm text-muted-foreground">
-          <Link href="/login" className="text-primary hover:underline">
-            Back to sign in
-          </Link>
-        </p>
+        <div className="flex flex-col items-center gap-3">
+          <LanguageSwitcher />
+          <p className="text-center text-sm text-muted-foreground">
+            <Link href="/login" className="text-primary hover:underline">
+              {t("back_to_sign_in")}
+            </Link>
+          </p>
+        </div>
       </div>
     </AuthPageShell>
   );

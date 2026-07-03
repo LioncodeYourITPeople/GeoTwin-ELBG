@@ -190,6 +190,7 @@ export function DashboardSidebar({
   onMobileOpenChange,
   initialUnreadCount = 0,
 }: DashboardSidebarProps) {
+  const t = useTranslations("common");
   useEffect(() => {
     onMobileOpenChange(false);
   }, [activePath, onMobileOpenChange]);
@@ -229,7 +230,7 @@ export function DashboardSidebar({
         <>
           <button
             type="button"
-            aria-label="Close navigation menu"
+            aria-label={t("close_nav")}
             className="fixed inset-0 z-40 bg-foreground/15 backdrop-blur-[1px] lg:hidden"
             onClick={() => onMobileOpenChange(false)}
           />

@@ -3,6 +3,11 @@ import type { NextRequest } from "next/server";
 
 import { refreshAccessToken } from "@/lib/keycloak-token";
 import {
+  LOCALE_COOKIE,
+  LOCALE_COOKIE_OPTIONS,
+  resolveLocale,
+} from "@/lib/locale-config";
+import {
   buildSession,
   cookieOptionsForSession,
   isSessionExpired,
@@ -10,7 +15,6 @@ import {
   SESSION_COOKIE,
   shouldRefreshSession,
 } from "@/lib/session-core";
-import { routing } from "@/i18n/routing";
 
 const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password"];
 
@@ -31,12 +35,29 @@ function unauthorizedApiResponse(): NextResponse {
   return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 }
 
+function applyLocaleCookie(
+  request: NextRequest,
+  response: NextResponse,
+): NextResponse {
+  const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
+  const locale = resolveLocale(
+    cookieLocale,
+    request.headers.get("accept-language"),
+  );
+
+  if (cookieLocale !== locale) {
+    response.cookies.set(LOCALE_COOKIE, locale, LOCALE_COOKIE_OPTIONS);
+  }
+
+  return response;
+}
+
 function authFailureResponse(
   request: NextRequest,
   pathname: string,
 ): NextResponse {
   if (isApiPath(pathname)) {
-    return unauthorizedApiResponse();
+    return applyLocaleCookie(request, unauthorizedApiResponse());
   }
   return loginRedirect(request, pathname);
 }
@@ -46,25 +67,7 @@ function loginRedirect(request: NextRequest, pathname: string): NextResponse {
   loginUrl.searchParams.set("next", pathname);
   const response = NextResponse.redirect(loginUrl);
   response.cookies.delete(SESSION_COOKIE);
-  return response;
-}
-
-function getPreferredLocale(request: NextRequest): string {
-  const cookieLocale = request.cookies.get("NEXT_LOCALE")?.value;
-  if (cookieLocale && routing.locales.includes(cookieLocale as (typeof routing.locales)[number])) {
-    return cookieLocale;
-  }
-
-  const acceptLanguage = request.headers.get("accept-language");
-  if (acceptLanguage) {
-    const preferred = acceptLanguage
-      .split(",")
-      .map((l) => l.split(";")[0].trim().split("-")[0])
-      .find((l) => routing.locales.includes(l as (typeof routing.locales)[number]));
-    if (preferred) return preferred;
-  }
-
-  return routing.defaultLocale;
+  return applyLocaleCookie(request, response);
 }
 
 export async function middleware(request: NextRequest) {
@@ -72,19 +75,8 @@ export async function middleware(request: NextRequest) {
   const raw = request.cookies.get(SESSION_COOKIE)?.value;
   const session = raw ? parseSessionCookie(raw) : null;
 
-  const response = NextResponse.next();
-
-  if (!request.cookies.get("NEXT_LOCALE")) {
-    const locale = getPreferredLocale(request);
-    response.cookies.set("NEXT_LOCALE", locale, {
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-      sameSite: "lax",
-    });
-  }
-
   if (isPublicPath(pathname)) {
-    return response;
+    return applyLocaleCookie(request, NextResponse.next());
   }
 
   if (!session) {
@@ -97,12 +89,13 @@ export async function middleware(request: NextRequest) {
       const refreshed = buildSession(tokens, {
         rememberMe: session.rememberMe ?? true,
       });
+      const response = NextResponse.next();
       response.cookies.set(
         SESSION_COOKIE,
         JSON.stringify(refreshed),
         cookieOptionsForSession(refreshed),
       );
-      return response;
+      return applyLocaleCookie(request, response);
     } catch {
       return authFailureResponse(request, pathname);
     }
@@ -112,7 +105,7 @@ export async function middleware(request: NextRequest) {
     return authFailureResponse(request, pathname);
   }
 
-  return response;
+  return applyLocaleCookie(request, NextResponse.next());
 }
 
 export const config = {
