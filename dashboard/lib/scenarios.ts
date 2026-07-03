@@ -1,14 +1,22 @@
 /** Defaults and helpers for the policy scenario explorer. */
 
 import type {
+  InterventionParamSchema,
   SensitivityStudyListResponse,
   SensitivityStudyRequest,
   SensitivityStudyResponse,
+  ScenarioRunRequest,
 } from "@/lib/scenario-types";
 
 export const PILOT_CASES = ["nestos", "sandanski"] as const;
 
 export const FORECAST_HORIZONS = [48, 72] as const;
+
+export const ALL_FORECAST_HORIZONS = [24, 48, 72] as const;
+
+export const DEFAULT_HISTORY_DAYS = 90;
+
+export const SCENARIO_DRAFT_STORAGE_KEY = "geotwin-scenario-draft-v1";
 
 export const DEFAULT_SCENARIO_NAME = "Traffic reduction pilot";
 
@@ -22,13 +30,79 @@ export const DEFAULT_INTERVENTION = {
   params: { percent: 20 },
 };
 
+export type ScenarioTemplate = {
+  id: string;
+  label: string;
+  description: string;
+  name: string;
+  scenarioDescription: string;
+  interventions: Array<{
+    type: string;
+    pilot_cases: string[] | null;
+    params: Record<string, unknown>;
+  }>;
+};
+
+export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
+  {
+    id: "traffic-20",
+    label: "20% traffic reduction",
+    description: "Moderate mobility reduction across pilot municipalities.",
+    name: "20% traffic reduction",
+    scenarioDescription: "Reduce road traffic by 20% to estimate air-quality benefits.",
+    interventions: [
+      { type: "traffic_reduction", pilot_cases: null, params: { percent: 20 } },
+    ],
+  },
+  {
+    id: "greening-10",
+    label: "Greening +10% NDVI",
+    description: "Increase vegetation cover via urban greening intervention.",
+    name: "Urban greening +10%",
+    scenarioDescription: "Boost NDVI by 10% to model vegetation cooling effects.",
+    interventions: [
+      { type: "greening", pilot_cases: null, params: { percent: 10 } },
+    ],
+  },
+  {
+    id: "industrial-15",
+    label: "Industrial -15%",
+    description: "Reduce industrial emissions proxy via satellite indicators.",
+    name: "Industrial emissions -15%",
+    scenarioDescription: "Cut industrial emission indicators by 15%.",
+    interventions: [
+      { type: "industrial_reduction", pilot_cases: null, params: { percent: 15 } },
+    ],
+  },
+];
+
+export type ScenarioFormDraft = {
+  scenarioName: string;
+  scenarioDescription: string;
+  selectedPilots: string[];
+  forecastHorizons: number[];
+  historyDays: number;
+  interventions: Array<{
+    type: string;
+    allPilots: boolean;
+    pilot_cases: string[];
+    params: Record<string, string>;
+  }>;
+};
+
 export function defaultParamValues(
-  paramSchemas: Record<string, { type: string; required?: boolean }>,
+  paramSchemas: Record<string, InterventionParamSchema>,
 ): Record<string, string> {
   const values: Record<string, string> = {};
   for (const [key, schema] of Object.entries(paramSchemas)) {
     if (schema.type === "float") {
-      values[key] = schema.required ? "10" : "";
+      const mid =
+        schema.min !== undefined && schema.max !== undefined
+          ? String((schema.min + schema.max) / 2)
+          : schema.required
+            ? "10"
+            : "";
+      values[key] = mid;
     } else if (schema.type === "list[str]") {
       values[key] = "primary, motorway";
     } else {
@@ -38,8 +112,23 @@ export function defaultParamValues(
   return values;
 }
 
+export function paramsFromObject(
+  paramSchemas: Record<string, InterventionParamSchema>,
+  params: Record<string, unknown>,
+): Record<string, string> {
+  const values = defaultParamValues(paramSchemas);
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) {
+      values[key] = value.map(String).join(", ");
+    } else if (value !== null && value !== undefined) {
+      values[key] = String(value);
+    }
+  }
+  return values;
+}
+
 export function parseInterventionParams(
-  paramSchemas: Record<string, { type: string }>,
+  paramSchemas: Record<string, InterventionParamSchema>,
   raw: Record<string, string>,
 ): Record<string, unknown> {
   const params: Record<string, unknown> = {};
@@ -60,6 +149,220 @@ export function parseInterventionParams(
     }
   }
   return params;
+}
+
+export function validateInterventionParams(
+  paramSchemas: Record<string, InterventionParamSchema>,
+  raw: Record<string, string>,
+): string[] {
+  const errors: string[] = [];
+  for (const [key, schema] of Object.entries(paramSchemas)) {
+    const value = raw[key]?.trim() ?? "";
+    if (schema.required && !value) {
+      errors.push(`${key} is required`);
+      continue;
+    }
+    if (!value) {
+      continue;
+    }
+    if (schema.type === "float") {
+      const parsed = Number.parseFloat(value);
+      if (Number.isNaN(parsed)) {
+        errors.push(`${key} must be a number`);
+        continue;
+      }
+      if (schema.min !== undefined && parsed < schema.min) {
+        errors.push(`${key} must be at least ${schema.min}`);
+      }
+      if (schema.max !== undefined && parsed > schema.max) {
+        errors.push(`${key} must be at most ${schema.max}`);
+      }
+    }
+    if (schema.type === "list[str]" && schema.required && value.split(",").every((v) => !v.trim())) {
+      errors.push(`${key} requires at least one value`);
+    }
+  }
+  return errors;
+}
+
+export function loadScenarioDraft(): ScenarioFormDraft | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(SCENARIO_DRAFT_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    return JSON.parse(raw) as ScenarioFormDraft;
+  } catch {
+    return null;
+  }
+}
+
+export function saveScenarioDraft(draft: ScenarioFormDraft): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  window.sessionStorage.setItem(SCENARIO_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+}
+
+export function buildScenarioRunRequest(
+  draft: ScenarioFormDraft,
+  interventionTypes: Map<string, { params: Record<string, InterventionParamSchema> }>,
+): ScenarioRunRequest {
+  const interventions = draft.interventions.map((item) => {
+    const meta = interventionTypes.get(item.type);
+    const params = meta
+      ? parseInterventionParams(meta.params, item.params)
+      : {};
+    return {
+      type: item.type,
+      pilot_cases: item.allPilots ? null : item.pilot_cases,
+      params,
+    };
+  });
+
+  return {
+    scenario: {
+      name: draft.scenarioName.trim(),
+      description: draft.scenarioDescription.trim(),
+      interventions,
+    },
+    pilot_cases: draft.selectedPilots,
+    forecast_horizons_hours: draft.forecastHorizons,
+    history_days: draft.historyDays,
+  };
+}
+
+export type ScenarioReadiness = {
+  lstm_ready: boolean;
+  random_forest_ready: boolean;
+  dataset_ready: boolean;
+  lstm_model_dir: string;
+  rf_model_dir: string;
+  dataset_dir: string;
+  dataset_train_rows: number | null;
+  ready: boolean;
+  message: string | null;
+};
+
+export async function fetchScenarioReadiness(): Promise<ScenarioReadiness> {
+  const response = await fetch("/api/backend/api/ml/scenarios/readiness", {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Readiness check failed (${response.status})`);
+  }
+  return (await response.json()) as ScenarioReadiness;
+}
+
+export async function runScenario(request: ScenarioRunRequest): Promise<import("@/lib/scenario-types").ScenarioRun> {
+  const response = await fetch("/api/backend/api/ml/scenarios/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    cache: "no-store",
+  });
+  const raw = await response.text();
+  if (!response.ok) {
+    let message = raw;
+    try {
+      const parsed = JSON.parse(raw) as { detail?: string };
+      message = parsed.detail ?? raw;
+    } catch {
+      // keep raw
+    }
+    throw new Error(message || `Scenario run failed (${response.status})`);
+  }
+  return JSON.parse(raw) as import("@/lib/scenario-types").ScenarioRun;
+}
+
+export async function fetchRuns(): Promise<import("@/lib/scenario-types").ScenarioRun[]> {
+  const response = await fetch("/api/backend/api/ml/scenarios/runs", {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || `Failed to load runs (${response.status})`);
+  }
+  const payload = (await response.json()) as import("@/lib/scenario-types").ScenarioRunListResponse;
+  return payload.runs;
+}
+
+export async function fetchRunDetail(runId: string): Promise<import("@/lib/scenario-types").ScenarioRunDetail> {
+  const response = await fetch(
+    `/api/backend/api/ml/scenarios/runs/${encodeURIComponent(runId)}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || `Failed to load run (${response.status})`);
+  }
+  return (await response.json()) as import("@/lib/scenario-types").ScenarioRunDetail;
+}
+
+export async function compareRuns(
+  baselineRunId: string,
+  scenarioRunIds: string[],
+): Promise<import("@/lib/scenario-types").ScenarioCompareResponse> {
+  const response = await fetch("/api/backend/api/ml/scenarios/compare", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      baseline_run_id: baselineRunId,
+      scenario_run_ids: scenarioRunIds,
+    }),
+    cache: "no-store",
+  });
+  const raw = await response.text();
+  if (!response.ok) {
+    let message = raw;
+    try {
+      const parsed = JSON.parse(raw) as { detail?: string };
+      message = parsed.detail ?? raw;
+    } catch {
+      // keep raw
+    }
+    throw new Error(message || `Compare failed (${response.status})`);
+  }
+  return JSON.parse(raw) as import("@/lib/scenario-types").ScenarioCompareResponse;
+}
+
+export function exportRunUrl(runId: string, format: "csv" | "json"): string {
+  return `/api/backend/api/ml/scenarios/runs/${encodeURIComponent(runId)}/export?format=${format}`;
+}
+
+export function runBriefUrl(runId: string): string {
+  return `/scenarios/runs/${encodeURIComponent(runId)}/brief`;
+}
+
+export async function downloadCompareExport(
+  baselineRunId: string,
+  scenarioRunIds: string[],
+): Promise<void> {
+  const response = await fetch(
+    "/api/backend/api/ml/scenarios/compare/export?format=csv",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        baseline_run_id: baselineRunId,
+        scenario_run_ids: scenarioRunIds,
+      }),
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    throw new Error(await parseApiError(response, "Compare export failed"));
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "scenario-comparison.csv";
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 async function parseApiError(response: Response, fallback: string): Promise<string> {

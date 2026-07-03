@@ -12,6 +12,11 @@ from ml.whatif.errors import InvalidInterventionError, ScenarioNotFoundError, Wh
 
 
 def ml_http_exception(exc: Exception) -> HTTPException:
+    if isinstance(exc, ModelNotFoundError):
+        return HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"{exc} Run `make ml.train` to produce model artifacts.",
+        )
     if isinstance(
         exc,
         (
@@ -22,7 +27,6 @@ def ml_http_exception(exc: Exception) -> HTTPException:
             PromotionError,
             InferenceError,
             InsufficientDataError,
-            ModelNotFoundError,
             WhatIfError,
             InvalidInterventionError,
             ScenarioNotFoundError,

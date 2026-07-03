@@ -30,8 +30,9 @@ On first run, `make dev.dashboard` copies `dashboard/.env.example` to `dashboard
 | `/catalog` | Open data catalog (DCAT-AP datasets) |
 | `/ml` | ML jobs — dataset build, LSTM training, RF training, inference runs |
 | `/mlops` | MLOps — experiment runs, model registry, promote to staging/production |
-| `/scenarios` | What-if policy scenarios |
-| `/scenarios/sensitivity` | Sensitivity analysis — ranked policy levers |
+| `/scenarios` | What-if policy scenarios — define interventions, run simulations, charts/map, compare, export |
+| `/scenarios/runs/[id]/brief` | Printable decision brief for a scenario run (browser print → PDF) |
+| `/scenarios/sensitivity` | Redirects to Sensitivity tab on `/scenarios` (same panel) |
 | `/proposals` | Human-in-the-loop AI proposal review queue |
 | `/proposals/[id]` | Single proposal review, comments, audit trail |
 | `/health` | System health panel (API + infrastructure status) |

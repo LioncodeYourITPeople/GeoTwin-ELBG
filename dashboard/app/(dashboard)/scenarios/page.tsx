@@ -4,8 +4,10 @@ import type {
   InterventionTypeListResponse,
   ScenarioRunListResponse,
 } from "@/lib/scenario-types";
+import { getCurrentUser } from "@/lib/session";
 
 export default async function ScenariosPage() {
+  const user = await getCurrentUser();
   const [interventionsResponse, runsResponse] = await Promise.all([
     backendJson<InterventionTypeListResponse>(
       "/api/ml/scenarios/interventions",
@@ -19,6 +21,7 @@ export default async function ScenariosPage() {
     <ScenariosPanel
       initialInterventions={interventionsResponse.interventions}
       initialRuns={runsResponse.runs}
+      user={user}
     />
   );
 }

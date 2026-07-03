@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from typing import Annotated, Any, Callable
+from typing import Annotated, Any, Callable, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import HTMLResponse, Response
 
 from auth.models import User
 from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
@@ -18,9 +19,17 @@ from ml.whatif.compare import compare_scenario_runs
 from ml.whatif.config import WhatIfConfig
 from ml.whatif.interventions import Intervention, ScenarioDefinition, list_intervention_types
 from ml.whatif.orchestrator import run_scenario_pipeline
+from ml.whatif.readiness import check_scenario_readiness
 from ml.whatif.runs import get_scenario_run, list_scenario_runs
 
 from app.dependencies.roles import RequireAuthenticated
+from app.scenario_export import (
+    comparison_to_csv,
+    load_run_or_raise,
+    run_to_brief_html,
+    run_to_csv,
+    run_to_json,
+)
 from app.schemas.scenarios import (
     InterventionTypeListResponse,
     InterventionTypeResponse,
@@ -32,6 +41,7 @@ from app.schemas.scenarios import (
     ScenarioRunListResponse,
     ScenarioRunRequest,
     ScenarioRunResponse,
+    ScenarioReadinessResponse,
     SensitivityStudyRequest,
     SensitivityStudyResponse,
     SensitivityStudyListResponse,
@@ -115,6 +125,24 @@ async def get_intervention_types(
     )
 
 
+@router.get("/readiness", response_model=ScenarioReadinessResponse)
+async def get_scenario_readiness(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> ScenarioReadinessResponse:
+    readiness = await _run_in_thread(check_scenario_readiness)
+    return ScenarioReadinessResponse(
+        lstm_ready=readiness.lstm_ready,
+        random_forest_ready=readiness.random_forest_ready,
+        dataset_ready=readiness.dataset_ready,
+        lstm_model_dir=readiness.lstm_model_dir,
+        rf_model_dir=readiness.rf_model_dir,
+        dataset_dir=readiness.dataset_dir,
+        dataset_train_rows=readiness.dataset_train_rows,
+        ready=readiness.ready,
+        message=readiness.message,
+    )
+
+
 @router.post("/run", response_model=ScenarioRunResponse)
 async def run_scenario(
     request: ScenarioRunRequest,
@@ -174,6 +202,59 @@ async def compare_scenarios(
             for entry in comparison.entries
         ],
         ranked_by_pm25_improvement=comparison.ranked_by_pm25_improvement,
+    )
+
+
+@router.get("/runs/{run_id}/export")
+async def export_scenario_run(
+    run_id: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+    format: Literal["csv", "json"] = Query(default="csv"),
+) -> Response:
+    run = await _run_in_thread(load_run_or_raise, run_id)
+    if format == "json":
+        content = run_to_json(run)
+        media_type = "application/json"
+        filename = f"scenario-{run_id}.json"
+    else:
+        content = run_to_csv(run)
+        media_type = "text/csv"
+        filename = f"scenario-{run_id}.csv"
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/runs/{run_id}/brief", response_class=HTMLResponse)
+async def scenario_run_brief(
+    run_id: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> HTMLResponse:
+    run = await _run_in_thread(load_run_or_raise, run_id)
+    return HTMLResponse(content=run_to_brief_html(run))
+
+
+@router.post("/compare/export")
+async def export_scenario_comparison(
+    request: ScenarioCompareRequest,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+    format: Literal["csv"] = Query(default="csv"),
+) -> Response:
+    if format != "csv":
+        raise ml_http_exception(ValueError("Only CSV export is supported for comparisons"))
+    content = await _run_in_thread(
+        comparison_to_csv,
+        request.baseline_run_id,
+        tuple(request.scenario_run_ids),
+    )
+    return Response(
+        content=content,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="scenario-comparison.csv"',
+        },
     )
 
 

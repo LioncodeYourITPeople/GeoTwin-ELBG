@@ -105,6 +105,18 @@ class ScenarioCompareResponse(BaseModel):
     ranked_by_pm25_improvement: list[str]
 
 
+class ScenarioReadinessResponse(BaseModel):
+    lstm_ready: bool
+    random_forest_ready: bool
+    dataset_ready: bool
+    lstm_model_dir: str
+    rf_model_dir: str
+    dataset_dir: str
+    dataset_train_rows: int | None = None
+    ready: bool
+    message: str | None = None
+
+
 class SensitivityParameterSpec(BaseModel):
     intervention_type: str
     param_key: str
