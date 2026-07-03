@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, Home, Layers, LogIn, MapPinOff } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { AppBrand } from "@/components/app-brand";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -19,12 +20,19 @@ type NotFoundViewProps = {
   isAuthenticated: boolean;
 };
 
-const quickLinks = [
-  { href: "/map", label: "Layers map", icon: Layers },
-  { href: "/catalog", label: "Data catalog", icon: BookOpen },
-] as const;
+const quickLinks: Array<{
+  href: string;
+  label: string;
+  icon: typeof Layers;
+  tKey: string;
+}> = [
+  { href: "/map", label: "Layers map", icon: Layers, tKey: "layers_map" },
+  { href: "/catalog", label: "Data catalog", icon: BookOpen, tKey: "data_catalog" },
+];
 
 export function NotFoundView({ isAuthenticated }: NotFoundViewProps) {
+  const t = useTranslations("not_found");
+  const tNav = useTranslations("nav");
   const pathname = usePathname();
 
   return (
@@ -51,21 +59,20 @@ export function NotFoundView({ isAuthenticated }: NotFoundViewProps) {
         </div>
 
         <p className="font-mono text-sm tracking-widest text-muted-foreground uppercase">
-          Error 404
+          {t("error")}
         </p>
         <h1 className="mt-3 text-center text-3xl font-semibold tracking-tight sm:text-4xl">
-          Page not found
+          {t("title")}
         </h1>
         <p className="mt-3 max-w-xl text-center text-muted-foreground">
-          There is no dashboard page at this address. The link may be outdated,
-          misspelled, or pointing to a route that was moved or removed.
+          {t("description")}
         </p>
 
         <Card className="mt-8 w-full max-w-md border-border/70 bg-background/85 backdrop-blur">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Requested path</CardTitle>
+            <CardTitle className="text-base">{t("requested_path")}</CardTitle>
             <CardDescription>
-              Not registered in the GeoTwin dashboard
+              {t("not_registered")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
@@ -73,8 +80,7 @@ export function NotFoundView({ isAuthenticated }: NotFoundViewProps) {
               {pathname || "—"}
             </p>
             <p className="text-xs text-muted-foreground">
-              If you were looking for environmental layers, pilot data, or
-              operational tools, use the links below.
+              {t("hint")}
             </p>
           </CardContent>
         </Card>
@@ -87,12 +93,12 @@ export function NotFoundView({ isAuthenticated }: NotFoundViewProps) {
             {isAuthenticated ? (
               <>
                 <Home className="size-4" />
-                Back to dashboard
+                {t("back_to_dashboard")}
               </>
             ) : (
               <>
                 <LogIn className="size-4" />
-                Sign in
+                {t("sign_in")}
               </>
             )}
           </Link>
@@ -104,7 +110,7 @@ export function NotFoundView({ isAuthenticated }: NotFoundViewProps) {
                   className={cn(buttonVariants({ variant: "outline" }))}
                 >
                   <item.icon className="size-4" />
-                  {item.label}
+                  {item.tKey ? tNav(item.tKey) : item.label}
                 </Link>
               ))
             : null}

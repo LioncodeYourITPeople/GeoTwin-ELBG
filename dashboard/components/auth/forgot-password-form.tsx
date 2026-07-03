@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export function ForgotPasswordForm() {
+  const t = useTranslations("auth");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -39,29 +41,25 @@ export function ForgotPasswordForm() {
     setLoading(false);
 
     if (!response.ok) {
-      setError(payload.error ?? "Unable to request password reset");
+      setError(payload.error ?? t("unable_to_reset"));
       return;
     }
 
-    setSuccess(
-      payload.message ??
-        "If an account exists for that email or username, password reset instructions have been sent.",
-    );
+    setSuccess(payload.message ?? t("reset_sent"));
   }
 
   return (
     <Card className="w-full max-w-md border-border/60 shadow-lg">
       <CardHeader className="space-y-2 text-center">
-        <CardTitle className="text-xl">Reset password</CardTitle>
+        <CardTitle className="text-xl">{t("reset_password")}</CardTitle>
         <CardDescription>
-          Enter your email or username and we&apos;ll send reset instructions if
-          an account exists.
+          {t("reset_instructions")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form action={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="forgot-identifier">Email or username</Label>
+            <Label htmlFor="forgot-identifier">{t("email_or_username")}</Label>
             <Input
               id="forgot-identifier"
               name="identifier"
@@ -85,7 +83,7 @@ export function ForgotPasswordForm() {
             className="w-full"
             disabled={loading || Boolean(success)}
           >
-            {loading ? "Sending..." : "Send reset instructions"}
+            {loading ? t("sending") : t("send_reset")}
           </Button>
         </form>
       </CardContent>

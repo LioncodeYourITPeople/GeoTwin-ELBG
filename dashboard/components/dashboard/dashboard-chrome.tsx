@@ -3,9 +3,11 @@
 import { Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 
 import { AppBrand } from "@/components/app-brand";
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { LogoutButton } from "@/components/dashboard/logout-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,7 @@ export function DashboardChrome({
   children,
   initialUnreadCount = 0,
 }: DashboardChromeProps) {
+  const t = useTranslations("common");
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mainClassName = pathname === "/map" ? "max-w-7xl" : undefined;
@@ -46,7 +49,7 @@ export function DashboardChrome({
             aria-expanded={mobileNavOpen}
             aria-controls="dashboard-mobile-nav"
             aria-label={
-              mobileNavOpen ? "Close navigation menu" : "Open navigation menu"
+              mobileNavOpen ? t("close_nav") : t("open_nav")
             }
             onClick={() => setMobileNavOpen((open) => !open)}
           >
@@ -54,6 +57,7 @@ export function DashboardChrome({
           </Button>
           <AppBrand size="sm" />
           <div className="ml-auto flex items-center gap-2">
+            <LanguageSwitcher />
             <NotificationBell initialUnreadCount={initialUnreadCount} />
             <LogoutButton />
           </div>

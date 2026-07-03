@@ -2,6 +2,7 @@
 
 import { BarChart3, LayoutDashboard, Leaf, Map as MapIcon, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
 import { PageHeader } from "@/components/page-header";
@@ -23,51 +24,48 @@ type DashboardShellProps = {
   stats: DashboardStatsData;
 };
 
-const serviceCards = [
-  {
-    title: "Environmental risk forecast",
-    description:
-      "48–72 hour air quality and health risk predictions powered by LSTM models.",
-    icon: Sparkles,
-    href: "/ml",
-    cta: "Open ML jobs",
-  },
-  {
-    title: "Policy scenario explorer",
-    description:
-      "Run what-if scenarios and compare projected outcomes before decisions.",
-    icon: MapIcon,
-    href: "/scenarios",
-    cta: "Open scenario explorer",
-  },
-  {
-    title: "Sensitivity analysis",
-    description:
-      "Rank policy levers by impact and see how strongly each parameter affects PM2.5.",
-    icon: BarChart3,
-    href: "/scenarios/sensitivity",
-    cta: "Open sensitivity analysis",
-  },
-  {
-    title: "Community indicators",
-    description:
-      "Monitor sensors, satellite feeds, and official EU environmental datasets.",
-    icon: Leaf,
-    href: "/map",
-    cta: "Open layers map",
-  },
-];
-
 export function DashboardShell({ user, stats }: DashboardShellProps) {
+  const t = useTranslations("dashboard");
   const displayName =
-    user.name ?? user.username ?? user.email ?? "GeoTwin user";
+    user.name ?? user.username ?? user.email ?? t("geotwin_user");
+
+  const serviceCards = [
+    {
+      title: t("env_risk_title"),
+      description: t("env_risk_desc"),
+      icon: Sparkles,
+      href: "/ml",
+      cta: t("env_risk_cta"),
+    },
+    {
+      title: t("policy_title"),
+      description: t("policy_desc"),
+      icon: MapIcon,
+      href: "/scenarios",
+      cta: t("policy_cta"),
+    },
+    {
+      title: t("sensitivity_title"),
+      description: t("sensitivity_desc"),
+      icon: BarChart3,
+      href: "/scenarios/sensitivity",
+      cta: t("sensitivity_cta"),
+    },
+    {
+      title: t("indicators_title"),
+      description: t("indicators_desc"),
+      icon: Leaf,
+      href: "/map",
+      cta: t("indicators_cta"),
+    },
+  ];
 
   return (
     <>
       <PageHeader
         icon={LayoutDashboard}
-        title={`Welcome back, ${displayName.split(" ")[0]}`}
-        description="Your dashboard for environmental monitoring, predictive alerts, and policy scenario analysis across pilot municipalities."
+        title={t("welcome_back", { name: displayName.split(" ")[0] })}
+        description={t("description")}
       />
 
       <Separator className="my-8" />

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 import { AppBrand } from "@/components/app-brand";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { resolvePostAuthRedirect } from "@/lib/auth-redirect";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,7 @@ type AuthFormProps = {
 };
 
 export function AuthForm({ initialTab = "login" }: AuthFormProps) {
+  const t = useTranslations("auth");
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = resolvePostAuthRedirect(searchParams.get("next"));
@@ -47,7 +50,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
     setLoading(false);
 
     if (!response.ok) {
-      setError(payload.error ?? "Unable to sign in");
+      setError(payload.error ?? t("unable_to_sign_in"));
       return;
     }
 
@@ -64,7 +67,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
 
     if (password !== confirmPassword) {
       setLoading(false);
-      setError("Passwords do not match");
+      setError(t("passwords_do_not_match"));
       return;
     }
 
@@ -84,7 +87,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
     setLoading(false);
 
     if (!response.ok) {
-      setError(payload.error ?? "Unable to create account");
+      setError(payload.error ?? t("unable_to_create_account"));
       return;
     }
 
@@ -100,14 +103,14 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
       <CardContent>
         <Tabs defaultValue={initialTab}>
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="login">Sign in</TabsTrigger>
-            <TabsTrigger value="signup">Create account</TabsTrigger>
+            <TabsTrigger value="login">{t("sign_in")}</TabsTrigger>
+            <TabsTrigger value="signup">{t("create_account")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="login" className="mt-6">
             <form action={handleLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="login-username">Email or username</Label>
+                <Label htmlFor="login-username">{t("email_or_username")}</Label>
                 <Input
                   id="login-username"
                   name="username"
@@ -117,7 +120,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="login-password">Password</Label>
+                <Label htmlFor="login-password">{t("password")}</Label>
                 <Input
                   id="login-password"
                   name="password"
@@ -140,14 +143,14 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                     htmlFor="login-remember-me"
                     className="cursor-pointer font-normal"
                   >
-                    Remember me
+                    {t("remember_me")}
                   </Label>
                 </div>
                 <Link
                   href="/forgot-password"
                   className="text-sm text-primary hover:underline"
                 >
-                  Forgot password?
+                  {t("forgot_password")}
                 </Link>
               </div>
               {error ? (
@@ -156,7 +159,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                 </Alert>
               ) : null}
               <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Signing in..." : "Sign in"}
+                {loading ? t("signing_in") : t("sign_in")}
               </Button>
             </form>
           </TabsContent>
@@ -165,7 +168,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
             <form action={handleSignup} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="signup-first-name">First name</Label>
+                  <Label htmlFor="signup-first-name">{t("first_name")}</Label>
                   <Input
                     id="signup-first-name"
                     name="firstName"
@@ -174,7 +177,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="signup-last-name">Last name</Label>
+                  <Label htmlFor="signup-last-name">{t("last_name")}</Label>
                   <Input
                     id="signup-last-name"
                     name="lastName"
@@ -184,7 +187,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="signup-email">Email</Label>
+                <Label htmlFor="signup-email">{t("email")}</Label>
                 <Input
                   id="signup-email"
                   name="email"
@@ -195,17 +198,17 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="signup-username">Username</Label>
+                <Label htmlFor="signup-username">{t("username")}</Label>
                 <Input
                   id="signup-username"
                   name="username"
                   autoComplete="username"
-                  placeholder="Defaults to email if empty"
+                  placeholder={t("defaults_to_email")}
                   disabled={loading}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="signup-password">Password</Label>
+                <Label htmlFor="signup-password">{t("password")}</Label>
                 <Input
                   id="signup-password"
                   name="password"
@@ -217,7 +220,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="signup-confirm-password">Confirm password</Label>
+                <Label htmlFor="signup-confirm-password">{t("confirm_password")}</Label>
                 <Input
                   id="signup-confirm-password"
                   name="confirmPassword"
@@ -234,16 +237,19 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                 </Alert>
               ) : null}
               <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Creating account..." : "Create account"}
+                {loading ? t("creating_account") : t("create_account")}
               </Button>
             </form>
           </TabsContent>
         </Tabs>
       </CardContent>
-      <CardFooter className="justify-center text-center text-sm text-muted-foreground">
+      <CardFooter className="flex-col gap-2 text-center text-sm text-muted-foreground">
+        <LanguageSwitcher />
         <p>
-          Dev login: <span className="font-mono">demo / demo1234</span> (after{" "}
-          <span className="font-mono">make keycloak.reimport</span>)
+          {t("dev_login", {
+            credentials: "demo / demo1234",
+            command: "make keycloak.reimport",
+          })}
         </p>
       </CardFooter>
     </Card>

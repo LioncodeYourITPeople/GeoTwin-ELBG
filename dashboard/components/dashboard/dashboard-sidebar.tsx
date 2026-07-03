@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { useTranslations } from "next-intl";
 
 import { AppBrand } from "@/components/app-brand";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { LogoutButton } from "@/components/dashboard/logout-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import {
@@ -38,8 +40,10 @@ function SidebarNavLink({
   nested?: boolean;
   onNavigate?: () => void;
 }) {
+  const t = useTranslations("nav");
   const active = isDashboardNavActive(item.href, activePath, item.match);
   const Icon = item.icon;
+  const label = item.tKey ? t(item.tKey) : item.label;
 
   return (
     <Link
@@ -55,7 +59,7 @@ function SidebarNavLink({
       )}
     >
       <Icon className="size-4 shrink-0 opacity-80" />
-      <span className="truncate">{item.label}</span>
+      <span className="truncate">{label}</span>
     </Link>
   );
 }
@@ -71,7 +75,11 @@ function SidebarNavItem({
 }) {
   return (
     <div className="space-y-0.5">
-      <SidebarNavLink item={item} activePath={activePath} onNavigate={onNavigate} />
+      <SidebarNavLink
+        item={item}
+        activePath={activePath}
+        onNavigate={onNavigate}
+      />
       {item.children ? (
         <div className="space-y-0.5">
           {item.children.map((child) => (
@@ -100,8 +108,10 @@ function SidebarContent({
   onNavigate?: () => void;
   initialUnreadCount?: number;
 }) {
+  const tNav = useTranslations("nav");
+  const tDash = useTranslations("dashboard");
   const displayName =
-    user.name ?? user.username ?? user.email ?? "GeoTwin user";
+    user.name ?? user.username ?? user.email ?? tDash("geotwin_user");
   const initials = getUserInitials(displayName);
   const accountUrl = keycloakAccountUrl(getKeycloakPublicConfig());
 
@@ -122,7 +132,7 @@ function SidebarContent({
           {DASHBOARD_NAV_GROUPS.map((group) => (
             <div key={group.id} className="space-y-1">
               <p className="px-3 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
-                {group.label}
+                {group.tKey ? tNav(group.tKey) : group.label}
               </p>
               <div className="space-y-0.5">
                 {group.items.map((item) => (
@@ -143,8 +153,8 @@ function SidebarContent({
         <a
           href={accountUrl}
           className="mb-3 flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/25 p-2.5 transition-colors hover:border-primary/30 hover:bg-muted/40"
-          title={`Manage account (${user.email ?? displayName})`}
-          aria-label="Open Keycloak account settings"
+          title={tDash("manage_account", { email: user.email ?? displayName })}
+          aria-label={tDash("open_keycloak")}
         >
           <div
             className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary"
@@ -163,7 +173,8 @@ function SidebarContent({
             ) : null}
           </div>
         </a>
-        <div className="mb-3 flex justify-end">
+        <div className="mb-3 flex items-center justify-between">
+          <LanguageSwitcher />
           <NotificationBell initialUnreadCount={initialUnreadCount} />
         </div>
         <LogoutButton className="w-full" />

@@ -22,59 +22,92 @@ export type DashboardNavItem = {
   icon: LucideIcon;
   match?: DashboardNavMatch;
   children?: DashboardNavItem[];
+  tKey?: string;
+  tShortKey?: string;
 };
 
 export type DashboardNavGroup = {
   id: string;
   label: string;
   items: DashboardNavItem[];
+  tKey?: string;
 };
 
 export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
   {
     id: "overview",
     label: "Overview",
+    tKey: "overview",
     items: [
-      { href: "/", label: "Home", icon: Home, match: "exact" },
+      { href: "/", label: "Home", icon: Home, match: "exact", tKey: "home" },
       {
         href: "/analytics",
         label: "Analytics & reports",
         shortLabel: "Analytics",
         icon: BarChart3,
+        tKey: "analytics_reports",
+        tShortKey: "analytics",
       },
     ],
   },
   {
     id: "data",
     label: "Data",
+    tKey: "data",
     items: [
-      { href: "/map", label: "Layers map", shortLabel: "Map", icon: Layers },
+      {
+        href: "/map",
+        label: "Layers map",
+        shortLabel: "Map",
+        icon: Layers,
+        tKey: "layers_map",
+        tShortKey: "map",
+      },
       {
         href: "/catalog",
         label: "Data catalog",
         shortLabel: "Catalog",
         icon: BookOpen,
+        tKey: "data_catalog",
+        tShortKey: "catalog",
       },
     ],
   },
   {
     id: "ml",
     label: "Machine learning",
+    tKey: "machine_learning",
     items: [
-      { href: "/ml", label: "ML jobs", shortLabel: "Jobs", icon: BrainCircuit },
-      { href: "/mlops", label: "MLOps", icon: GitBranch },
+      {
+        href: "/ml",
+        label: "ML jobs",
+        shortLabel: "Jobs",
+        icon: BrainCircuit,
+        tKey: "ml_jobs",
+        tShortKey: "jobs",
+      },
+      {
+        href: "/mlops",
+        label: "MLOps",
+        icon: GitBranch,
+        tKey: "mlops",
+      },
       {
         href: "/scenarios",
         label: "Scenarios",
         shortLabel: "What-if",
         icon: MapIcon,
         match: "exact",
+        tKey: "scenarios",
+        tShortKey: "what_if",
         children: [
           {
             href: "/scenarios/sensitivity",
             label: "Sensitivity analysis",
             shortLabel: "Sensitivity",
             icon: BarChart3,
+            tKey: "sensitivity_analysis",
+            tShortKey: "sensitivity",
           },
         ],
       },
@@ -83,36 +116,46 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
   {
     id: "governance",
     label: "Governance",
+    tKey: "governance",
     items: [
       {
         href: "/proposals",
         label: "Proposals",
         shortLabel: "Review",
         icon: ClipboardCheck,
+        tKey: "proposals",
+        tShortKey: "review",
       },
     ],
   },
   {
     id: "operations",
     label: "Operations",
+    tKey: "operations",
     items: [
       {
         href: "/health",
         label: "System health",
         shortLabel: "Health",
         icon: Activity,
+        tKey: "system_health",
+        tShortKey: "health",
       },
       {
         href: "/tests",
         label: "API tests",
         shortLabel: "Tests",
         icon: FlaskConical,
+        tKey: "api_tests",
+        tShortKey: "tests",
       },
       {
         href: "/flow-test",
         label: "NGSI-LD flow",
         shortLabel: "Flow",
         icon: Satellite,
+        tKey: "ngsi_ld_flow",
+        tShortKey: "flow",
       },
     ],
   },
