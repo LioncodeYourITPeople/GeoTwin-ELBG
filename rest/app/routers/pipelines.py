@@ -1,12 +1,15 @@
 """Bonobo ingestion pipeline routes."""
 
 import asyncio
-from typing import Annotated
+from datetime import UTC, datetime
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from auth.models import User
+from pipelines.backfill.config import BackfillConfig, BackfillSource
+from pipelines.backfill.orchestrator import BackfillResult, run_backfill
 from pipelines.run import list_graph_names, run_graph
 
 from app.dependencies.roles import RequireAdmin
@@ -26,6 +29,48 @@ class PipelineListResponse(BaseModel):
 class PipelineRunResponse(BaseModel):
     graph: str
     status: str = "completed"
+
+
+class BackfillRequest(BaseModel):
+    until: datetime | None = Field(
+        default=None,
+        description="Earliest timestamp to backfill (default: 1 year ago)",
+    )
+    end: datetime | None = Field(
+        default=None,
+        description="Latest timestamp to backfill (default: now)",
+    )
+    sources: list[BackfillSource] = Field(
+        default_factory=lambda: ["all"],
+        description="Sources to backfill: cams, static, sentinel, or all",
+    )
+    resume: bool = True
+    build_dataset: bool = False
+    dataset_output: str | None = None
+
+
+class BackfillSourceSummary(BaseModel):
+    slots_attempted: int | None = None
+    slots_loaded: int | None = None
+    slots_failed: int | None = None
+    entities_loaded: int | None = None
+    graphs_run: list[str] | None = None
+    windows_processed: int | None = None
+    items_loaded: int | None = None
+
+
+class BackfillResponse(BaseModel):
+    status: Literal["completed", "completed_with_errors"]
+    started_at: datetime
+    finished_at: datetime | None
+    until: datetime
+    end: datetime
+    sources: list[str]
+    errors: list[str]
+    cams: BackfillSourceSummary | None = None
+    static: BackfillSourceSummary | None = None
+    sentinel: BackfillSourceSummary | None = None
+    dataset_rows: dict[str, int] | None = None
 
 
 _GRAPH_DESCRIPTIONS: dict[str, str] = {
@@ -50,6 +95,81 @@ async def list_pipelines(
         for name in list_graph_names()
     ]
     return PipelineListResponse(graphs=graphs)
+
+
+def _parse_backfill_datetime(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _backfill_response(config: BackfillConfig, result: BackfillResult) -> BackfillResponse:
+    cams_summary = None
+    if result.cams is not None:
+        cams_summary = BackfillSourceSummary(
+            slots_attempted=result.cams.slots_attempted,
+            slots_loaded=result.cams.slots_loaded,
+            slots_failed=result.cams.slots_failed,
+            entities_loaded=result.cams.entities_loaded,
+        )
+    static_summary = None
+    if result.static is not None:
+        static_summary = BackfillSourceSummary(
+            graphs_run=list(result.static.graphs_run),
+        )
+    sentinel_summary = None
+    if result.sentinel is not None:
+        sentinel_summary = BackfillSourceSummary(
+            windows_processed=result.sentinel.windows_processed,
+            items_loaded=result.sentinel.items_loaded,
+        )
+
+    return BackfillResponse(
+        status="completed_with_errors" if result.errors else "completed",
+        started_at=result.started_at,
+        finished_at=result.finished_at,
+        until=config.until,
+        end=config.end,
+        sources=list(config.normalized_sources()),
+        errors=result.errors,
+        cams=cams_summary,
+        static=static_summary,
+        sentinel=sentinel_summary,
+        dataset_rows=result.dataset_rows,
+    )
+
+
+@router.post("/backfill", response_model=BackfillResponse)
+async def backfill_sources(
+    body: BackfillRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> BackfillResponse:
+    try:
+        config = BackfillConfig.from_cli(
+            until=_parse_backfill_datetime(body.until),
+            end=_parse_backfill_datetime(body.end),
+            sources=tuple(body.sources),
+            resume=body.resume,
+            build_dataset=body.build_dataset,
+            dataset_output=body.dataset_output,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    try:
+        result = await asyncio.to_thread(run_backfill, config)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Backfill failed: {exc}",
+        ) from exc
+
+    return _backfill_response(config, result)
 
 
 @router.post("/{graph_name}", response_model=PipelineRunResponse)

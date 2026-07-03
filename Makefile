@@ -62,7 +62,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
-	pipelines.reference-geodata pipelines.scorpio-sync \
+	pipelines.reference-geodata pipelines.scorpio-sync backfill backfill.training \
 	ml.build-dataset ml.train governance.seed-proposals \
 	geoserver.up geoserver.down geoserver.logs geoserver.wait geoserver.setup \
 	infra.up infra.down infra.logs dev.docs
@@ -209,6 +209,19 @@ pipelines.reference-geodata: env install ## Load reference vector layers into Po
 pipelines.scorpio-sync: env install ## Sync Scorpio entity locations into PostGIS for WFS
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run scorpio_to_postgis
+
+backfill: env install ## Backfill historical source data (optional UNTIL=ISO8601, BUILD=1)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.backfill \
+	$(if $(UNTIL),--until $(UNTIL),) \
+	$(if $(SOURCES),--sources $(SOURCES),) \
+	$(if $(filter 1 true yes,$(BUILD)),--build-dataset,)
+
+backfill.training: env install ## Backfill then rebuild ML training dataset (optional UNTIL=ISO8601)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.backfill --build-dataset \
+	$(if $(UNTIL),--until $(UNTIL),) \
+	$(if $(SOURCES),--sources $(SOURCES),)
 
 ml.build-dataset: env install ## Build unified ML training dataset (requires infra + pipelines)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

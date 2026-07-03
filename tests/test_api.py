@@ -108,6 +108,31 @@ def test_pipelines_list_for_admin():
         app.dependency_overrides.clear()
 
 
+def test_pipelines_backfill_for_admin():
+    from datetime import UTC, datetime
+
+    from pipelines.backfill.orchestrator import BackfillResult
+
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+    started = datetime(2024, 1, 1, tzinfo=UTC)
+    finished = datetime(2024, 1, 2, tzinfo=UTC)
+    mock_result = BackfillResult(started_at=started, finished_at=finished)
+
+    with patch("app.routers.pipelines.run_backfill", return_value=mock_result):
+        try:
+            client = TestClient(app)
+            response = client.post(
+                "/api/pipelines/backfill",
+                json={"until": "2024-01-01T00:00:00Z", "sources": ["cams"]},
+            )
+            assert response.status_code == 200
+            payload = response.json()
+            assert payload["status"] == "completed"
+            assert payload["sources"] == ["cams"]
+        finally:
+            app.dependency_overrides.clear()
+
+
 def test_sources_list_for_researcher():
     app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
     try:
