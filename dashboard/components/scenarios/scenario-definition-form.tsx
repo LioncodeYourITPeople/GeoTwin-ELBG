@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, History, LoaderCircle, Play, Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -169,6 +170,7 @@ export function ScenarioDefinitionForm({
   validationError,
   onClearValidationError,
 }: ScenarioDefinitionFormProps) {
+  const t = useTranslations("scenarios");
   const visibleTypes = useMemo(
     () =>
       interventionTypes.filter(
@@ -295,17 +297,17 @@ export function ScenarioDefinitionForm({
     <div className="space-y-4">
       {readiness && !modelsReady ? (
         <Alert variant="destructive">
-          <AlertTitle>Models not ready</AlertTitle>
+          <AlertTitle>{t('models_not_ready')}</AlertTitle>
           <AlertDescription>
             {readiness.message ??
-              "Train LSTM and Random Forest models before running scenarios (`make ml.train`)."}
+              t('models_not_ready_desc')}
           </AlertDescription>
         </Alert>
       ) : null}
 
       {(validationError || localErrors.length > 0) ? (
         <Alert variant="destructive">
-          <AlertTitle>Cannot run scenario</AlertTitle>
+          <AlertTitle>{t('cannot_run')}</AlertTitle>
           <AlertDescription>
             {validationError ?? localErrors.join(" ")}
           </AlertDescription>
@@ -328,14 +330,14 @@ export function ScenarioDefinitionForm({
 
       <div className="grid gap-3 rounded-lg border border-border/70 bg-muted/20 p-3 md:grid-cols-[1fr_auto]">
         <div className="space-y-2">
-          <Label htmlFor="load-run">Load from history</Label>
+          <Label htmlFor="load-run">{t('load_history')}</Label>
           <select
             id="load-run"
             className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
             value={loadRunId}
             onChange={(event) => setLoadRunId(event.target.value)}
           >
-            <option value="">Select a previous run…</option>
+            <option value="">{t('select_previous')}</option>
             {runs.map((run) => (
               <option key={run.run_id} value={run.run_id}>
                 {run.scenario_name} ({run.run_id.slice(0, 8)})
@@ -346,13 +348,13 @@ export function ScenarioDefinitionForm({
         <div className="flex items-end">
           <Button type="button" variant="secondary" onClick={() => void loadFromHistory()} disabled={!loadRunId}>
             <History className="size-4" />
-            Load
+            {t('load')}
           </Button>
         </div>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="scenario-name">Name</Label>
+        <Label htmlFor="scenario-name">{t('name')}</Label>
         <Input
           id="scenario-name"
           value={draft.scenarioName}
@@ -361,7 +363,7 @@ export function ScenarioDefinitionForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="scenario-description">Description</Label>
+        <Label htmlFor="scenario-description">{t('description')}</Label>
         <textarea
           id="scenario-description"
           className="min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -371,7 +373,7 @@ export function ScenarioDefinitionForm({
       </div>
 
       <div className="space-y-2">
-        <Label>Pilot cases</Label>
+        <Label>{t('pilot_cases')}</Label>
         <div className="flex flex-wrap gap-3">
           {PILOT_CASES.map((pilot) => (
             <label key={pilot} className="flex items-center gap-2 text-sm">
@@ -397,14 +399,14 @@ export function ScenarioDefinitionForm({
         className="flex w-full items-center justify-between rounded-md border border-border/70 px-3 py-2 text-sm font-medium"
         onClick={() => setShowAdvanced((value) => !value)}
       >
-        Advanced settings
+        {t('advanced')}
         {showAdvanced ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
       </button>
 
       {showAdvanced ? (
         <div className="space-y-4 rounded-lg border border-border/70 bg-muted/10 p-3">
           <div className="space-y-2">
-            <Label>Forecast horizons (hours)</Label>
+            <Label>{t('forecast_horizons')}</Label>
             <div className="flex flex-wrap gap-3">
               {ALL_FORECAST_HORIZONS.map((horizon) => (
                 <label key={horizon} className="flex items-center gap-2 text-sm">
@@ -425,7 +427,7 @@ export function ScenarioDefinitionForm({
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="history-days">History window (days)</Label>
+            <Label htmlFor="history-days">{t('history_window')}</Label>
             <Input
               id="history-days"
               type="number"
@@ -444,7 +446,7 @@ export function ScenarioDefinitionForm({
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <Label>Interventions</Label>
+          <Label>{t('interventions')}</Label>
           <Button
             type="button"
             variant="outline"
@@ -459,7 +461,7 @@ export function ScenarioDefinitionForm({
             }
           >
             <Plus className="size-4" />
-            Add
+            {t('add')}
           </Button>
         </div>
 
@@ -472,7 +474,7 @@ export function ScenarioDefinitionForm({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 space-y-2">
-                  <Label>Type</Label>
+                  <Label>{t('type')}</Label>
                   <select
                     className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
                     value={item.type}
@@ -531,7 +533,7 @@ export function ScenarioDefinitionForm({
                     updateDraft({ interventions });
                   }}
                 />
-                Apply to all pilot cases
+                {t('apply_all')}
               </label>
 
               {!item.allPilots ? (
@@ -639,7 +641,7 @@ export function ScenarioDefinitionForm({
         ) : (
           <Play className="size-4" />
         )}
-        {isRunning ? `Running… ${runElapsedSeconds}s` : "Run simulation"}
+        {isRunning ? t('running', { seconds: runElapsedSeconds }) : t('run_simulation')}
       </Button>
     </div>
   );

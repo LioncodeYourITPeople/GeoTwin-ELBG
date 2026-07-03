@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   CircleX,
   FlaskConical,
@@ -135,6 +136,8 @@ function SectionCard({
   runningId: string | null;
   onRun: (action: ApiTestAction) => void;
 }) {
+  const t = useTranslations("api_test");
+
   return (
     <Card className="border-border/70">
       <CardHeader>
@@ -157,9 +160,9 @@ function SectionCard({
               />
               <p className="px-1 text-xs text-muted-foreground">
                 {action.description ?? action.path}
-                {!allowed ? ` · requires ${roleLabel(action.minRole)}` : null}
-                {action.destructive ? " · destructive" : null}
-                {action.slow ? " · may take a while" : null}
+                {!allowed ? t('requires_role', { role: roleLabel(action.minRole) }) : null}
+                {action.destructive ? t('destructive') : null}
+                {action.slow ? t('may_take_while') : null}
               </p>
             </div>
           );
@@ -170,6 +173,8 @@ function SectionCard({
 }
 
 export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
+  const t = useTranslations("api_test");
+
   const [runningId, setRunningId] = useState<string | null>(null);
   const [result, setResult] = useState<ApiTestResult | null>(null);
   const [lastPath, setLastPath] = useState<string | null>(null);
@@ -189,7 +194,7 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
     } catch (runError) {
       setResult(null);
       setError(
-        runError instanceof Error ? runError.message : "Request failed",
+        runError instanceof Error ? runError.message : t('request_failed'),
       );
     } finally {
       setRunningId(null);
@@ -200,7 +205,7 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
     const path = customPath.startsWith("/") ? customPath : `/${customPath}`;
     await handleRun({
       id: "custom",
-      label: "Custom request",
+      label: t('custom_request'),
       method: customMethod as ApiTestAction["method"],
       path,
       body: customBody || undefined,
@@ -227,17 +232,15 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
         icon={FlaskConical}
         title={category.title}
         description={category.description}
-        meta={`Your roles: ${userRoles.length > 0 ? userRoles.join(", ") : "none detected"}`}
+        meta={t('your_roles', { roles: userRoles.length > 0 ? userRoles.join(", ") : t('none_detected') })}
       />
 
       {category.id === "ml" ? (
         <Card className={HIGHLIGHT_CALLOUT}>
           <CardContent className="py-4 text-sm text-muted-foreground">
-            For artifact status cards and grouped job tabs, use the dedicated{" "}
-            <Link href="/ml" className={LINK_HIGHLIGHT}>
-              ML jobs dashboard
-            </Link>
-            .
+            {t.rich('ml_dashboard_hint', {
+              link: (chunks) => <Link href="/ml" className={LINK_HIGHLIGHT}>{chunks}</Link>,
+            })}
           </CardContent>
         </Card>
       ) : null}
@@ -245,7 +248,7 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
       {error ? (
         <Alert variant="destructive">
           <CircleX className="size-4" />
-          <AlertTitle>Request failed</AlertTitle>
+          <AlertTitle>{t('request_failed')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -264,15 +267,13 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
 
           <Card className="border-border/70">
             <CardHeader>
-              <CardTitle>Custom request</CardTitle>
-              <CardDescription>
-                Send any backend path through the authenticated proxy
-              </CardDescription>
+              <CardTitle>{t('custom_request')}</CardTitle>
+              <CardDescription>{t('custom_request_desc')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-[120px_minmax(0,1fr)]">
                 <div className="space-y-1.5">
-                  <Label htmlFor="custom-method">Method</Label>
+                  <Label htmlFor="custom-method">{t('method')}</Label>
                   <Input
                     id="custom-method"
                     value={customMethod}
@@ -280,7 +281,7 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="custom-path">Path</Label>
+                  <Label htmlFor="custom-path">{t('path')}</Label>
                   <Input
                     id="custom-path"
                     value={customPath}
@@ -289,7 +290,7 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="custom-body">Body (optional)</Label>
+                <Label htmlFor="custom-body">{t('body_optional')}</Label>
                 <textarea
                   id="custom-body"
                   value={customBody}
@@ -308,7 +309,7 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
                 ) : (
                   <Play className="size-4" />
                 )}
-                Send custom request
+                {t('send_custom_request')}
               </Button>
             </CardContent>
           </Card>
@@ -316,9 +317,9 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
 
         <Card className="border-border/70 xl:sticky xl:top-6 xl:self-start">
           <CardHeader>
-            <CardTitle>Response</CardTitle>
+            <CardTitle>{t('response')}</CardTitle>
             <CardDescription>
-              {lastPath ? lastPath : "Run a preset or custom request"}
+              {lastPath ? lastPath : t('run_prompt')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -342,13 +343,12 @@ export function ApiTestPanel({ category, userRoles }: ApiTestPanelProps) {
                     {result.body}
                   </pre>
                 ) : (
-                  <p className="text-sm text-muted-foreground">Empty body</p>
+                  <p className="text-sm text-muted-foreground">{t('empty_body')}</p>
                 )}
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Responses appear here with status, timing, and formatted JSON
-                when applicable.
+                {t('response_placeholder')}
               </p>
             )}
           </CardContent>

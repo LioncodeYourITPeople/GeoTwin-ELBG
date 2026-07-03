@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
   BrainCircuit,
   Database,
@@ -35,12 +36,14 @@ const icons = {
 } as const;
 
 export function ApiTestHub() {
+  const t = useTranslations("api_test");
+
   return (
     <div className="space-y-6">
       <PageHeader
         icon={FlaskConical}
-        title="API tests"
-        description="Exercise REST API endpoints through the authenticated dashboard proxy. Presets mirror backend routes for NGSI-LD, Garage, pipelines, external sources, and platform integrations."
+        title={t('page_title')}
+        description={t('page_desc')}
       />
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -68,7 +71,7 @@ export function ApiTestHub() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground">
-                    {actionCount} preset action{actionCount === 1 ? "" : "s"}
+                    {t('presets_count', { n: actionCount })}
                   </p>
                 </CardContent>
               </Card>
@@ -79,35 +82,33 @@ export function ApiTestHub() {
 
       <Card className="border-border/70">
         <CardHeader>
-          <CardTitle>Related dashboards</CardTitle>
-          <CardDescription>
-            Existing operational views that complement these API tests
-          </CardDescription>
+          <CardTitle>{t('related_dashboards')}</CardTitle>
+          <CardDescription>{t('related_desc')}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-4 text-sm">
           <Link
             href="/health"
             className={LINK_HIGHLIGHT}
           >
-            System health
+            {t('system_health')}
           </Link>
           <Link
             href="/ml"
             className={LINK_HIGHLIGHT}
           >
-            ML jobs dashboard
+            {t('ml_jobs')}
           </Link>
           <Link
             href="/mlops"
             className={LINK_HIGHLIGHT}
           >
-            MLOps registry
+            {t('mlops')}
           </Link>
           <Link
             href="/flow-test"
             className={LINK_HIGHLIGHT}
           >
-            NGSI-LD flow test
+            {t('ngsi_ld_flow')}
           </Link>
         </CardContent>
       </Card>

@@ -61,11 +61,12 @@ import type {
 import type { PlatformHealth, ServiceStatus } from "@/lib/health-types";
 import {
   canExportAnalytics,
-  profileDescription,
-  profileTitle,
+  PROFILE_DESC_TKEYS,
+  PROFILE_TKEYS,
 } from "@/lib/roles";
 import { highlightIconClass } from "@/lib/theme-highlights";
 import type { AuthUser } from "@/lib/session";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 type AnalyticsDashboardProps = {
@@ -110,6 +111,7 @@ function pivotRegionalTrends(points: RegionalTrendPoint[]) {
 function buildRegionalKpiCards(
   rows: RegionalComparisonRow[],
   profile: PlatformAnalytics["profile"],
+  t: (key: string, values?: Record<string, any>) => string,
 ): KpiCard[] {
   const primary = rows[0];
   if (!primary) {
@@ -122,27 +124,27 @@ function buildRegionalKpiCards(
       rows.reduce((sum, row) => sum + (row.pm25_avg ?? 0), 0) / rows.length;
     return [
       {
-        label: "Pilot municipalities",
+        label: t('pilot_municipalities'),
         value: String(rows.length),
-        description: "Cross-border comparison regions",
+        description: t('pilot_muni_desc'),
         icon: MapPinned,
       },
       {
-        label: "Combined observations",
+        label: t('combined_obs'),
         value: formatNumber(totalObs),
-        description: "Air quality readings (30 days)",
+        description: t('combined_obs_desc'),
         icon: Database,
       },
       {
-        label: "Average PM2.5",
+        label: t('avg_pm25'),
         value: `${avgPm25.toFixed(1)} µg/m³`,
-        description: "Mean across pilot municipalities",
+        description: t('avg_pm25_desc'),
         icon: Wind,
       },
       {
-        label: "Raster layers",
+        label: t('raster_layers'),
         value: formatNumber(rows.reduce((sum, row) => sum + row.raster_layers, 0)),
-        description: "Sentinel indicator composites",
+        description: t('raster_layers_desc'),
         icon: Layers,
       },
     ];
@@ -150,70 +152,70 @@ function buildRegionalKpiCards(
 
   return [
     {
-      label: "PM2.5 (30-day avg)",
+      label: t('pm25_30d'),
       value: `${formatPollutant(primary.pm25_avg)} µg/m³`,
-      description: `${primary.municipality} air quality`,
+      description: t('pm25_30d_desc', { municipality: primary.municipality }),
       icon: Wind,
     },
     {
-      label: "NO₂ (30-day avg)",
+      label: t('no2_30d'),
       value: `${formatPollutant(primary.no2_avg)} µg/m³`,
-      description: `${primary.municipality} nitrogen dioxide`,
+      description: t('no2_30d_desc', { municipality: primary.municipality }),
       icon: Activity,
     },
     {
-      label: "Observations",
+      label: t('observations'),
       value: formatNumber(primary.observations),
-      description: "Historized air quality readings",
+      description: t('observations_desc'),
       icon: Database,
     },
     {
-      label: "Raster layers",
+      label: t('raster_env'),
       value: formatNumber(primary.raster_layers),
-      description: "Environmental indicator composites",
+      description: t('raster_env_desc'),
       icon: Layers,
     },
     {
-      label: "Live entities",
+      label: t('live_entities'),
       value: formatNumber(primary.live_entities),
-      description: "Current Scorpio NGSI-LD entities",
+      description: t('live_entities_desc'),
       icon: Network,
     },
     {
-      label: "Vulnerability index",
+      label: t('vulnerability_idx'),
       value: formatPollutant(primary.vulnerability_avg),
-      description: "Mean facility vulnerability score",
+      description: t('vulnerability_idx_desc'),
       icon: MapPinned,
     },
   ];
 }
 
-function buildAdminKpiCards(summary: PlatformAnalytics["summary"]): KpiCard[] {
+function buildAdminKpiCards(summary: PlatformAnalytics["summary"], t: (key: string) => string): KpiCard[] {
   return [
     {
-      label: "Open datasets",
+      label: t('open_datasets'),
       value: formatNumber(summary.open_datasets),
-      description: "DCAT-AP catalog entries",
+      description: t('open_datasets_desc'),
       icon: BarChart3,
     },
     {
-      label: "ML artifacts",
+      label: t('ml_artifacts_kpi'),
       value: `${summary.ml_artifacts_ready}/${summary.ml_artifacts_total}`,
-      description: "Training outputs ready for inference",
+      description: t('ml_artifacts_kpi_desc'),
       icon: Brain,
     },
     {
-      label: "Ingestion pipelines",
+      label: t('ingestion_pipelines'),
       value: `${summary.ingestion_jobs} jobs · ${summary.pipeline_graphs} graphs`,
-      description: "Scheduled cron and Bonobo pipelines",
+      description: t('ingestion_pipelines_desc'),
       icon: GitBranch,
     },
   ];
 }
 
-function healthStatusLabel(status: ServiceStatus): string {
+function healthStatusLabel(status: ServiceStatus, t: (key: string) => string): string {
   if (status === "ok") {
-    return "Operational";
+    return t('operational');
   }
   if (status === "not_configured") {
     return "Not configured";
@@ -221,10 +223,10 @@ function healthStatusLabel(status: ServiceStatus): string {
   return "Unavailable";
 }
 
-function buildHealthBreakdown(health: PlatformHealth) {
+function buildHealthBreakdown(health: PlatformHealth, t: (key: string) => string) {
   const counts = new Map<string, number>();
   for (const item of [...health.services, ...health.sources]) {
-    const label = healthStatusLabel(item.status);
+    const label = healthStatusLabel(item.status, t);
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   return Array.from(counts.entries()).map(([name, value]) => ({ name, value }));
@@ -319,10 +321,12 @@ export function AnalyticsDashboard({
   reports,
   loadError,
 }: AnalyticsDashboardProps) {
+  const t = useTranslations("analytics");
+  const tr = useTranslations("roles");
   const [exporting, setExporting] = useState(false);
-  const regionalKpis = buildRegionalKpiCards(analytics.regional_comparison, analytics.profile);
+  const regionalKpis = buildRegionalKpiCards(analytics.regional_comparison, analytics.profile, t);
   const adminKpis = analytics.show_platform_operations
-    ? buildAdminKpiCards(analytics.summary)
+    ? buildAdminKpiCards(analytics.summary, t)
     : [];
   const trendData = useMemo(
     () => pivotRegionalTrends(analytics.regional_observation_trends),
@@ -334,7 +338,7 @@ export function AnalyticsDashboard({
   );
   const comparisonData = buildComparisonChartData(analytics.regional_comparison);
   const entityComparison = buildEntityComparison(analytics);
-  const healthBreakdown = buildHealthBreakdown(health);
+  const healthBreakdown = buildHealthBreakdown(health, t);
   const mlReadiness = buildMlReadiness(analytics);
   const showRegionalComparison = analytics.regional_comparison.length > 1;
 
@@ -374,14 +378,14 @@ export function AnalyticsDashboard({
     <>
       <PageHeader
         icon={BarChart3}
-        title={profileTitle(analytics.profile)}
-        description={profileDescription(analytics.profile)}
+        title={tr(PROFILE_TKEYS[analytics.profile])}
+        description={tr(PROFILE_DESC_TKEYS[analytics.profile])}
         meta={
           analytics.profile === "municipal" && analytics.primary_pilot_case
-            ? `Pilot: ${analytics.regional_comparison[0]?.municipality ?? analytics.primary_pilot_case}`
+            ? t('pilot', { pilot: analytics.regional_comparison[0]?.municipality ?? analytics.primary_pilot_case })
             : analytics.show_platform_operations
-              ? `Last health check: ${new Date(health.checkedAt).toLocaleString()} · ${overallHealthLabel}`
-              : `Regions: ${analytics.allowed_pilot_cases.join(", ")}`
+              ? t('last_health', { time: new Date(health.checkedAt).toLocaleString(), status: overallHealthLabel })
+              : t('regions', { regions: analytics.allowed_pilot_cases.join(", ") })
         }
         actions={
           canExportAnalytics(user.roles) ? (
@@ -391,7 +395,7 @@ export function AnalyticsDashboard({
               ) : (
                 <Download className="size-4" />
               )}
-              Export CSV
+              {t('export_csv')}
             </Button>
           ) : null
         }
@@ -399,11 +403,8 @@ export function AnalyticsDashboard({
 
       {loadError ? (
         <Alert variant="destructive" className="mb-8">
-          <AlertTitle>Analytics data unavailable</AlertTitle>
-          <AlertDescription>
-            The platform analytics API returned an error: {loadError}. Ensure the REST API
-            is running and try refreshing the page.
-          </AlertDescription>
+          <AlertTitle>{t('unavailable_title')}</AlertTitle>
+          <AlertDescription>{t('unavailable_desc')}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -411,11 +412,11 @@ export function AnalyticsDashboard({
 
       <section className="space-y-4">
         <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-tight">Key indicators</h2>
+          <h2 className="text-xl font-semibold tracking-tight">{t('key_indicators')}</h2>
           <p className="text-sm text-muted-foreground">
             {analytics.profile === "municipal"
-              ? "Environmental KPIs for your municipality (last 30 days)."
-              : "Regional environmental KPIs across pilot municipalities."}
+              ? t('env_kpis')
+              : t('regional_kpis')}
           </p>
         </div>
         <KpiGrid cards={regionalKpis} />
@@ -450,8 +451,8 @@ export function AnalyticsDashboard({
 
       <section className="grid gap-4 lg:grid-cols-2">
         <ChartCard
-          title="Observation ingestion trends"
-          description="Historized NGSI-LD observations per day by municipality (14 days)"
+          title={t('obs_trend_title')}
+          description={t('obs_trend_desc')}
           className="lg:col-span-2"
         >
           <ResponsiveContainer width="100%" height="100%">
@@ -477,8 +478,8 @@ export function AnalyticsDashboard({
 
         {showRegionalComparison ? (
           <ChartCard
-            title="Regional comparison"
-            description="Average pollutant levels across pilot municipalities (30 days)"
+            title={t('regional_comp_title')}
+            description={t('regional_comp_desc')}
             className="lg:col-span-2"
           >
             <ResponsiveContainer width="100%" height="100%">
@@ -496,8 +497,8 @@ export function AnalyticsDashboard({
         ) : null}
 
         <ChartCard
-          title="Raster layers by municipality"
-          description="Sentinel openEO environmental composites in PostGIS"
+          title={t('raster_by_muni_title')}
+          description={t('raster_by_muni_desc')}
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={analytics.layers_by_pilot_region} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -515,8 +516,8 @@ export function AnalyticsDashboard({
         </ChartCard>
 
         <ChartCard
-          title="Pollutant levels by municipality"
-          description="30-day average PM2.5 and NO₂ readings"
+          title={t('pollutant_by_muni_title')}
+          description={t('pollutant_by_muni_desc')}
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={analytics.pollutant_kpis} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -537,8 +538,8 @@ export function AnalyticsDashboard({
         </ChartCard>
 
         <ChartCard
-          title="Local observation trend"
-          description="Daily historized observations for your scope"
+          title={t('local_obs_title')}
+          description={t('local_obs_desc')}
         >
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={analytics.observations_by_day} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -553,7 +554,7 @@ export function AnalyticsDashboard({
               <YAxis {...CHART_AXIS} allowDecimals={false} width={36} />
               <Tooltip
                 contentStyle={CHART_TOOLTIP_STYLE}
-                formatter={(value) => [formatNumber(Number(value)), "Observations"]}
+                formatter={(value) => [formatNumber(Number(value)), t('observations')]}
               />
               <Area
                 type="monotone"
@@ -567,8 +568,8 @@ export function AnalyticsDashboard({
         </ChartCard>
 
         <ChartCard
-          title="Raster layers by indicator"
-          description="Environmental indicator composites in your scope"
+          title={t('raster_by_ind_title')}
+          description={t('raster_by_ind_desc')}
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
@@ -592,8 +593,8 @@ export function AnalyticsDashboard({
         {analytics.show_platform_operations ? (
           <>
             <ChartCard
-              title="Entity inventory"
-              description="Live Scorpio entities vs historized observations by type"
+              title={t('entity_inv_title')}
+              description={t('entity_inv_desc')}
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={entityComparison} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -614,8 +615,8 @@ export function AnalyticsDashboard({
             </ChartCard>
 
             <ChartCard
-              title="Service health"
-              description="Infrastructure and external data source status"
+              title={t('service_health_title')}
+              description={t('service_health_desc')}
             >
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -640,8 +641,8 @@ export function AnalyticsDashboard({
             </ChartCard>
 
             <ChartCard
-              title="ML artifact readiness"
-              description="Training dataset and model outputs"
+              title={t('ml_artifacts_title')}
+              description={t('ml_artifacts_desc')}
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={mlReadiness} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -657,8 +658,8 @@ export function AnalyticsDashboard({
             </ChartCard>
 
             <ChartCard
-              title="Ingestion schedules"
-              description="Cron jobs pulling upstream environmental data"
+              title={t('ingestion_title')}
+              description={t('ingestion_desc')}
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart

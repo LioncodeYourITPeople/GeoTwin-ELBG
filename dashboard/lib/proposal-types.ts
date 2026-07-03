@@ -106,10 +106,24 @@ export const PROPOSAL_STATUS_LABELS: Record<string, string> = {
   rejected: "Rejected",
 };
 
+export const PROPOSAL_STATUS_TKEYS: Record<string, string> = {
+  pending_review: "pending_review",
+  under_review: "under_review",
+  approved: "approved",
+  adapted: "adapted",
+  rejected: "rejected",
+};
+
 export const SOURCE_TYPE_LABELS: Record<string, string> = {
   inference_alert: "Risk alert",
   scenario_run: "What-if scenario",
   sensitivity_study: "Sensitivity study",
+};
+
+export const SOURCE_TYPE_TKEYS: Record<string, string> = {
+  inference_alert: "risk_alert",
+  scenario_run: "what_if_scenario",
+  sensitivity_study: "sensitivity_study",
 };
 
 export const EU_AI_ACT_URL =

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   ArrowLeft,
   CircleAlert,
@@ -180,6 +181,7 @@ export function ProposalReviewPanel({
 
   const isOperator = userHasMinRole(userRoles, "operator");
   const isTerminal = ["approved", "adapted", "rejected"].includes(proposal.status);
+  const t = useTranslations("proposals");
   const transparency = proposal.transparency ?? {};
 
   const refreshDetail = useCallback(async () => {
@@ -296,7 +298,7 @@ export function ProposalReviewPanel({
           className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
         >
           <ArrowLeft className="size-4" />
-          Back to proposals
+          {t('back_to_proposals')}
         </Link>
         <span
           className={cn(
@@ -327,7 +329,7 @@ export function ProposalReviewPanel({
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <Shield className="size-4" />
-            EU AI Act — Limited Risk transparency
+            {t('eu_ai_act_title')}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
@@ -337,29 +339,29 @@ export function ProposalReviewPanel({
           ) : null}
           <dl className="grid gap-2 sm:grid-cols-2">
             <MetadataRow
-              label="AI role"
-              value={transparency.ai_system_role ?? "advisory"}
+              label={t('ai_role')}
+              value={transparency.ai_system_role ?? t('advisory')}
             />
             <MetadataRow
-              label="Risk class"
-              value={transparency.risk_classification ?? "limited_risk"}
+              label={t('risk_class')}
+              value={transparency.risk_classification ?? t('limited_risk')}
             />
             <MetadataRow
-              label="Confidence"
+              label={t('confidence')}
               value={transparency.confidence?.level ?? "—"}
             />
             <MetadataRow
-              label="Explainability"
+              label={t('explainability')}
               value={
                 transparency.explainability?.shap_available
-                  ? transparency.explainability?.method ?? "SHAP"
-                  : "Not available"
+                  ? transparency.explainability?.method ?? t('shap')
+                  : t('not_available')
               }
             />
           </dl>
           {modelVersions.length > 0 ? (
             <div>
-              <p className="mb-1 text-muted-foreground">Model versions</p>
+              <p className="mb-1 text-muted-foreground">{t('model_versions')}</p>
               <ul className="text-sm">
                 {modelVersions.map(([key, value]) => (
                   <li key={key}>
@@ -375,7 +377,7 @@ export function ProposalReviewPanel({
             rel="noreferrer"
             className="inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline"
           >
-            EU AI Act reference
+            {t('eu_ai_act_ref')}
             <ExternalLink className="size-3" />
           </a>
         </CardContent>
@@ -383,40 +385,40 @@ export function ProposalReviewPanel({
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="output">AI output</TabsTrigger>
+          <TabsTrigger value="overview">{t('tab_overview')}</TabsTrigger>
+          <TabsTrigger value="output">{t('tab_output')}</TabsTrigger>
           <TabsTrigger value="comments">
-            Comments ({proposal.comments.length})
+            {t('tab_comments', { n: proposal.comments.length })}
           </TabsTrigger>
-          <TabsTrigger value="audit">Audit ({audit.length})</TabsTrigger>
+          <TabsTrigger value="audit">{t('tab_audit', { n: audit.length })}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Proposal metadata</CardTitle>
+              <CardTitle>{t('metadata')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               <MetadataRow
-                label="Source"
+                label={t('source')}
                 value={SOURCE_TYPE_LABELS[proposal.source_type] ?? proposal.source_type}
               />
-              <MetadataRow label="Pilot case" value={proposal.pilot_case} />
-              <MetadataRow label="Source ID" value={proposal.source_id} />
-              <MetadataRow label="Created" value={formatTimestamp(proposal.created_at)} />
+              <MetadataRow label={t('pilot_case')} value={proposal.pilot_case} />
+              <MetadataRow label={t('source_id')} value={proposal.source_id} />
+              <MetadataRow label={t('created')} value={formatTimestamp(proposal.created_at)} />
               <MetadataRow
-                label="Assigned to"
-                value={proposal.assigned_to ?? "Unassigned"}
+                label={t('assigned_to')}
+                value={proposal.assigned_to ?? t('unassigned')}
               />
               {proposal.decided_by_name ? (
                 <>
-                  <MetadataRow label="Decided by" value={proposal.decided_by_name} />
+                  <MetadataRow label={t('decided_by')} value={proposal.decided_by_name} />
                   <MetadataRow
-                    label="Decided at"
+                    label={t('decided_at')}
                     value={formatTimestamp(proposal.decided_at)}
                   />
                   <MetadataRow
-                    label="Rationale"
+                    label={t('rationale')}
                     value={proposal.decision_rationale ?? "—"}
                   />
                 </>
@@ -427,15 +429,15 @@ export function ProposalReviewPanel({
           {!isTerminal && isOperator ? (
             <Card>
               <CardHeader>
-                <CardTitle>Decision</CardTitle>
+                <CardTitle>{t('decision')}</CardTitle>
                 <CardDescription>
-                  Your role:{" "}
-                  {userRoles.includes("admin")
-                    ? "admin"
-                    : userRoles.includes("municipal-employee")
-                      ? "municipal-employee"
-                      : "researcher"}
-                  . Record approve, adapt, or reject with rationale.
+                  {t('decision_desc', {
+                    role: userRoles.includes("admin")
+                      ? "admin"
+                      : userRoles.includes("municipal-employee")
+                        ? "municipal-employee"
+                        : "researcher"
+                  })}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -446,30 +448,30 @@ export function ProposalReviewPanel({
                   disabled={loading || proposal.assigned_to === userSub}
                   onClick={() => void assignToSelf()}
                 >
-                  Assign to me
+                  {t('assign_to_me')}
                 </Button>
                 <div>
                   <label className="mb-1 block text-sm font-medium" htmlFor="rationale">
-                    Rationale (required)
+                    {t('rationale_required')}
                   </label>
                   <textarea
                     id="rationale"
                     className="min-h-24 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                     value={rationale}
                     onChange={(e) => setRationale(e.target.value)}
-                    placeholder="Explain your decision for the audit trail…"
+                    placeholder={t('rationale_placeholder')}
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium" htmlFor="adapt-notes">
-                    Adaptation notes (for Adapt only)
+                    {t('adaptation_notes')}
                   </label>
                   <textarea
                     id="adapt-notes"
                     className="min-h-20 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                     value={adaptNotes}
                     onChange={(e) => setAdaptNotes(e.target.value)}
-                    placeholder="Describe how the recommendation should be modified…"
+                    placeholder={t('adaptation_placeholder')}
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -479,7 +481,7 @@ export function ProposalReviewPanel({
                     onClick={() => void submitDecision("approve")}
                   >
                     {loading ? <LoaderCircle className="size-4 animate-spin" /> : null}
-                    Approve
+                    {t('approve')}
                   </Button>
                   <Button
                     type="button"
@@ -487,7 +489,7 @@ export function ProposalReviewPanel({
                     disabled={loading}
                     onClick={() => void submitDecision("adapt")}
                   >
-                    Adapt
+                    {t('adapt')}
                   </Button>
                   <Button
                     type="button"
@@ -495,7 +497,7 @@ export function ProposalReviewPanel({
                     disabled={loading}
                     onClick={() => void submitDecision("reject")}
                   >
-                    Reject
+                    {t('reject')}
                   </Button>
                 </div>
               </CardContent>
@@ -503,9 +505,9 @@ export function ProposalReviewPanel({
           ) : !isOperator && !isTerminal ? (
             <Alert>
               <CircleAlert className="size-4" />
-              <AlertTitle>View only</AlertTitle>
+              <AlertTitle>{t('view_only')}</AlertTitle>
               <AlertDescription>
-                Only municipal operators and admins can record decisions. You may add comments.
+                {t('view_only_desc')}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -514,8 +516,8 @@ export function ProposalReviewPanel({
         <TabsContent value="output">
           <Card>
             <CardHeader>
-              <CardTitle>AI recommendation snapshot</CardTitle>
-              <CardDescription>Frozen at proposal creation — not modified by review.</CardDescription>
+              <CardTitle>{t('ai_snapshot')}</CardTitle>
+              <CardDescription>{t('ai_snapshot_desc')}</CardDescription>
             </CardHeader>
             <CardContent>
               <SourcePayloadView
@@ -524,7 +526,7 @@ export function ProposalReviewPanel({
               />
               {proposal.adapted_payload ? (
                 <div className="mt-6 border-t pt-4">
-                  <p className="mb-2 text-sm font-medium">Operator adaptation</p>
+                  <p className="mb-2 text-sm font-medium">{t('operator_adaptation')}</p>
                   <pre className="overflow-x-auto rounded-md bg-muted/50 p-3 text-xs">
                     {JSON.stringify(proposal.adapted_payload, null, 2)}
                   </pre>
@@ -537,11 +539,11 @@ export function ProposalReviewPanel({
         <TabsContent value="comments" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Comment thread</CardTitle>
+              <CardTitle>{t('comment_thread')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {proposal.comments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No comments yet.</p>
+                <p className="text-sm text-muted-foreground">{t('no_comments')}</p>
               ) : (
                 <ul className="space-y-3">
                   {proposal.comments.map((comment: ProposalComment) => (
@@ -563,7 +565,7 @@ export function ProposalReviewPanel({
                     className="min-h-20 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                     value={commentBody}
                     onChange={(e) => setCommentBody(e.target.value)}
-                    placeholder="Add a review comment…"
+                    placeholder={t('comment_placeholder')}
                   />
                   <Button
                     type="button"
@@ -571,7 +573,7 @@ export function ProposalReviewPanel({
                     disabled={loading || !commentBody.trim()}
                     onClick={() => void submitComment()}
                   >
-                    Post comment
+                    {t('post_comment')}
                   </Button>
                 </div>
               ) : null}
@@ -582,12 +584,12 @@ export function ProposalReviewPanel({
         <TabsContent value="audit">
           <Card>
             <CardHeader>
-              <CardTitle>Audit trail</CardTitle>
-              <CardDescription>Immutable record for transparency and accountability.</CardDescription>
+              <CardTitle>{t('audit_trail')}</CardTitle>
+              <CardDescription>{t('audit_trail_desc')}</CardDescription>
             </CardHeader>
             <CardContent>
               {audit.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No audit events.</p>
+                <p className="text-sm text-muted-foreground">{t('no_audit_events')}</p>
               ) : (
                 <ol className="relative space-y-4 border-l border-border pl-4">
                   {audit.map((event) => (

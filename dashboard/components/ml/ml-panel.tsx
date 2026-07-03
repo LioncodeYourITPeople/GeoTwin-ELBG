@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   BrainCircuit,
   CheckCircle2,
@@ -101,6 +102,7 @@ function StatusCard({
   artifact: MlArtifactStatus;
   isRefreshing: boolean;
 }) {
+  const t = useTranslations("ml");
   const { status } = artifact;
   const Icon = status.exists ? CheckCircle2 : CircleDashed;
   const iconClass = status.exists
@@ -132,7 +134,7 @@ function StatusCard({
                 : "border-border bg-muted text-muted-foreground",
             )}
           >
-            {status.exists ? "Ready" : "Not found"}
+            {status.exists ? t('ready') : t('not_found_status')}
           </span>
         </div>
         <p className="truncate font-mono text-xs text-muted-foreground">{status.path}</p>
@@ -196,6 +198,7 @@ function JobSectionCard({
   onBodyChange: (actionId: string, value: string) => void;
   onRun: (action: MlJobAction) => void;
 }) {
+  const t = useTranslations("ml");
   return (
     <Card className="border-border/70">
       <CardHeader>
@@ -224,8 +227,8 @@ function JobSectionCard({
                 />
                 <p className="px-1 text-xs text-muted-foreground">
                   {action.description ?? action.path}
-                  {!allowed ? ` · requires ${roleLabel(action.minRole)}` : null}
-                  {action.slow ? " · may take several minutes" : null}
+                    {!allowed ? t('requires_role', { role: roleLabel(action.minRole) }) : null}
+                    {action.slow ? t('may_take_minutes') : null}
                 </p>
               </div>
               {action.method === "POST" ? (
@@ -234,7 +237,7 @@ function JobSectionCard({
                     htmlFor={`body-${action.id}`}
                     className="text-xs font-medium text-muted-foreground"
                   >
-                    Request body (JSON)
+                    {t('request_body_json')}
                   </label>
                   <textarea
                     id={`body-${action.id}`}
@@ -259,6 +262,7 @@ export function MlPanel({
   initialStatuses,
   userRoles,
 }: MlPanelProps) {
+  const t = useTranslations("ml");
   const [jobs] = useState(initialJobs);
   const [statuses, setStatuses] = useState(initialStatuses);
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
@@ -334,12 +338,12 @@ export function MlPanel({
     <div className="space-y-6">
       <PageHeader
         icon={BrainCircuit}
-        title="Machine learning"
-        description="Build training datasets, train LSTM pollution forecasts, and run Random Forest health risk classification with red-zone export."
+        title={t('page_title')}
+        description={t('page_desc')}
         meta={
           <>
-            Your roles: {userRoles.length > 0 ? userRoles.join(", ") : "none detected"}
-            {!isAdmin ? " · training jobs require admin" : null}
+            {t('your_roles', { roles: userRoles.length > 0 ? userRoles.join(", ") : "none detected" })}
+            {!isAdmin ? t('training_admin') : null}
           </>
         }
         actions={
@@ -354,7 +358,7 @@ export function MlPanel({
             ) : (
               <RefreshCw className="size-4" />
             )}
-            Refresh artifacts
+            {t('refresh_artifacts')}
           </Button>
         }
       />
@@ -362,33 +366,15 @@ export function MlPanel({
       {error ? (
         <Alert variant="destructive">
           <CircleAlert className="size-4" />
-          <AlertTitle>Operation failed</AlertTitle>
+          <AlertTitle>{t('operation_failed')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
       <Card className="border-border/70">
         <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 text-sm text-muted-foreground">
-          <span>
-            Individual endpoint presets are also available under{" "}
-            <Link
-              href="/tests/ml"
-              className={LINK_HIGHLIGHT}
-            >
-              API tests → Machine learning
-            </Link>
-            .
-          </span>
-          <span>
-            View experiment runs and promote models from{" "}
-            <Link
-              href="/mlops"
-              className={LINK_HIGHLIGHT}
-            >
-              MLOps
-            </Link>
-            .
-          </span>
+          <span>{t('presets_hint')}</span>
+          <span>{t('mlops_hint')}</span>
         </CardContent>
       </Card>
 
@@ -405,18 +391,18 @@ export function MlPanel({
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Tabs defaultValue="jobs" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="jobs">Job catalog</TabsTrigger>
-            <TabsTrigger value="dataset">Dataset</TabsTrigger>
-            <TabsTrigger value="lstm">LSTM</TabsTrigger>
-            <TabsTrigger value="random-forest">Risk classifier</TabsTrigger>
+            <TabsTrigger value="jobs">{t('job_catalog')}</TabsTrigger>
+            <TabsTrigger value="dataset">{t('tab_dataset')}</TabsTrigger>
+            <TabsTrigger value="lstm">{t('tab_lstm')}</TabsTrigger>
+            <TabsTrigger value="random-forest">{t('tab_rf')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="jobs" className="space-y-4">
             <Card className="border-border/70">
               <CardHeader>
-                <CardTitle>Registered ML jobs</CardTitle>
+                <CardTitle>{t('registered_jobs')}</CardTitle>
                 <CardDescription>
-                  Batch endpoints exposed by the REST API (`GET /api/ml/jobs`)
+                  {t('registered_jobs_desc')}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -458,9 +444,9 @@ export function MlPanel({
 
         <Card className="border-border/70 xl:sticky xl:top-6 xl:self-start">
           <CardHeader>
-            <CardTitle>Response</CardTitle>
+            <CardTitle>{t('response')}</CardTitle>
             <CardDescription>
-              {lastPath ? lastPath : "Run a job to see results"}
+              {lastPath ? lastPath : t('run_to_see')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -482,19 +468,18 @@ export function MlPanel({
                     {result.body}
                   </pre>
                 ) : (
-                  <p className="text-sm text-muted-foreground">Empty body</p>
+                  <p className="text-sm text-muted-foreground">{t('empty_body')}</p>
                 )}
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Job responses appear here with status, timing, and formatted JSON when
-                applicable.
+                {t('empty_response')}
               </p>
             )}
             {result && result.status >= 400 ? (
               <div className="flex items-start gap-2 text-sm text-destructive">
                 <CircleX className="mt-0.5 size-4 shrink-0" />
-                <span>Check request body, artifact paths, and server logs.</span>
+                <span>{t('error_hint')}</span>
               </div>
             ) : null}
           </CardContent>

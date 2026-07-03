@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
 export function LogoutButton({ className }: { className?: string }) {
+  const t = useTranslations("dashboard");
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -24,7 +26,7 @@ export function LogoutButton({ className }: { className?: string }) {
       disabled={loading}
       className={className}
     >
-      {loading ? "Signing out..." : "Sign out"}
+      {loading ? t('signing_out') : t('sign_out')}
     </Button>
   );
 }

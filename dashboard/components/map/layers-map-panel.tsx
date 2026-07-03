@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import { ExternalLink, Layers, LoaderCircle, RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -31,16 +32,21 @@ import { LINK_HIGHLIGHT, SELECTED_LIST_ITEM } from "@/lib/theme-highlights";
 
 import type { WfsOverlayState, WmsOverlayState } from "@/components/map/layers-map";
 
+function MapLoadingFallback() {
+  const t = useTranslations("map");
+  return (
+    <div className="flex h-full min-h-[420px] items-center justify-center rounded-lg border border-border bg-muted text-sm text-muted-foreground">
+      {t('loading_map')}
+    </div>
+  );
+}
+
 const LayersMap = dynamic(
   () =>
     import("@/components/map/layers-map").then((module) => module.LayersMap),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-full min-h-[420px] items-center justify-center rounded-lg border border-border bg-muted text-sm text-muted-foreground">
-        Loading map…
-      </div>
-    ),
+    loading: MapLoadingFallback,
   },
 );
 
@@ -75,6 +81,8 @@ function LayerGroup({
   selectedId: number | null;
   onSelect: (id: number) => void;
 }) {
+  const t = useTranslations("map");
+  const ti = useTranslations("indicators");
   const [indicator, region] = groupKey.split(":");
   const meta = getIndicatorMeta(indicator);
   const color = INDICATOR_COLORS[indicator] ?? "#2563eb";
@@ -92,7 +100,7 @@ function LayerGroup({
           style={{ backgroundColor: color }}
         />
         <div className="min-w-0 flex-1">
-          <p className="font-medium">{meta?.label ?? indicator}</p>
+          <p className="font-medium">{ti(meta?.tLabel ?? indicator)}</p>
           <p className="text-sm capitalize text-muted-foreground">{region}</p>
           {meta ? (
             <p className="mt-1 text-xs text-muted-foreground">{meta.source}</p>
@@ -103,7 +111,7 @@ function LayerGroup({
       {sorted.length > 1 ? (
         <div className="mt-3 space-y-1">
           <p className="text-xs font-medium text-muted-foreground">
-            Composite periods
+            {t('composite_periods')}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {sorted.map((layer) => {
@@ -137,7 +145,7 @@ function LayerGroup({
               : "border-border/70 hover:bg-muted/50",
           )}
         >
-          <span className="text-muted-foreground">Composite ending </span>
+          <span className="text-muted-foreground">{t('composite_ending')} </span>
           {formatDate(latest.composite_end)}
         </button>
       ) : null}
@@ -146,6 +154,8 @@ function LayerGroup({
 }
 
 function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
+  const t = useTranslations("map");
+  const ti = useTranslations("indicators");
   const meta = getIndicatorMeta(layer.indicator);
   const color = INDICATOR_COLORS[layer.indicator] ?? "#2563eb";
 
@@ -156,7 +166,7 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
           className="inline-block size-3 rounded-full"
           style={{ backgroundColor: color }}
         />
-        <p className="font-medium">{meta?.label ?? layer.indicator}</p>
+        <p className="font-medium">{ti(meta?.tLabel ?? layer.indicator)}</p>
       </div>
 
       <p className="text-muted-foreground capitalize">{layer.pilot_region}</p>

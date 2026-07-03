@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import maplibregl from "maplibre-gl";
 
 import {
@@ -44,6 +45,7 @@ export function ScenarioResultsMap({
   impacts,
   scenarioName,
 }: ScenarioResultsMapProps) {
+  const t = useTranslations("scenarios");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const horizons = availableHorizons(impacts);
@@ -57,7 +59,7 @@ export function ScenarioResultsMap({
     configureMapLibreWorker();
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: getBasemapStyle(),
+      style: getBasemapStyle("positron"),
       bounds: [
         [PILOT_MAP_BOUNDS[0], PILOT_MAP_BOUNDS[1]],
         [PILOT_MAP_BOUNDS[2], PILOT_MAP_BOUNDS[3]],
@@ -99,10 +101,10 @@ export function ScenarioResultsMap({
             `<div style="font-size:12px;line-height:1.4">
               <strong>${props.municipality}</strong><br/>
               ${scenarioName ? `${scenarioName}<br/>` : ""}
-              Horizon ${props.horizon_hours}h<br/>
+              ${t('horizon_label')} ${props.horizon_hours}h<br/>
               PM2.5: ${props.baseline_pm25 ?? "—"} → ${props.scenario_pm25 ?? "—"}<br/>
-              Δ PM2.5: ${formatDelta(Number(props.delta_pm25))}<br/>
-              Trend: ${props.trend}
+              ${t('delta_pm25')}: ${formatDelta(Number(props.delta_pm25))}<br/>
+              ${t('trend')}: ${props.trend}
             </div>`,
           )
           .addTo(map);
@@ -130,14 +132,14 @@ export function ScenarioResultsMap({
 
   if (impacts.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">No impacts to display on the map.</p>
+      <p className="text-sm text-muted-foreground">{t('map_no_impacts')}</p>
     );
   }
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Horizon</span>
+        <span className="text-xs font-medium text-muted-foreground">{t('horizon_label')}</span>
         {horizons.map((horizon) => (
           <button
             key={horizon}
@@ -158,7 +160,7 @@ export function ScenarioResultsMap({
         className="h-64 w-full overflow-hidden rounded-lg border border-border/70"
       />
       <p className="text-xs text-muted-foreground">
-        Circle size and color reflect PM2.5 delta at pilot municipality centroids.
+        {t('map_footnote')}
       </p>
     </div>
   );

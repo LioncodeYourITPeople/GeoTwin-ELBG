@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +38,7 @@ export function MapControls({
   belowToolbar,
 }: MapControlsProps) {
   const [showSettings, setShowSettings] = useState(false);
+  const t = useTranslations("map");
 
   return (
     <div className="pointer-events-auto absolute left-3 top-3 z-20 flex flex-col items-start gap-2">
@@ -47,10 +49,10 @@ export function MapControls({
           size="sm"
           className="h-8 px-2"
           onClick={onResetView}
-          title="Reset view to pilot extent"
+          title={t('reset_view_title')}
         >
           <RotateCcw className="size-4" />
-          <span className="sr-only">Reset view</span>
+          <span className="sr-only">{t('reset_view')}</span>
         </Button>
         <Button
           type="button"
@@ -58,7 +60,7 @@ export function MapControls({
           size="sm"
           className="h-8 px-2"
           onClick={onToggleFullscreen}
-          title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+          title={isFullscreen ? t('exit_fullscreen') : t('fullscreen')}
         >
           {isFullscreen ? (
             <Minimize2 className="size-4" />
@@ -66,7 +68,7 @@ export function MapControls({
             <Maximize2 className="size-4" />
           )}
           <span className="sr-only">
-            {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+            {isFullscreen ? t('exit_fullscreen') : t('fullscreen')}
           </span>
         </Button>
         <Button
@@ -75,10 +77,10 @@ export function MapControls({
           size="sm"
           className="h-8 px-2"
           onClick={() => setShowSettings((open) => !open)}
-          title="Map display settings"
+          title={t('map_settings_title')}
         >
           <Settings2 className="size-4" />
-          <span className="sr-only">Map settings</span>
+          <span className="sr-only">{t('map_settings')}</span>
         </Button>
       </div>
 

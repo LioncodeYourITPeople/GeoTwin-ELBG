@@ -34,7 +34,9 @@ export type MlJobResult = {
 export type MlJobAction = {
   id: string;
   label: string;
+  tKey?: string;
   description?: string;
+  tDescKey?: string;
   method: "GET" | "POST";
   path: string;
   body?: string;
@@ -45,6 +47,8 @@ export type MlJobAction = {
 export type MlJobSection = {
   id: string;
   title: string;
+  tKey?: string;
   description?: string;
+  tDescKey?: string;
   actions: MlJobAction[];
 };

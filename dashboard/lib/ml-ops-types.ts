@@ -45,7 +45,10 @@ export type PromoteModelResponse = {
 export type MlOpsModelInfo = {
   id: string;
   label: string;
+  tKey?: string;
   description: string;
+  tDescKey?: string;
   metricLabel: string;
+  tMetricKey?: string;
   metricKey: string;
 };

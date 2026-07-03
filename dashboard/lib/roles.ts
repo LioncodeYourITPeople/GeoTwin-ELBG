@@ -44,3 +44,15 @@ export function canExportAnalytics(roles: string[]): boolean {
     [ROLE_ADMIN, ROLE_MUNICIPAL, ROLE_RESEARCHER].includes(role),
   );
 }
+
+export const PROFILE_TKEYS: Record<DashboardProfile, string> = {
+  admin: "admin_title",
+  municipal: "municipal_title",
+  research: "research_title",
+};
+
+export const PROFILE_DESC_TKEYS: Record<DashboardProfile, string> = {
+  admin: "admin_desc",
+  municipal: "municipal_desc",
+  research: "research_desc",
+};

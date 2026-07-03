@@ -9,6 +9,12 @@ export const OGC_GROUP_LABELS: Record<string, string> = {
   vulnerability: "Vulnerability",
 };
 
+export const OGC_GROUP_TKEYS: Record<string, string> = {
+  reference: "group_reference",
+  environmental: "group_environmental",
+  vulnerability: "group_vulnerability",
+};
+
 export function buildWmsTileUrl(layerName: string): string {
   // Keep {bbox-epsg-3857} unencoded — MapLibre substitutes it at tile-fetch time.
   const query = [

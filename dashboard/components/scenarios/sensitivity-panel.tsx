@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   Play,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -143,6 +144,7 @@ function TornadoChart({ rankings }: { rankings: FactorRanking[] }) {
 }
 
 function OATCurveChart({ curve }: { curve: OATCurve }) {
+  const t = useTranslations("scenarios");
   const points = useMemo(() => {
     if (curve.values.length < 2) {
       return "";
@@ -176,7 +178,7 @@ function OATCurveChart({ curve }: { curve: OATCurve }) {
         viewBox="0 0 280 80"
         className="h-20 w-full text-sky-600 dark:text-sky-400"
         role="img"
-        aria-label={`OAT curve for ${curve.label}`}
+        aria-label={t('oat_curve_aria', { label: curve.label })}
       >
         <polyline
           fill="none"
@@ -194,6 +196,7 @@ function OATCurveChart({ curve }: { curve: OATCurve }) {
 }
 
 function QuantifiedImpactGrid({ impacts }: { impacts: QuantifiedImpact[] }) {
+  const t = useTranslations("scenarios");
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {impacts.map((impact) => (
@@ -205,10 +208,9 @@ function QuantifiedImpactGrid({ impacts }: { impacts: QuantifiedImpact[] }) {
           <p className="mt-1 text-2xl font-semibold tracking-tight">
             {formatPct(impact.relative_delta_pm25_pct)}
           </p>
-          <p className="text-xs text-muted-foreground">PM2.5 at {impact.at_value}%</p>
+          <p className="text-xs text-muted-foreground">{t('pm25_at_percent', { value: impact.at_value })}</p>
           <p className="mt-2 text-xs text-muted-foreground">
-            {impact.absolute_delta_pm25.toFixed(2)} µg/m³ · NO2{" "}
-            {impact.absolute_delta_no2.toFixed(2)} µg/m³
+            {t('absolute_deltas', { pm25: impact.absolute_delta_pm25.toFixed(2), no2: impact.absolute_delta_no2.toFixed(2) })}
           </p>
         </div>
       ))}
@@ -221,6 +223,7 @@ export function SensitivityPanel({
   initialStudies = [],
   showPageHeader = false,
 }: SensitivityPanelProps) {
+  const t = useTranslations("scenarios");
   const paramOptions = useMemo(
     () => numericParamOptions(interventionTypes),
     [interventionTypes],
@@ -350,36 +353,34 @@ export function SensitivityPanel({
       {showPageHeader ? (
         <PageHeader
           icon={BarChart3}
-          title="Policy sensitivity analysis"
-          description="See which policy levers matter most and how much they change projected air quality."
+          title={t('sensitivity_title')}
+          description={t('sensitivity_header_desc')}
         />
       ) : (
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            Compare how strongly each policy parameter affects PM2.5 outcomes.
+            {t('sensitivity_hint')}
           </p>
           <Link
             href="/scenarios/sensitivity"
             className="inline-flex items-center gap-1 text-sm text-sky-700 hover:underline dark:text-sky-300"
           >
-            Open full view
+            {t('open_full_view')}
             <ExternalLink className="size-3.5" />
           </Link>
         </div>
       )}
 
       <Alert>
-        <AlertTitle>Model-based estimates</AlertTitle>
+        <AlertTitle>{t('model_based_estimates')}</AlertTitle>
         <AlertDescription>
-          OAT sweeps vary one lever at a time; Sobol ranks global influence.
-          Global analysis may take several minutes. Results help prioritise
-          policies — they are not exact forecasts.
+          {t('model_based_estimates_desc')}
         </AlertDescription>
       </Alert>
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>Study failed</AlertTitle>
+          <AlertTitle>{t('study_failed')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -387,15 +388,14 @@ export function SensitivityPanel({
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="border-border/70">
           <CardHeader>
-            <CardTitle>Study configuration</CardTitle>
+            <CardTitle>{t('study_config')}</CardTitle>
             <CardDescription>
-              Choose policy levers and reference intervention level for impact
-              estimates.
+              {t('study_config_desc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="sensitivity-name">Study name</Label>
+              <Label htmlFor="sensitivity-name">{t('study_name')}</Label>
               <Input
                 id="sensitivity-name"
                 value={studyName}
@@ -403,18 +403,18 @@ export function SensitivityPanel({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="reference-percent">Reference intervention (%)</Label>
-              <Input
-                id="reference-percent"
-                type="number"
-                min={0}
-                max={100}
-                value={referencePercent}
-                onChange={(event) => setReferencePercent(event.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="oat-steps">OAT sweep steps</Label>
+            <Label htmlFor="reference-percent">{t('reference_intervention')}</Label>
+            <Input
+              id="reference-percent"
+              type="number"
+              min={0}
+              max={100}
+              value={referencePercent}
+              onChange={(event) => setReferencePercent(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="oat-steps">{t('oat_steps')}</Label>
               <Input
                 id="oat-steps"
                 type="number"
@@ -425,28 +425,28 @@ export function SensitivityPanel({
               />
             </div>
             <div className="space-y-2">
-              <Label>Methods</Label>
-              <div className="flex flex-wrap gap-4 text-sm">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={methodOat}
-                    onChange={(event) => setMethodOat(event.target.checked)}
-                  />
-                  One-at-a-time (OAT)
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={methodSobol}
-                    onChange={(event) => setMethodSobol(event.target.checked)}
-                  />
-                  Global (Sobol)
-                </label>
-              </div>
+            <Label>{t('methods')}</Label>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={methodOat}
+                  onChange={(event) => setMethodOat(event.target.checked)}
+                />
+                {t('oat_method')}
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={methodSobol}
+                  onChange={(event) => setMethodSobol(event.target.checked)}
+                />
+                {t('sobol_method')}
+              </label>
             </div>
-            <div className="space-y-2">
-              <Label>Policy parameters</Label>
+          </div>
+          <div className="space-y-2">
+            <Label>{t('policy_params')}</Label>
               <div className="max-h-48 space-y-2 overflow-y-auto rounded-md border p-3">
                 {paramOptions.map((item) => (
                   <label key={item.id} className="flex items-center gap-2 text-sm">
@@ -466,11 +466,11 @@ export function SensitivityPanel({
               ) : (
                 <Play className="size-4" />
               )}
-              {loading ? "Running study…" : "Run sensitivity study"}
+              {loading ? t('running_study') : t('run_study')}
             </Button>
             {loading ? (
               <p className="text-xs text-muted-foreground">
-                Sobol analysis can take a few minutes. Keep this tab open.
+                {t('sobol_warning')}
               </p>
             ) : null}
           </CardContent>
@@ -480,16 +480,16 @@ export function SensitivityPanel({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BarChart3 className="size-5" />
-              Key findings
+              {t('key_findings')}
             </CardTitle>
             <CardDescription>
-              Ranked policy levers by projected air-quality impact.
+              {t('key_findings_desc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!result ? (
               <p className="text-sm text-muted-foreground">
-                Run a study to see which policy levers matter most.
+                {t('no_study_result')}
               </p>
             ) : (
               <>
@@ -533,10 +533,9 @@ export function SensitivityPanel({
       {result && result.quantified_impacts.length > 0 ? (
         <Card className="border-border/70">
           <CardHeader>
-            <CardTitle>Impact at reference level</CardTitle>
+            <CardTitle>{t('impact_at_reference')}</CardTitle>
             <CardDescription>
-              Estimated pollution change at {referencePercent}% intervention for
-              each policy lever.
+              {t('impact_at_reference_desc', { percent: referencePercent })}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -548,10 +547,9 @@ export function SensitivityPanel({
       {result?.oat_result?.curves.length ? (
         <Card className="border-border/70">
           <CardHeader>
-            <CardTitle>One-at-a-time response curves</CardTitle>
+            <CardTitle>{t('oat_response_curves')}</CardTitle>
             <CardDescription>
-              How projected PM2.5 changes as each parameter is swept from minimum
-              to maximum.
+              {t('oat_response_curves_desc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -565,22 +563,21 @@ export function SensitivityPanel({
       {result && result.rankings.length > 0 ? (
         <Card className="border-border/70">
           <CardHeader>
-            <CardTitle>Factor ranking</CardTitle>
+            <CardTitle>{t('factor_ranking')}</CardTitle>
             <CardDescription>
-              Impact at {referencePercent}% intervention level, ordered by
-              influence on PM2.5.
+              {t('factor_ranking_desc', { percent: referencePercent })}
             </CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
-                  <th className="pb-2 pr-4">#</th>
-                  <th className="pb-2 pr-4">Factor</th>
-                  <th className="pb-2 pr-4">PM2.5 change</th>
-                  <th className="pb-2 pr-4">Direction</th>
-                  <th className="pb-2 pr-4">Variation share</th>
-                  <th className="pb-2">Confidence</th>
+                  <th className="pb-2 pr-4">{t('rank_hash')}</th>
+                  <th className="pb-2 pr-4">{t('factor')}</th>
+                  <th className="pb-2 pr-4">{t('pm25_change')}</th>
+                  <th className="pb-2 pr-4">{t('direction')}</th>
+                  <th className="pb-2 pr-4">{t('variation_share')}</th>
+                  <th className="pb-2">{t('confidence')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -619,20 +616,20 @@ export function SensitivityPanel({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <History className="size-5" />
-              Study history
+              {t('study_history')}
             </CardTitle>
             <CardDescription>
-              Reload a previous sensitivity study saved on the server.
+              {t('study_history_desc')}
             </CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
-                  <th className="pb-2 pr-4">Name</th>
-                  <th className="pb-2 pr-4">Status</th>
-                  <th className="pb-2 pr-4">Methods</th>
-                  <th className="pb-2 pr-4">Finished</th>
+                  <th className="pb-2 pr-4">{t('name')}</th>
+                  <th className="pb-2 pr-4">{t('status')}</th>
+                  <th className="pb-2 pr-4">{t('methods')}</th>
+                  <th className="pb-2 pr-4">{t('finished')}</th>
                   <th className="pb-2" />
                 </tr>
               </thead>
@@ -669,7 +666,7 @@ export function SensitivityPanel({
                         {loadingStudyId === study.study_id ? (
                           <LoaderCircle className="size-4 animate-spin" />
                         ) : (
-                          "Load"
+                          t('load')
                         )}
                       </Button>
                     </td>

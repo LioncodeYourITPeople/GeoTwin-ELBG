@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Download, GitCompare, LoaderCircle, Trophy } from "lucide-react";
+import { useTranslations } from "next-intl";
 import {
   Bar,
   BarChart,
@@ -105,6 +106,7 @@ function matrixRows(
 }
 
 export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps) {
+  const t = useTranslations("scenarios");
   const [baselineRunId, setBaselineRunId] = useState("");
   const [compareRunIds, setCompareRunIds] = useState<string[]>([]);
   const [comparison, setComparison] = useState<ScenarioCompareResponse | null>(null);
@@ -162,7 +164,7 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="baseline-run">Baseline run</Label>
+          <Label htmlFor="baseline-run">{t('baseline_run')}</Label>
           <select
             id="baseline-run"
             className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
@@ -175,7 +177,7 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
               setComparison(null);
             }}
           >
-            <option value="">Select baseline…</option>
+            <option value="">{t('select_baseline_placeholder')}</option>
             {runs.map((run) => (
               <option key={run.run_id} value={run.run_id}>
                 {run.scenario_name} ({run.run_id.slice(0, 8)})
@@ -184,10 +186,10 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
           </select>
         </div>
         <div className="space-y-2">
-          <Label>Scenarios to compare (max {MAX_COMPARE})</Label>
+          <Label>{t('scenarios_to_compare', { max: MAX_COMPARE })}</Label>
           <div className="max-h-40 space-y-2 overflow-y-auto rounded-md border border-border/70 p-3">
             {runs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No runs available.</p>
+              <p className="text-sm text-muted-foreground">{t('no_runs_available')}</p>
             ) : (
               runs
                 .filter((run) => run.run_id !== baselineRunId)
@@ -231,7 +233,7 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
           ) : (
             <GitCompare className="size-4" />
           )}
-          Compare selected
+          {t('compare_selected')}
         </Button>
         {comparison ? (
           <Button
@@ -250,7 +252,7 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
             }}
           >
             <Download className="size-4" />
-            Export CSV
+            {t('csv')}
           </Button>
         ) : null}
       </div>
@@ -258,13 +260,13 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
       {comparison ? (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Baseline: <strong>{comparison.baseline_scenario_name}</strong>
+            {t('baseline_label', { name: comparison.baseline_scenario_name })}
           </p>
 
           {winnerId ? (
             <Alert>
               <Trophy className="size-4" />
-              <AlertTitle>Best PM2.5 improvement</AlertTitle>
+              <AlertTitle>{t('best_pm25_improvement')}</AlertTitle>
               <AlertDescription>
                 {comparison.entries.find((entry) => entry.run_id === winnerId)?.scenario_name ??
                   winnerId}
@@ -276,8 +278,8 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">Pilot · Horizon</th>
-                  <th className="px-3 py-2">Baseline Δ PM2.5</th>
+                  <th className="px-3 py-2">{t('pilot_horizon_header')}</th>
+                  <th className="px-3 py-2">{t('baseline_delta_pm25')}</th>
                   {comparison.entries.map((entry) => (
                     <th
                       key={entry.run_id}
@@ -375,12 +377,12 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
             <table className="w-full min-w-[560px] text-left text-sm">
               <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">Rank</th>
-                  <th className="px-3 py-2">Scenario</th>
-                  <th className="px-3 py-2">Avg Δ PM2.5</th>
-                  <th className="px-3 py-2">Avg Δ NO2</th>
-                  <th className="px-3 py-2">Improved</th>
-                  <th className="px-3 py-2">Worsened</th>
+                  <th className="px-3 py-2">{t('rank')}</th>
+                  <th className="px-3 py-2">{t('scenario')}</th>
+                  <th className="px-3 py-2">{t('avg_delta_pm25')}</th>
+                  <th className="px-3 py-2">{t('avg_delta_no2')}</th>
+                  <th className="px-3 py-2">{t('improved')}</th>
+                  <th className="px-3 py-2">{t('worsened')}</th>
                 </tr>
               </thead>
               <tbody>

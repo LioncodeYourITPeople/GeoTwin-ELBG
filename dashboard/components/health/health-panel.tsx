@@ -10,6 +10,7 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -30,20 +31,17 @@ type HealthPanelProps = {
 
 const statusMeta: Record<
   ServiceStatus,
-  { label: string; className: string; icon: typeof CheckCircle2 }
+  { className: string; icon: typeof CheckCircle2 }
 > = {
   ok: {
-    label: "OK",
     className: "text-emerald-600 dark:text-emerald-400",
     icon: CheckCircle2,
   },
   unavailable: {
-    label: "Unavailable",
     className: "text-destructive",
     icon: XCircle,
   },
   not_configured: {
-    label: "Not configured",
     className: "text-muted-foreground",
     icon: CircleDashed,
   },
@@ -51,21 +49,15 @@ const statusMeta: Record<
 
 const overallMeta: Record<
   PlatformHealth["overall"],
-  { label: string; description: string; className: string }
+  { className: string }
 > = {
   healthy: {
-    label: "All systems operational",
-    description: "Every configured service responded successfully.",
     className: "border-emerald-500/30 bg-emerald-500/5",
   },
   degraded: {
-    label: "Degraded",
-    description: "One or more optional services are unavailable.",
     className: "border-amber-500/30 bg-amber-500/5",
   },
   unhealthy: {
-    label: "Unhealthy",
-    description: "A critical service is unavailable.",
     className: "border-destructive/30 bg-destructive/5",
   },
 };
@@ -75,6 +67,7 @@ function formatCheckedAt(iso: string): string {
 }
 
 function ServiceRow({ service }: { service: ServiceCheck }) {
+  const t = useTranslations("health");
   const meta = statusMeta[service.status];
   const Icon = meta.icon;
 
@@ -106,11 +99,11 @@ function ServiceRow({ service }: { service: ServiceCheck }) {
               "border-border bg-muted text-muted-foreground",
           )}
         >
-          {meta.label}
+          {t(service.status)}
         </span>
         {service.latencyMs !== null ? (
           <span className="text-xs text-muted-foreground">
-            {service.latencyMs} ms
+            {t('latency_ms', { ms: service.latencyMs })}
           </span>
         ) : null}
       </div>
@@ -119,6 +112,7 @@ function ServiceRow({ service }: { service: ServiceCheck }) {
 }
 
 export function HealthPanel({ initialHealth }: HealthPanelProps) {
+  const t = useTranslations("health");
   const [health, setHealth] = useState(initialHealth);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +147,17 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
     return () => window.clearInterval(interval);
   }, [refresh]);
 
+  const overallLabelKey: Record<string, string> = {
+    healthy: "all_operational",
+    degraded: "degraded",
+    unhealthy: "unhealthy",
+  };
+  const overallDescKey: Record<string, string> = {
+    healthy: "all_operational_desc",
+    degraded: "degraded_desc",
+    unhealthy: "unhealthy_desc",
+  };
+
   const summary = overallMeta[health.overall];
 
   return (
@@ -161,7 +166,7 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
         icon={Activity}
         title="System health"
         description="Live status for platform services and external data sources. Checks run from the dashboard server against your local infrastructure and the REST API."
-        meta={`Last checked: ${formatCheckedAt(health.checkedAt)}`}
+        meta={t('last_checked', { time: formatCheckedAt(health.checkedAt) })}
         actions={
           <Button
             type="button"
@@ -189,17 +194,15 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
 
       <Card className={cn("border", summary.className)}>
         <CardHeader>
-          <CardTitle>{summary.label}</CardTitle>
-          <CardDescription>{summary.description}</CardDescription>
+          <CardTitle>{t(overallLabelKey[health.overall])}</CardTitle>
+          <CardDescription>{t(overallDescKey[health.overall])}</CardDescription>
         </CardHeader>
       </Card>
 
       <Card className="border-border/70">
         <CardHeader>
-          <CardTitle>Platform services</CardTitle>
-          <CardDescription>
-            REST API, PostgreSQL, Garage, Scorpio, Keycloak, catalog API, and EDC
-          </CardDescription>
+          <CardTitle>{t('platform_services')}</CardTitle>
+          <CardDescription>{t('platform_services_desc')}</CardDescription>
         </CardHeader>
         <CardContent className="pt-0">
           {health.services.map((service) => (
@@ -210,10 +213,8 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
 
       <Card className="border-border/70">
         <CardHeader>
-          <CardTitle>External data sources</CardTitle>
-          <CardDescription>
-            Copernicus, EEA, Eurostat, and OSM data providers
-          </CardDescription>
+          <CardTitle>{t('external_sources')}</CardTitle>
+          <CardDescription>{t('external_sources_desc')}</CardDescription>
         </CardHeader>
         <CardContent className="pt-0">
           {health.sources.map((source) => (

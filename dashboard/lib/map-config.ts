@@ -3,32 +3,41 @@ import type { StyleSpecification } from "maplibre-gl";
 export type BasemapPreset = {
   id: string;
   label: string;
+  tKey: string;
   style: string | StyleSpecification;
   description: string;
+  tDescKey: string;
 };
 
 export const BASEMAP_PRESETS: BasemapPreset[] = [
   {
     id: "positron",
     label: "Light",
+    tKey: "basemap_light",
     style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
     description: "Minimal light basemap",
+    tDescKey: "basemap_light_desc",
   },
   {
     id: "dark",
     label: "Dark",
+    tKey: "basemap_dark",
     style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
     description: "Dark basemap for contrast",
+    tDescKey: "basemap_dark_desc",
   },
   {
     id: "voyager",
     label: "Streets",
+    tKey: "basemap_streets",
     style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
     description: "Detailed street map",
+    tDescKey: "basemap_streets_desc",
   },
   {
     id: "osm",
     label: "OpenStreetMap",
+    tKey: "basemap_osm",
     style: {
       version: 8,
       sources: {
@@ -48,6 +57,7 @@ export const BASEMAP_PRESETS: BasemapPreset[] = [
       ],
     },
     description: "Standard OSM tiles",
+    tDescKey: "basemap_osm_desc",
   },
 ];
 

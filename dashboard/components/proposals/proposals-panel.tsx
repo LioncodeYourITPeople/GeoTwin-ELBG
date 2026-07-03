@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { ClipboardCheck, LoaderCircle, RefreshCw } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -62,6 +63,8 @@ export function ProposalsPanel({
   const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [seedMessage, setSeedMessage] = useState<string | null>(null);
+  const t = useTranslations("proposals");
+  const tc = useTranslations("common");
   const isOperator = userHasMinRole(userRoles, "operator");
 
   const refresh = useCallback(async () => {
@@ -133,14 +136,14 @@ export function ProposalsPanel({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Proposals"
-        description="AI-generated suggestions awaiting human review. The system proposes; municipal operators decide."
+        title={t('page_title')}
+        description={t('page_desc')}
         icon={ClipboardCheck}
       />
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>Could not load proposals</AlertTitle>
+          <AlertTitle>{t('could_not_load')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -155,9 +158,9 @@ export function ProposalsPanel({
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle>Review queue</CardTitle>
+            <CardTitle>{t('review_queue')}</CardTitle>
             <CardDescription>
-              Approve, adapt, or reject AI outputs before any municipal action.
+              {t('review_queue_desc')}
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -173,7 +176,7 @@ export function ProposalsPanel({
                   {seeding ? (
                     <LoaderCircle className="size-4 animate-spin" />
                   ) : null}
-                  Seed demo proposals
+                  {t('seed_demo')}
                 </Button>
                 <Button
                   type="button"
@@ -182,7 +185,7 @@ export function ProposalsPanel({
                   disabled={seeding || loading}
                   onClick={() => void seedDemoProposals(true)}
                 >
-                  Seed fresh demos
+                  {t('seed_fresh')}
                 </Button>
               </>
             ) : null}
@@ -198,7 +201,7 @@ export function ProposalsPanel({
               ) : (
                 <RefreshCw className="size-4" />
               )}
-              Refresh
+              {tc('refresh')}
             </Button>
           </div>
         </CardHeader>
@@ -209,7 +212,7 @@ export function ProposalsPanel({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
-              <option value="all">All statuses</option>
+              <option value="all">{t('all_statuses')}</option>
               {Object.entries(PROPOSAL_STATUS_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -221,7 +224,7 @@ export function ProposalsPanel({
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value)}
             >
-              <option value="all">All sources</option>
+              <option value="all">{t('all_sources')}</option>
               {Object.entries(SOURCE_TYPE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -233,18 +236,18 @@ export function ProposalsPanel({
               value={pilotFilter}
               onChange={(e) => setPilotFilter(e.target.value)}
             >
-              <option value="all">All pilots</option>
-              <option value="nestos">Nestos</option>
-              <option value="sandanski">Sandanski</option>
-              <option value="cross-border">Cross-border</option>
+              <option value="all">{t('all_pilots')}</option>
+              <option value="nestos">{t('pilot_nestos')}</option>
+              <option value="sandanski">{t('pilot_sandanski')}</option>
+              <option value="cross-border">{t('pilot_cross_border')}</option>
             </select>
             <Button type="button" size="sm" variant="secondary" onClick={() => void refresh()}>
-              Apply filters
+              {t('apply_filters')}
             </Button>
           </div>
 
           {filtered.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No proposals match the current filters.</p>
+            <p className="text-sm text-muted-foreground">{t('no_match')}</p>
           ) : (
             <ul className="space-y-2">
               {filtered.map((proposal) => (

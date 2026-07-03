@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
   Download,
   ExternalLink,
@@ -55,9 +56,10 @@ type ScenariosPanelProps = {
 };
 
 function ImpactsTable({ impacts }: { impacts: ImpactSummary[] }) {
+  const t = useTranslations("scenarios");
   if (impacts.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">No impact rows returned.</p>
+      <p className="text-sm text-muted-foreground">{t('no_impact')}</p>
     );
   }
 
@@ -66,12 +68,12 @@ function ImpactsTable({ impacts }: { impacts: ImpactSummary[] }) {
       <table className="w-full min-w-[720px] text-left text-sm">
         <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
-            <th className="px-3 py-2">Pilot</th>
-            <th className="px-3 py-2">Horizon</th>
-            <th className="px-3 py-2">Δ PM2.5</th>
-            <th className="px-3 py-2">Δ NO2</th>
-            <th className="px-3 py-2">Risk</th>
-            <th className="px-3 py-2">Trend</th>
+            <th className="px-3 py-2">{t('pilot')}</th>
+            <th className="px-3 py-2">{t('horizon')}</th>
+            <th className="px-3 py-2">{t('delta_pm25')}</th>
+            <th className="px-3 py-2">{t('delta_no2')}</th>
+            <th className="px-3 py-2">{t('risk')}</th>
+            <th className="px-3 py-2">{t('trend')}</th>
           </tr>
         </thead>
         <tbody>
@@ -108,6 +110,7 @@ function ImpactsTable({ impacts }: { impacts: ImpactSummary[] }) {
 }
 
 function RunResultCard({ run }: { run: ScenarioRun }) {
+  const t = useTranslations("scenarios");
   return (
   <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -118,7 +121,7 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
 
     {Object.keys(run.model_versions).length > 0 ? (
       <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs">
-        <div className="font-medium">Model versions</div>
+        <div className="font-medium">{t('model_versions')}</div>
         <pre className="mt-1 overflow-auto font-mono text-[11px]">
           {JSON.stringify(run.model_versions, null, 2)}
         </pre>
@@ -129,13 +132,13 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
       Object.keys(run.scenario_metrics).length > 0) ? (
       <div className="grid gap-3 md:grid-cols-2">
         <div className="rounded-lg border border-border/70 p-3 text-xs">
-          <div className="font-medium">Baseline metrics</div>
+          <div className="font-medium">{t('baseline_metrics')}</div>
           <pre className="mt-1 overflow-auto font-mono text-[11px]">
             {JSON.stringify(run.baseline_metrics, null, 2)}
           </pre>
         </div>
         <div className="rounded-lg border border-border/70 p-3 text-xs">
-          <div className="font-medium">Scenario metrics</div>
+          <div className="font-medium">{t('scenario_metrics')}</div>
           <pre className="mt-1 overflow-auto font-mono text-[11px]">
             {JSON.stringify(run.scenario_metrics, null, 2)}
           </pre>
@@ -145,14 +148,14 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
 
     {run.warnings.length > 0 ? (
       <Alert>
-        <AlertTitle>Warnings</AlertTitle>
+        <AlertTitle>{t('warnings')}</AlertTitle>
         <AlertDescription>{run.warnings.join(" ")}</AlertDescription>
       </Alert>
     ) : null}
 
     {run.errors.length > 0 ? (
       <Alert variant="destructive">
-        <AlertTitle>Errors</AlertTitle>
+        <AlertTitle>{t('errors')}</AlertTitle>
         <AlertDescription>{run.errors.join(" ")}</AlertDescription>
       </Alert>
     ) : null}
@@ -165,19 +168,19 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
       <Button type="button" variant="outline" size="sm" asChild>
         <a href={exportRunUrl(run.run_id, "csv")}>
           <Download className="size-4" />
-          CSV
+          {t('csv')}
         </a>
       </Button>
       <Button type="button" variant="outline" size="sm" asChild>
         <a href={exportRunUrl(run.run_id, "json")}>
           <Download className="size-4" />
-          JSON
+          {t('json')}
         </a>
       </Button>
       <Button type="button" variant="outline" size="sm" asChild>
         <Link href={runBriefUrl(run.run_id)}>
           <FileText className="size-4" />
-          Decision brief
+          {t('decision_brief')}
         </Link>
       </Button>
       <Button type="button" variant="ghost" size="sm" asChild>
@@ -185,7 +188,7 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
           href={`/proposals?source_type=scenario_run&source_id=${encodeURIComponent(run.run_id)}`}
         >
           <ExternalLink className="size-4" />
-          Governance proposal
+          {t('governance_proposal')}
         </a>
       </Button>
     </div>
@@ -199,6 +202,7 @@ export function ScenariosPanel({
   user,
 }: ScenariosPanelProps) {
   const isAdmin = user?.roles.includes("admin") ?? false;
+  const t = useTranslations("scenarios");
 
   const [runs, setRuns] = useState(initialRuns);
   const [readiness, setReadiness] = useState<ScenarioReadiness | null>(null);
@@ -289,24 +293,24 @@ export function ScenariosPanel({
     <div className="space-y-6">
       <PageHeader
         icon={MapIcon}
-        title="Policy scenario explorer"
-        description="Run what-if simulations and compare projected air-quality impacts."
-        meta={`Access: ${roleLabel("authenticated")}. Results are statistical estimates from Service 1 models (LSTM + risk scoring), not physics-based simulations.`}
+        title={t('page_title')}
+        description={t('page_desc')}
+        meta={t('access', { role: roleLabel("authenticated") })}
       />
 
       {readiness?.ready === false ? (
         <Alert variant="destructive">
-          <AlertTitle>Simulation engine not ready</AlertTitle>
+          <AlertTitle>{t('engine_not_ready')}</AlertTitle>
           <AlertDescription>
             {readiness.message ??
-              "Train models and build the dataset before running scenarios."}
+              t('engine_not_ready_desc')}
           </AlertDescription>
         </Alert>
       ) : readiness?.ready ? (
         <Alert>
-          <AlertTitle>Models ready</AlertTitle>
+          <AlertTitle>{t('models_ready')}</AlertTitle>
           <AlertDescription>
-            LSTM and Random Forest artifacts are available
+            {t('models_ready_desc')}
             {readiness.dataset_train_rows
               ? ` (${readiness.dataset_train_rows.toLocaleString()} training rows).`
               : "."}
@@ -316,27 +320,26 @@ export function ScenariosPanel({
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>Request failed</AlertTitle>
+          <AlertTitle>{t('request_failed')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
       <Tabs defaultValue="run" className="space-y-4">
         <TabsList>
-          <TabsTrigger value="run">Run scenario</TabsTrigger>
-          <TabsTrigger value="history">Run history</TabsTrigger>
-          <TabsTrigger value="compare">Compare</TabsTrigger>
-          <TabsTrigger value="sensitivity">Sensitivity</TabsTrigger>
+          <TabsTrigger value="run">{t('tab_run')}</TabsTrigger>
+          <TabsTrigger value="history">{t('tab_history')}</TabsTrigger>
+          <TabsTrigger value="compare">{t('tab_compare')}</TabsTrigger>
+          <TabsTrigger value="sensitivity">{t('tab_sensitivity')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="run" className="space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="border-border/70">
               <CardHeader>
-                <CardTitle>Scenario definition</CardTitle>
+                <CardTitle>{t('definition_title')}</CardTitle>
                 <CardDescription>
-                  Configure policy interventions mapped to model covariates (OSM,
-                  NDVI, satellite NO2).
+                  {t('definition_desc')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -356,9 +359,9 @@ export function ScenariosPanel({
 
             <Card className="border-border/70">
               <CardHeader>
-                <CardTitle>Latest result</CardTitle>
+                <CardTitle>{t('latest_result')}</CardTitle>
                 <CardDescription>
-                  Impacts vs baseline after the most recent run.
+                  {t('latest_result_desc')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -366,7 +369,7 @@ export function ScenariosPanel({
                   <RunResultCard run={lastResult} />
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    Run a scenario to see projected PM2.5, NO2, and risk impacts.
+                    {t('no_result')}
                   </p>
                 )}
               </CardContent>
@@ -378,9 +381,9 @@ export function ScenariosPanel({
           <Card className="border-border/70">
             <CardHeader className="flex flex-row items-start justify-between gap-4">
               <div>
-                <CardTitle>Scenario runs</CardTitle>
+                <CardTitle>{t('scenario_runs')}</CardTitle>
                 <CardDescription>
-                  Stored runs for audit and KPI tracking (≥10 what-if per pilot).
+                  {t('scenario_runs_desc')}
                 </CardDescription>
               </div>
               <Button
@@ -395,7 +398,7 @@ export function ScenariosPanel({
                 ) : (
                   <RefreshCw className="size-4" />
                 )}
-                Refresh
+                {t('refresh')}
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -403,10 +406,10 @@ export function ScenariosPanel({
                 <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-2">Scenario</th>
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2">Started</th>
-                      <th className="px-3 py-2">Impacts</th>
+                      <th className="px-3 py-2">{t('scenario')}</th>
+                      <th className="px-3 py-2">{t('status')}</th>
+                      <th className="px-3 py-2">{t('started')}</th>
+                      <th className="px-3 py-2">{t('impacts_header')}</th>
                       <th className="px-3 py-2" />
                     </tr>
                   </thead>
@@ -414,7 +417,7 @@ export function ScenariosPanel({
                     {runs.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
-                          No scenario runs yet.
+                          {t('no_runs')}
                         </td>
                       </tr>
                     ) : (
@@ -443,7 +446,7 @@ export function ScenariosPanel({
                               size="sm"
                               onClick={() => void loadRunDetail(run.run_id)}
                             >
-                              Details
+                              {t('details')}
                             </Button>
                           </td>
                         </tr>
@@ -468,9 +471,9 @@ export function ScenariosPanel({
         <TabsContent value="compare" className="space-y-4">
           <Card className="border-border/70">
             <CardHeader>
-              <CardTitle>Compare scenarios</CardTitle>
+              <CardTitle>{t('compare_title')}</CardTitle>
               <CardDescription>
-                Side-by-side impact matrix and delta charts against a baseline run.
+                {t('compare_desc')}
               </CardDescription>
             </CardHeader>
             <CardContent>

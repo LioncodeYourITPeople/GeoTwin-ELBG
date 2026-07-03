@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ComponentType } from "react";
 import Link from "next/link";
 import {
@@ -113,6 +114,7 @@ function StatGroupCard({
 }
 
 export function DashboardStats({ groups }: DashboardStatsProps) {
+  const t = useTranslations("dashboard");
   if (groups.length === 0) {
     return null;
   }
@@ -120,9 +122,9 @@ export function DashboardStats({ groups }: DashboardStatsProps) {
   return (
     <section className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-xl font-semibold tracking-tight">Platform overview</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{t('platform_overview')}</h2>
         <p className="text-sm text-muted-foreground">
-          Counts by dataset, entity type, layer, model, and ingestion job.
+          {t('stats_description')}
         </p>
       </div>
 

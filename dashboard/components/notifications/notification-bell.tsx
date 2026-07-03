@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 import { Bell, LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,7 @@ function computePanelPosition(trigger: HTMLElement): PanelPosition {
 }
 
 export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellProps) {
+  const t = useTranslations("notification");
   const triggerRef = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   const [panelPosition, setPanelPosition] = useState<PanelPosition | null>(null);
@@ -151,12 +153,12 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
             <button
               type="button"
               className="fixed inset-0 z-[100] cursor-default bg-transparent"
-              aria-label="Close notifications"
+              aria-label={t('title')}
               onClick={closePanel}
             />
             <div
               role="dialog"
-              aria-label="Notifications"
+              aria-label={t('title')}
               className="fixed z-[110] flex flex-col overflow-hidden rounded-lg border border-border bg-background shadow-lg"
               style={{
                 top: panelPosition.top,
@@ -166,7 +168,7 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
               }}
             >
               <div className="shrink-0 border-b px-3 py-2 text-sm font-medium">
-                Notifications
+                {t('title')}
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {loading ? (
@@ -175,7 +177,7 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
                   </div>
                 ) : notifications.length === 0 ? (
                   <p className="px-3 py-4 text-sm text-muted-foreground">
-                    No notifications.
+                    {t('no_notifications')}
                   </p>
                 ) : (
                   <ul>
@@ -201,7 +203,7 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
                                 closePanel();
                               }}
                             >
-                              View proposal
+                              {t('view_proposal')}
                             </Link>
                           ) : null}
                           {!item.read_at ? (
@@ -210,7 +212,7 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
                               className="text-xs text-muted-foreground underline-offset-4 hover:underline"
                               onClick={() => void markRead(item.notification_id)}
                             >
-                              Mark read
+                              {t('mark_read')}
                             </button>
                           ) : null}
                         </div>
@@ -232,7 +234,7 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
           type="button"
           variant="outline"
           size="icon-sm"
-          aria-label="Notifications"
+          aria-label={t('title')}
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={() => void toggleOpen()}

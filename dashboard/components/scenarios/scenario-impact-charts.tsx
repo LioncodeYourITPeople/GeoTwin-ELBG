@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useTranslations } from "next-intl";
 
 import {
   CHART_AXIS,
@@ -44,6 +45,7 @@ export function ScenarioImpactCharts({
   impacts,
   compact = false,
 }: ScenarioImpactChartsProps) {
+  const t = useTranslations("scenarios");
   const groupedData = useMemo(
     () =>
       impacts.map((impact) => ({
@@ -81,7 +83,7 @@ export function ScenarioImpactCharts({
 
   if (impacts.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">No impact data to chart.</p>
+      <p className="text-sm text-muted-foreground">{t('no_impact_data')}</p>
     );
   }
 
@@ -90,7 +92,7 @@ export function ScenarioImpactCharts({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <h4 className="text-sm font-medium">Baseline vs scenario concentrations</h4>
+        <h4 className="text-sm font-medium">{t('baseline_vs_scenario')}</h4>
         <div style={{ height: chartHeight }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={groupedData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -99,17 +101,17 @@ export function ScenarioImpactCharts({
               <YAxis {...CHART_AXIS} width={40} />
               <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="baseline_pm25" name="Baseline PM2.5" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="scenario_pm25" name="Scenario PM2.5" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="baseline_no2" name="Baseline NO₂" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="scenario_no2" name="Scenario NO₂" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="baseline_pm25" name={t('baseline_pm25')} fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="scenario_pm25" name={t('scenario_pm25')} fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="baseline_no2" name={t('baseline_no2')} fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="scenario_no2" name={t('scenario_no2')} fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
 
       <div className="space-y-2">
-        <h4 className="text-sm font-medium">Pollution deltas</h4>
+        <h4 className="text-sm font-medium">{t('pollution_deltas')}</h4>
         <div style={{ height: chartHeight }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
@@ -121,7 +123,7 @@ export function ScenarioImpactCharts({
               <XAxis type="number" {...CHART_AXIS} />
               <YAxis type="category" dataKey="label" {...CHART_AXIS} width={88} />
               <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-              <Bar dataKey="delta_pm25" name="Δ PM2.5" radius={[0, 4, 4, 0]}>
+              <Bar dataKey="delta_pm25" name={t('delta_pm25')} radius={[0, 4, 4, 0]}>
                 {deltaData.map((row) => (
                   <Cell key={`pm25-${row.label}`} fill={deltaBarColor(row.delta_pm25)} />
                 ))}
@@ -132,7 +134,7 @@ export function ScenarioImpactCharts({
       </div>
 
       <div className="space-y-2">
-        <h4 className="text-sm font-medium">Risk level transitions</h4>
+        <h4 className="text-sm font-medium">{t('risk_transitions')}</h4>
         <div className="flex flex-wrap gap-2">
           {riskRows.map((impact) => (
             <div
@@ -149,7 +151,7 @@ export function ScenarioImpactCharts({
                 {impact.trend}
               </span>
               <div className="mt-1 font-mono text-[11px]">
-                Δ PM2.5 {formatDelta(impact.delta_pm25)} · Δ NO₂ {formatDelta(impact.delta_no2)}
+                {t('delta_display', { pm25: formatDelta(impact.delta_pm25), no2: formatDelta(impact.delta_no2) })}
               </div>
             </div>
           ))}

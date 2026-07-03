@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   CheckCircle2,
   CircleDashed,
@@ -41,12 +42,6 @@ const stepMeta: Record<
   skipped: { icon: CircleDashed, className: "text-muted-foreground" },
 };
 
-const overallLabel: Record<FlowTestReport["overall"], string> = {
-  passed: "End-to-end flow passed",
-  failed: "Flow test failed",
-  skipped: "Flow test skipped",
-};
-
 function StepRow({ step }: { step: FlowStepResult }) {
   const meta = stepMeta[step.status];
   const Icon = meta.icon;
@@ -66,6 +61,7 @@ function StepRow({ step }: { step: FlowStepResult }) {
 }
 
 function HistoryRow({ item }: { item: ObservationHistoryItem }) {
+  const t = useTranslations("flow_test");
   return (
     <div className="border-b border-border/70 py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
@@ -76,7 +72,7 @@ function HistoryRow({ item }: { item: ObservationHistoryItem }) {
         {item.entity_id}
       </p>
       <p className="text-sm text-muted-foreground">
-        observed {new Date(item.observed_at).toLocaleString()}
+        {t('observed_at', { time: new Date(item.observed_at).toLocaleString() })}
       </p>
     </div>
   );
@@ -91,6 +87,9 @@ export function FlowTestPanel({
   initialHistorization,
   initialHistory,
 }: FlowTestPanelProps) {
+  const t = useTranslations("flow_test");
+  const tc = useTranslations("common");
+
   const [report, setReport] = useState<FlowTestReport | null>(null);
   const [historization, setHistorization] = useState<HistorizationStatus | null>(
     initialHistorization,
@@ -107,7 +106,7 @@ export function FlowTestPanel({
         { cache: "no-store" },
       );
       if (!historyResponse.ok) {
-        throw new Error("Could not load observation history");
+        throw new Error(t('load_history_error'));
       }
       const historyPayload =
         (await historyResponse.json()) as { items: ObservationHistoryItem[] };
@@ -124,7 +123,7 @@ export function FlowTestPanel({
       setError(
         loadError instanceof Error
           ? loadError.message
-          : "Could not load NGSI-LD status",
+          : t('load_status_error'),
       );
     }
   }, []);
@@ -139,7 +138,7 @@ export function FlowTestPanel({
         cache: "no-store",
       });
       if (!response.ok) {
-        let message = `Flow test failed (${response.status})`;
+        let message = t('flow_test_failed', { status: response.status });
         try {
           const payload = (await response.json()) as {
             error?: string;
@@ -156,7 +155,7 @@ export function FlowTestPanel({
       await loadStatus();
     } catch (runError) {
       setError(
-        runError instanceof Error ? runError.message : "Flow test failed",
+        runError instanceof Error ? runError.message : t('failed'),
       );
     } finally {
       setIsRunning(false);
@@ -182,8 +181,8 @@ export function FlowTestPanel({
     <div className="space-y-6">
       <PageHeader
         icon={Satellite}
-        title="NGSI-LD flow test"
-        description="Seeds FIWARE Smart Data Model entities in Scorpio, registers subscriptions to the REST API, publishes an update, and verifies historization in TimescaleDB and Scorpio PostGIS."
+        title={t('page_title')}
+        description={t('page_desc')}
         actions={
           <>
             <Button
@@ -193,7 +192,7 @@ export function FlowTestPanel({
               disabled={isRunning}
             >
               <RefreshCw className="size-4" />
-              Refresh
+              {tc('refresh')}
             </Button>
             <Button type="button" onClick={() => void runFlowTest()} disabled={isRunning}>
               {isRunning ? (
@@ -201,7 +200,7 @@ export function FlowTestPanel({
               ) : (
                 <Play className="size-4" />
               )}
-              Run flow test
+              {t('run_test')}
             </Button>
           </>
         }
@@ -210,7 +209,7 @@ export function FlowTestPanel({
       {error ? (
         <Alert variant="destructive">
           <CircleX className="size-4" />
-          <AlertTitle>Operation failed</AlertTitle>
+          <AlertTitle>{t('operation_failed')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -225,11 +224,8 @@ export function FlowTestPanel({
         >
           <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
             <div className="space-y-1.5">
-              <CardTitle>{overallLabel[report.overall]}</CardTitle>
-              <CardDescription>
-                Seeded {report.entities_seeded} entities, registered{" "}
-                {report.subscriptions_registered} subscriptions
-              </CardDescription>
+              <CardTitle>{t(report.overall)}</CardTitle>
+              <CardDescription>{t('seeded_entities', { n: report.entities_seeded })}</CardDescription>
             </div>
             <Button
               type="button"
@@ -239,7 +235,7 @@ export function FlowTestPanel({
               onClick={() => void copyResults()}
             >
               <ClipboardCopy className="size-4" />
-              {copyState === "copied" ? "Copied" : "Copy results"}
+              {copyState === "copied" ? tc('copied') : t('copy_results')}
             </Button>
           </CardHeader>
           <CardContent className="pt-0">
@@ -255,41 +251,31 @@ export function FlowTestPanel({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Database className="size-4" />
-              Historization targets
+              {t('targets_title')}
             </CardTitle>
-            <CardDescription>
-              Where observation payloads are stored over time
-            </CardDescription>
+            <CardDescription>{t('targets_desc')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             {historization ? (
               <>
-                <p>
-                  <span className="font-medium">TimescaleDB</span> —{" "}
-                  {historization.timescale}
-                </p>
-                <p>
-                  <span className="font-medium">Scorpio PostGIS</span> —{" "}
-                  {historization.postgis}
-                </p>
+                <p>{t('timescaledb', { status: historization.timescale })}</p>
+                <p>{t('scorpio_postgis', { status: historization.postgis })}</p>
               </>
             ) : (
-              <p className="text-muted-foreground">Loading status…</p>
+              <p className="text-muted-foreground">{t('loading_status')}</p>
             )}
           </CardContent>
         </Card>
 
         <Card className="border-border/70">
           <CardHeader>
-            <CardTitle>Recent AirQualityObserved history</CardTitle>
-            <CardDescription>
-              Rows persisted from Scorpio notifications or flow tests
-            </CardDescription>
+            <CardTitle>{t('history_title')}</CardTitle>
+            <CardDescription>{t('history_desc')}</CardDescription>
           </CardHeader>
           <CardContent className="pt-0">
             {history.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No historized observations yet. Run the flow test to populate.
+                {t('no_history')}
               </p>
             ) : (
               history.map((item) => <HistoryRow key={item.id} item={item} />)

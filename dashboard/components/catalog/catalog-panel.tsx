@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { BookOpen, ExternalLink, LoaderCircle, RefreshCw, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -32,10 +33,12 @@ function DatasetListItem({
   dataset,
   selected,
   onSelect,
+  t,
 }: {
   dataset: CatalogDatasetItem;
   selected: boolean;
   onSelect: () => void;
+  t: (key: string, values?: Record<string, any>) => string;
 }) {
   return (
     <button
@@ -52,7 +55,7 @@ function DatasetListItem({
       </p>
       {dataset.update_frequency_label ? (
         <p className="mt-1 text-xs text-muted-foreground">
-          Updates {dataset.update_frequency_label}
+          {t('updates', { frequency: dataset.update_frequency_label })}
         </p>
       ) : null}
     </button>
@@ -69,6 +72,8 @@ function MetadataRow({ label, value }: { label: string; value: string }) {
 }
 
 export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
+  const t = useTranslations("catalog");
+  const tCommon = useTranslations("common");
   const [datasets, setDatasets] = useState(initialDatasets);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialDatasets[0]?.id ?? null,
@@ -174,22 +179,8 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
     <div className="space-y-6">
       <PageHeader
         icon={BookOpen}
-        title="Open data catalog"
-        description={
-          <>
-            Searchable metadata for GeoTwin ingestion pipelines. Distributions
-            link to Garage storage, REST APIs, and Scorpio NGSI-LD endpoints.
-            DCAT-AP 3.0 export:{" "}
-            <a
-              href={`${API_BASE}/catalog.jsonld`}
-              className={LINK_HIGHLIGHT}
-              target="_blank"
-              rel="noreferrer"
-            >
-              catalog.jsonld
-            </a>
-          </>
-        }
+        title={t('page_title')}
+        description={t('page_desc')}
         actions={
           <Button
             type="button"
@@ -202,14 +193,14 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
             ) : (
               <RefreshCw className="size-4" />
             )}
-            Refresh
+            {tCommon('refresh')}
           </Button>
         }
       />
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>Catalog unavailable</AlertTitle>
+          <AlertTitle>{t('unavailable')}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -217,9 +208,9 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
         <Card className="border-border/70">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Datasets</CardTitle>
+            <CardTitle className="text-base">{t('datasets')}</CardTitle>
             <CardDescription>
-              {filteredDatasets.length} of {datasets.length} datasets
+              {t('datasets_count', { count: filteredDatasets.length, total: datasets.length })}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -227,7 +218,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
               <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
               <input
                 type="search"
-                placeholder="Search title, description, source…"
+                placeholder={t('search_placeholder')}
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-sm"
@@ -240,7 +231,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                 onChange={(event) => setThemeFilter(event.target.value)}
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
               >
-                <option value="all">All themes</option>
+                <option value="all">{t('all_themes')}</option>
                 {themes.map((theme) => (
                   <option key={theme} value={theme}>
                     {theme}
@@ -252,7 +243,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                 onChange={(event) => setFormatFilter(event.target.value)}
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
               >
-                <option value="all">All formats</option>
+                <option value="all">{t('all_formats')}</option>
                 {formats.map((format) => (
                   <option key={format} value={format}>
                     {format}
@@ -264,7 +255,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                 onChange={(event) => setPilotFilter(event.target.value)}
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
               >
-                <option value="all">All pilots</option>
+                <option value="all">{t('all_pilots')}</option>
                 {pilots.map((pilot) => (
                   <option key={pilot} value={pilot}>
                     {pilot}
@@ -276,7 +267,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
             <div className="max-h-[520px] space-y-2 overflow-y-auto pr-1">
               {filteredDatasets.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No datasets match the current filters.
+                  {t('no_match')}
                 </p>
               ) : (
                 filteredDatasets.map((dataset) => (
@@ -285,6 +276,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                     dataset={dataset}
                     selected={selectedId === dataset.id}
                     onSelect={() => setSelectedId(dataset.id)}
+                    t={t}
                   />
                 ))
               )}
@@ -307,7 +299,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                 </p>
 
                 <div className="space-y-2">
-                  <h2 className="text-sm font-medium">Distributions</h2>
+                  <h2 className="text-sm font-medium">{t('distributions')}</h2>
                   <ul className="space-y-2">
                     {selectedDataset.distributions.map((distribution) => (
                       <li
@@ -328,7 +320,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                           rel="noreferrer"
                           className={cn("inline-flex shrink-0 items-center gap-1 text-sm", LINK_HIGHLIGHT)}
                         >
-                          Open
+                          {t('open')}
                           <ExternalLink className="size-3.5" />
                         </a>
                       </li>
@@ -338,15 +330,15 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
 
                 <dl className="space-y-2">
                   <MetadataRow
-                    label="Upstream"
+                    label={t('upstream')}
                     value={selectedDataset.upstream_source}
                   />
                   <MetadataRow
-                    label="License"
+                    label={t('license')}
                     value={selectedDataset.license_id}
                   />
                   <MetadataRow
-                    label="Update"
+                    label={t('update')}
                     value={
                       selectedDataset.update_frequency_label ??
                       selectedDataset.cron_schedule ??
@@ -354,23 +346,23 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                     }
                   />
                   <MetadataRow
-                    label="Pipeline"
+                    label={t('pipeline')}
                     value={selectedDataset.pipeline_graph ?? "—"}
                   />
                   <MetadataRow
-                    label="NGSI type"
+                    label={t('ngsi_type')}
                     value={selectedDataset.ngsi_entity_type ?? "—"}
                   />
                   <MetadataRow
-                    label="Themes"
+                    label={t('themes')}
                     value={selectedDataset.themes.join(", ") || "—"}
                   />
                   <MetadataRow
-                    label="Pilot cases"
+                    label={t('pilot_cases')}
                     value={selectedDataset.pilot_cases.join(", ") || "—"}
                   />
                   <MetadataRow
-                    label="Spatial"
+                    label={t('spatial')}
                     value={selectedDataset.spatial_coverage}
                   />
                 </dl>
@@ -378,7 +370,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
             </>
           ) : (
             <CardContent className="py-12 text-center text-sm text-muted-foreground">
-              Select a dataset to view metadata and distribution links.
+              {t('select_dataset')}
             </CardContent>
           )}
         </Card>

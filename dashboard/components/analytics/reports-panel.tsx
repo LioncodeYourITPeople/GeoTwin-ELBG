@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { Download, FileSpreadsheet, LoaderCircle, RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +43,8 @@ export function ReportsPanel({
   user,
   primaryPilotCase,
 }: ReportsPanelProps) {
+  const t = useTranslations("reports");
+  const tCommon = useTranslations("common");
   const [reports, setReports] = useState(initialReports.items);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,12 +57,12 @@ export function ReportsPanel({
         cache: "no-store",
       });
       if (!response.ok) {
-        throw new Error("Could not load reports");
+        throw new Error(t('load_error'));
       }
       const payload = (await response.json()) as MunicipalReportList;
       setReports(payload.items);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load reports");
+      setError(err instanceof Error ? err.message : t('load_error'));
     } finally {
       setBusy(false);
     }
@@ -78,11 +81,11 @@ export function ReportsPanel({
         { method: "POST" },
       );
       if (!response.ok) {
-        throw new Error("Report generation failed");
+        throw new Error(t('generation_failed'));
       }
       await refreshReports();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate report");
+      setError(err instanceof Error ? err.message : t('generate_error'));
     } finally {
       setBusy(false);
     }
@@ -92,10 +95,8 @@ export function ReportsPanel({
     <section className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-tight">Scheduled reports</h2>
-          <p className="text-sm text-muted-foreground">
-            Weekly CSV summaries generated automatically (Mondays 08:00 UTC) and on demand.
-          </p>
+          <h2 className="text-xl font-semibold tracking-tight">{t('title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('desc')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={refreshReports} disabled={busy}>
@@ -104,12 +105,12 @@ export function ReportsPanel({
             ) : (
               <RefreshCw className="size-4" />
             )}
-            Refresh
+            {tCommon('refresh')}
           </Button>
           {canExportAnalytics(user.roles) ? (
             <Button size="sm" onClick={generateReport} disabled={busy}>
               <FileSpreadsheet className="size-4" />
-              Generate now
+              {t('generate_now')}
             </Button>
           ) : null}
         </div>
@@ -122,8 +123,7 @@ export function ReportsPanel({
       {reports.length === 0 ? (
         <Card className="border-border/70">
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            No reports yet. Weekly reports are created by the ingestion scheduler, or use
-            &quot;Generate now&quot; to create one immediately.
+            {t('no_reports')}
           </CardContent>
         </Card>
       ) : (
@@ -147,7 +147,7 @@ export function ReportsPanel({
                   )}
                 >
                   <Download className="size-4" />
-                  CSV
+                  {t('download_csv')}
                 </a>
               </CardHeader>
             </Card>
