@@ -48,6 +48,13 @@ class FlowTestReport(BaseModel):
     subscriptions_registered: int = 0
 
 
+def _step_error_detail(exc: Exception) -> str:
+    detail = str(exc).strip()
+    if detail:
+        return detail
+    return type(exc).__name__
+
+
 async def _run_step(name: str, coro: Any) -> FlowStepResult:
     started = time.perf_counter()
     try:
@@ -64,7 +71,7 @@ async def _run_step(name: str, coro: Any) -> FlowStepResult:
         return FlowStepResult(
             step=name,
             status="failed",
-            detail=str(exc),
+            detail=_step_error_detail(exc),
             duration_ms=duration_ms,
         )
 

@@ -5,6 +5,7 @@ import httpx
 from broker.client import create_http_client
 from broker.config import ScorpioSettings, build_json_ld_link_header, get_broker_settings
 from broker.context import CONTEXT_BY_ENTITY_TYPE, ENTITY_TYPE_AIR_QUALITY
+from broker.retry import with_broker_retry
 from broker.exceptions import (
     BrokerConflictError,
     BrokerNotConfiguredError,
@@ -63,12 +64,15 @@ async def ping_broker(settings: ScorpioSettings | None = None) -> None:
     cfg = settings or get_broker_settings()
     _require_configured(cfg)
 
-    async with create_http_client(cfg) as client:
-        response = await client.get(
-            "/entities",
-            params={"type": ENTITY_TYPE_AIR_QUALITY, "limit": 1},
-        )
-    _raise_for_response(response)
+    async def _ping_once() -> None:
+        async with create_http_client(cfg) as client:
+            response = await client.get(
+                "/entities",
+                params={"type": ENTITY_TYPE_AIR_QUALITY, "limit": 1},
+            )
+        _raise_for_response(response)
+
+    await with_broker_retry(_ping_once, max_attempts=3, base_delay=1.0)
 
 
 async def query_entities(

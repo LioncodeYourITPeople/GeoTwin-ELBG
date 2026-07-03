@@ -1,9 +1,10 @@
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
 
 from broker.config import get_broker_settings
-from broker.flow import run_data_flow_test
+from broker.flow import _step_error_detail, run_data_flow_test
 
 
 @pytest.mark.asyncio
@@ -71,3 +72,8 @@ async def test_run_data_flow_test_with_mocked_broker(
         step.step == "historize_timescale" and step.status == "ok"
         for step in report.steps
     )
+
+
+def test_step_error_detail_uses_exception_type_when_message_empty() -> None:
+    assert _step_error_detail(httpx.ReadTimeout("read timed out")) == "read timed out"
+    assert _step_error_detail(httpx.ReadTimeout("")) == "ReadTimeout"
