@@ -16,6 +16,7 @@ from pipelines.nodes.load_sidecars import load_osm_sidecar
 from pipelines.nodes.transform_eea import transform_eea_station
 from pipelines.nodes.transform_osm import transform_osm_road_network
 from pipelines.nodes.transform_sentinel import transform_sentinel_catalog_item
+from pipelines.nodes.transform_vulnerable_facility import transform_vulnerable_facility
 
 
 @pytest.fixture(autouse=True)
@@ -33,6 +34,31 @@ def test_extract_eea_stations_yields_pilot_regions() -> None:
     rows = list(extract_eea_stations())
     assert len(rows) == 2
     assert {row.municipality for row in rows} == {"Nestos", "Sandanski"}
+
+
+def test_transform_vulnerable_facility_requires_score() -> None:
+    from broker.smart_models import geotwin_demo_entities
+
+    entity = next(
+        e for e in geotwin_demo_entities() if e.get("vulnerabilityScore") is not None
+    )
+    validated = transform_vulnerable_facility(entity)
+    assert validated["id"] == entity["id"]
+    assert validated["vulnerabilityScore"] == entity["vulnerabilityScore"]
+
+
+def test_vulnerable_facilities_graph_runs_with_threadpool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import pipelines._compat  # noqa: F401
+    import bonobo
+
+    from pipelines.graphs.vulnerable_facilities import get_vulnerable_facilities_graph
+
+    monkeypatch.setenv("PIPELINES_DRY_RUN", "true")
+    get_pipeline_settings.cache_clear()
+
+    bonobo.run(get_vulnerable_facilities_graph())
 
 
 def test_transform_eea_station_builds_monitoring_poi() -> None:

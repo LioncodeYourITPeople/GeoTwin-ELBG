@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getSession, type SessionData } from "@/lib/session";
+import { backendFetchDispatcher, backendFetchWithDispatcher } from "@/lib/backend-http";
 
 export function getBackendUrl(): string {
   return (
@@ -25,10 +26,11 @@ export async function backendFetch(
     headers.set("Content-Type", "application/json");
   }
 
-  return fetch(`${getBackendUrl()}${path}`, {
+  return backendFetchWithDispatcher(`${getBackendUrl()}${path}`, {
     ...init,
     headers,
     cache: "no-store",
+    dispatcher: backendFetchDispatcher(path, init?.method ?? "GET"),
   });
 }
 
@@ -56,10 +58,11 @@ export async function proxyBackendRequest(
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${session.accessToken}`);
 
-  return fetch(`${getBackendUrl()}${path}`, {
+  return backendFetchWithDispatcher(`${getBackendUrl()}${path}`, {
     ...init,
     headers,
     cache: "no-store",
+    dispatcher: backendFetchDispatcher(path, init?.method ?? "GET"),
   });
 }
 

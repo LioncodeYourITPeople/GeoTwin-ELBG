@@ -4,15 +4,15 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   BrainCircuit,
-  CheckCircle2,
   CircleAlert,
-  CircleDashed,
-  CircleX,
   LoaderCircle,
   Play,
   RefreshCw,
 } from "lucide-react";
 
+import { MlActionForm } from "@/components/ml/ml-action-form";
+import { MlResultView } from "@/components/ml/ml-result-view";
+import { MlStatusCard } from "@/components/ml/ml-status-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -25,6 +25,11 @@ import {
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { roleLabel, userHasMinRole } from "@/lib/api-test-roles";
+import {
+  getDefaultFormValues,
+  serializeFormBody,
+  type MlFormValues,
+} from "@/lib/ml-forms";
 import { ML_JOB_SECTIONS, ML_STATUS_ENDPOINTS } from "@/lib/ml-jobs";
 import type {
   ArtifactStatusResponse,
@@ -34,27 +39,12 @@ import type {
   MlJobResult,
   MlJobSection,
 } from "@/lib/ml-types";
-import { cn } from "@/lib/utils";
 
 type MlPanelProps = {
   initialJobs: MlJobInfo[];
   initialStatuses: MlArtifactStatus[];
   userRoles: string[];
 };
-
-function formatBody(body: string, contentType: string | null): string {
-  if (!body.trim()) {
-    return body;
-  }
-  if (contentType?.includes("application/json")) {
-    try {
-      return JSON.stringify(JSON.parse(body), null, 2);
-    } catch {
-      return body;
-    }
-  }
-  return body;
-}
 
 async function fetchArtifactStatus(path: string): Promise<ArtifactStatusResponse> {
   const response = await fetch(`/api/backend${path}`, { cache: "no-store" });
@@ -65,10 +55,9 @@ async function fetchArtifactStatus(path: string): Promise<ArtifactStatusResponse
   return (await response.json()) as ArtifactStatusResponse;
 }
 
-async function runMlAction(action: MlJobAction, bodyOverride?: string): Promise<MlJobResult> {
+async function runMlAction(action: MlJobAction, body: string): Promise<MlJobResult> {
   const started = performance.now();
   const headers = new Headers();
-  const body = bodyOverride ?? action.body;
   if (action.method === "POST") {
     headers.set("Content-Type", "application/json");
   }
@@ -76,7 +65,7 @@ async function runMlAction(action: MlJobAction, bodyOverride?: string): Promise<
   const response = await fetch(`/api/backend${action.path}`, {
     method: action.method,
     headers,
-    body: action.method === "POST" ? (body ?? "{}") : undefined,
+    body: action.method === "POST" ? body : undefined,
     cache: "no-store",
   });
 
@@ -88,115 +77,28 @@ async function runMlAction(action: MlJobAction, bodyOverride?: string): Promise<
     status: response.status,
     statusText: response.statusText,
     durationMs,
-    body: formatBody(raw, contentType),
+    body: raw,
     contentType,
   };
-}
-
-function StatusCard({
-  artifact,
-  isRefreshing,
-}: {
-  artifact: MlArtifactStatus;
-  isRefreshing: boolean;
-}) {
-  const t = useTranslations("ml");
-  const { status } = artifact;
-  const Icon = status.exists ? CheckCircle2 : CircleDashed;
-  const iconClass = status.exists
-    ? "text-emerald-600 dark:text-emerald-400"
-    : "text-muted-foreground";
-
-  return (
-    <Card className="border-border/70">
-      <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1">
-            <CardTitle className="text-base">{artifact.label}</CardTitle>
-            <CardDescription>{artifact.description}</CardDescription>
-          </div>
-          {isRefreshing ? (
-            <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" />
-          ) : (
-            <Icon className={cn("size-4 shrink-0", iconClass)} />
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-2 text-sm">
-        <div className="flex items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex rounded-full border px-2 py-0.5 text-xs font-medium",
-              status.exists
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                : "border-border bg-muted text-muted-foreground",
-            )}
-          >
-            {status.exists ? t('ready') : t('not_found_status')}
-          </span>
-        </div>
-        <p className="truncate font-mono text-xs text-muted-foreground">{status.path}</p>
-        {status.exists && status.data ? (
-          <pre className="max-h-32 overflow-auto rounded-lg bg-muted/40 p-2 font-mono text-[11px] leading-relaxed">
-            {JSON.stringify(status.data, null, 2)}
-          </pre>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
-
-function ActionButton({
-  action,
-  allowed,
-  running,
-  active,
-  onRun,
-}: {
-  action: MlJobAction;
-  allowed: boolean;
-  running: boolean;
-  active: boolean;
-  onRun: (action: MlJobAction) => void;
-}) {
-  return (
-    <Button
-      type="button"
-      variant={active ? "default" : "outline"}
-      size="sm"
-      disabled={!allowed || running}
-      onClick={() => onRun(action)}
-      className="h-auto min-h-9 justify-start py-2"
-    >
-      {running && active ? (
-        <LoaderCircle className="size-4 shrink-0 animate-spin" />
-      ) : (
-        <Play className="size-4 shrink-0" />
-      )}
-      <span className="text-left">{action.label}</span>
-      <span className="ml-auto font-mono text-[10px] uppercase text-muted-foreground">
-        {action.method}
-      </span>
-    </Button>
-  );
 }
 
 function JobSectionCard({
   section,
   userRoles,
   runningId,
-  bodyOverrides,
-  onBodyChange,
+  formValues,
+  onFormChange,
   onRun,
 }: {
   section: MlJobSection;
   userRoles: string[];
   runningId: string | null;
-  bodyOverrides: Record<string, string>;
-  onBodyChange: (actionId: string, value: string) => void;
+  formValues: Record<string, MlFormValues>;
+  onFormChange: (actionId: string, values: MlFormValues) => void;
   onRun: (action: MlJobAction) => void;
 }) {
   const t = useTranslations("ml");
+
   return (
     <Card className="border-border/70">
       <CardHeader>
@@ -208,45 +110,47 @@ function JobSectionCard({
       <CardContent className="space-y-4">
         {section.actions.map((action) => {
           const allowed = userHasMinRole(userRoles, action.minRole);
-          const bodyValue = bodyOverrides[action.id] ?? action.body ?? "{}";
+          const isRunning = runningId === action.id;
+          const values = formValues[action.id] ?? getDefaultFormValues(action.id);
 
           return (
             <div
               key={action.id}
-              className="space-y-3 rounded-lg border border-border/70 p-3"
+              className="space-y-4 rounded-lg border border-border/70 p-4"
             >
               <div className="space-y-1">
-                <ActionButton
-                  action={action}
-                  allowed={allowed}
-                  running={runningId !== null}
-                  active={runningId === action.id}
-                  onRun={onRun}
-                />
-                <p className="px-1 text-xs text-muted-foreground">
-                  {action.description ?? action.path}
-                    {!allowed ? t('requires_role', { role: roleLabel(action.minRole) }) : null}
-                    {action.slow ? t('may_take_minutes') : null}
-                </p>
-              </div>
-              {action.method === "POST" ? (
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor={`body-${action.id}`}
-                    className="text-xs font-medium text-muted-foreground"
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="font-medium">{action.label}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {action.description ?? action.path}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {!allowed ? t("requires_role", { role: roleLabel(action.minRole) }) : null}
+                      {action.slow ? t("may_take_minutes") : null}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!allowed || runningId !== null}
+                    onClick={() => onRun(action)}
                   >
-                    {t('request_body_json')}
-                  </label>
-                  <textarea
-                    id={`body-${action.id}`}
-                    value={bodyValue}
-                    onChange={(event) => onBodyChange(action.id, event.target.value)}
-                    rows={5}
-                    disabled={!allowed}
-                    className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
-                  />
+                    {isRunning ? (
+                      <LoaderCircle className="size-4 animate-spin" />
+                    ) : (
+                      <Play className="size-4" />
+                    )}
+                    {t("run_action")}
+                  </Button>
                 </div>
-              ) : null}
+              </div>
+              <MlActionForm
+                actionId={action.id}
+                values={values}
+                disabled={!allowed || runningId !== null}
+                onChange={(next) => onFormChange(action.id, next)}
+              />
             </div>
           );
         })}
@@ -266,9 +170,17 @@ export function MlPanel({
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [result, setResult] = useState<MlJobResult | null>(null);
-  const [lastPath, setLastPath] = useState<string | null>(null);
+  const [lastAction, setLastAction] = useState<MlJobAction | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [bodyOverrides, setBodyOverrides] = useState<Record<string, string>>({});
+  const [formValues, setFormValues] = useState<Record<string, MlFormValues>>(() => {
+    const initial: Record<string, MlFormValues> = {};
+    for (const section of ML_JOB_SECTIONS) {
+      for (const action of section.actions) {
+        initial[action.id] = getDefaultFormValues(action.id);
+      }
+    }
+    return initial;
+  });
 
   const refreshStatuses = useCallback(async () => {
     setIsRefreshingStatus(true);
@@ -298,11 +210,12 @@ export function MlPanel({
     async (action: MlJobAction) => {
       setRunningId(action.id);
       setError(null);
-      setLastPath(action.path);
+      setLastAction(action);
 
       try {
-        const bodyOverride = bodyOverrides[action.id];
-        const payload = await runMlAction(action, bodyOverride);
+        const values = formValues[action.id] ?? getDefaultFormValues(action.id);
+        const body = serializeFormBody(action.id, values);
+        const payload = await runMlAction(action, body);
         setResult(payload);
         if (payload.status >= 200 && payload.status < 300) {
           await refreshStatuses();
@@ -314,34 +227,25 @@ export function MlPanel({
         setRunningId(null);
       }
     },
-    [bodyOverrides, refreshStatuses],
+    [formValues, refreshStatuses],
   );
 
-  const statusClass = useMemo(() => {
-    if (!result) {
-      return "";
-    }
-    if (result.status >= 200 && result.status < 300) {
-      return "text-emerald-600 dark:text-emerald-400";
-    }
-    if (result.status >= 400) {
-      return "text-destructive";
-    }
-    return "text-muted-foreground";
-  }, [result]);
-
   const isAdmin = userHasMinRole(userRoles, "admin");
+  const lastActionLabel = useMemo(
+    () => lastAction?.label ?? null,
+    [lastAction],
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader
         icon={BrainCircuit}
-        title={t('page_title')}
-        description={t('page_desc')}
+        title={t("page_title")}
+        description={t("page_desc")}
         meta={
           <>
-            {t('your_roles', { roles: userRoles.length > 0 ? userRoles.join(", ") : "none detected" })}
-            {!isAdmin ? t('training_admin') : null}
+            {t("your_roles", { roles: userRoles.length > 0 ? userRoles.join(", ") : "none detected" })}
+            {!isAdmin ? t("training_admin") : null}
           </>
         }
         actions={
@@ -356,7 +260,7 @@ export function MlPanel({
             ) : (
               <RefreshCw className="size-4" />
             )}
-            {t('refresh_artifacts')}
+            {t("refresh_artifacts")}
           </Button>
         }
       />
@@ -364,21 +268,21 @@ export function MlPanel({
       {error ? (
         <Alert variant="destructive">
           <CircleAlert className="size-4" />
-          <AlertTitle>{t('operation_failed')}</AlertTitle>
+          <AlertTitle>{t("operation_failed")}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
       <Card className="border-border/70">
         <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 text-sm text-muted-foreground">
-          <span>{t('presets_hint')}</span>
-          <span>{t('mlops_hint')}</span>
+          <span>{t("presets_hint")}</span>
+          <span>{t("mlops_hint")}</span>
         </CardContent>
       </Card>
 
       <section className="grid gap-4 md:grid-cols-3">
         {statuses.map((artifact) => (
-          <StatusCard
+          <MlStatusCard
             key={artifact.id}
             artifact={artifact}
             isRefreshing={isRefreshingStatus}
@@ -387,21 +291,19 @@ export function MlPanel({
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Tabs defaultValue="jobs" className="space-y-4">
+        <Tabs defaultValue="dataset" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="jobs">{t('job_catalog')}</TabsTrigger>
-            <TabsTrigger value="dataset">{t('tab_dataset')}</TabsTrigger>
-            <TabsTrigger value="lstm">{t('tab_lstm')}</TabsTrigger>
-            <TabsTrigger value="random-forest">{t('tab_rf')}</TabsTrigger>
+            <TabsTrigger value="jobs">{t("job_catalog")}</TabsTrigger>
+            <TabsTrigger value="dataset">{t("tab_dataset")}</TabsTrigger>
+            <TabsTrigger value="lstm">{t("tab_lstm")}</TabsTrigger>
+            <TabsTrigger value="random-forest">{t("tab_rf")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="jobs" className="space-y-4">
             <Card className="border-border/70">
               <CardHeader>
-                <CardTitle>{t('registered_jobs')}</CardTitle>
-                <CardDescription>
-                  {t('registered_jobs_desc')}
-                </CardDescription>
+                <CardTitle>{t("registered_jobs")}</CardTitle>
+                <CardDescription>{t("registered_jobs_desc")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {jobs.map((job) => (
@@ -414,8 +316,8 @@ export function MlPanel({
                       <p className="text-sm text-muted-foreground">{job.description}</p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {job.method} {job.path}
+                      <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
+                        {job.method}
                       </span>
                     </div>
                   </div>
@@ -430,9 +332,9 @@ export function MlPanel({
                 section={section}
                 userRoles={userRoles}
                 runningId={runningId}
-                bodyOverrides={bodyOverrides}
-                onBodyChange={(actionId, value) =>
-                  setBodyOverrides((current) => ({ ...current, [actionId]: value }))
+                formValues={formValues}
+                onFormChange={(actionId, values) =>
+                  setFormValues((current) => ({ ...current, [actionId]: values }))
                 }
                 onRun={(action) => void handleRun(action)}
               />
@@ -442,44 +344,17 @@ export function MlPanel({
 
         <Card className="border-border/70 xl:sticky xl:top-6 xl:self-start">
           <CardHeader>
-            <CardTitle>{t('response')}</CardTitle>
+            <CardTitle>{t("results")}</CardTitle>
             <CardDescription>
-              {lastPath ? lastPath : t('run_to_see')}
+              {lastAction ? lastAction.path : t("run_to_see")}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {result ? (
-              <>
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className={cn("font-medium", statusClass)}>
-                    {result.status} {result.statusText}
-                  </span>
-                  <span className="text-muted-foreground">{result.durationMs} ms</span>
-                  {result.contentType ? (
-                    <span className="truncate font-mono text-xs text-muted-foreground">
-                      {result.contentType}
-                    </span>
-                  ) : null}
-                </div>
-                {result.body ? (
-                  <pre className="max-h-[70vh] overflow-auto rounded-lg bg-muted/40 p-3 font-mono text-xs leading-relaxed">
-                    {result.body}
-                  </pre>
-                ) : (
-                  <p className="text-sm text-muted-foreground">{t('empty_body')}</p>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t('empty_response')}
-              </p>
-            )}
-            {result && result.status >= 400 ? (
-              <div className="flex items-start gap-2 text-sm text-destructive">
-                <CircleX className="mt-0.5 size-4 shrink-0" />
-                <span>{t('error_hint')}</span>
-              </div>
-            ) : null}
+          <CardContent>
+            <MlResultView
+              actionId={lastAction?.id ?? null}
+              actionLabel={lastActionLabel}
+              result={result}
+            />
           </CardContent>
         </Card>
       </div>

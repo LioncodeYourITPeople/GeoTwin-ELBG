@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { proxyBackendRequest } from "@/lib/backend";
 import { getCurrentUser } from "@/lib/session";
 
+/** ML dataset builds and training jobs can run longer than the default proxy timeout. */
+export const maxDuration = 3600;
+
 type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
