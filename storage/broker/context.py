@@ -4,11 +4,11 @@ from typing import Any, Literal
 
 FIWARE_DATA_MODEL = "https://uri.fiware.org/ns/dataModel#"
 FIWARE_ENVIRONMENT_CONTEXT = (
-    "https://raw.githubusercontent.com/smartdatamodels/dataModel.Environment/"
+    "https://raw.githubusercontent.com/smart-data-models/dataModel.Environment/"
     "master/context.jsonld"
 )
 FIWARE_POINT_OF_INTEREST_CONTEXT = (
-    "https://raw.githubusercontent.com/smartdatamodels/dataModel.PointOfInterest/"
+    "https://raw.githubusercontent.com/smart-data-models/dataModel.PointOfInterest/"
     "master/context.jsonld"
 )
 ETSI_DEFAULT_CONTEXT = "https://uri.etsi.org/ngsi-ld/default-context.jsonld"
@@ -71,7 +71,7 @@ GEOTWIN_SUPPORTED_MODELS: list[dict[str, Any]] = [
         "type": ENTITY_TYPE_AIR_QUALITY,
         "status": "core",
         "spec_url": (
-            "https://github.com/smartdatamodels/dataModel.Environment/"
+            "https://github.com/smart-data-models/dataModel.Environment/"
             "tree/master/AirQualityObserved"
         ),
         "context_url": FIWARE_ENVIRONMENT_CONTEXT,
@@ -85,7 +85,7 @@ GEOTWIN_SUPPORTED_MODELS: list[dict[str, Any]] = [
         "type": ENTITY_TYPE_WEATHER,
         "status": "core",
         "spec_url": (
-            "https://github.com/smartdatamodels/dataModel.Environment/"
+            "https://github.com/smart-data-models/dataModel.Environment/"
             "tree/master/WeatherObserved"
         ),
         "context_url": FIWARE_ENVIRONMENT_CONTEXT,
@@ -99,7 +99,7 @@ GEOTWIN_SUPPORTED_MODELS: list[dict[str, Any]] = [
         "type": ENTITY_TYPE_POINT_OF_INTEREST,
         "status": "core",
         "spec_url": (
-            "https://github.com/smartdatamodels/dataModel.PointOfInterest/"
+            "https://github.com/smart-data-models/dataModel.PointOfInterest/"
             "tree/master/PointOfInterest"
         ),
         "context_url": FIWARE_POINT_OF_INTEREST_CONTEXT,
@@ -112,7 +112,7 @@ GEOTWIN_SUPPORTED_MODELS: list[dict[str, Any]] = [
         "type": "WaterLevelObserved",
         "status": "deferred",
         "spec_url": (
-            "https://github.com/smartdatamodels/dataModel.Environment/"
+            "https://github.com/smart-data-models/dataModel.Environment/"
             "tree/master/WaterLevelObserved"
         ),
         "context_url": FIWARE_ENVIRONMENT_CONTEXT,

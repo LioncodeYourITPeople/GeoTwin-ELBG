@@ -1,8 +1,8 @@
 # PointOfInterest
 
-**FIWARE spec:** [dataModel.PointOfInterest/PointOfInterest](https://github.com/smartdatamodels/dataModel.PointOfInterest/tree/master/PointOfInterest)
+**FIWARE spec:** [dataModel.PointOfInterest/PointOfInterest](https://github.com/smart-data-models/dataModel.PointOfInterest/tree/master/PointOfInterest)
 
-**Context URL:** [PointOfInterest context.jsonld](https://raw.githubusercontent.com/smartdatamodels/dataModel.PointOfInterest/master/context.jsonld)
+**Context URL:** [PointOfInterest context.jsonld](https://raw.githubusercontent.com/smart-data-models/dataModel.PointOfInterest/master/context.jsonld)
 
 ## Purpose
 

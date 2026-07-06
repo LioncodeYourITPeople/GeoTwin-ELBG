@@ -1,8 +1,8 @@
 # WeatherObserved
 
-**FIWARE spec:** [dataModel.Environment/WeatherObserved](https://github.com/smartdatamodels/dataModel.Environment/tree/master/WeatherObserved)
+**FIWARE spec:** [dataModel.Environment/WeatherObserved](https://github.com/smart-data-models/dataModel.Environment/tree/master/WeatherObserved)
 
-**Context URL:** [Environment context.jsonld](https://raw.githubusercontent.com/smartdatamodels/dataModel.Environment/master/context.jsonld)
+**Context URL:** [Environment context.jsonld](https://raw.githubusercontent.com/smart-data-models/dataModel.Environment/master/context.jsonld)
 
 ## Purpose
 
