@@ -31,8 +31,8 @@ Each exceeded threshold adds one tier (capped at `high`).
 ## Model
 
 - **Algorithm:** `RandomForestClassifier` (`class_weight="balanced"`)
-- **Features:** scaled dataset features excluding current pollutant columns (`pm25`, `no2`, `pm10`, `o3`, `so2`, `air_quality_index`)
-- **Target:** integer labels `0=low`, `1=moderate`, `2=high`
+- **Features:** scaled dataset features excluding current pollutant columns (`pm25`, `no2`, `pm10`, `o3`, `so2`, `air_quality_index`), pollutant lag/rolling features, demographic columns used in label rules (`eurostat_elderly_share`, `eurostat_children_share`), and unscaled `label_raw_*` snapshot columns
+- **Target:** integer labels `0=low`, `1=moderate`, `2=high` derived from **unscaled** `label_raw_*` snapshots captured at dataset build time (before `StandardScaler`)
 - **Outputs:** `model.joblib`, `metrics.json` (accuracy, precision/recall/F1, confusion matrix, feature importance)
 
 ## CLI

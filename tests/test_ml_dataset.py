@@ -14,6 +14,7 @@ from ml.data.clean import clean_frame
 from ml.data.config import DatasetBuildConfig
 from ml.data.export import export_dataset
 from ml.data.features import engineer_features
+from ml.data.labels import snapshot_label_columns
 from ml.data.sources.base import flatten_air_quality_entity
 from ml.data.sources.static import _flatten_osm_sidecar
 from ml.data.sources.statistics import _flatten_eurostat_sidecar
@@ -179,6 +180,21 @@ def test_chronological_split_and_scaler(tmp_path: Path) -> None:
     assert len(splits.train) > 0
     assert len(splits.feature_columns) > 0
     assert splits.train["observed_at"].max() <= splits.val["observed_at"].min() or splits.val.empty
+
+
+def test_label_raw_snapshots_are_not_scaled_features(tmp_path: Path) -> None:
+    config = _build_config(tmp_path)
+    frame = _pollution_frame()
+    frame["temperature"] = 18.0
+    frame["eurostat_elderly_share"] = 0.22
+    frame["eurostat_children_share"] = 0.15
+    featured = snapshot_label_columns(engineer_features(frame, config))
+    splits = split_and_scale(featured, config)
+
+    assert "label_raw_pm25" in splits.train.columns
+    assert "label_raw_pm25" not in splits.feature_columns
+    assert splits.train["label_raw_pm25"].max() > 1.0
+    assert splits.train["label_raw_eurostat_elderly_share"].iloc[0] == pytest.approx(0.22)
 
 
 def test_meteorology_daily_merge_aligns_by_date() -> None:

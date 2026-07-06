@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -21,6 +21,8 @@ from ml.forest.risk import (
     derive_risk_labels,
     label_distribution,
 )
+
+from ml.forest.validate import check_training_quality
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +49,8 @@ class TrainResult:
     val_accuracy: float | None
     val_metrics: dict[str, Any]
     feature_importance: dict[str, float]
+    label_distribution: dict[str, int] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
 
 
 class TrainError(RuntimeError):
@@ -86,6 +90,14 @@ def train_random_forest(
     if train_labels.nunique() < 2:
         raise TrainError("Training labels contain fewer than two risk classes")
 
+    quality_warnings = check_training_quality(
+        dataset.train,
+        train_labels,
+        manifest=dataset.manifest,
+    )
+    for message in quality_warnings:
+        logger.warning("%s", message)
+
     model = RandomForestClassifier(
         n_estimators=config.n_estimators,
         max_depth=config.max_depth,
@@ -122,7 +134,7 @@ def train_random_forest(
         "dataset_dir": str(config.dataset_dir),
         "classes": list(RISK_LEVEL_NAMES),
         "feature_columns": list(feature_columns),
-        "excluded_pollutant_columns": [
+        "excluded_classifier_columns": [
             col for col in dataset.feature_columns if col not in feature_columns
         ],
         "train_rows": len(dataset.train),
@@ -142,6 +154,7 @@ def train_random_forest(
         "val_f1": val_metrics.get("f1"),
         "confusion_matrix": val_metrics.get("confusion_matrix"),
         "feature_importance": importance,
+        "warnings": quality_warnings,
         "model": {
             "type": "RandomForestClassifier",
             "n_estimators": config.n_estimators,
@@ -168,4 +181,6 @@ def train_random_forest(
         val_accuracy=val_metrics.get("accuracy"),
         val_metrics=val_metrics,
         feature_importance=importance,
+        label_distribution=label_distribution(train_labels),
+        warnings=quality_warnings,
     )

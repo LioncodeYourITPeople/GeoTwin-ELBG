@@ -82,14 +82,37 @@ def test_classifier_feature_columns_exclude_pollutants() -> None:
         "pm25",
         "no2",
         "pm25_lag_1",
+        "no2_roll_mean",
+        "eurostat_elderly_share",
+        "label_raw_pm25",
         "temperature",
         "hour_sin",
     )
     filtered = classifier_feature_columns(features)
     assert "pm25" not in filtered
     assert "no2" not in filtered
-    assert "pm25_lag_1" in filtered
+    assert "pm25_lag_1" not in filtered
+    assert "no2_roll_mean" not in filtered
+    assert "eurostat_elderly_share" not in filtered
+    assert "label_raw_pm25" not in filtered
     assert "temperature" in filtered
+    assert "hour_sin" in filtered
+
+
+def test_derive_risk_labels_prefers_label_raw_snapshots() -> None:
+    frame = pd.DataFrame(
+        {
+            "pm25": [0.0],
+            "label_raw_pm25": [40.0],
+            "no2": [0.0],
+            "label_raw_no2": [10.0],
+            "eurostat_elderly_share": [1.0],
+            "label_raw_eurostat_elderly_share": [0.10],
+            "eurostat_children_share": [1.0],
+            "label_raw_eurostat_children_share": [0.10],
+        },
+    )
+    assert derive_risk_labels(frame).iloc[0] == int(RiskLevel.HIGH)
 
 
 def test_custom_thresholds() -> None:

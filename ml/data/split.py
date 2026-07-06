@@ -8,6 +8,7 @@ import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
 from ml.data.config import DatasetBuildConfig
+from ml.data.labels import LABEL_RAW_PREFIX
 from ml.data.schema import KEY_COLUMNS
 
 
@@ -45,7 +46,9 @@ def _feature_columns(frame: pd.DataFrame, config: DatasetBuildConfig) -> list[st
     return [
         col
         for col in frame.columns
-        if col not in exclude and pd.api.types.is_numeric_dtype(frame[col])
+        if col not in exclude
+        and not col.startswith(LABEL_RAW_PREFIX)
+        and pd.api.types.is_numeric_dtype(frame[col])
     ]
 
 

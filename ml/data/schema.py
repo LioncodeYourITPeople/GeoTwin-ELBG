@@ -20,6 +20,19 @@ POLLUTANT_COLUMNS: tuple[str, ...] = (
     "air_quality_index",
 )
 
+# Demographics used directly in rule-based risk labels (exclude from classifier).
+VULNERABILITY_LABEL_COLUMNS: frozenset[str] = frozenset(
+    ("eurostat_elderly_share", "eurostat_children_share"),
+)
+
+
+def is_pollutant_derived_feature(column: str) -> bool:
+    """True for lag/rolling features derived from pollutant readings."""
+    for base in POLLUTANT_COLUMNS:
+        if column.startswith(f"{base}_lag_") or column.startswith(f"{base}_roll_"):
+            return True
+    return False
+
 WEATHER_COLUMNS: tuple[str, ...] = (
     "temperature",
     "relative_humidity",

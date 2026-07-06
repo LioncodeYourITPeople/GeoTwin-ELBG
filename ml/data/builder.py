@@ -10,6 +10,7 @@ from ml.data.clean import clean_frame
 from ml.data.config import BuildResult, DatasetBuildConfig
 from ml.data.export import export_dataset
 from ml.data.features import engineer_features
+from ml.data.labels import snapshot_label_columns
 from ml.data.load_sources import load_all_sources
 from ml.data.quality import QualityGateError, validate_quality
 from ml.data.split import split_and_scale
@@ -54,6 +55,8 @@ def _build_training_dataset(config: DatasetBuildConfig) -> BuildResult:
     featured = engineer_features(cleaned, config)
     if featured.empty:
         raise DatasetBuildError("Feature engineering removed all rows")
+
+    featured = snapshot_label_columns(featured)
 
     missing_targets = [
         col

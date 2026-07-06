@@ -207,11 +207,23 @@ def _train_rf_command(args: argparse.Namespace) -> int:
         return 1
 
     result = pipeline.train_result
+    val_accuracy = result.val_accuracy
+    accuracy_text = f"{val_accuracy:.4f}" if val_accuracy is not None else "n/a"
     print(
-        f"Random Forest trained: val_accuracy={result.val_accuracy:.4f} "
+        f"Random Forest trained: val_accuracy={accuracy_text} "
         f"-> {result.model_path}",
     )
     print(f"MLOps run_id={pipeline.run_id}, model_version={pipeline.model_version}")
+    if result.label_distribution:
+        dist = ", ".join(
+            f"{name}={count}"
+            for name, count in result.label_distribution.items()
+        )
+        print(f"Training labels: {dist}")
+    if result.warnings:
+        print("Warnings:")
+        for message in result.warnings:
+            print(f"  - {message}")
     if result.feature_importance:
         top_features = list(result.feature_importance.items())[:5]
         print("Top features:")

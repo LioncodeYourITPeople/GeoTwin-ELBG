@@ -19,6 +19,7 @@ pytest.importorskip("sklearn")
 def _export_sample_dataset(tmp_path: Path) -> Path:
     from ml.data.clean import clean_frame
     from ml.data.features import engineer_features
+    from ml.data.labels import snapshot_label_columns
     from ml.data.split import split_and_scale
 
     config = _build_config(tmp_path)
@@ -29,7 +30,7 @@ def _export_sample_dataset(tmp_path: Path) -> Path:
     frame.loc[frame.index % 4 == 0, "pm25"] = 40.0
     frame.loc[frame.index % 5 == 0, "no2"] = 55.0
     cleaned, report = clean_frame(frame, config)
-    featured = engineer_features(cleaned, config)
+    featured = snapshot_label_columns(engineer_features(cleaned, config))
     splits = split_and_scale(featured, config)
     export_dataset(
         splits,

@@ -8,7 +8,12 @@ from enum import IntEnum
 import numpy as np
 import pandas as pd
 
-from ml.data.schema import POLLUTANT_COLUMNS
+from ml.data.labels import LABEL_RAW_PREFIX, label_raw_column
+from ml.data.schema import (
+    POLLUTANT_COLUMNS,
+    VULNERABILITY_LABEL_COLUMNS,
+    is_pollutant_derived_feature,
+)
 
 RISK_LEVEL_NAMES: tuple[str, ...] = ("low", "moderate", "high")
 
@@ -90,9 +95,13 @@ def pollution_risk_index(
 
 
 def _column_value(row: pd.Series, column: str) -> float | None:
-    if column not in row.index:
+    raw_column = label_raw_column(column)
+    if raw_column in row.index:
+        value = row[raw_column]
+    elif column in row.index:
+        value = row[column]
+    else:
         return None
-    value = row[column]
     if pd.isna(value):
         return None
     try:
@@ -161,8 +170,15 @@ def derive_risk_labels(
 
 
 def classifier_feature_columns(feature_columns: tuple[str, ...]) -> tuple[str, ...]:
-    """Exclude current pollutant readings to avoid label leakage."""
-    return tuple(col for col in feature_columns if col not in POLLUTANT_FEATURE_COLUMNS)
+    """Exclude label-leaking pollutant, demographic, and lag/rolling columns."""
+    excluded = POLLUTANT_FEATURE_COLUMNS | VULNERABILITY_LABEL_COLUMNS
+    return tuple(
+        col
+        for col in feature_columns
+        if col not in excluded
+        and not col.startswith(LABEL_RAW_PREFIX)
+        and not is_pollutant_derived_feature(col)
+    )
 
 
 def label_distribution(labels: pd.Series) -> dict[str, int]:
