@@ -22,15 +22,17 @@ import {
 } from "@/lib/layer-indicators";
 import type { RasterLayerItem, RasterLayerListResponse } from "@/lib/layer-types";
 import {
-  OGC_GROUP_LABELS,
-  referenceWmsLayersForRegion,
-  sentinelWmsLayerName,
-} from "@/lib/ogc-layers";
-import type { OgcLayerItem } from "@/lib/ogc-layer-types";
+  referenceVectorLayersForRegion,
+  vectorLayerGeometry,
+} from "@/lib/map-layers";
+import type { MapLayerItem } from "@/lib/map-layer-types";
 import { cn } from "@/lib/utils";
 import { LINK_HIGHLIGHT, SELECTED_LIST_ITEM } from "@/lib/theme-highlights";
 
-import type { WfsOverlayState, WmsOverlayState } from "@/components/map/layers-map";
+import type {
+  RasterTileOverlayState,
+  VectorOverlayState,
+} from "@/components/map/layers-map";
 
 function MapLoadingFallback() {
   const t = useTranslations("map");
@@ -52,7 +54,7 @@ const LayersMap = dynamic(
 
 type LayersMapPanelProps = {
   initialLayers?: RasterLayerItem[];
-  initialOgcLayers?: OgcLayerItem[];
+  initialMapLayers?: MapLayerItem[];
   pageTitle?: string;
   pageDescription?: string;
 };
@@ -238,13 +240,13 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
 
 export function LayersMapPanel({
   initialLayers = [],
-  initialOgcLayers = [],
+  initialMapLayers = [],
   pageTitle,
   pageDescription,
 }: LayersMapPanelProps) {
   const t = useTranslations("map");
   const [layers, setLayers] = useState<RasterLayerItem[]>(initialLayers);
-  const [ogcLayers] = useState(initialOgcLayers);
+  const [mapLayers] = useState(initialMapLayers);
   const [showReferenceOverlays, setShowReferenceOverlays] = useState(true);
   const [showRasterOverlay, setShowRasterOverlay] = useState(true);
   const [showVulnerabilityWfs, setShowVulnerabilityWfs] = useState(false);
@@ -303,56 +305,49 @@ export function LayersMapPanel({
     ? getIndicatorMeta(selectedLayer.indicator)
     : null;
 
-  const wmsOverlays = useMemo((): WmsOverlayState[] => {
-    const overlays: WmsOverlayState[] = [];
+  const vectorOverlays = useMemo((): VectorOverlayState[] => {
+    const overlays: VectorOverlayState[] = [];
 
     if (showReferenceOverlays && selectedLayer) {
-      for (const layerName of referenceWmsLayersForRegion(
+      for (const layerId of referenceVectorLayersForRegion(
         selectedLayer.pilot_region,
       )) {
         overlays.push({
-          layerName,
+          layerId,
+          geometry: vectorLayerGeometry(layerId),
           visible: true,
-          opacity: 0.55,
         });
       }
     }
 
-    if (showRasterOverlay && selectedLayer) {
-      const sentinelLayer = sentinelWmsLayerName(
-        selectedLayer.indicator,
-        selectedLayer.pilot_region,
-      );
-      if (sentinelLayer) {
-        overlays.push({
-          layerName: sentinelLayer,
-          visible: true,
-          opacity: rasterOpacity,
-        });
-      }
-    }
-
-    return overlays;
-  }, [rasterOpacity, selectedLayer, showRasterOverlay, showReferenceOverlays]);
-
-  const wfsOverlays = useMemo((): WfsOverlayState[] => {
-    const overlays: WfsOverlayState[] = [];
     if (showVulnerabilityWfs) {
       overlays.push({
-        id: "poi_vulnerability",
-        typename: "geotwin:poi_vulnerability",
+        layerId: "poi_vulnerability",
+        geometry: "point",
         visible: true,
       });
     }
     if (showAqWfs) {
       overlays.push({
-        id: "aq_observations",
-        typename: "geotwin:aq_observations",
+        layerId: "aq_observations",
+        geometry: "point",
         visible: true,
       });
     }
+
     return overlays;
-  }, [showAqWfs, showVulnerabilityWfs]);
+  }, [selectedLayer, showAqWfs, showReferenceOverlays, showVulnerabilityWfs]);
+
+  const rasterTileOverlay = useMemo((): RasterTileOverlayState | null => {
+    if (!showRasterOverlay || !selectedLayer) {
+      return null;
+    }
+    return {
+      layerId: selectedLayer.id,
+      visible: true,
+      opacity: rasterOpacity,
+    };
+  }, [rasterOpacity, selectedLayer, showRasterOverlay]);
 
   const refreshLayers = useCallback(async () => {
     setLoading(true);
@@ -546,10 +541,9 @@ export function LayersMapPanel({
                   className="w-full"
                 />
               </label>
-              {ogcLayers.length > 0 ? (
+              {mapLayers.length > 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  {ogcLayers.length} {t("ogc_layers_registered")}
-                  {Object.keys(OGC_GROUP_LABELS).length > 0 ? ` ${t("ogc_layers_geoserver")}` : ""}
+                  {mapLayers.length} {t("map_layers_registered")}
                 </p>
               ) : null}
             </div>
@@ -584,8 +578,8 @@ export function LayersMapPanel({
             selectedLayer={selectedLayer}
             selectedId={effectiveSelectedId}
             onSelectLayer={setSelectedId}
-            wmsOverlays={wmsOverlays}
-            wfsOverlays={wfsOverlays}
+            vectorOverlays={vectorOverlays}
+            rasterTileOverlay={rasterTileOverlay}
             showRasterLegend={showRasterOverlay}
             indicatorMeta={selectedIndicatorMeta}
           />

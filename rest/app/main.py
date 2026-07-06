@@ -12,6 +12,7 @@ from db.session import ping_database
 from broker.service import broker_is_configured, ping_broker
 from files.service import garage_is_configured, ping_garage
 from sources.health import check_all_sources_report
+from catalog.map_layers import load_map_registry
 
 from app.core.config import get_settings
 from app.infra_portal import render_infra_portal_html
@@ -27,7 +28,7 @@ from app.routers.pipelines import router as pipelines_router
 from app.routers.sources import router as sources_router
 from app.routers.catalog import catalog_jsonld, check_catalog_health, router as catalog_router
 from app.routers.open_data import router as open_data_router
-from app.routers.ogc import router as ogc_router
+from app.routers.map import router as map_router
 from app.routers.platform import router as platform_router
 from app.routers.proposals import router as proposals_router
 
@@ -65,7 +66,7 @@ app.include_router(sources_router, prefix="/api")
 app.include_router(layers_router, prefix="/api")
 app.include_router(catalog_router, prefix="/api")
 app.include_router(open_data_router, prefix="/api")
-app.include_router(ogc_router, prefix="/api")
+app.include_router(map_router, prefix="/api")
 app.include_router(platform_router, prefix="/api")
 app.include_router(proposals_router, prefix="/api")
 
@@ -118,17 +119,10 @@ async def health_check() -> dict[str, Any]:
     except Exception:
         payload["catalog"] = "unavailable"
     try:
-        import httpx
-
-        from catalog.ogc import get_ogc_settings
-
-        geoserver_url = get_ogc_settings().geoserver_url.rstrip("/")
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.get(f"{geoserver_url}/geoserver/web/")
-            response.raise_for_status()
-        payload["geoserver"] = "ok"
+        load_map_registry()
+        payload["map_layers"] = "ok"
     except Exception:
-        payload["geoserver"] = "unavailable"
+        payload["map_layers"] = "unavailable"
     platforms = await check_platform_dependencies()
     payload["edc"] = platforms["edc"]
     payload["sources"] = await check_all_sources_report()

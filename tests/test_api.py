@@ -32,7 +32,7 @@ def test_health_check():
     assert len(payload["sources"]) == 6
     assert payload["sources"][0]["source_id"]
     assert payload["catalog"] == "ok"
-    assert payload["geoserver"] in {"ok", "unavailable"}
+    assert payload["map_layers"] == "ok"
     assert payload["edc"] in {"ok", "unavailable", "not_configured"}
 
 
@@ -45,11 +45,9 @@ def test_root_serves_infra_portal():
     assert "GeoTwin infrastructure" in body
     assert 'href="/docs"' in body
     assert "Keycloak admin" in body
-    assert "GeoServer web console" in body
     assert "GeoTwin dashboard" in body
     assert "geotwin-media.web.garage.localhost:3902/" in body
     assert "ngsi-ld/v1/entities?type=AirQualityObserved&amp;limit=1" in body
-    assert 'href="/api/ogc/layers"' in body
 
 
 def test_me_requires_authentication():

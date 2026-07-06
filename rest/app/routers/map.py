@@ -1,0 +1,91 @@
+"""Native map layer API (PostGIS GeoJSON and COG raster tiles)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from catalog.map_layers import layer_to_dict, load_map_registry
+from map.vectors import fetch_vector_geojson
+from map.raster_tiles import render_raster_tile_png
+
+from app.dependencies.database import get_async_session
+
+router = APIRouter(prefix="/map", tags=["map"])
+
+
+async def list_map_layers(
+    group: str | None = None,
+    pilot_region: str | None = None,
+    kind: str | None = None,
+) -> dict[str, Any]:
+    registry = load_map_registry()
+    layers = registry.layers
+    if group:
+        layers = [layer for layer in layers if layer.group == group]
+    if pilot_region:
+        layers = [
+            layer
+            for layer in layers
+            if layer.pilot_region is None or layer.pilot_region == pilot_region
+        ]
+    if kind:
+        layers = [layer for layer in layers if layer.kind == kind]
+    return {
+        "layer_groups": [group.model_dump() for group in registry.layer_groups],
+        "items": [layer_to_dict(layer) for layer in layers],
+        "total": len(layers),
+    }
+
+
+@router.get("/layers")
+async def read_map_layers(
+    group: str | None = None,
+    pilot_region: str | None = None,
+    kind: str | None = None,
+) -> dict[str, Any]:
+    return await list_map_layers(group=group, pilot_region=pilot_region, kind=kind)
+
+
+@router.get("/vectors/{layer_id}")
+async def read_vector_layer(
+    layer_id: str,
+    session: AsyncSession = Depends(get_async_session),
+) -> dict[str, Any]:
+    try:
+        return await fetch_vector_geojson(session, layer_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/raster/{layer_id}/tiles/{z}/{x}/{y}.png")
+async def read_raster_tile(
+    layer_id: int,
+    z: int,
+    x: int,
+    y: int,
+    session: AsyncSession = Depends(get_async_session),
+) -> Response:
+    if z < 0 or x < 0 or y < 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid tile coordinates")
+    try:
+        png = await render_raster_tile_png(session, layer_id, z, x, y)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Raster tile unavailable: {exc}",
+        ) from exc
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=300"},
+    )

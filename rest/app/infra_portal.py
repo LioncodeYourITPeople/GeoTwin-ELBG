@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from auth.config import get_auth_settings
 from broker.config import get_broker_settings
 from broker.context import ENTITY_TYPE_AIR_QUALITY
-from catalog.ogc import get_ogc_settings
 from files.config import build_garage_web_base_url, get_garage_settings
 
 from app.core.config import get_settings
@@ -61,28 +60,14 @@ def _scorpio_probe_url(scorpio_base: str) -> str:
 def build_infra_link_groups() -> tuple[InfraLinkGroup, ...]:
     auth = get_auth_settings()
     keycloak_base = (auth.keycloak_url or "http://127.0.0.1:8080").rstrip("/")
-    geoserver_base = get_ogc_settings().geoserver_url.rstrip("/")
     garage = get_garage_settings()
     broker = get_broker_settings()
 
     data_links: list[InfraLink] = [
         InfraLink(
-            label="GeoServer web console",
-            description="Map layer admin UI (slow first start — run `make geoserver.wait`)",
-            href=f"{geoserver_base}/geoserver/web/",
-        ),
-        InfraLink(
-            label="GeoServer WMS capabilities",
-            description="XML service descriptor when GeoServer is up",
-            href=(
-                f"{geoserver_base}/geoserver/wms"
-                "?service=WMS&request=GetCapabilities"
-            ),
-        ),
-        InfraLink(
-            label="OGC layer registry",
-            description="Published WMS/WFS layers via the GeoTwin API",
-            href="/api/ogc/layers",
+            label="Map layer registry",
+            description="Published vector and raster layers via the GeoTwin map API",
+            href="/api/open/map/layers",
             external=False,
         ),
         InfraLink(

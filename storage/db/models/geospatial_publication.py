@@ -1,4 +1,4 @@
-"""PostGIS tables for GeoServer OGC publication."""
+"""PostGIS tables for map layer publication."""
 
 from __future__ import annotations
 

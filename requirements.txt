@@ -5,6 +5,7 @@
 -r storage/db/requirements.txt
 -r storage/files/requirements.txt
 -r storage/broker/requirements.txt
+-r storage/map/requirements.txt
 -r storage/pipelines/requirements.txt
 -r sources/requirements.txt
 -r rest/requirements.txt

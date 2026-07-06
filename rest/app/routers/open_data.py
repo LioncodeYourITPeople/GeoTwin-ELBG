@@ -16,12 +16,7 @@ from db.raster_layers import list_raster_layers
 
 from app.dependencies.database import get_async_session
 from app.routers.layers import RasterLayerListResponse, _serialize_layer
-from app.routers.ogc import (
-    list_ogc_layers,
-    proxy_wfs_getfeature,
-    proxy_wms_capabilities,
-    proxy_wms_getmap,
-)
+from app.routers.map import list_map_layers, read_raster_tile, read_vector_layer
 
 router = APIRouter(prefix="/open", tags=["open-data"])
 
@@ -92,40 +87,29 @@ async def read_open_layers(
     return RasterLayerListResponse(items=[_serialize_layer(row) for row in rows])
 
 
-@router.get("/ogc/layers")
-async def read_open_ogc_layers(
+@router.get("/map/layers")
+async def read_open_map_layers(
     group: str | None = None,
     pilot_region: str | None = None,
-    service: str | None = None,
+    kind: str | None = None,
 ) -> dict[str, Any]:
-    return await list_ogc_layers(group=group, pilot_region=pilot_region, service=service)
+    return await list_map_layers(group=group, pilot_region=pilot_region, kind=kind)
 
 
-@router.get("/ogc/capabilities/wms")
-async def read_open_wms_capabilities():
-    return await proxy_wms_capabilities()
+@router.get("/map/vectors/{layer_id}")
+async def read_open_vector_layer(
+    layer_id: str,
+    session: AsyncSession = Depends(get_async_session),
+) -> dict[str, Any]:
+    return await read_vector_layer(layer_id, session=session)
 
 
-@router.get("/ogc/wms")
-async def read_open_wms_proxy(
-    layers: str = Query(...),
-    bbox: str | None = None,
-    width: int = 256,
-    height: int = 256,
-    transparent: bool = True,
+@router.get("/map/raster/{layer_id}/tiles/{z}/{x}/{y}.png")
+async def read_open_raster_tile(
+    layer_id: int,
+    z: int,
+    x: int,
+    y: int,
+    session: AsyncSession = Depends(get_async_session),
 ):
-    return await proxy_wms_getmap(
-        layers=layers,
-        bbox=bbox,
-        width=width,
-        height=height,
-        transparent=transparent,
-    )
-
-
-@router.get("/ogc/wfs")
-async def read_open_wfs_proxy(
-    typenames: str = Query(...),
-    cql_filter: str | None = None,
-):
-    return await proxy_wfs_getfeature(typenames=typenames, cql_filter=cql_filter)
+    return await read_raster_tile(layer_id, z, x, y, session=session)

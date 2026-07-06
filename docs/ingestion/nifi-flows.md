@@ -145,7 +145,7 @@ flowchart LR
 
 **Προγραμματισμός:** εβδομαδιαία (Κυριακή 03:00 UTC) — ίδιο slot με `osm_roads`.
 
-**Στόχος:** τροφοδοσία GeoServer WMS/WFS (`docs/geoserver/README.md`).
+**Στόχος:** τροφοδοσία map API (`docs/Map-Layers.md`).
 
 ---
 
@@ -161,7 +161,7 @@ flowchart LR
 
 **Προγραμματισμός:** καθημερινά 02:30 UTC — ίδιο slot με `eea_stations`.
 
-**Στόχος:** δημοσίευση entity locations ως WFS layer στο GeoServer.
+**Στόχος:** δημοσίευση entity locations ως GeoJSON map layer (`docs/Map-Layers.md`).
 
 ---
 

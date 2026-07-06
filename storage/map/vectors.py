@@ -1,0 +1,92 @@
+"""PostGIS vector layers as GeoJSON FeatureCollections."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from geoalchemy2.shape import to_shape
+from shapely.geometry import mapping
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from catalog.map_layers import MapLayerItem, get_map_layer
+from db.models.geospatial_publication import (
+    ReferenceAdminBoundary,
+    ReferenceLanduse,
+    ReferenceOsmRoad,
+    ScorpioLocation,
+)
+
+MAX_FEATURES = 10_000
+
+_TABLE_MODELS = {
+    "reference_osm_roads": ReferenceOsmRoad,
+    "reference_landuse": ReferenceLanduse,
+    "reference_admin_boundaries": ReferenceAdminBoundary,
+    "scorpio_locations": ScorpioLocation,
+}
+
+
+def _row_properties(row: Any, *, layer_id: str) -> dict[str, Any]:
+    if isinstance(row, ScorpioLocation):
+        return {
+            "layer_id": layer_id,
+            "entity_id": row.entity_id,
+            "entity_type": row.entity_type,
+            "pilot_region": row.pilot_region,
+            "vulnerability_score": row.vulnerability_score,
+            "pm25": row.pm25,
+            "no2": row.no2,
+            "observed_at": row.observed_at.isoformat() if row.observed_at else None,
+            **(row.properties or {}),
+        }
+    return {
+        "layer_id": layer_id,
+        "pilot_region": row.pilot_region,
+        "source": row.source,
+        "source_id": row.source_id,
+        **(row.properties or {}),
+    }
+
+
+async def fetch_vector_geojson(
+    session: AsyncSession,
+    layer_id: str,
+) -> dict[str, Any]:
+    layer = get_map_layer(layer_id)
+    if layer is None:
+        raise KeyError(f"Unknown map layer: {layer_id}")
+    if layer.kind not in ("vector_reference", "vector_points"):
+        raise ValueError(f"Layer {layer_id} is not a vector layer")
+    if not layer.source:
+        raise ValueError(f"Layer {layer_id} is missing source table")
+
+    model = _TABLE_MODELS.get(layer.source)
+    if model is None:
+        raise ValueError(f"Unsupported source table: {layer.source}")
+
+    query = select(model)
+    if layer.pilot_region and hasattr(model, "pilot_region"):
+        query = query.where(model.pilot_region == layer.pilot_region)
+    if layer.filter:
+        for key, value in layer.filter.items():
+            column = getattr(model, key, None)
+            if column is None:
+                raise ValueError(f"Unsupported filter field: {key}")
+            query = query.where(column == value)
+    query = query.limit(MAX_FEATURES)
+
+    result = await session.execute(query)
+    rows = result.scalars().all()
+    features: list[dict[str, Any]] = []
+    for row in rows:
+        geom = to_shape(row.geom)
+        features.append(
+            {
+                "type": "Feature",
+                "geometry": mapping(geom),
+                "properties": _row_properties(row, layer_id=layer_id),
+            },
+        )
+
+    return {"type": "FeatureCollection", "features": features}

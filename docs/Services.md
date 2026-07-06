@@ -30,9 +30,8 @@ flowchart TB
     CatalogAPI[DCAT-AP REST API]
   end
 
-  subgraph geospatial [OGC map services]
-    GS[GeoServer + GWC]
-    OGCAPI["/api/open/ogc"]
+  subgraph geospatial [Map layers]
+    MapAPI["/api/open/map"]
   end
 
   subgraph external [External APIs - not hosted]
@@ -48,19 +47,18 @@ flowchart TB
   API --> PG
   API --> Garage
   API --> Scorpio
-  API --> GS
   Manifest --> CatalogAPI
   CatalogAPI --> API
-  GS --> OGCAPI
-  OGCAPI --> API
-  Dash --> OGCAPI
+  API --> MapAPI
+  Dash --> MapAPI
+  MapAPI --> PG
+  MapAPI --> Garage
   Cron --> API
   Pipelines[Bonobo pipelines] --> Scorpio
   Pipelines --> PG
   Pipelines --> Garage
   Pipelines --> external
   Scorpio --> ScorpioDB
-  GS --> PG
 ```
 
 ---
@@ -88,7 +86,6 @@ flowchart TB
 | **scorpio-db** | `geotwin-scorpio-db` | `localhost:5434` | PostGIS backing store for Scorpio |
 | **scorpio** | `geotwin-scorpio` | `http://localhost:9090` | FIWARE NGSI-LD context broker |
 | **keycloak** | `geotwin-keycloak` | `http://localhost:8080` | OAuth2/OIDC identity provider (`geotwin` realm) |
-| **geoserver** | `geotwin-geoserver` | `http://127.0.0.1:8081` | OGC WMS/WFS/WCS over PostGIS (GeoWebCache enabled) |
 
 Optional Kafka overlay (`docker/scorpio/compose.kafka.yml`, started via `make scorpio.up.kafka`):
 
@@ -130,11 +127,10 @@ Auth + database + broker + storage.
 
 ```bash
 make env install
-make infra.up          # postgres + garage + scorpio + geoserver
+make infra.up          # postgres + garage + scorpio
 make garage.setup      # public read on media bucket (once)
 make migrate
 make pipelines.reference-geodata
-make geoserver.wait && make geoserver.setup
 make keycloak.up && make keycloak.wait
 make dev.backend
 ```
@@ -205,7 +201,7 @@ make keycloak.up.solo      # stops Scorpio first, then Keycloak
 
 | Target | Services started |
 | --- | --- |
-| `make infra.up` | postgres, garage, scorpio-db, scorpio, geoserver |
+| `make infra.up` | postgres, garage, scorpio-db, scorpio |
 | `make infra.down` | Stops core infra |
 | `make infra.logs` | Tail postgres, garage, scorpio logs |
 | `make postgres.up` | postgres only |
@@ -261,7 +257,6 @@ make pipelines.scorpio-sync
 | 5434 | Scorpio PostGIS |
 | 8000 | REST API (infra portal at `/`, catalog, analytics) |
 | 8080 | Keycloak |
-| 8081 | GeoServer (WMS/WFS/WCS) |
 | 9090 | Scorpio NGSI-LD |
 
 ---
@@ -288,13 +283,13 @@ Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
 
 | Endpoint | Auth | Checks |
 | --- | --- | --- |
-| `GET http://localhost:8000/` | Public | Infrastructure landing page (dashboard, Keycloak, GeoServer, Garage, Scorpio links) |
-| `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, GeoServer, upstream sources, EDC |
+| `GET http://localhost:8000/` | Public | Infrastructure landing page (dashboard, Keycloak, map API, Garage, Scorpio links) |
+| `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, map layers, upstream sources, EDC |
 | `GET http://localhost:8000/api/platform/status` | JWT | EDC detail |
 | `GET http://localhost:9090/ngsi-ld/v1/entities?type=AirQualityObserved&limit=1` | Public | Scorpio (200 JSON = up) |
 | `GET http://localhost:8000/api/catalog/datasets` | Public | Open data catalog |
 | `GET http://localhost:8000/catalog.jsonld` | Public | DCAT-AP 3.0 export |
-| Dashboard health panel | Session | Aggregates API + Keycloak + GeoServer (direct probe fallback) |
+| Dashboard health panel | Session | Aggregates API + Keycloak + map layers API |
 
 ---
 

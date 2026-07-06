@@ -80,7 +80,7 @@ REFERENCES: tuple[SourceReference, ...] = (
         url="https://geoserver.org/",
         category=SourceCategory.GEOSPATIAL,
         kind=SourceKind.INFRASTRUCTURE,
-        description="OGC WMS/WFS/WCS map server over PostGIS (docker/geoserver).",
+        description="Legacy OGC map server; GeoTwin uses native /api/map instead.",
     ),
     SourceReference(
         id="garage",

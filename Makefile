@@ -44,13 +44,6 @@ SCORPIO_DB_USER ?= ngb
 SCORPIO_DB_PASSWORD ?= ngb
 SCORPIO_DB ?= ngb
 
-GEOSERVER_BIND_HOST ?= 127.0.0.1
-GEOSERVER_PORT ?= 8081
-GEOSERVER_URL ?= http://$(GEOSERVER_BIND_HOST):$(GEOSERVER_PORT)
-GEOSERVER_IMAGE ?= kartoza/geoserver:2.25.2
-GEOSERVER_ADMIN_USER ?= admin
-GEOSERVER_ADMIN_PASSWORD ?= geoserver
-
 ifneq (,$(wildcard .env))
 include .env
 export
@@ -64,7 +57,6 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
 	pipelines.reference-geodata pipelines.scorpio-sync backfill backfill.training \
 	ml.build-dataset ml.train governance.seed-proposals \
-	geoserver.up geoserver.down geoserver.logs geoserver.wait geoserver.setup \
 	infra.up infra.down infra.logs dev.docs
 
 help: ## Show this help message
@@ -78,7 +70,7 @@ env: ## Copy .env.example to .env if missing
 sourceme: ## Print the command to activate the shared Python environment
 	@echo "source scripts/sourceme"
 
-$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt storage/pipelines/requirements.txt sources/requirements.txt rest/requirements.txt docs/service/requirements.txt ml/requirements.txt
+$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt storage/map/requirements.txt storage/pipelines/requirements.txt sources/requirements.txt rest/requirements.txt docs/service/requirements.txt ml/requirements.txt
 	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
 	$$PY -m venv $(VENV_DIR)
 	INSTALL_DEV=0 PATH="$(abspath $(VENV_DIR))/bin:$$PATH" bash scripts/install-python-deps.sh
@@ -328,41 +320,12 @@ keycloak.reimport: ## Recreate Keycloak container and import geotwin realm from 
 	$(COMPOSE) up -d --force-recreate keycloak
 	@echo "Recreating Keycloak with realm import. Run: make keycloak.wait"
 
-geoserver.up: ## Start GeoServer (OGC WMS/WFS/WCS)
-	$(COMPOSE) up -d geoserver
-	@echo "GeoServer is starting. Run: make geoserver.wait"
+infra.up: env ## Start Postgres, Garage, and Scorpio
+	$(COMPOSE) up -d postgres garage scorpio-db scorpio
 
-geoserver.down: ## Stop GeoServer
-	$(COMPOSE) stop geoserver
-
-geoserver.logs: ## Tail GeoServer logs
-	$(COMPOSE) logs -f geoserver
-
-geoserver.wait: ## Block until GeoServer responds
-	@echo "Waiting for GeoServer at $(GEOSERVER_URL) ..."
-	@for i in $$(seq 1 60); do \
-		if curl -fsS "$(GEOSERVER_URL)/geoserver/web/" >/dev/null 2>&1; then \
-			echo "GeoServer is ready."; \
-			exit 0; \
-		fi; \
-		sleep 3; \
-	done; \
-	echo "GeoServer did not become ready. Run: make geoserver.logs" >&2; \
-	exit 1
-
-geoserver.setup: env install geoserver.wait migrate ## Bootstrap GeoServer workspace, layers, styles, and GWC
-	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	GEOSERVER_URL=$(GEOSERVER_URL) \
-	GEOSERVER_ADMIN_USER=$(GEOSERVER_ADMIN_USER) \
-	GEOSERVER_ADMIN_PASSWORD=$(GEOSERVER_ADMIN_PASSWORD) \
-	$(PYTHON) $(CURDIR)/scripts/geoserver_bootstrap.py
-
-infra.up: env ## Start Postgres, Garage, Scorpio, and GeoServer
-	$(COMPOSE) up -d postgres garage scorpio-db scorpio geoserver
-
-infra.down: ## Stop Postgres, Garage, Scorpio, and GeoServer
+infra.down: ## Stop Postgres, Garage, and Scorpio
 	-$(COMPOSE) $(SCORPIO_COMPOSE_KAFKA) stop scorpio scorpio-kafka scorpio-db
-	$(COMPOSE) stop postgres garage scorpio scorpio-db geoserver
+	$(COMPOSE) stop postgres garage scorpio scorpio-db
 
-infra.logs: ## Tail Postgres, Garage, Scorpio, and GeoServer logs
-	$(COMPOSE) logs -f postgres garage scorpio geoserver
+infra.logs: ## Tail Postgres, Garage, and Scorpio logs
+	$(COMPOSE) logs -f postgres garage scorpio

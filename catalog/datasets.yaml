@@ -49,13 +49,12 @@ datasets:
         media_type: application/json
         kind: garage_prefix
         storage_prefix: pipelines/cams
-      - id: cams-wfs
-        title: OGC WFS — air quality observations
-        format: WFS
-        media_type: application/json
-        kind: wfs
-        geoserver_layer: aq_observations
-        typename: geotwin:aq_observations
+      - id: cams-map-vectors
+        title: Map API — air quality observation points
+        format: API
+        media_type: application/geo+json
+        kind: api
+        path: open/map/vectors/aq_observations
 
   - id: geotwin-eea-stations
     name: geotwin-eea-stations
@@ -96,13 +95,12 @@ datasets:
         media_type: application/json
         kind: garage_prefix
         storage_prefix: pipelines/eea
-      - id: eea-wfs
-        title: OGC WFS — monitoring stations
-        format: WFS
-        media_type: application/json
-        kind: wfs
-        geoserver_layer: poi_vulnerability
-        typename: geotwin:poi_vulnerability
+      - id: eea-map-vectors
+        title: Map API — monitoring station points
+        format: API
+        media_type: application/geo+json
+        kind: api
+        path: open/map/vectors/poi_vulnerability
 
   - id: geotwin-sentinel-stac
     name: geotwin-sentinel-stac
@@ -172,18 +170,18 @@ datasets:
         media_type: image/tiff
         kind: garage_prefix
         storage_prefix: pipelines/sentinel/cog
-      - id: sentinel-wms-ndvi
-        title: OGC WMS — NDVI raster (Nestos)
-        format: WMS
+      - id: sentinel-map-layers
+        title: Map API — layer registry
+        format: API
+        media_type: application/json
+        kind: api
+        path: open/map/layers
+      - id: sentinel-map-tiles
+        title: Map API — raster PNG tiles (per catalog layer id)
+        format: API
         media_type: image/png
-        kind: wms
-        geoserver_layer: sentinel_ndvi_nestos
-      - id: sentinel-wms-no2
-        title: OGC WMS — NO2 pollution heatmap (Nestos)
-        format: WMS
-        media_type: image/png
-        kind: wms
-        geoserver_layer: sentinel_no2_nestos
+        kind: api
+        path: open/map/raster/{layer_id}/tiles/{z}/{x}/{y}.png
 
   - id: geotwin-osm-roads
     name: geotwin-osm-roads
@@ -223,7 +221,7 @@ datasets:
     description: >
       Standardized reference vector layers for the cross-border pilot: OpenStreetMap
       roads, EEA CORINE land-use classes, and INSPIRE administrative boundaries.
-      Published as OGC WMS/WFS via GeoServer on PostGIS.
+      Published as GeoJSON vector layers and PNG raster tiles via the GeoTwin map API on PostGIS.
     upstream_source: OpenStreetMap / EEA / INSPIRE
     upstream_url: https://inspire.ec.europa.eu
     license_id: other-open
@@ -235,32 +233,30 @@ datasets:
       - ENV
       - GOVE
     formats:
-      - WMS
-      - WFS
       - GeoJSON
+      - API
     pilot_cases:
       - nestos
       - sandanski
     distributions:
-      - id: reference-wms-nestos
-        title: OGC WMS — Nestos reference layers
-        format: WMS
-        media_type: image/png
-        kind: wms
-        geoserver_layer: nestos_landuse
-      - id: reference-wfs-nestos
-        title: OGC WFS — Nestos administrative boundaries
-        format: WFS
-        media_type: application/json
-        kind: wfs
-        geoserver_layer: nestos_admin_boundaries
-        typename: geotwin:nestos_admin_boundaries
-      - id: reference-wms-sandanski
-        title: OGC WMS — Sandanski reference layers
-        format: WMS
-        media_type: image/png
-        kind: wms
-        geoserver_layer: sandanski_landuse
+      - id: reference-map-nestos-landuse
+        title: Map API — Nestos land use (GeoJSON)
+        format: API
+        media_type: application/geo+json
+        kind: api
+        path: open/map/vectors/nestos_landuse
+      - id: reference-map-nestos-boundaries
+        title: Map API — Nestos administrative boundaries (GeoJSON)
+        format: API
+        media_type: application/geo+json
+        kind: api
+        path: open/map/vectors/nestos_admin_boundaries
+      - id: reference-map-sandanski-landuse
+        title: Map API — Sandanski land use (GeoJSON)
+        format: API
+        media_type: application/geo+json
+        kind: api
+        path: open/map/vectors/sandanski_landuse
 
   - id: geotwin-eurostat-demographics
     name: geotwin-eurostat-demographics

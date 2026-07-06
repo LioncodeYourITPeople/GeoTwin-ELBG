@@ -11,7 +11,7 @@ type BackendHealthResponse = {
   garage?: string;
   scorpio?: string;
   catalog?: string;
-  geoserver?: string;
+  map_layers?: string;
   edc?: string;
   sources?: BackendSourceHealth[];
 };
@@ -75,12 +75,8 @@ export function getScorpioUrl(): string {
   ).replace(/\/$/, "");
 }
 
-export function getGeoServerUrl(): string {
-  return (
-    process.env.GEOSERVER_URL ??
-    process.env.NEXT_PUBLIC_GEOSERVER_URL ??
-    "http://127.0.0.1:8081"
-  ).replace(/\/$/, "");
+export function getMapLayersUrl(): string {
+  return `${getBackendUrl()}/api/open/map/layers`;
 }
 
 type FetchOutcome =
@@ -293,10 +289,7 @@ async function checkBackendServices(): Promise<{
   const outcome = await timedFetch(healthUrl);
 
   if (!outcome.ok) {
-    const [scorpioFallback, geoserverFallback] = await Promise.all([
-      checkScorpioDirect(),
-      checkGeoServerDirect(),
-    ]);
+    const scorpioFallback = await checkScorpioDirect();
 
     return {
       services: [
@@ -331,7 +324,15 @@ async function checkBackendServices(): Promise<{
           message: "Check requires a running REST API",
         },
         scorpioFallback,
-        geoserverFallback,
+        {
+          id: "map_layers",
+          name: "Map layers API",
+          description: "PostGIS GeoJSON and COG raster tiles for the dashboard map",
+          status: "unavailable",
+          endpoint: getMapLayersUrl(),
+          latencyMs: null,
+          message: "Check requires a running REST API",
+        },
         ...platformServiceChecks(undefined),
       ],
       sources: unavailableSourceChecks("Check requires a running REST API"),
@@ -363,7 +364,7 @@ async function checkBackendServices(): Promise<{
   const databaseStatus = mapDependencyStatus(payload.database);
   const garageStatus = mapDependencyStatus(payload.garage);
   const scorpioStatus = mapDependencyStatus(payload.scorpio);
-  const geoserverStatus = mapDependencyStatus(payload.geoserver);
+  const mapLayersStatus = mapDependencyStatus(payload.map_layers);
 
   let scorpioCheck: ServiceCheck = {
     id: "scorpio",
@@ -379,20 +380,16 @@ async function checkBackendServices(): Promise<{
     scorpioCheck = await checkScorpioDirect();
   }
 
-  const geoserverEndpoint = `${getGeoServerUrl()}/geoserver/web/`;
-  let geoserverCheck: ServiceCheck = {
-    id: "geoserver",
-    name: "GeoServer",
-    description: "OGC WMS/WFS map services and reference geodata layers",
-    status: geoserverStatus,
-    endpoint: geoserverEndpoint,
+  const mapLayersEndpoint = getMapLayersUrl();
+  const mapLayersCheck: ServiceCheck = {
+    id: "map_layers",
+    name: "Map layers API",
+    description: "PostGIS GeoJSON and COG raster tiles for the dashboard map",
+    status: mapLayersStatus,
+    endpoint: mapLayersEndpoint,
     latencyMs: null,
-    message: dependencyMessage(geoserverStatus, payload.geoserver),
+    message: dependencyMessage(mapLayersStatus, payload.map_layers),
   };
-
-  if (geoserverStatus === "unavailable") {
-    geoserverCheck = await checkGeoServerDirect();
-  }
 
   return {
     services: [
@@ -427,7 +424,7 @@ async function checkBackendServices(): Promise<{
         message: dependencyMessage(garageStatus, payload.garage),
       },
       scorpioCheck,
-      geoserverCheck,
+      mapLayersCheck,
       ...platformServiceChecks(payload),
     ],
     sources: mapSourceHealthList(payload.sources),
@@ -465,36 +462,6 @@ async function checkScorpioDirect(): Promise<ServiceCheck> {
     latencyMs: outcome.latencyMs,
     message: responding
       ? "NGSI-LD API responding"
-      : `HTTP ${outcome.response.status}`,
-  };
-}
-
-async function checkGeoServerDirect(): Promise<ServiceCheck> {
-  const geoserverUrl = getGeoServerUrl();
-  const endpoint = `${geoserverUrl}/geoserver/web/`;
-  const outcome = await timedFetch(endpoint);
-
-  if (!outcome.ok) {
-    return {
-      id: "geoserver",
-      name: "GeoServer",
-      description: "OGC WMS/WFS map services and reference geodata layers",
-      status: "unavailable",
-      endpoint,
-      latencyMs: outcome.latencyMs,
-      message: outcome.error,
-    };
-  }
-
-  return {
-    id: "geoserver",
-    name: "GeoServer",
-    description: "OGC WMS/WFS map services and reference geodata layers",
-    status: outcome.response.ok ? "ok" : "unavailable",
-    endpoint,
-    latencyMs: outcome.latencyMs,
-    message: outcome.response.ok
-      ? "Web console responding"
       : `HTTP ${outcome.response.status}`,
   };
 }

@@ -1,0 +1,109 @@
+layers:
+  - id: nestos_osm_roads
+    title: Nestos OSM roads
+    kind: vector_reference
+    group: reference
+    pilot_region: nestos
+    source: reference_osm_roads
+    geometry: line
+    style: osm_roads
+  - id: sandanski_osm_roads
+    title: Sandanski OSM roads
+    kind: vector_reference
+    group: reference
+    pilot_region: sandanski
+    source: reference_osm_roads
+    geometry: line
+    style: osm_roads
+  - id: nestos_landuse
+    title: Nestos land use (EEA)
+    kind: vector_reference
+    group: reference
+    pilot_region: nestos
+    source: reference_landuse
+    geometry: polygon
+    style: landuse_corine
+  - id: sandanski_landuse
+    title: Sandanski land use (EEA)
+    kind: vector_reference
+    group: reference
+    pilot_region: sandanski
+    source: reference_landuse
+    geometry: polygon
+    style: landuse_corine
+  - id: nestos_admin_boundaries
+    title: Nestos administrative boundaries
+    kind: vector_reference
+    group: reference
+    pilot_region: nestos
+    source: reference_admin_boundaries
+    geometry: polygon
+    style: admin_boundaries
+  - id: sandanski_admin_boundaries
+    title: Sandanski administrative boundaries
+    kind: vector_reference
+    group: reference
+    pilot_region: sandanski
+    source: reference_admin_boundaries
+    geometry: polygon
+    style: admin_boundaries
+  - id: poi_vulnerability
+    title: Vulnerability facilities
+    kind: vector_points
+    group: vulnerability
+    source: scorpio_locations
+    geometry: point
+    filter:
+      entity_type: PointOfInterest
+    style: poi_vulnerability
+  - id: aq_observations
+    title: Air quality observations
+    kind: vector_points
+    group: environmental
+    source: scorpio_locations
+    geometry: point
+    filter:
+      entity_type: AirQualityObserved
+    style: aq_stations
+  - id: sentinel_ndvi_nestos
+    title: Sentinel NDVI (Nestos)
+    kind: raster_cog
+    group: environmental
+    pilot_region: nestos
+    indicator: ndvi
+    style: sentinel_ndvi
+  - id: sentinel_no2_nestos
+    title: Sentinel NO2 (Nestos)
+    kind: raster_cog
+    group: environmental
+    pilot_region: nestos
+    indicator: no2
+    style: sentinel_no2
+  - id: sentinel_lst_nestos
+    title: Sentinel LST (Nestos)
+    kind: raster_cog
+    group: environmental
+    pilot_region: nestos
+    indicator: lst
+    style: sentinel_lst
+
+layer_groups:
+  - id: nestos_reference
+    title: Nestos reference layers
+    layers:
+      - nestos_admin_boundaries
+      - nestos_landuse
+      - nestos_osm_roads
+  - id: sandanski_reference
+    title: Sandanski reference layers
+    layers:
+      - sandanski_admin_boundaries
+      - sandanski_landuse
+      - sandanski_osm_roads
+  - id: nestos_environmental
+    title: Nestos environmental layers
+    layers:
+      - sentinel_ndvi_nestos
+      - sentinel_no2_nestos
+      - sentinel_lst_nestos
+      - aq_observations
