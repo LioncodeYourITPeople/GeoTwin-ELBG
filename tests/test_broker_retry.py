@@ -54,7 +54,11 @@ async def test_ping_broker_retries_after_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     attempts = 0
-    settings = ScorpioSettings(scorpio_enabled=True, scorpio_url="http://scorpio:9090")
+    settings = ScorpioSettings.model_construct(
+        scorpio_enabled=True,
+        scorpio_url="http://scorpio:9090",
+        scorpio_timeout=10.0,
+    )
 
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal attempts
@@ -84,7 +88,11 @@ async def test_ping_broker_retries_after_timeout(
 async def test_ping_broker_raises_after_exhausted_retries(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    settings = ScorpioSettings(scorpio_enabled=True, scorpio_url="http://scorpio:9090")
+    settings = ScorpioSettings.model_construct(
+        scorpio_enabled=True,
+        scorpio_url="http://scorpio:9090",
+        scorpio_timeout=10.0,
+    )
 
     def handler(_request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("read timed out")

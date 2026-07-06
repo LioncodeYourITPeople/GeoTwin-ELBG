@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -47,7 +48,11 @@ def test_map_vector_unknown_layer_returns_404():
     assert response.status_code == 404
 
 
-def test_map_raster_tile_unknown_layer_returns_404():
+def test_map_raster_tile_unknown_layer_returns_404(monkeypatch: pytest.MonkeyPatch):
+    async def fake_get_raster_layer(_session, _layer_id: int):
+        return None
+
+    monkeypatch.setattr("app.routers.map.get_raster_layer", fake_get_raster_layer)
     client = TestClient(app)
     response = client.get("/api/open/map/raster/999999/tiles/10/500/300.png")
     assert response.status_code == 404

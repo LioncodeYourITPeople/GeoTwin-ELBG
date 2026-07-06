@@ -10,9 +10,7 @@ import rasterio
 from rasterio.enums import Resampling
 from rasterio.io import MemoryFile
 from rasterio.warp import calculate_default_transform, reproject
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from db.raster_layers import get_raster_layer
+from db.models.raster_layers import EnvironmentalRasterLayer
 from files.service import get_object_stream
 from map.styles import apply_colormap
 
@@ -25,17 +23,13 @@ async def _read_cog_bytes(storage_key: str) -> bytes:
 
 
 async def render_raster_tile_png(
-    session: AsyncSession,
-    layer_id: int,
+    layer: EnvironmentalRasterLayer,
     z: int,
     x: int,
     y: int,
 ) -> bytes:
-    layer = await get_raster_layer(session, layer_id)
-    if layer is None:
-        raise KeyError(f"Raster layer not found: {layer_id}")
     if not layer.storage_key:
-        raise ValueError(f"Raster layer {layer_id} has no storage_key")
+        raise ValueError(f"Raster layer {layer.id} has no storage_key")
 
     cog_bytes = await _read_cog_bytes(layer.storage_key)
     tile_bounds = mercantile.bounds(x, y, z)

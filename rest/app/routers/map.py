@@ -9,6 +9,7 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from catalog.map_layers import layer_to_dict, load_map_registry
+from db.raster_layers import get_raster_layer
 from map.vectors import fetch_vector_geojson
 from map.raster_tiles import render_raster_tile_png
 
@@ -74,9 +75,19 @@ async def read_raster_tile(
     if z < 0 or x < 0 or y < 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid tile coordinates")
     try:
-        png = await render_raster_tile_png(session, layer_id, z, x, y)
-    except KeyError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        layer = await get_raster_layer(session, layer_id)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Raster tile unavailable: {exc}",
+        ) from exc
+    if layer is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Raster layer not found: {layer_id}",
+        )
+    try:
+        png = await render_raster_tile_png(layer, z, x, y)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
