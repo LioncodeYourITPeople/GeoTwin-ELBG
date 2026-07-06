@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 
 import { AppBrand } from "@/components/app-brand";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { LocaleThemeControls } from "@/components/locale-theme-controls";
 import { LogoutButton } from "@/components/dashboard/logout-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import {
@@ -174,7 +174,7 @@ function SidebarContent({
           </div>
         </a>
         <div className="mb-3 flex items-center justify-between">
-          <LanguageSwitcher />
+          <LocaleThemeControls />
           <NotificationBell initialUnreadCount={initialUnreadCount} />
         </div>
         <LogoutButton className="w-full" />

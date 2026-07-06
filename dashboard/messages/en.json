@@ -93,6 +93,11 @@
     "el": "Ελληνικά",
     "switch_language": "Switch language"
   },
+  "theme": {
+    "toggle": "Toggle color theme",
+    "light": "Light mode",
+    "dark": "Dark mode"
+  },
   "common": {
     "close_nav": "Close navigation menu",
     "open_nav": "Open navigation menu",

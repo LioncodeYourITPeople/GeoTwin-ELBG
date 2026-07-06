@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Fira_Code, Outfit, Syne } from "next/font/google";
+import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTimeZone } from "next-intl/server";
+
+import { ThemeScript } from "@/components/theme-script";
+import { resolveThemeMode, themeModeToClass, THEME_COOKIE } from "@/lib/theme-config";
+import { cn } from "@/lib/utils";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -33,14 +38,20 @@ export default async function RootLayout({
   const locale = await getLocale();
   const messages = await getMessages();
   const timeZone = await getTimeZone();
+  const theme = resolveThemeMode((await cookies()).get(THEME_COOKIE)?.value);
+  const themeClass = themeModeToClass(theme);
 
   return (
     <html
       lang={locale}
       suppressHydrationWarning
-      className={`${outfit.variable} ${firaCode.variable} ${syne.variable} h-full antialiased`}
+      className={cn(
+        `${outfit.variable} ${firaCode.variable} ${syne.variable} h-full antialiased`,
+        themeClass,
+      )}
     >
       <body className="min-h-full flex flex-col">
+        <ThemeScript />
         <NextIntlClientProvider
           locale={locale}
           messages={messages}

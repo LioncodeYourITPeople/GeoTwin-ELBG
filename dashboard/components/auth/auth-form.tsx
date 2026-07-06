@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { AppBrand } from "@/components/app-brand";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { LocaleThemeControls } from "@/components/locale-theme-controls";
 import { resolvePostAuthRedirect } from "@/lib/auth-redirect";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -244,7 +244,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
         </Tabs>
       </CardContent>
       <CardFooter className="flex-col gap-2 text-center text-sm text-muted-foreground">
-        <LanguageSwitcher />
+        <LocaleThemeControls />
         <p>
           {t("dev_login", {
             credentials: "demo / demo1234",

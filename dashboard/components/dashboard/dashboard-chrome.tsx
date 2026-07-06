@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 
 import { AppBrand } from "@/components/app-brand";
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { LocaleThemeControls } from "@/components/locale-theme-controls";
 import { LogoutButton } from "@/components/dashboard/logout-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ export function DashboardChrome({
           </Button>
           <AppBrand size="sm" />
           <div className="ml-auto flex items-center gap-2">
-            <LanguageSwitcher />
+            <LocaleThemeControls />
             <NotificationBell initialUnreadCount={initialUnreadCount} />
             <LogoutButton />
           </div>
