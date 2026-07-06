@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ExternalLink, Layers, LoaderCircle, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -259,7 +259,7 @@ export function LayersMapPanel({
     useState<(typeof INDICATORS)[number]>("all");
   const [regionFilter, setRegionFilter] =
     useState<(typeof REGIONS)[number]>("all");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(initialLayers.length === 0);
   const [error, setError] = useState<string | null>(null);
 
   const filteredLayers = useMemo(() => {
@@ -395,6 +395,14 @@ export function LayersMapPanel({
       setLoading(false);
     }
   }, [indicatorFilter, regionFilter]);
+
+  useEffect(() => {
+    if (initialLayers.length > 0) {
+      return;
+    }
+    void refreshLayers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load catalog once on mount
+  }, []);
 
   return (
     <div className="space-y-6">
