@@ -2,7 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import { readThemeFromDocument, setUserTheme } from "@/lib/theme";
 import type { ThemeMode } from "@/lib/theme-config";
@@ -12,20 +12,35 @@ type ThemeToggleProps = {
   className?: string;
 };
 
+function subscribeToTheme(onStoreChange: () => void) {
+  const observer = new MutationObserver(onStoreChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  return () => observer.disconnect();
+}
+
+function getServerThemeSnapshot(): ThemeMode {
+  return "light";
+}
+
 export function ThemeToggle({ className }: ThemeToggleProps) {
   const t = useTranslations("theme");
-  const [theme, setTheme] = useState<ThemeMode>("light");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setTheme(readThemeFromDocument());
-    setMounted(true);
-  }, []);
+  const theme = useSyncExternalStore(
+    subscribeToTheme,
+    readThemeFromDocument,
+    getServerThemeSnapshot,
+  );
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   function onToggle() {
     const next: ThemeMode = theme === "dark" ? "light" : "dark";
     setUserTheme(next);
-    setTheme(next);
   }
 
   return (

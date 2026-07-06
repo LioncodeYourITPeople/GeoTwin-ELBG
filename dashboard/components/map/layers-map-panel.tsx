@@ -349,58 +349,87 @@ export function LayersMapPanel({
     };
   }, [rasterOpacity, selectedLayer, showRasterOverlay]);
 
+  const fetchLayerCatalog = useCallback(async (): Promise<RasterLayerItem[]> => {
+    const params = new URLSearchParams();
+    if (indicatorFilter !== "all") {
+      params.set("indicator", indicatorFilter);
+    }
+    if (regionFilter !== "all") {
+      params.set("pilot_region", regionFilter);
+    }
+    const query = params.toString();
+    const response = await fetch(
+      `/api/backend/api/layers${query ? `?${query}` : ""}`,
+      { cache: "no-store" },
+    );
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(
+        detail.slice(0, 200) || `Failed to load layers (${response.status})`,
+      );
+    }
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      const detail = await response.text();
+      throw new Error(
+        detail.slice(0, 200) || "Layer catalog returned a non-JSON response",
+      );
+    }
+    const payload = (await response.json()) as RasterLayerListResponse;
+    return payload.items;
+  }, [indicatorFilter, regionFilter]);
+
+  const applyLayerCatalog = useCallback((items: RasterLayerItem[]) => {
+    setLayers(items);
+    setSelectedId((current) => {
+      if (items.length === 0) {
+        return null;
+      }
+      if (current != null && items.some((item) => item.id === current)) {
+        return current;
+      }
+      return items[0].id;
+    });
+  }, []);
+
   const refreshLayers = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      if (indicatorFilter !== "all") {
-        params.set("indicator", indicatorFilter);
-      }
-      if (regionFilter !== "all") {
-        params.set("pilot_region", regionFilter);
-      }
-      const query = params.toString();
-      const response = await fetch(
-        `/api/backend/api/layers${query ? `?${query}` : ""}`,
-        { cache: "no-store" },
-      );
-      if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(
-          detail.slice(0, 200) || `Failed to load layers (${response.status})`,
-        );
-      }
-      const contentType = response.headers.get("content-type") ?? "";
-      if (!contentType.includes("application/json")) {
-        const detail = await response.text();
-        throw new Error(
-          detail.slice(0, 200) || "Layer catalog returned a non-JSON response",
-        );
-      }
-      const payload = (await response.json()) as RasterLayerListResponse;
-      setLayers(payload.items);
-      setSelectedId((current) => {
-        if (payload.items.length === 0) {
-          return null;
-        }
-        if (current != null && payload.items.some((item) => item.id === current)) {
-          return current;
-        }
-        return payload.items[0].id;
-      });
+      const items = await fetchLayerCatalog();
+      applyLayerCatalog(items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load layers");
     } finally {
       setLoading(false);
     }
-  }, [indicatorFilter, regionFilter]);
+  }, [applyLayerCatalog, fetchLayerCatalog]);
 
   useEffect(() => {
     if (initialLayers.length > 0) {
       return;
     }
-    void refreshLayers();
+    let cancelled = false;
+    void (async () => {
+      try {
+        const items = await fetchLayerCatalog();
+        if (cancelled) {
+          return;
+        }
+        applyLayerCatalog(items);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Failed to load layers");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load catalog once on mount
   }, []);
 

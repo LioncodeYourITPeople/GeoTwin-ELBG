@@ -26,6 +26,7 @@ MODULE_REQS=(
   storage/db/requirements.txt
   storage/files/requirements.txt
   storage/broker/requirements.txt
+  storage/map/requirements.txt
   sources/requirements.txt
   rest/requirements.txt
   cron/requirements.txt
