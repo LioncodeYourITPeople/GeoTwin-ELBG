@@ -161,6 +161,51 @@ async def test_cams_retrieve_workflow_with_mock_transport(
 
 
 @pytest.mark.asyncio
+async def test_wait_for_task_uses_grace_poll_after_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CAMS_API_KEY", "test-token")
+    clear_settings_cache()
+
+    task_state = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path.endswith("/jobs/task-456"):
+            task_state["count"] += 1
+            if task_state["count"] <= 2:
+                return httpx.Response(200, json={"status": "running", "jobID": "task-456"})
+            return httpx.Response(200, json={"status": "successful", "jobID": "task-456"})
+        raise AssertionError(f"Unexpected request: {request.method} {request.url}")
+
+    transport = httpx.MockTransport(handler)
+
+    from sources.cams import service as cams_service
+
+    original = cams_service.create_http_client
+
+    def patched_create_http_client(**kwargs):  # type: ignore[no-untyped-def]
+        return httpx.AsyncClient(
+            base_url=kwargs.get("base_url") or "https://ads.example/api",
+            transport=transport,
+            headers=kwargs.get("headers") or {},
+            timeout=kwargs.get("timeout", 30.0),
+        )
+
+    cams_service.create_http_client = patched_create_http_client
+    try:
+        completed = await wait_for_task(
+            "task-456",
+            poll_interval=0.01,
+            timeout=0.05,
+            grace_polls=2,
+        )
+        assert completed.state == "successful"
+        assert task_state["count"] >= 3
+    finally:
+        cams_service.create_http_client = original
+
+
+@pytest.mark.asyncio
 async def test_cams_license_error_is_actionable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CAMS_API_KEY", "test-token")
     clear_settings_cache()

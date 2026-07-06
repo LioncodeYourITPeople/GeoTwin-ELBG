@@ -202,11 +202,12 @@ pipelines.scorpio-sync: env install ## Sync Scorpio entity locations into PostGI
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run scorpio_to_postgis
 
-backfill: env install ## Backfill historical source data (optional UNTIL=ISO8601, BUILD=1)
+backfill: env install ## Backfill historical source data (optional UNTIL=ISO8601, BUILD=1, CAMS_TIMEOUT=seconds)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.backfill \
 	$(if $(UNTIL),--until $(UNTIL),) \
 	$(if $(SOURCES),--sources $(SOURCES),) \
+	$(if $(CAMS_TIMEOUT),--cams-timeout $(CAMS_TIMEOUT),) \
 	$(if $(filter 1 true yes,$(BUILD)),--build-dataset,)
 
 backfill.training: env install ## Backfill then rebuild ML training dataset (optional UNTIL=ISO8601)

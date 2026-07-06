@@ -27,6 +27,11 @@ from sources.cams.service import fetch_pilot_meteorology, fetch_pilot_observatio
 logger = logging.getLogger(__name__)
 
 
+def _is_transient_cams_error(exc: BaseException) -> bool:
+    message = str(exc).lower()
+    return "timed out" in message or "timeout" in message
+
+
 @dataclass(frozen=True)
 class CamsBackfillResult:
     slots_attempted: int
@@ -48,16 +53,15 @@ def _load_readings_at(observed_at: datetime) -> int:
     return loaded
 
 
-def _load_live_slot(date: str, slot_time: str) -> int:
-    settings = get_pipeline_settings()
+def _load_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
     loaded = 0
 
     for retrieve_request in build_pilot_pollutant_requests(date=date, time=slot_time):
         observations = run_async(
             fetch_pilot_observations(
                 request=retrieve_request,
-                poll_interval=settings.cams_poll_interval,
-                timeout=settings.cams_poll_timeout,
+                poll_interval=config.cams_poll_interval,
+                timeout=config.cams_poll_timeout,
             ),
         )
         for observation in observations:
@@ -69,8 +73,8 @@ def _load_live_slot(date: str, slot_time: str) -> int:
     rows = run_async(
         fetch_pilot_meteorology(
             request=met_request,
-            poll_interval=settings.cams_poll_interval,
-            timeout=settings.cams_poll_timeout,
+            poll_interval=config.cams_poll_interval,
+            timeout=config.cams_poll_timeout,
         ),
     )
     for row in rows:
@@ -82,6 +86,43 @@ def _load_live_slot(date: str, slot_time: str) -> int:
         loaded += 1
 
     return loaded
+
+
+def _load_slot_with_retries(
+    config: BackfillConfig,
+    *,
+    observed_at: datetime,
+    date: str,
+    slot_time: str,
+    use_mock: bool,
+) -> int:
+    last_error: BaseException | None = None
+    attempts = max(1, config.cams_slot_retries)
+
+    for attempt in range(1, attempts + 1):
+        try:
+            if use_mock:
+                return _load_readings_at(observed_at)
+            return _load_live_slot(date, slot_time, config)
+        except Exception as exc:
+            last_error = exc
+            if attempt >= attempts or not _is_transient_cams_error(exc):
+                raise
+            delay = config.cams_request_delay_seconds * attempt
+            logger.warning(
+                "CAMS backfill transient failure for %s %s (attempt %d/%d): %s; "
+                "retrying in %.1fs",
+                date,
+                slot_time,
+                attempt,
+                attempts,
+                exc,
+                delay,
+            )
+            time.sleep(delay)
+
+    assert last_error is not None
+    raise last_error
 
 
 def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
@@ -109,10 +150,13 @@ def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
 
         slots_attempted += 1
         try:
-            if use_mock:
-                loaded = _load_readings_at(observed_at)
-            else:
-                loaded = _load_live_slot(date, slot_time)
+            loaded = _load_slot_with_retries(
+                config,
+                observed_at=observed_at,
+                date=date,
+                slot_time=slot_time,
+                use_mock=use_mock,
+            )
             entities_loaded += loaded
             slots_loaded += 1
             checkpoint.last_completed_at = observed_at.isoformat()

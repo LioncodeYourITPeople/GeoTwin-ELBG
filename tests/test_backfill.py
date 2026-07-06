@@ -21,6 +21,55 @@ def test_backfill_config_normalizes_all_sources() -> None:
     assert config.normalized_sources() == ("cams", "static", "sentinel")
 
 
+def test_backfill_config_default_cams_timeout() -> None:
+    config = BackfillConfig.from_cli()
+    assert config.cams_poll_timeout == 3600.0
+    assert config.cams_poll_interval == 15.0
+    assert config.cams_slot_retries == 3
+
+
+def test_backfill_cams_retries_transient_timeouts(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    from pathlib import Path
+
+    from pipelines.backfill.cams import backfill_cams
+
+    attempts = {"count": 0}
+
+    def _flaky_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            raise RuntimeError("CAMS task abc timed out after 3600s")
+        return 2
+
+    monkeypatch.setattr("pipelines.backfill.cams.cams_is_configured", lambda: True)
+    monkeypatch.setattr(
+        "pipelines.backfill.cams.get_pipeline_settings",
+        lambda: type("Settings", (), {"cams_use_mock": False})(),
+    )
+    monkeypatch.setattr("pipelines.backfill.cams._load_live_slot", _flaky_live_slot)
+    monkeypatch.setattr(
+        "pipelines.backfill.cams.checkpoint_path",
+        lambda name="backfill.json": Path(tmp_path / "backfill.json"),
+    )
+    monkeypatch.setattr("pipelines.backfill.cams.time.sleep", lambda _seconds: None)
+
+    now = datetime.now(UTC)
+    config = BackfillConfig.from_cli(
+        until=now - timedelta(hours=12),
+        end=now,
+        sources=("cams",),
+        resume=False,
+        cams_request_delay_seconds=0.0,
+        cams_slot_retries=2,
+    )
+    result = backfill_cams(config)
+    assert result.slots_loaded == 1
+    assert attempts["count"] == 2
+
+
 def test_iter_cams_slots_yields_twelve_hour_cycles() -> None:
     start = datetime(2024, 1, 1, 0, 0, tzinfo=UTC)
     end = datetime(2024, 1, 1, 23, 59, tzinfo=UTC)
@@ -131,7 +180,7 @@ def test_backfill_cams_does_not_shadow_time_module(
     )
     monkeypatch.setattr(
         "pipelines.backfill.cams._load_live_slot",
-        lambda date, slot_time: 1,
+        lambda date, slot_time, config: 1,
     )
 
     result = backfill_cams(config)

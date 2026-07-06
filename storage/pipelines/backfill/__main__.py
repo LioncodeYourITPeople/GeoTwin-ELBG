@@ -76,6 +76,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Seconds to wait between live CAMS ADS requests (default: 2)",
     )
     parser.add_argument(
+        "--cams-timeout",
+        type=float,
+        default=3600.0,
+        help="Seconds to wait for each CAMS ADS retrieve job (default: 3600)",
+    )
+    parser.add_argument(
+        "--cams-poll-interval",
+        type=float,
+        default=15.0,
+        help="Seconds between CAMS ADS job status polls during backfill (default: 15)",
+    )
+    parser.add_argument(
+        "--cams-retries",
+        type=int,
+        default=3,
+        help="Retries per slot after transient CAMS timeouts (default: 3)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Print machine-readable summary",
@@ -95,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
         build_dataset=args.build_dataset,
         dataset_output=args.dataset_output,
         cams_request_delay_seconds=args.cams_delay,
+        cams_poll_interval=args.cams_poll_interval,
+        cams_poll_timeout=args.cams_timeout,
+        cams_slot_retries=args.cams_retries,
     )
 
     result = run_backfill(config)

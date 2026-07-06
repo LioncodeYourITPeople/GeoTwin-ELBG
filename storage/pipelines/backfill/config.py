@@ -31,6 +31,9 @@ class BackfillConfig:
     dataset_output: str | None = None
     cams_slot_hours: int = 12
     cams_request_delay_seconds: float = 2.0
+    cams_poll_interval: float = 15.0
+    cams_poll_timeout: float = 3600.0
+    cams_slot_retries: int = 3
     sentinel_chunk_days: int = 14
 
     def normalized_sources(self) -> tuple[str, ...]:
@@ -49,6 +52,9 @@ class BackfillConfig:
         build_dataset: bool = False,
         dataset_output: str | None = None,
         cams_request_delay_seconds: float = 2.0,
+        cams_poll_interval: float = 15.0,
+        cams_poll_timeout: float = 3600.0,
+        cams_slot_retries: int = 3,
     ) -> BackfillConfig:
         resolved_until = until or default_until()
         resolved_end = end or default_end()
@@ -71,4 +77,7 @@ class BackfillConfig:
             build_dataset=build_dataset,
             dataset_output=dataset_output,
             cams_request_delay_seconds=cams_request_delay_seconds,
+            cams_poll_interval=cams_poll_interval,
+            cams_poll_timeout=cams_poll_timeout,
+            cams_slot_retries=cams_slot_retries,
         )

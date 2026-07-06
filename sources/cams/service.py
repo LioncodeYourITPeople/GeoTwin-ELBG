@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from typing import Any
 from urllib.parse import urljoin
@@ -22,6 +23,7 @@ from sources.config import CamsSettings, get_cams_settings
 from sources.exceptions import SourceNotConfiguredError, SourceOperationError
 
 SOURCE_NAME = "CAMS"
+logger = logging.getLogger(__name__)
 
 
 def cams_is_configured(settings: CamsSettings | None = None) -> bool:
@@ -214,8 +216,17 @@ async def wait_for_task(
     settings: CamsSettings | None = None,
     poll_interval: float = 10.0,
     timeout: float = 600.0,
+    grace_polls: int = 3,
 ) -> CamsTask:
-    deadline = time.monotonic() + timeout
+    """Poll ADS until the retrieve job completes or fails.
+
+    ``grace_polls`` performs extra status checks after the main deadline so
+    slow-but-successful jobs are not abandoned when they finish seconds late.
+    """
+    started = time.monotonic()
+    deadline = started + timeout
+    last_log = started
+
     while time.monotonic() < deadline:
         task = await get_task(task_id, settings=settings)
         if task.is_complete:
@@ -224,7 +235,35 @@ async def wait_for_task(
             raise SourceOperationError(
                 task.error or f"CAMS task {task_id} failed with state {task.state}",
             )
+
+        now = time.monotonic()
+        if now - last_log >= 60.0:
+            logger.info(
+                "CAMS task %s still %s (%.0fs elapsed, timeout %.0fs)",
+                task_id,
+                task.state,
+                now - started,
+                timeout,
+            )
+            last_log = now
         await asyncio.sleep(poll_interval)
+
+    for attempt in range(max(0, grace_polls)):
+        task = await get_task(task_id, settings=settings)
+        if task.is_complete:
+            logger.info(
+                "CAMS task %s completed during grace poll %d/%d",
+                task_id,
+                attempt + 1,
+                grace_polls,
+            )
+            return task
+        if task.is_failed:
+            raise SourceOperationError(
+                task.error or f"CAMS task {task_id} failed with state {task.state}",
+            )
+        if attempt + 1 < grace_polls:
+            await asyncio.sleep(poll_interval)
 
     raise SourceOperationError(f"CAMS task {task_id} timed out after {timeout:.0f}s")
 
