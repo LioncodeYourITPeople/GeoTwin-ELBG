@@ -14,19 +14,8 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  let initialUnreadCount = 0;
-  try {
-    const { backendJson } = await import("@/lib/backend");
-    const unread = await backendJson<{ count: number }>(
-      "/api/notifications/unread-count",
-    );
-    initialUnreadCount = unread.count;
-  } catch {
-    initialUnreadCount = 0;
-  }
-
   return (
-    <DashboardChrome user={user} initialUnreadCount={initialUnreadCount}>
+    <DashboardChrome user={user}>
       {children}
     </DashboardChrome>
   );

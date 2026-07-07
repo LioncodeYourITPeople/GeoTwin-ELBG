@@ -1,18 +1,16 @@
 import "server-only";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 import type { KeycloakUserInfo } from "@/lib/keycloak";
 import { fetchUserInfo } from "@/lib/keycloak";
-import { refreshAccessToken } from "@/lib/keycloak-token";
 import { userFromAccessToken } from "@/lib/access-token";
 import {
-  buildSession,
   cookieOptionsForSession,
   isSessionExpired,
   parseSessionCookie,
+  REFRESHED_SESSION_HEADER,
   SESSION_COOKIE,
-  shouldRefreshSession,
   type SessionData,
 } from "@/lib/session-core";
 
@@ -32,25 +30,21 @@ export type AuthUser = {
   pilotCase: string | null;
 };
 
-async function refreshSession(session: SessionData): Promise<SessionData | null> {
-  if (!session.refreshToken) {
-    return isSessionExpired(session) ? null : session;
-  }
-
-  try {
-    const tokens = await refreshAccessToken(session.refreshToken);
-    const refreshed = buildSession(tokens, {
-      rememberMe: session.rememberMe ?? true,
-    });
-    await setSessionCookie(refreshed);
-    return refreshed;
-  } catch {
-    await clearSessionCookie();
+function sessionFromRefreshedHeader(raw: string | null): SessionData | null {
+  if (!raw) {
     return null;
   }
+  return parseSessionCookie(raw);
 }
 
 export async function getSession(): Promise<SessionData | null> {
+  const refreshed = sessionFromRefreshedHeader(
+    (await headers()).get(REFRESHED_SESSION_HEADER),
+  );
+  if (refreshed && !isSessionExpired(refreshed)) {
+    return refreshed;
+  }
+
   const cookieStore = await cookies();
   const raw = cookieStore.get(SESSION_COOKIE)?.value;
   if (!raw) {
@@ -58,18 +52,12 @@ export async function getSession(): Promise<SessionData | null> {
   }
 
   const session = parseSessionCookie(raw);
-  if (!session) {
+  if (!session || isSessionExpired(session)) {
     return null;
   }
 
-  if (shouldRefreshSession(session)) {
-    return refreshSession(session);
-  }
-
-  if (isSessionExpired(session)) {
-    return null;
-  }
-
+  // Session refresh is handled in middleware. Do not mutate cookies here during
+  // RSC render — that triggers repeated router refreshes and backend request loops.
   return session;
 }
 
@@ -88,7 +76,6 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     const userInfo = await fetchUserInfo(session.accessToken);
     return mapUserInfo(userInfo);
   } catch {
-    await clearSessionCookie();
     return null;
   }
 }

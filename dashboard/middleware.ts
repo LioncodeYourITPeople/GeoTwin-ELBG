@@ -14,6 +14,7 @@ import {
   cookieOptionsForSession,
   isSessionExpired,
   parseSessionCookie,
+  REFRESHED_SESSION_HEADER,
   SESSION_COOKIE,
   shouldRefreshSession,
 } from "@/lib/session-core";
@@ -33,6 +34,15 @@ function isApiPath(pathname: string): boolean {
   return pathname.startsWith("/api/");
 }
 
+/** Flight/RSC follow-up requests must not receive Set-Cookie or Next.js re-renders in a loop. */
+function isRscRequest(request: NextRequest): boolean {
+  return (
+    request.headers.get("RSC") === "1" ||
+    request.headers.get("Next-Router-Prefetch") === "1" ||
+    request.headers.has("Next-Router-State-Tree")
+  );
+}
+
 function unauthorizedApiResponse(): NextResponse {
   return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 }
@@ -49,6 +59,10 @@ function syncLocaleCookie(
   response: NextResponse,
   locale: Locale,
 ): NextResponse {
+  if (isRscRequest(request)) {
+    return response;
+  }
+
   const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
   if (cookieLocale !== locale) {
     response.cookies.set(LOCALE_COOKIE, locale, LOCALE_COOKIE_OPTIONS);
@@ -110,14 +124,17 @@ export async function middleware(request: NextRequest) {
       });
       const requestHeaders = new Headers(request.headers);
       requestHeaders.set(LOCALE_HEADER, locale);
+      requestHeaders.set(REFRESHED_SESSION_HEADER, JSON.stringify(refreshed));
       const response = NextResponse.next({
         request: { headers: requestHeaders },
       });
-      response.cookies.set(
-        SESSION_COOKIE,
-        JSON.stringify(refreshed),
-        cookieOptionsForSession(refreshed),
-      );
+      if (!isRscRequest(request)) {
+        response.cookies.set(
+          SESSION_COOKIE,
+          JSON.stringify(refreshed),
+          cookieOptionsForSession(refreshed),
+        );
+      }
       return syncLocaleCookie(request, response, locale);
     } catch {
       return authFailureResponse(request, pathname);

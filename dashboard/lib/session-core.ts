@@ -1,5 +1,8 @@
 export const SESSION_COOKIE = "geotwin_session";
 
+/** Populated by middleware when the session is refreshed for the current request. */
+export const REFRESHED_SESSION_HEADER = "x-geotwin-refreshed-session";
+
 /** Matches the httpOnly session cookie and Keycloak SSO session max lifespan. */
 export const ONE_WEEK_SECONDS = 60 * 60 * 24 * 7;
 

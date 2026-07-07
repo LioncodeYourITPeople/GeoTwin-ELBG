@@ -33,6 +33,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { MlArtifactReadiness } from "@/components/analytics/ml-artifact-readiness";
 import {
   CHART_AXIS,
   CHART_COLORS,
@@ -248,14 +249,6 @@ function buildEntityComparison(analytics: PlatformAnalytics) {
   }));
 }
 
-function buildMlReadiness(analytics: PlatformAnalytics) {
-  return analytics.ml_artifacts.map((artifact) => ({
-    name: artifact.name,
-    ready: artifact.value,
-    notReady: artifact.value === 1 ? 0 : 1,
-  }));
-}
-
 function buildComparisonChartData(rows: RegionalComparisonRow[]) {
   return rows.map((row) => ({
     municipality: row.municipality,
@@ -339,7 +332,6 @@ export function AnalyticsDashboard({
   const comparisonData = buildComparisonChartData(analytics.regional_comparison);
   const entityComparison = buildEntityComparison(analytics);
   const healthBreakdown = buildHealthBreakdown(health, t);
-  const mlReadiness = buildMlReadiness(analytics);
   const showRegionalComparison = analytics.regional_comparison.length > 1;
 
   const exportCsv = useCallback(async () => {
@@ -640,22 +632,11 @@ export function AnalyticsDashboard({
               </ResponsiveContainer>
             </ChartCard>
 
-            <ChartCard
+            <MlArtifactReadiness
+              artifacts={analytics.ml_artifacts}
               title={t('ml_artifacts_title')}
               description={t('ml_artifacts_desc')}
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={mlReadiness} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid {...CHART_GRID} />
-                  <XAxis dataKey="name" {...CHART_AXIS} interval={0} angle={-12} textAnchor="end" height={56} />
-                  <YAxis {...CHART_AXIS} allowDecimals={false} domain={[0, 1]} ticks={[0, 1]} width={28} />
-                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="ready" name="Ready" stackId="ml" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="notReady" name="Not ready" stackId="ml" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </ChartCard>
+            />
 
             <ChartCard
               title={t('ingestion_title')}
