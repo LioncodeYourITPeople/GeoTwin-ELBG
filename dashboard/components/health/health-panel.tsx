@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { DataHealthPanel } from "@/components/data-health/data-health-panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -27,6 +28,7 @@ import { cn } from "@/lib/utils";
 
 type HealthPanelProps = {
   initialHealth: PlatformHealth;
+  userRoles?: string[];
 };
 
 const statusMeta: Record<
@@ -111,7 +113,7 @@ function ServiceRow({ service }: { service: ServiceCheck }) {
   );
 }
 
-export function HealthPanel({ initialHealth }: HealthPanelProps) {
+export function HealthPanel({ initialHealth, userRoles = [] }: HealthPanelProps) {
   const t = useTranslations("health");
   const [health, setHealth] = useState(initialHealth);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -222,6 +224,8 @@ export function HealthPanel({ initialHealth }: HealthPanelProps) {
           ))}
         </CardContent>
       </Card>
+
+      <DataHealthPanel userRoles={userRoles} />
     </div>
   );
 }

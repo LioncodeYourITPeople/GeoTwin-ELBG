@@ -65,6 +65,10 @@ def test_scenario_readiness_for_authenticated_user() -> None:
         rf_model_dir="/models/rf",
         dataset_dir="/data",
         dataset_train_rows=120,
+        lookback_steps=24,
+        live_rows_per_pilot={"nestos": 30, "sandanski": 30},
+        dataset_rows_per_pilot={"nestos": 120, "sandanski": 120},
+        live_inference_checked=True,
         ready=True,
         message=None,
     )

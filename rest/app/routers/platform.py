@@ -19,6 +19,9 @@ from app.municipal_reports import (
     generate_municipal_report,
     list_municipal_reports,
 )
+from app.data_health import build_platform_data_health
+from app.schemas.data_health import DataHealthResponse
+from ml.data_health import DataHealthAction, DataHealthCheck, DataHealthReport, PilotDataCoverage
 
 from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAuthenticated
@@ -52,6 +55,71 @@ async def read_platform_analytics(
     session: AsyncSession = Depends(get_async_session),
 ) -> PlatformAnalyticsResponse:
     return await build_platform_analytics(session, user)
+
+
+def _action_response(action: DataHealthAction):
+    from app.schemas.data_health import DataHealthActionResponse
+
+    return DataHealthActionResponse(
+        id=action.id,
+        label=action.label,
+        description=action.description,
+        kind=action.kind,
+        command=action.command,
+        href=action.href,
+        api_method=action.api_method,
+        api_path=action.api_path,
+        min_role=action.min_role,
+    )
+
+
+def _check_response(check: DataHealthCheck):
+    from app.schemas.data_health import DataHealthCheckResponse
+
+    return DataHealthCheckResponse(
+        id=check.id,
+        category=check.category,
+        label=check.label,
+        status=check.status,
+        detail=check.detail,
+        current=check.current,
+        required=check.required,
+        actions=[_action_response(action) for action in check.actions],
+    )
+
+
+def _data_health_response(report: DataHealthReport) -> DataHealthResponse:
+    from app.schemas.data_health import DataHealthResponse, PilotDataCoverageResponse
+
+    return DataHealthResponse(
+        overall=report.overall,
+        checked_at=report.checked_at,
+        pilot_cases=list(report.pilot_cases),
+        lookback_steps=report.lookback_steps,
+        checks=[_check_response(check) for check in report.checks],
+        pilots=[
+            PilotDataCoverageResponse(
+                pilot_case=pilot.pilot_case,
+                historized_aq_observations=pilot.historized_aq_observations,
+                live_inference_rows=pilot.live_inference_rows,
+                dataset_rows=pilot.dataset_rows,
+                lstm_lookback_ready=pilot.lstm_lookback_ready,
+            )
+            for pilot in report.pilots
+        ],
+        scenario_ready=report.scenario_ready,
+        summary=report.summary,
+        live_inference_checked=report.live_inference_checked,
+    )
+
+
+@router.get("/data-health", response_model=DataHealthResponse)
+async def read_platform_data_health(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+) -> DataHealthResponse:
+    report = await build_platform_data_health(session, user)
+    return _data_health_response(report)
 
 
 @router.get("/analytics/export")

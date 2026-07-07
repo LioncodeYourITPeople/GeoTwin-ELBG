@@ -35,6 +35,7 @@ import {
 
 import { IngestionSchedulesPanel } from "@/components/analytics/ingestion-schedules-panel";
 import { MlArtifactReadiness } from "@/components/analytics/ml-artifact-readiness";
+import { DataHealthPanel } from "@/components/data-health/data-health-panel";
 import {
   CHART_AXIS,
   CHART_GRID,
@@ -642,6 +643,11 @@ export function AnalyticsDashboard({
               schedules={analytics.ingestion_schedules}
               title={t('ingestion_title')}
               description={t('ingestion_desc')}
+            />
+
+            <DataHealthPanel
+              userRoles={user.roles}
+              className="lg:col-span-2"
             />
           </>
         ) : null}

@@ -28,13 +28,49 @@ class ScenarioPipelineResult:
 
 
 def _resolve_status(result: ScenarioPipelineResult) -> str:
-    if result.run.errors:
-        if result.impacts:
+    if result.run.errors and result.impacts:
+        return "partial"
+    if result.impacts:
+        if result.warnings:
             return "partial"
+        return "success"
+    if result.run.errors:
         return "failed"
-    if not result.impacts:
-        return "failed"
-    return "success"
+    return "failed"
+
+
+def _append_unique(messages: list[str], items: list[str]) -> None:
+    for item in items:
+        if item and item not in messages:
+            messages.append(item)
+
+
+def _collect_forecast_diagnostics(result: ScenarioPipelineResult) -> None:
+    simulation = result.simulation
+    if simulation is None:
+        return
+
+    for forecast in (simulation.baseline_forecast, simulation.scenario_forecast):
+        _append_unique(result.warnings, forecast.warnings)
+        for pilot_case, message in forecast.pilot_errors.items():
+            _append_unique(result.warnings, [f"{pilot_case}: {message}"])
+
+    if result.impacts:
+        return
+
+    if not simulation.baseline_forecast.forecasts and not simulation.scenario_forecast.forecasts:
+        _append_unique(
+            result.warnings,
+            ["LSTM forecasts unavailable; showing current risk-score impacts only."],
+        )
+        if not result.impacts:
+            _append_unique(
+                result.run.errors,
+                [
+                    "No LSTM forecast points and no risk scores were produced. "
+                    "Build the training dataset (`make ml.dataset`) and train models (`make ml.train`).",
+                ],
+            )
 
 
 def _model_versions(simulation: SimulationResult) -> dict[str, str]:
@@ -103,6 +139,9 @@ def run_scenario_pipeline(config: WhatIfConfig) -> ScenarioPipelineResult:
                     if isinstance(value, (int, float))
                 },
             )
+
+            _collect_forecast_diagnostics(result)
+            run.warnings = list(result.warnings)
 
     except Exception as exc:
         logger.exception("Scenario pipeline failed: %s", exc)

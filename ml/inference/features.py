@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -76,6 +77,7 @@ def build_inference_windows(
     *,
     feature_columns: tuple[str, ...],
     config: LstmConfig,
+    diagnostics: list[str] | None = None,
 ) -> SequenceBatch:
     """Build the latest lookback window per pilot_case for inference."""
     if frame.empty:
@@ -93,19 +95,20 @@ def build_inference_windows(
     feature_arrays: list[np.ndarray] = []
     pilots: list[str] = []
     timestamps: list[pd.Timestamp] = []
+    skip_reasons: list[str] = []
 
     for _, group in frame.groupby("pilot_case", sort=False):
         group = group.sort_values("observed_at").reset_index(drop=True)
+        pilot_case = str(group["pilot_case"].iloc[0])
         if len(group) < config.lookback_steps:
-            logger.warning(
-                "Skipping pilot_case=%s: need %s rows, got %s",
-                group["pilot_case"].iloc[0],
-                config.lookback_steps,
-                len(group),
+            reason = (
+                f"{pilot_case}: only {len(group)} aligned rows "
+                f"(need {config.lookback_steps} for LSTM lookback)"
             )
+            skip_reasons.append(reason)
+            logger.warning("Skipping pilot_case=%s: need %s rows, got %s", pilot_case, config.lookback_steps, len(group))
             continue
 
-        pilot_case = str(group["pilot_case"].iloc[0])
         feature_values = group[list(feature_columns)].to_numpy(dtype=np.float32)
         observed_at = pd.to_datetime(group["observed_at"], utc=True)
 
@@ -114,6 +117,11 @@ def build_inference_windows(
 
         nan_ratio = float(np.isnan(x_window).mean())
         if nan_ratio > config.feature_nan_threshold:
+            reason = (
+                f"{pilot_case}: {nan_ratio:.0%} missing features in lookback window "
+                f"(limit {config.feature_nan_threshold:.0%})"
+            )
+            skip_reasons.append(reason)
             logger.warning(
                 "Skipping pilot_case=%s: feature NaN ratio %.2f exceeds threshold",
                 pilot_case,
@@ -125,6 +133,14 @@ def build_inference_windows(
         feature_arrays.append(x_filled)
         pilots.append(pilot_case)
         timestamps.append(observed_at.iloc[-1])
+
+    if not feature_arrays and skip_reasons:
+        logger.warning(
+            "Could not build inference windows: %s",
+            "; ".join(skip_reasons),
+        )
+        if diagnostics is not None:
+            diagnostics.extend(skip_reasons)
 
     if not feature_arrays:
         return SequenceBatch(
@@ -198,6 +214,111 @@ async def _load_featured_frame(config: InferenceConfig) -> pd.DataFrame:
 def build_inference_frame(config: InferenceConfig) -> pd.DataFrame:
     """Load, align, clean, and engineer features for live inference."""
     return run_async(_load_featured_frame(config))
+
+
+def pilot_row_counts(frame: pd.DataFrame) -> dict[str, int]:
+    if frame.empty or "pilot_case" not in frame.columns:
+        return {}
+    return {str(pilot): int(count) for pilot, count in frame.groupby("pilot_case").size().items()}
+
+
+def has_sufficient_lookback(
+    frame: pd.DataFrame,
+    pilot_cases: tuple[str, ...],
+    lookback_steps: int,
+) -> bool:
+    counts = pilot_row_counts(frame)
+    return bool(pilot_cases) and all(
+        counts.get(pilot, 0) >= lookback_steps for pilot in pilot_cases
+    )
+
+
+def load_dataset_history_frame(config: InferenceConfig) -> pd.DataFrame:
+    """Load recent featured rows from the exported training dataset."""
+    dataset_dir = Path(config.dataset_dir)
+    parts: list[pd.DataFrame] = []
+    for filename in ("train.parquet", "val.parquet", "test.parquet"):
+        path = dataset_dir / filename
+        if path.is_file():
+            parts.append(pd.read_parquet(path))
+
+    if not parts:
+        return pd.DataFrame()
+
+    combined = pd.concat(parts, ignore_index=True)
+    if "pilot_case" not in combined.columns:
+        return pd.DataFrame()
+
+    combined = combined[combined["pilot_case"].isin(config.pilot_cases)].copy()
+    if combined.empty or "observed_at" not in combined.columns:
+        return combined
+
+    combined["observed_at"] = pd.to_datetime(combined["observed_at"], utc=True)
+    trimmed_parts: list[pd.DataFrame] = []
+    for _, group in combined.groupby("pilot_case", sort=False):
+        group = group.sort_values("observed_at")
+        if config.history_days > 0:
+            max_ts = group["observed_at"].max()
+            start = max_ts - timedelta(days=config.history_days)
+            group = group[group["observed_at"] >= start]
+        trimmed_parts.append(group)
+
+    if not trimmed_parts:
+        return pd.DataFrame()
+
+    return (
+        pd.concat(trimmed_parts, ignore_index=True)
+        .sort_values(["pilot_case", "observed_at"])
+        .drop_duplicates(subset=["pilot_case", "observed_at"], keep="last")
+        .reset_index(drop=True)
+    )
+
+
+def build_scenario_inference_frame(
+    config: InferenceConfig,
+    *,
+    lookback_steps: int,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Load features for what-if simulation, preferring dataset history when live data is sparse."""
+    warnings: list[str] = []
+    dataset_frame = load_dataset_history_frame(config)
+
+    try:
+        live_frame = build_inference_frame(config)
+    except InsufficientDataError as exc:
+        live_frame = pd.DataFrame()
+        if dataset_frame.empty:
+            raise InsufficientDataError(
+                "No live observations and no training dataset history for scenario simulation",
+            ) from exc
+
+    live_ok = has_sufficient_lookback(live_frame, config.pilot_cases, lookback_steps)
+    dataset_ok = has_sufficient_lookback(dataset_frame, config.pilot_cases, lookback_steps)
+
+    if live_ok:
+        return live_frame, warnings
+
+    if dataset_ok:
+        counts = pilot_row_counts(dataset_frame)
+        warnings.append(
+            "Using training dataset history for scenario simulation "
+            f"({', '.join(f'{pilot}={counts.get(pilot, 0)} rows' for pilot in config.pilot_cases)}).",
+        )
+        return dataset_frame, warnings
+
+    if not dataset_frame.empty:
+        counts = pilot_row_counts(dataset_frame)
+        warnings.append(
+            "Live observations lack LSTM lookback history; using best available training dataset rows "
+            f"({', '.join(f'{pilot}={counts.get(pilot, 0)} rows' for pilot in config.pilot_cases)}).",
+        )
+        return dataset_frame, warnings
+
+    if live_frame.empty:
+        raise InsufficientDataError(
+            "No feature rows available for scenario simulation",
+        )
+    return live_frame, warnings
 
 
 def latest_rows_per_pilot(frame: pd.DataFrame) -> pd.DataFrame:

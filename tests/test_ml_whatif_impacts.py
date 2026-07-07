@@ -107,3 +107,19 @@ def test_compute_impacts_worsened_trend() -> None:
     impacts = compute_impacts(simulation, forecast_horizons_hours=(48,))
     assert impacts[0].trend == "worsened"
     assert impacts[0].risk_level_change == "increased"
+
+
+def test_compute_impacts_risk_only_fallback() -> None:
+    simulation = _simulation()
+    simulation.baseline_forecast.forecasts = []
+    simulation.scenario_forecast.forecasts = []
+    simulation.baseline_risk.scores = [_risk("nestos", "moderate"), _risk("sandanski", "low")]
+    simulation.scenario_risk.scores = [_risk("nestos", "low"), _risk("sandanski", "low")]
+
+    impacts = compute_impacts(simulation, forecast_horizons_hours=(48, 72))
+
+    assert len(impacts) == 2
+    assert all(impact.horizon_hours == 0 for impact in impacts)
+    nestos = next(item for item in impacts if item.pilot_case == "nestos")
+    assert nestos.risk_level_change == "decreased"
+    assert nestos.trend == "improved"

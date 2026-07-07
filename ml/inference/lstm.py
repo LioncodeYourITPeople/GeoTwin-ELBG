@@ -24,6 +24,43 @@ logger = logging.getLogger(__name__)
 STEP_HOURS = 6
 
 
+def resolve_forecast_horizons(
+    forecast_horizons_hours: tuple[int, ...],
+    *,
+    forecast_steps: int,
+    step_hours: int = STEP_HOURS,
+) -> tuple[tuple[int, ...], list[str]]:
+    """Keep only horizons the exported LSTM can emit."""
+    warnings: list[str] = []
+    resolved: list[int] = []
+    max_hours = forecast_steps * step_hours
+
+    for horizon_hours in forecast_horizons_hours:
+        step = horizon_hours // step_hours
+        if step < 1:
+            warnings.append(
+                f"Skipping {horizon_hours}h horizon: minimum supported horizon is {step_hours}h",
+            )
+            continue
+        if step > forecast_steps:
+            warnings.append(
+                f"Skipping {horizon_hours}h horizon: model supports up to {max_hours}h "
+                f"(forecast_steps={forecast_steps})",
+            )
+            continue
+        if horizon_hours not in resolved:
+            resolved.append(horizon_hours)
+
+    if not resolved and forecast_horizons_hours:
+        resolved.append(max_hours)
+        warnings.append(
+            f"Requested horizons {list(forecast_horizons_hours)} exceed model capacity; "
+            f"using {max_hours}h instead",
+        )
+
+    return tuple(sorted(resolved)), warnings
+
+
 @dataclass(frozen=True, slots=True)
 class ForecastPoint:
     pilot_case: str
@@ -97,20 +134,29 @@ def run_lstm_forecast(
     if not feature_columns:
         raise ModelNotFoundError("prediction_manifest.json is missing feature_columns")
 
+    resolved_horizons, horizon_warnings = resolve_forecast_horizons(
+        forecast_horizons_hours,
+        forecast_steps=config.forecast_steps,
+    )
+
     scaler = load_scaler(DatasetPaths.from_dir(dataset_dir))
     scaled = scale_features(featured_frame, feature_columns, scaler)
+    window_diagnostics: list[str] = []
     windows = build_inference_windows(
         scaled,
         feature_columns=feature_columns,
         config=config,
+        diagnostics=window_diagnostics,
     )
 
     result = LstmForecastResult(
         model_dir=model_dir,
         model_version=str(manifest.get("model_version", "unknown")),
     )
+    result.warnings.extend(horizon_warnings)
     if windows.n_samples == 0:
         result.warnings.append("No inference windows could be built")
+        result.warnings.extend(window_diagnostics)
         return result
 
     model = load_scripted_model(model_dir)
@@ -131,7 +177,7 @@ def run_lstm_forecast(
         origin = windows.observed_at[idx]
         origin_dt = origin.to_pydatetime() if hasattr(origin, "to_pydatetime") else origin
 
-        for horizon_hours in forecast_horizons_hours:
+        for horizon_hours in resolved_horizons:
             try:
                 step = _horizon_to_step(horizon_hours)
             except ValueError as exc:

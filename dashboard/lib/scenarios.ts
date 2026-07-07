@@ -243,6 +243,9 @@ export type ScenarioReadiness = {
   rf_model_dir: string;
   dataset_dir: string;
   dataset_train_rows: number | null;
+  lookback_steps: number;
+  live_rows_per_pilot: Record<string, number>;
+  dataset_rows_per_pilot: Record<string, number>;
   ready: boolean;
   message: string | null;
 };

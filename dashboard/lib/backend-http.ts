@@ -19,14 +19,19 @@ const longRunningDispatcher: Dispatcher = new Agent({
 });
 
 const LONG_RUNNING_POST_PREFIXES = ["/api/ml/", "/api/pipelines/backfill"];
+const LONG_RUNNING_GET_PREFIXES = ["/api/platform/data-health"];
 
 export function backendFetchDispatcher(path: string, method = "GET"): Dispatcher {
-  if (method.toUpperCase() !== "POST") {
-    return defaultDispatcher;
+  const normalized = method.toUpperCase();
+  if (normalized === "POST") {
+    return LONG_RUNNING_POST_PREFIXES.some((prefix) => path.startsWith(prefix))
+      ? longRunningDispatcher
+      : defaultDispatcher;
   }
-  return LONG_RUNNING_POST_PREFIXES.some((prefix) => path.startsWith(prefix))
-    ? longRunningDispatcher
-    : defaultDispatcher;
+  if (LONG_RUNNING_GET_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    return longRunningDispatcher;
+  }
+  return defaultDispatcher;
 }
 
 type BackendFetchInit = RequestInit & { dispatcher?: Dispatcher };

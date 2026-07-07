@@ -113,6 +113,9 @@ class ScenarioReadinessResponse(BaseModel):
     rf_model_dir: str
     dataset_dir: str
     dataset_train_rows: int | None = None
+    lookback_steps: int = 24
+    live_rows_per_pilot: dict[str, int] = Field(default_factory=dict)
+    dataset_rows_per_pilot: dict[str, int] = Field(default_factory=dict)
     ready: bool
     message: str | None = None
 

@@ -80,6 +80,54 @@ def _trend(delta_pm25: float, delta_no2: float, risk_change: str | None) -> Tren
     return "unchanged"
 
 
+def _risk_only_impacts(
+    simulation: SimulationResult,
+) -> list[ImpactSummary]:
+    """Fallback when LSTM forecasts are unavailable but RF risk scores exist."""
+    baseline_risks = _risk_lookup(simulation.baseline_risk.scores)
+    scenario_risks = _risk_lookup(simulation.scenario_risk.scores)
+    pilot_cases = set(baseline_risks) | set(scenario_risks)
+    impacts: list[ImpactSummary] = []
+
+    for pilot_case in sorted(pilot_cases):
+        base_risk = baseline_risks.get(pilot_case)
+        scen_risk = scenario_risks.get(pilot_case)
+        if base_risk is None or scen_risk is None:
+            continue
+
+        baseline_pm25 = float(base_risk.pm25 or 0.0)
+        scenario_pm25 = float(scen_risk.pm25 or 0.0)
+        baseline_no2 = float(base_risk.no2 or 0.0)
+        scenario_no2 = float(scen_risk.no2 or 0.0)
+        risk_change = _risk_level_change(
+            base_risk.predicted_risk_level,
+            scen_risk.predicted_risk_level,
+        )
+        delta_pm25 = scenario_pm25 - baseline_pm25
+        delta_no2 = scenario_no2 - baseline_no2
+
+        impacts.append(
+            ImpactSummary(
+                pilot_case=pilot_case,
+                horizon_hours=0,
+                baseline_pm25=baseline_pm25,
+                scenario_pm25=scenario_pm25,
+                delta_pm25=delta_pm25,
+                delta_pm25_pct=_pct_delta(baseline_pm25, scenario_pm25),
+                baseline_no2=baseline_no2,
+                scenario_no2=scenario_no2,
+                delta_no2=delta_no2,
+                delta_no2_pct=_pct_delta(baseline_no2, scenario_no2),
+                baseline_risk_level=base_risk.predicted_risk_level,
+                scenario_risk_level=scen_risk.predicted_risk_level,
+                risk_level_change=risk_change,
+                trend=_trend(delta_pm25, delta_no2, risk_change),
+            ),
+        )
+
+    return impacts
+
+
 def compute_impacts(
     simulation: SimulationResult,
     *,
@@ -131,6 +179,9 @@ def compute_impacts(
                     trend=_trend(delta_pm25, delta_no2, risk_change),
                 ),
             )
+
+    if not impacts:
+        impacts = _risk_only_impacts(simulation)
 
     return impacts
 

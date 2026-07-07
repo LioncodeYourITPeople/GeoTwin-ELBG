@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { DataHealthPanel } from "@/components/data-health/data-health-panel";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { PageHeader } from "@/components/page-header";
@@ -84,7 +85,9 @@ function ImpactsTable({ impacts }: { impacts: ImpactSummary[] }) {
               className="border-t border-border/50"
             >
               <td className="px-3 py-2 font-medium">{impact.pilot_case}</td>
-              <td className="px-3 py-2">{impact.horizon_hours}h</td>
+              <td className="px-3 py-2">
+                {impact.horizon_hours === 0 ? t("current_risk") : `${impact.horizon_hours}h`}
+              </td>
               <td className="px-3 py-2 font-mono text-xs">
                 {formatDelta(impact.delta_pm25)}
                 {impact.delta_pm25_pct !== null ? (
@@ -307,25 +310,7 @@ export function ScenariosPanel({
         meta={t('access', { role: roleLabel("authenticated") })}
       />
 
-      {readiness?.ready === false ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t('engine_not_ready')}</AlertTitle>
-          <AlertDescription>
-            {readiness.message ??
-              t('engine_not_ready_desc')}
-          </AlertDescription>
-        </Alert>
-      ) : readiness?.ready ? (
-        <Alert>
-          <AlertTitle>{t('models_ready')}</AlertTitle>
-          <AlertDescription>
-            {t('models_ready_desc')}
-            {readiness.dataset_train_rows
-              ? ` (${readiness.dataset_train_rows.toLocaleString()} training rows).`
-              : "."}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <DataHealthPanel userRoles={user?.roles ?? []} compact className="mb-2" />
 
       {error ? (
         <Alert variant="destructive">

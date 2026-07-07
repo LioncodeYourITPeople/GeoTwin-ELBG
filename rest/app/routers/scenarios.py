@@ -93,6 +93,7 @@ def _whatif_config_from_request(request: ScenarioRunRequest) -> WhatIfConfig:
 
 
 def _run_to_response(run, *, warnings: list[str] | None = None) -> ScenarioRunResponse:
+    merged_warnings = list(run.warnings or warnings or [])
     return ScenarioRunResponse(
         run_id=run.run_id,
         scenario_name=run.scenario_name,
@@ -102,7 +103,7 @@ def _run_to_response(run, *, warnings: list[str] | None = None) -> ScenarioRunRe
         model_versions=run.model_versions,
         metrics=run.metrics,
         errors=run.errors,
-        warnings=warnings or [],
+        warnings=merged_warnings,
         impacts=run.impacts,
         baseline_metrics=run.baseline_metrics,
         scenario_metrics=run.scenario_metrics,
@@ -138,6 +139,9 @@ async def get_scenario_readiness(
         rf_model_dir=readiness.rf_model_dir,
         dataset_dir=readiness.dataset_dir,
         dataset_train_rows=readiness.dataset_train_rows,
+        lookback_steps=readiness.lookback_steps,
+        live_rows_per_pilot=readiness.live_rows_per_pilot,
+        dataset_rows_per_pilot=readiness.dataset_rows_per_pilot,
         ready=readiness.ready,
         message=readiness.message,
     )

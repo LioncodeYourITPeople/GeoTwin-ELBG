@@ -32,6 +32,7 @@ class ScenarioRun:
     model_versions: dict[str, Any] = field(default_factory=dict)
     metrics: dict[str, Any] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
     @classmethod
     def start(cls, scenario_name: str, scenario_definition: dict[str, Any]) -> ScenarioRun:
@@ -80,7 +81,7 @@ async def _persist_run(session, run: ScenarioRun) -> None:
         baseline_metrics=run.baseline_metrics,
         scenario_metrics=run.scenario_metrics,
         model_versions=run.model_versions,
-        metrics=run.metrics,
+        metrics={**run.metrics, "warnings": run.warnings},
         errors=run.errors,
     )
     session.add(row)
@@ -114,6 +115,7 @@ def _row_to_run(row) -> ScenarioRun:
         model_versions=dict(row.model_versions or {}),
         metrics=dict(row.metrics or {}),
         errors=list(row.errors or []),
+        warnings=list((row.metrics or {}).get("warnings", [])),
     )
 
 
@@ -163,6 +165,7 @@ def _load_from_artifact(run_id: str) -> ScenarioRun | None:
         model_versions=data.get("model_versions", {}),
         metrics=data.get("metrics", {}),
         errors=data.get("errors", []),
+        warnings=data.get("warnings", []),
     )
 
 
@@ -199,6 +202,7 @@ def list_scenario_runs(*, limit: int = 20) -> list[ScenarioRun]:
                     model_versions=data.get("model_versions", {}),
                     metrics=data.get("metrics", {}),
                     errors=data.get("errors", []),
+                    warnings=data.get("warnings", []),
                 ),
             )
         return runs
