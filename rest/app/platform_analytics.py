@@ -48,6 +48,7 @@ class ChartDataPoint(BaseModel):
     name: str
     value: float | int
     category: str | None = None
+    metric: str | None = None
 
 
 class RegionalTrendPoint(BaseModel):
@@ -372,7 +373,12 @@ async def build_platform_analytics(
             for model in GEOTWIN_SUPPORTED_MODELS
         ] if include_platform else [],
         ingestion_schedules=[
-            ChartDataPoint(name=job.description, value=1, category=job.schedule)
+            ChartDataPoint(
+                name=job.description,
+                value=1,
+                category=job.schedule,
+                metric=job.source,
+            )
             for job in INGESTION_JOBS
         ] if include_platform else [],
         regional_observation_trends=_regional_observation_trends(regional_day_counts),

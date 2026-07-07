@@ -33,10 +33,10 @@ import {
   YAxis,
 } from "recharts";
 
+import { IngestionSchedulesPanel } from "@/components/analytics/ingestion-schedules-panel";
 import { MlArtifactReadiness } from "@/components/analytics/ml-artifact-readiness";
 import {
   CHART_AXIS,
-  CHART_COLORS,
   CHART_GRID,
   CHART_TOOLTIP_STYLE,
   chartColor,
@@ -638,34 +638,11 @@ export function AnalyticsDashboard({
               description={t('ml_artifacts_desc')}
             />
 
-            <ChartCard
+            <IngestionSchedulesPanel
+              schedules={analytics.ingestion_schedules}
               title={t('ingestion_title')}
               description={t('ingestion_desc')}
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={analytics.ingestion_schedules}
-                  layout="vertical"
-                  margin={{ top: 8, right: 8, left: 8, bottom: 0 }}
-                >
-                  <CartesianGrid {...CHART_GRID} horizontal={false} />
-                  <XAxis type="number" hide />
-                  <YAxis type="category" dataKey="name" {...CHART_AXIS} width={120} />
-                  <Tooltip
-                    contentStyle={CHART_TOOLTIP_STYLE}
-                    formatter={(_, __, item) => {
-                      const payload = item?.payload as { category?: string } | undefined;
-                      return [payload?.category ?? "—", "Schedule"];
-                    }}
-                  />
-                  <Bar dataKey="value" name="Active" radius={[0, 4, 4, 0]}>
-                    {analytics.ingestion_schedules.map((_, index) => (
-                      <Cell key={`ingest-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </ChartCard>
+            />
           </>
         ) : null}
       </section>

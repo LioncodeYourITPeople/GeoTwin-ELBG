@@ -2,6 +2,7 @@ export type ChartDataPoint = {
   name: string;
   value: number;
   category?: string | null;
+  metric?: string | null;
 };
 
 export type RegionalTrendPoint = {
