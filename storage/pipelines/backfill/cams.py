@@ -21,7 +21,7 @@ from pipelines.nodes.extract import (
 from pipelines.nodes.load import load_cams_entity
 from pipelines.nodes.transform import transform_cams_reading, transform_cams_weather_reading
 from sources.cams import cams_is_configured
-from sources.cams.models import build_pilot_meteorology_request, build_pilot_pollutant_requests
+from sources.cams.models import build_pilot_meteorology_request
 from sources.cams.service import fetch_pilot_meteorology, fetch_pilot_observations
 
 logger = logging.getLogger(__name__)
@@ -56,18 +56,18 @@ def _load_readings_at(observed_at: datetime) -> int:
 def _load_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
     loaded = 0
 
-    for retrieve_request in build_pilot_pollutant_requests(date=date, time=slot_time):
-        observations = run_async(
-            fetch_pilot_observations(
-                request=retrieve_request,
-                poll_interval=config.cams_poll_interval,
-                timeout=config.cams_poll_timeout,
-            ),
-        )
-        for observation in observations:
-            entity = transform_cams_reading(_observation_to_reading(observation))
-            load_cams_entity(entity)
-            loaded += 1
+    observations = run_async(
+        fetch_pilot_observations(
+            date=date,
+            time=slot_time,
+            poll_interval=config.cams_poll_interval,
+            timeout=config.cams_poll_timeout,
+        ),
+    )
+    for observation in observations:
+        entity = transform_cams_reading(_observation_to_reading(observation))
+        load_cams_entity(entity)
+        loaded += 1
 
     met_request = build_pilot_meteorology_request(date=date, time=slot_time)
     rows = run_async(

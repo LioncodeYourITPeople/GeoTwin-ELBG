@@ -330,12 +330,18 @@ async def fetch_pilot_observations(
     *,
     settings: CamsSettings | None = None,
     request: CamsRetrieveRequest | None = None,
+    date: str | None = None,
+    time: str | None = None,
     poll_interval: float = 10.0,
     timeout: float = 600.0,
 ) -> list[CamsObservation]:
     """Retrieve CAMS forecast data for pilot municipalities and sample pollutants."""
     cfg = settings or get_cams_settings()
-    retrieve_requests = [request] if request else build_pilot_pollutant_requests()
+    retrieve_requests = (
+        [request]
+        if request
+        else build_pilot_pollutant_requests(date=date, time=time)
+    )
 
     observations: list[CamsObservation] | None = None
     for retrieve_request in retrieve_requests:

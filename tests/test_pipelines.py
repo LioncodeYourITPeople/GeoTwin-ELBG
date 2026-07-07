@@ -176,6 +176,34 @@ def test_transform_cams_reading_builds_air_quality_entity() -> None:
     assert entity["pm25"]["value"] == 18.4
 
 
+def test_observation_to_reading_keeps_missing_pollutants_optional() -> None:
+    from datetime import UTC, datetime
+
+    from pipelines.nodes.extract import _observation_to_reading
+    from sources.cams.models import CamsObservation
+
+    observation = CamsObservation(
+        site_id="nestos-aq-001",
+        municipality="Nestos",
+        longitude=24.692,
+        latitude=41.129,
+        pm25=15.0,
+        pm10=None,
+        no2=None,
+        o3=None,
+        so2=None,
+        observed_at=datetime.now(UTC),
+    )
+    reading = _observation_to_reading(observation)
+    assert reading.pm25 == 15.0
+    assert reading.pm10 is None
+    assert reading.no2 is None
+
+    entity = transform_cams_reading(reading)
+    assert "pm10" not in entity
+    assert "no2" not in entity
+
+
 def test_load_air_quality_entity_dry_run(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PIPELINES_DRY_RUN", "true")
     get_pipeline_settings.cache_clear()

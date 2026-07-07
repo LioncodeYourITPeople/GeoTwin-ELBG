@@ -57,6 +57,8 @@ async def record_entity_observation(
 
 async def count_observations_by_entity_type(
     session: AsyncSession,
+    *,
+    pilot_cases: tuple[str, ...] | None = None,
 ) -> dict[str, int]:
     query = (
         select(
@@ -66,8 +68,96 @@ async def count_observations_by_entity_type(
         .group_by(NgsiObservationHistory.entity_type)
         .order_by(NgsiObservationHistory.entity_type)
     )
+    if pilot_cases:
+        pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
+        query = query.where(pilot_case.in_(pilot_cases))
     result = await session.execute(query)
     return {entity_type: count for entity_type, count in result.all()}
+
+
+def _apply_observation_filters(
+    query,
+    *,
+    entity_type: str | None,
+    pilot_cases: tuple[str, ...] | None,
+    since: datetime | None,
+    until: datetime | None,
+):
+    if entity_type:
+        query = query.where(NgsiObservationHistory.entity_type == entity_type)
+    if pilot_cases:
+        pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
+        query = query.where(pilot_case.in_(pilot_cases))
+    if since is not None:
+        query = query.where(NgsiObservationHistory.observed_at >= since)
+    if until is not None:
+        query = query.where(NgsiObservationHistory.observed_at <= until)
+    return query
+
+
+async def list_observations(
+    session: AsyncSession,
+    *,
+    entity_type: str | None = None,
+    pilot_cases: tuple[str, ...] | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[NgsiObservationHistory]:
+    query = select(NgsiObservationHistory).order_by(
+        NgsiObservationHistory.observed_at.desc(),
+        NgsiObservationHistory.id.desc(),
+    )
+    query = _apply_observation_filters(
+        query,
+        entity_type=entity_type,
+        pilot_cases=pilot_cases,
+        since=since,
+        until=until,
+    )
+    query = query.limit(max(1, min(limit, 200))).offset(max(0, offset))
+    result = await session.execute(query)
+    return list(result.scalars().all())
+
+
+async def count_observations(
+    session: AsyncSession,
+    *,
+    entity_type: str | None = None,
+    pilot_cases: tuple[str, ...] | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+) -> int:
+    query = select(func.count(NgsiObservationHistory.id))
+    query = _apply_observation_filters(
+        query,
+        entity_type=entity_type,
+        pilot_cases=pilot_cases,
+        since=since,
+        until=until,
+    )
+    result = await session.execute(query)
+    return int(result.scalar_one() or 0)
+
+
+async def latest_observation_at(
+    session: AsyncSession,
+    *,
+    entity_type: str | None = None,
+    pilot_cases: tuple[str, ...] | None = None,
+) -> datetime | None:
+    query = select(func.max(NgsiObservationHistory.observed_at))
+    query = _apply_observation_filters(
+        query,
+        entity_type=entity_type,
+        pilot_cases=pilot_cases,
+        since=None,
+        until=None,
+    )
+    result = await session.execute(query)
+    value = result.scalar_one()
+    return value if isinstance(value, datetime) else None
 
 
 async def list_recent_observations(

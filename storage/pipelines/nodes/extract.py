@@ -26,10 +26,10 @@ class CamsReading:
     country_code: CountryCode
     coordinates: tuple[float, float]
     pm25: float
-    pm10: float
-    no2: float
-    o3: float
-    so2: float
+    pm10: float | None
+    no2: float | None
+    o3: float | None
+    so2: float | None
     air_quality_index: int
     observed_at: datetime
 
@@ -76,11 +76,11 @@ def _observation_to_reading(observation: CamsObservation) -> CamsReading:
         pilot_case=pilot_case,
         country_code=country_code,
         coordinates=(observation.longitude, observation.latitude),
-        pm25=observation.pm25 or 0.0,
-        pm10=observation.pm10 or 0.0,
-        no2=observation.no2 or 0.0,
-        o3=observation.o3 or 0.0,
-        so2=observation.so2 or 0.0,
+        pm25=observation.pm25 if observation.pm25 is not None else 0.0,
+        pm10=observation.pm10,
+        no2=observation.no2,
+        o3=observation.o3,
+        so2=observation.so2,
         air_quality_index=observation.air_quality_index,
         observed_at=observation.observed_at,
     )

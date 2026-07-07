@@ -188,3 +188,26 @@ def test_backfill_cams_does_not_shadow_time_module(
     assert len(sleeps) >= 1
 
     get_pipeline_settings.cache_clear()
+
+
+def test_backfill_cams_live_slot_fetches_merged_pollutants_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from pipelines.backfill.cams import _load_live_slot
+    from pipelines.backfill.config import BackfillConfig
+
+    mock_fetch = AsyncMock(return_value=[])
+    monkeypatch.setattr("pipelines.backfill.cams.fetch_pilot_observations", mock_fetch)
+    monkeypatch.setattr(
+        "pipelines.backfill.cams.fetch_pilot_meteorology",
+        AsyncMock(return_value=[]),
+    )
+
+    config = BackfillConfig.from_cli()
+    _load_live_slot("2024-01-01", "12:00", config)
+
+    mock_fetch.assert_awaited_once()
+    assert mock_fetch.await_args.kwargs["date"] == "2024-01-01"
+    assert mock_fetch.await_args.kwargs["time"] == "12:00"

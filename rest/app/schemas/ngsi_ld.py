@@ -39,6 +39,52 @@ class ObservationHistoryResponse(BaseModel):
     items: list[ObservationHistoryItem]
 
 
+class FlatObservationItem(BaseModel):
+    id: int
+    entity_id: str
+    entity_type: str
+    observed_at: str
+    source: str
+    created_at: str
+    pilot_case: str | None = None
+    municipality: str | None = None
+    data_source: str | None = None
+    pm25: float | None = None
+    pm10: float | None = None
+    no2: float | None = None
+    o3: float | None = None
+    so2: float | None = None
+    air_quality_index: float | None = None
+    is_forecast: bool | None = None
+    forecast_horizon_hours: int | None = None
+    temperature: float | None = None
+    relative_humidity: float | None = None
+    wind_speed: float | None = None
+    name: str | None = None
+    category: str | None = None
+    facility_type: str | None = None
+    vulnerability_score: float | None = None
+
+
+class ObservationListResponse(BaseModel):
+    items: list[FlatObservationItem]
+    total: int
+    limit: int
+    offset: int
+
+
+class ObservationTypeSummary(BaseModel):
+    entity_type: str
+    count: int
+    latest_observed_at: str | None = None
+
+
+class ObservationSummaryResponse(BaseModel):
+    total: int
+    by_type: list[ObservationTypeSummary]
+    pilot_cases: list[str]
+
+
 class FlowTestResponse(BaseModel):
     started_at: str
     finished_at: str
