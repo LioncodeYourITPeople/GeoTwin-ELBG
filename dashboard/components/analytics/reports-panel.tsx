@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Download, FileSpreadsheet, LoaderCircle, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -48,6 +48,10 @@ export function ReportsPanel({
   const [reports, setReports] = useState(initialReports.items);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setReports(initialReports.items);
+  }, [initialReports]);
 
   const refreshReports = useCallback(async () => {
     setBusy(true);

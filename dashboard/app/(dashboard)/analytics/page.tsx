@@ -1,4 +1,6 @@
-import { AnalyticsDashboardClient } from "@/components/analytics/analytics-dashboard-client";
+import { AnalyticsDashboard } from "@/components/analytics/analytics-dashboard";
+import { loadMunicipalReports, loadPlatformAnalytics } from "@/lib/analytics";
+import { checkPlatformHealth } from "@/lib/health";
 import { getCurrentUser } from "@/lib/session";
 
 export default async function AnalyticsPage() {
@@ -8,5 +10,19 @@ export default async function AnalyticsPage() {
     return null;
   }
 
-  return <AnalyticsDashboardClient user={user} />;
+  const [{ analytics, error }, reports, health] = await Promise.all([
+    loadPlatformAnalytics(),
+    loadMunicipalReports(),
+    checkPlatformHealth(),
+  ]);
+
+  return (
+    <AnalyticsDashboard
+      analytics={analytics}
+      health={health}
+      user={user}
+      reports={reports}
+      loadError={error}
+    />
+  );
 }
