@@ -21,10 +21,27 @@ from pipelines.nodes.extract import (
 from pipelines.nodes.load import load_cams_entity
 from pipelines.nodes.transform import transform_cams_reading, transform_cams_weather_reading
 from sources.cams import cams_is_configured
-from sources.cams.models import build_pilot_meteorology_request
+from sources.cams.models import build_pilot_meteorology_request, resolve_cams_forecast_slot
 from sources.cams.service import fetch_pilot_meteorology, fetch_pilot_observations
 
 logger = logging.getLogger(__name__)
+
+
+def _latest_available_forecast_slot(now: datetime | None = None) -> datetime:
+    """Latest CAMS forecast init (UTC) that ADS has published.
+
+    Slots after this (today/future) are rejected by ADS with a
+    "not a valid combination" 400, so backfill skips them.
+    """
+    date_iso, time_str = resolve_cams_forecast_slot(now)
+    hour = int(time_str.split(":", 1)[0])
+    return datetime.fromisoformat(date_iso).replace(
+        hour=hour,
+        minute=0,
+        second=0,
+        microsecond=0,
+        tzinfo=UTC,
+    )
 
 
 def _is_transient_cams_error(exc: BaseException) -> bool:
@@ -38,6 +55,7 @@ class CamsBackfillResult:
     slots_loaded: int
     slots_failed: int
     entities_loaded: int
+    slots_skipped: int = 0
 
 
 def _load_readings_at(observed_at: datetime) -> int:
@@ -138,7 +156,10 @@ def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
     slots_attempted = 0
     slots_loaded = 0
     slots_failed = 0
+    slots_skipped = 0
     entities_loaded = 0
+
+    latest_available = None if use_mock else _latest_available_forecast_slot()
 
     for observed_at, date, slot_time in iter_cams_slots(
         config.until,
@@ -146,6 +167,17 @@ def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
         step_hours=config.cams_slot_hours,
     ):
         if resume_from is not None and observed_at <= resume_from:
+            continue
+
+        if latest_available is not None and observed_at > latest_available:
+            slots_skipped += 1
+            logger.info(
+                "Skipping CAMS backfill slot %s %s: forecast not published yet "
+                "(latest available %s)",
+                date,
+                slot_time,
+                latest_available.isoformat(),
+            )
             continue
 
         slots_attempted += 1
@@ -182,4 +214,5 @@ def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
         slots_loaded=slots_loaded,
         slots_failed=slots_failed,
         entities_loaded=entities_loaded,
+        slots_skipped=slots_skipped,
     )

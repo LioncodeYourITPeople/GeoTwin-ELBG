@@ -55,6 +55,10 @@ def test_backfill_cams_retries_transient_timeouts(
         lambda name="backfill.json": Path(tmp_path / "backfill.json"),
     )
     monkeypatch.setattr("pipelines.backfill.cams.time.sleep", lambda _seconds: None)
+    monkeypatch.setattr(
+        "pipelines.backfill.cams._latest_available_forecast_slot",
+        lambda now=None: datetime.now(UTC) + timedelta(days=1),
+    )
 
     now = datetime.now(UTC)
     config = BackfillConfig.from_cli(
@@ -182,6 +186,10 @@ def test_backfill_cams_does_not_shadow_time_module(
         "pipelines.backfill.cams._load_live_slot",
         lambda date, slot_time, config: 1,
     )
+    monkeypatch.setattr(
+        "pipelines.backfill.cams._latest_available_forecast_slot",
+        lambda now=None: datetime.now(UTC) + timedelta(days=1),
+    )
 
     result = backfill_cams(config)
     assert result.slots_loaded >= 1
@@ -211,3 +219,56 @@ def test_backfill_cams_live_slot_fetches_merged_pollutants_once(
     mock_fetch.assert_awaited_once()
     assert mock_fetch.await_args.kwargs["date"] == "2024-01-01"
     assert mock_fetch.await_args.kwargs["time"] == "12:00"
+
+
+def test_backfill_cams_skips_unpublished_future_slots(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    from pathlib import Path
+
+    from pipelines.backfill.cams import backfill_cams
+
+    requested: list[str] = []
+
+    def _record_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
+        requested.append(f"{date} {slot_time}")
+        return 1
+
+    monkeypatch.setattr("pipelines.backfill.cams.cams_is_configured", lambda: True)
+    monkeypatch.setattr(
+        "pipelines.backfill.cams.get_pipeline_settings",
+        lambda: type("Settings", (), {"cams_use_mock": False})(),
+    )
+    monkeypatch.setattr("pipelines.backfill.cams._load_live_slot", _record_live_slot)
+    monkeypatch.setattr(
+        "pipelines.backfill.cams.checkpoint_path",
+        lambda name="backfill.json": Path(tmp_path / "backfill.json"),
+    )
+    monkeypatch.setattr("pipelines.backfill.cams.time.sleep", lambda _seconds: None)
+
+    now = datetime.now(UTC)
+    # Latest published forecast is a full day before `end`, so the most recent
+    # slots must be skipped rather than sent to ADS.
+    latest_available = (now - timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0,
+    )
+    monkeypatch.setattr(
+        "pipelines.backfill.cams._latest_available_forecast_slot",
+        lambda _now=None: latest_available,
+    )
+
+    config = BackfillConfig.from_cli(
+        until=now - timedelta(days=3),
+        end=now,
+        sources=("cams",),
+        resume=False,
+        cams_request_delay_seconds=0.0,
+    )
+    result = backfill_cams(config)
+
+    assert result.slots_skipped >= 1
+    assert result.slots_loaded == len(requested)
+    for slot in requested:
+        slot_date = datetime.fromisoformat(slot.split(" ")[0]).replace(tzinfo=UTC)
+        assert slot_date <= latest_available

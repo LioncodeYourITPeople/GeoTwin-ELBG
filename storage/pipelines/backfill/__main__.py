@@ -141,9 +141,11 @@ def main(argv: list[str] | None = None) -> int:
             f"{config.until.isoformat()} -> {config.end.isoformat()}",
         )
         if result.cams:
+            skipped = getattr(result.cams, "slots_skipped", 0)
+            skipped_note = f", {skipped} skipped (unpublished)" if skipped else ""
             print(
                 f"  CAMS: {result.cams.slots_loaded}/{result.cams.slots_attempted} slots, "
-                f"{result.cams.entities_loaded} entities",
+                f"{result.cams.entities_loaded} entities{skipped_note}",
             )
         if result.static:
             print(f"  Static graphs: {', '.join(result.static.graphs_run)}")
