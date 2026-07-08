@@ -12,7 +12,11 @@ type BackendHealthResponse = {
   scorpio?: string;
   catalog?: string;
   map_layers?: string;
-  edc?: string;
+  dataspace?: {
+    mode?: string;
+    grants_active?: number;
+    status?: string;
+  };
   sources?: BackendSourceHealth[];
 };
 
@@ -226,10 +230,7 @@ function platformServiceChecks(
   unavailableMessage?: string,
 ): ServiceCheck[] {
   const catalogEndpoint = `${getBackendUrl()}/catalog.jsonld`;
-  const edcEndpoint =
-    process.env.EDC_MANAGEMENT_URL ??
-    process.env.NEXT_PUBLIC_EDC_MANAGEMENT_URL ??
-    "EDC_MANAGEMENT_URL not set";
+  const sharingEndpoint = `${getBackendUrl()}/api/sharing/grants`;
 
   if (!payload) {
     const message = unavailableMessage ?? "Check requires a running REST API";
@@ -244,11 +245,11 @@ function platformServiceChecks(
         message,
       },
       {
-        id: "edc",
-        name: "Eclipse Dataspace Connector",
-        description: "Cross-border dataspace connector (SIMPL federation)",
+        id: "dataspace",
+        name: "Internal dataspace",
+        description: "REST-based ODRL policy and cross-pilot share grants",
         status: "unavailable",
-        endpoint: edcEndpoint,
+        endpoint: sharingEndpoint,
         latencyMs: null,
         message,
       },
@@ -256,7 +257,7 @@ function platformServiceChecks(
   }
 
   const catalogStatus = mapDependencyStatus(payload.catalog);
-  const edcStatus = mapDependencyStatus(payload.edc);
+  const dataspaceStatus = mapDependencyStatus(payload.dataspace?.status);
 
   return [
     {
@@ -269,13 +270,15 @@ function platformServiceChecks(
       message: dependencyMessage(catalogStatus, payload.catalog),
     },
     {
-      id: "edc",
-      name: "Eclipse Dataspace Connector",
-      description: "Cross-border dataspace connector (SIMPL federation)",
-      status: edcStatus,
-      endpoint: edcEndpoint,
+      id: "dataspace",
+      name: "Internal dataspace",
+      description: "REST-based ODRL policy and cross-pilot share grants",
+      status: dataspaceStatus,
+      endpoint: sharingEndpoint,
       latencyMs: null,
-      message: dependencyMessage(edcStatus, payload.edc),
+      message: payload.dataspace
+        ? `Mode ${payload.dataspace.mode ?? "internal"} · ${payload.dataspace.grants_active ?? 0} active grant(s)`
+        : dependencyMessage(dataspaceStatus, payload.dataspace?.status),
     },
   ];
 }

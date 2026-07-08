@@ -1,0 +1,34 @@
+{
+  "@context": {
+    "odrl": "http://www.w3.org/ns/odrl/2/",
+    "geotwin": "https://geotwin.local/vocab/"
+  },
+  "@type": "odrl:Policy",
+  "@id": "confidential-admin",
+  "uid": "confidential-admin",
+  "profile": "http://www.w3.org/ns/odrl/2/",
+  "permission": [
+    {
+      "@type": "odrl:Permission",
+      "action": "odrl:read",
+      "target": "geotwin:confidential-dataset",
+      "assignee": "geotwin:admin",
+      "constraint": [
+        {
+          "@type": "odrl:Constraint",
+          "leftOperand": "geotwin:role",
+          "operator": "odrl:eq",
+          "rightOperand": "admin"
+        }
+      ]
+    }
+  ],
+  "prohibition": [
+    {
+      "@type": "odrl:Prohibition",
+      "action": "odrl:read",
+      "target": "geotwin:confidential-dataset",
+      "assignee": "geotwin:public"
+    }
+  ]
+}

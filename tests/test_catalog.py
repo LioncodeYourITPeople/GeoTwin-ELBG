@@ -11,9 +11,9 @@ from catalog.dcat import (
 )
 
 
-def test_manifest_loads_six_datasets():
+def test_manifest_loads_nine_datasets():
     manifest = load_manifest()
-    assert len(manifest.datasets) == 7
+    assert len(manifest.datasets) == 9
     assert manifest.publisher.name == "GeoTwin-ELBG"
 
 

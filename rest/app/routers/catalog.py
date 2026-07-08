@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
 from catalog.dcat import (
@@ -22,7 +23,9 @@ from catalog.dcat import (
 )
 from files.exceptions import FileStorageNotConfiguredError, FileStorageOperationError
 from files.service import garage_is_configured, list_objects_by_prefix
+from sharing.access import can_access_dataset
 
+from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAuthenticated
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
@@ -48,6 +51,8 @@ class DatasetItem(BaseModel):
     license_id: str
     license_uri: str
     access_level: str
+    owner_pilot: str | None = None
+    policy_id: str | None = None
     themes: list[str] = Field(default_factory=list)
     formats: list[str] = Field(default_factory=list)
     pilot_cases: list[str] = Field(default_factory=list)
@@ -106,6 +111,8 @@ def _serialize_dataset(dataset: DatasetManifest) -> DatasetItem:
         license_id=dataset.license_id,
         license_uri=dataset.license_uri,
         access_level=dataset.access_level.value,
+        owner_pilot=dataset.owner_pilot,
+        policy_id=dataset.policy_id,
         themes=dataset.themes,
         formats=dataset.formats,
         pilot_cases=dataset.pilot_cases,
@@ -172,14 +179,15 @@ async def list_open_datasets(
 
 @router.get("/datasets/all", response_model=DatasetListResponse)
 async def list_all_datasets(
-    _user: Annotated[User, Depends(RequireAuthenticated)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
     q: str | None = None,
     theme: str | None = None,
     format: str | None = Query(default=None, alias="format"),
     pilot_case: str | None = None,
     upstream_source: str | None = None,
 ) -> DatasetListResponse:
-    """List all datasets including restricted (authenticated)."""
+    """List all datasets including restricted (authenticated, grant-aware)."""
     datasets = _apply_filters(
         list_datasets(),
         q=q,
@@ -189,7 +197,12 @@ async def list_all_datasets(
         upstream_source=upstream_source,
         access_levels={AccessLevel.OPEN, AccessLevel.RESTRICTED},
     )
-    return _list_response(datasets)
+    visible: list[DatasetManifest] = []
+    for dataset in datasets:
+        decision = await can_access_dataset(session, user, dataset.id)
+        if decision.allowed:
+            visible.append(dataset)
+    return _list_response(visible)
 
 
 @router.get("/datasets/{dataset_id}/sidecars", response_model=SidecarListResponse)

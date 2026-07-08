@@ -3,6 +3,7 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
 from broker.exceptions import BrokerError
@@ -20,7 +21,9 @@ from broker.service import (
     update_entity_attributes,
     upsert_entity,
 )
+from sharing.access import can_access_entity
 
+from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated, RequireOperator
 
 router = APIRouter(prefix="/ngsi-ld", tags=["ngsi-ld"])
@@ -36,7 +39,8 @@ def _require_broker() -> None:
 
 @router.get("/entities")
 async def list_entities(
-    _user: Annotated[User, Depends(RequireAuthenticated)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
     type: str | None = None,
     id: str | None = None,
     attrs: str | None = None,
@@ -68,22 +72,33 @@ async def list_entities(
         endTimeAt=endTimeAt,
     )
     try:
-        return await query_entities(query)
+        entities = await query_entities(query)
     except BrokerError as exc:
         raise broker_http_exception(exc) from exc
+    filtered: list[dict[str, Any]] = []
+    for entity in entities:
+        decision = await can_access_entity(session, user, entity)
+        if decision.allowed:
+            filtered.append(entity)
+    return filtered
 
 
 @router.get("/entities/{entity_id:path}")
 async def read_entity(
     entity_id: str,
-    _user: Annotated[User, Depends(RequireAuthenticated)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
     type: str | None = None,
 ) -> dict[str, Any]:
     _require_broker()
     try:
-        return await get_entity(entity_id, entity_type=type)
+        entity = await get_entity(entity_id, entity_type=type)
     except BrokerError as exc:
         raise broker_http_exception(exc) from exc
+    decision = await can_access_entity(session, user, entity)
+    if not decision.allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=decision.reason)
+    return entity
 
 
 @router.post("/entities", status_code=status.HTTP_201_CREATED)

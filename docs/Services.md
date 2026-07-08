@@ -274,7 +274,7 @@ Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
 | Keycloak | `KEYCLOAK_*`, `NEXT_PUBLIC_KEYCLOAK_*` | API JWT validation, dashboard |
 | External APIs | `CAMS_*`, `EEA_*`, `CDSE_*`, `OPENEO_*`, `OSM_*`, `EUROSTAT_*` | Pipelines, source proxies |
 | Pipelines | `PIPELINES_*` | Bonobo graphs |
-| Platform | `EDC_*` | EDC health stub (`/api/platform/status`) |
+| Platform | internal dataspace | ODRL share grants (`/api/sharing/*`), `/health` dataspace status |
 | Cron | `GEOTWIN_CRON_*` | Ingestion scheduler daemon |
 
 ---
@@ -284,8 +284,8 @@ Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
 | Endpoint | Auth | Checks |
 | --- | --- | --- |
 | `GET http://localhost:8000/` | Public | Infrastructure landing page (dashboard, Keycloak, map API, Garage, Scorpio links) |
-| `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, map layers, upstream sources, EDC |
-| `GET http://localhost:8000/api/platform/status` | JWT | EDC detail |
+| `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, map layers, upstream sources, internal dataspace |
+| `GET http://localhost:8000/api/platform/status` | JWT | Dataspace mode and active grant count |
 | `GET http://localhost:9090/ngsi-ld/v1/entities?type=AirQualityObserved&limit=1` | Public | Scorpio (200 JSON = up) |
 | `GET http://localhost:8000/api/catalog/datasets` | Public | Open data catalog |
 | `GET http://localhost:8000/catalog.jsonld` | Public | DCAT-AP 3.0 export |

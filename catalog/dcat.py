@@ -48,6 +48,7 @@ class DistributionKind(StrEnum):
     API = "api"
     GARAGE_PREFIX = "garage_prefix"
     SCORPIO_ENTITIES = "scorpio_entities"
+    PROTECTED_API = "protected_api"
 
 
 class Distribution(BaseModel):
@@ -78,6 +79,8 @@ class DatasetManifest(BaseModel):
     license_id: str
     license_uri: str
     access_level: AccessLevel
+    owner_pilot: str | None = None
+    policy_id: str | None = None
     pipeline_graph: str | None = None
     pipeline_job_id: str | None = None
     themes: list[str] = Field(default_factory=list)
@@ -204,6 +207,13 @@ def resolve_distribution_url(
             f"{cfg.api_public_url.rstrip('/')}"
             f"/api/catalog/datasets/{dataset.id}/sidecars"
         )
+    if distribution.kind == DistributionKind.PROTECTED_API:
+        if dataset is None:
+            raise ValueError("dataset is required for protected_api distributions")
+        return (
+            f"{cfg.api_public_url.rstrip('/')}"
+            f"/api/sharing/datasets/{dataset.id}/distribution/{distribution.id}"
+        )
     raise ValueError(f"Unsupported distribution kind: {distribution.kind}")
 
 
@@ -224,6 +234,7 @@ def to_dcat_dataset(dataset: DatasetManifest) -> dict[str, Any]:
             "dct": "http://purl.org/dc/terms/",
             "dcat": "http://www.w3.org/ns/dcat#",
             "geotwin": "https://geotwin.local/vocab/",
+            "odrl": "http://www.w3.org/ns/odrl/2/",
         },
         "@type": "dcat:Dataset",
         "dct:identifier": dataset.id,
@@ -243,6 +254,10 @@ def to_dcat_dataset(dataset: DatasetManifest) -> dict[str, Any]:
         payload["dct:accrualPeriodicity"] = dataset.accrual_periodicity
     if dataset.pipeline_graph:
         payload["geotwin:pipelineGraph"] = dataset.pipeline_graph
+    if dataset.owner_pilot:
+        payload["geotwin:ownerPilot"] = dataset.owner_pilot
+    if dataset.policy_id:
+        payload["odrl:hasPolicy"] = f"https://geotwin.local/policies/{dataset.policy_id}"
     return payload
 
 
@@ -341,3 +356,37 @@ def get_dataset(dataset_id: str, manifest: CatalogManifest | None = None) -> Dat
         if dataset.pipeline_job_id == dataset_id or dataset.pipeline_graph == dataset_id:
             return dataset
     return None
+
+
+def open_ngsi_entity_types(manifest: CatalogManifest | None = None) -> set[str]:
+    """NGSI entity types published as open data (safe for /api/open/*)."""
+    types: set[str] = set()
+    for dataset in list_datasets(manifest):
+        if dataset.access_level != AccessLevel.OPEN:
+            continue
+        if dataset.ngsi_entity_type:
+            types.add(dataset.ngsi_entity_type)
+    return types
+
+
+def dataset_for_storage_prefix(storage_key: str) -> DatasetManifest | None:
+    """Resolve a Garage storage key to the longest matching catalog dataset."""
+    best: DatasetManifest | None = None
+    best_len = -1
+    for dataset in list_datasets():
+        prefix = dataset.storage_prefix
+        if not prefix:
+            continue
+        normalized = prefix.rstrip("/") + "/"
+        if storage_key.startswith(normalized) or storage_key == prefix.rstrip("/"):
+            if len(prefix) > best_len:
+                best = dataset
+                best_len = len(prefix)
+    if storage_key.startswith("reports/"):
+        parts = storage_key.split("/")
+        if len(parts) >= 2:
+            pilot = parts[1]
+            for dataset in list_datasets():
+                if dataset.owner_pilot == pilot and dataset.storage_prefix == f"reports/{pilot}":
+                    return dataset
+    return best

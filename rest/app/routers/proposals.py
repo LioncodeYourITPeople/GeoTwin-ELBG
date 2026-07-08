@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
+from auth.pilot_scope import allowed_pilot_cases
 from ml.governance.proposals import (
     ProposalWorkflowError,
     add_comment,
@@ -93,7 +94,9 @@ async def list_proposals_route(
         pilot_case=pilot_case,
         limit=limit,
     )
-    return ProposalListResponse(proposals=[_proposal_response(row) for row in rows])
+    allowed = set(allowed_pilot_cases(_user))
+    scoped = [row for row in rows if row.pilot_case in allowed]
+    return ProposalListResponse(proposals=[_proposal_response(row) for row in scoped])
 
 
 @router.get("/proposals/{proposal_id}", response_model=ProposalDetailResponse)

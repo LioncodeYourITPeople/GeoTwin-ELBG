@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
 from auth.pilot_scope import allowed_pilot_cases
+from sharing.access import expanded_pilot_cases
 from broker.config import get_broker_settings
 from broker.exceptions import BrokerError
 from broker.fastapi import broker_http_exception
@@ -57,8 +58,8 @@ OBSERVATION_ENTITY_TYPES = (
 def _resolve_pilot_filter(
     user: User,
     pilot_case: str | None,
+    allowed: tuple[str, ...],
 ) -> tuple[str, ...]:
-    allowed = allowed_pilot_cases(user)
     if pilot_case:
         normalized = pilot_case.strip().lower()
         if normalized not in allowed:
@@ -68,6 +69,14 @@ def _resolve_pilot_filter(
             )
         return (normalized,)
     return allowed
+
+
+async def _allowed_pilots_for_user(
+    session: AsyncSession,
+    user: User,
+) -> tuple[str, ...]:
+    base = allowed_pilot_cases(user)
+    return await expanded_pilot_cases(session, user, base)
 
 
 def _flat_item(row_data: dict) -> FlatObservationItem:
@@ -251,7 +260,11 @@ async def read_observations_summary(
     session: AsyncSession = Depends(get_async_session),
     pilot_case: str | None = None,
 ) -> ObservationSummaryResponse:
-    pilot_cases = _resolve_pilot_filter(user, pilot_case)
+    pilot_cases = _resolve_pilot_filter(
+        user,
+        pilot_case,
+        await _allowed_pilots_for_user(session, user),
+    )
     counts = await count_observations_by_entity_type(session, pilot_cases=pilot_cases)
     by_type: list[ObservationTypeSummary] = []
     total = 0
@@ -288,7 +301,11 @@ async def read_observations(
     limit: int = 50,
     offset: int = 0,
 ) -> ObservationListResponse:
-    pilot_cases = _resolve_pilot_filter(user, pilot_case)
+    pilot_cases = _resolve_pilot_filter(
+        user,
+        pilot_case,
+        await _allowed_pilots_for_user(session, user),
+    )
     if entity_type and entity_type not in OBSERVATION_ENTITY_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

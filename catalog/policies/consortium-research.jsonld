@@ -1,0 +1,38 @@
+{
+  "@context": {
+    "odrl": "http://www.w3.org/ns/odrl/2/",
+    "dct": "http://purl.org/dc/terms/",
+    "geotwin": "https://geotwin.local/vocab/"
+  },
+  "@type": "odrl:Policy",
+  "@id": "consortium-research",
+  "uid": "consortium-research",
+  "profile": "http://www.w3.org/ns/odrl/2/",
+  "permission": [
+    {
+      "@type": "odrl:Permission",
+      "action": "odrl:read",
+      "target": "geotwin:restricted-dataset",
+      "constraint": [
+        {
+          "@type": "odrl:Constraint",
+          "leftOperand": "geotwin:role",
+          "operator": "odrl:eq",
+          "rightOperand": "researcher"
+        },
+        {
+          "@type": "odrl:Constraint",
+          "leftOperand": "odrl:purpose",
+          "operator": "odrl:eq",
+          "rightOperand": "research"
+        },
+        {
+          "@type": "odrl:Constraint",
+          "leftOperand": "odrl:elapsedTime",
+          "operator": "odrl:lteq",
+          "rightOperand": "P90D"
+        }
+      ]
+    }
+  ]
+}

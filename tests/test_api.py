@@ -33,7 +33,9 @@ def test_health_check():
     assert payload["sources"][0]["source_id"]
     assert payload["catalog"] == "ok"
     assert payload["map_layers"] == "ok"
-    assert payload["edc"] in {"ok", "unavailable", "not_configured"}
+    assert payload["dataspace"]["mode"] == "internal"
+    assert payload["dataspace"]["status"] == "ok"
+    assert isinstance(payload["dataspace"]["grants_active"], int)
 
 
 def test_root_serves_infra_portal():
@@ -189,7 +191,9 @@ def test_platform_status_for_researcher():
         response = client.get("/api/platform/status")
         assert response.status_code == 200
         payload = response.json()
-        assert payload["edc"] in {"ok", "unavailable", "not_configured"}
+        assert payload["dataspace"]["mode"] == "internal"
+        assert payload["dataspace"]["status"] == "ok"
+        assert isinstance(payload["dataspace"]["grants_active"], int)
     finally:
         app.dependency_overrides.clear()
 

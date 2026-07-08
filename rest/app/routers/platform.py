@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
 from auth.pilot_scope import can_export_reports
-from app.platform_health import DependencyStatus, check_platform_dependencies
+from app.platform_health import check_platform_dependencies
 from app.platform_analytics import PlatformAnalyticsResponse, build_platform_analytics
 from app.platform_overview import PlatformOverviewResponse, build_platform_overview
 from app.municipal_reports import (
@@ -29,8 +29,14 @@ from app.dependencies.roles import RequireAuthenticated
 router = APIRouter(prefix="/platform", tags=["platform"])
 
 
+class DataspaceStatus(BaseModel):
+    mode: str
+    grants_active: int
+    status: str
+
+
 class PlatformStatusResponse(BaseModel):
-    edc: DependencyStatus
+    dataspace: DataspaceStatus
 
 
 @router.get("/status", response_model=PlatformStatusResponse)
@@ -38,7 +44,9 @@ async def read_platform_status(
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> PlatformStatusResponse:
     status_map = await check_platform_dependencies()
-    return PlatformStatusResponse(**status_map)
+    dataspace = status_map["dataspace"]
+    assert isinstance(dataspace, dict)
+    return PlatformStatusResponse(dataspace=DataspaceStatus(**dataspace))
 
 
 @router.get("/overview", response_model=PlatformOverviewResponse)

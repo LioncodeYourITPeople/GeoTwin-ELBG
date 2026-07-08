@@ -12,6 +12,7 @@ import {
   Layers,
   Map as MapIcon,
   Satellite,
+  Share2,
 } from "lucide-react";
 
 export type DashboardNavMatch = "exact" | "prefix";
@@ -134,6 +135,14 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         icon: ClipboardCheck,
         tKey: "proposals",
         tShortKey: "review",
+      },
+      {
+        href: "/sharing",
+        label: "Data sharing",
+        shortLabel: "Sharing",
+        icon: Share2,
+        tKey: "data_sharing",
+        tShortKey: "sharing",
       },
     ],
   },

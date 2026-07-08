@@ -79,7 +79,7 @@ Distributions point to existing GeoTwin infrastructure — no duplicate file cop
 From [`docs/Description.md`](../Description.md):
 
 - **Open** — CC BY 4.0 (Copernicus derivatives, public APIs)
-- **Restricted** — consortium-only (ODRL via EDC, future)
+- **Restricted** — consortium-only (ODRL policies + share grants via REST `/api/sharing/*`)
 - **Confidential** — municipal operational data (not published in the catalog)
 
 Only `access_level: open` datasets appear on public catalog endpoints.

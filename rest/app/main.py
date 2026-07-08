@@ -31,6 +31,7 @@ from app.routers.open_data import router as open_data_router
 from app.routers.map import router as map_router
 from app.routers.platform import router as platform_router
 from app.routers.proposals import router as proposals_router
+from app.routers.sharing import router as sharing_router
 
 
 @asynccontextmanager
@@ -69,6 +70,7 @@ app.include_router(open_data_router, prefix="/api")
 app.include_router(map_router, prefix="/api")
 app.include_router(platform_router, prefix="/api")
 app.include_router(proposals_router, prefix="/api")
+app.include_router(sharing_router, prefix="/api")
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -124,6 +126,6 @@ async def health_check() -> dict[str, Any]:
     except Exception:
         payload["map_layers"] = "unavailable"
     platforms = await check_platform_dependencies()
-    payload["edc"] = platforms["edc"]
+    payload["dataspace"] = platforms["dataspace"]
     payload["sources"] = await check_all_sources_report()
     return payload

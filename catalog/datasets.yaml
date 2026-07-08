@@ -288,3 +288,67 @@ datasets:
         media_type: application/json
         kind: garage_prefix
         storage_prefix: pipelines/eurostat
+
+  - id: nestos-municipal-observations
+    name: nestos-municipal-observations
+    title: "Nestos municipal air-quality observations (restricted)"
+    title_el: "Δημοτικές παρατηρήσεις ποιότητας αέρα Νέστου (περιορισμένα)"
+    description: >
+      Historized air-quality observations attributed to the Nestos pilot municipality.
+      Restricted to consortium members; cross-pilot access requires an approved ODRL share grant.
+    upstream_source: GeoTwin municipal historization
+    upstream_url: https://geotwin.local
+    license_id: consortium-restricted
+    license_uri: https://geotwin.local/policies/cross-pilot-municipal
+    access_level: restricted
+    owner_pilot: nestos
+    policy_id: cross-pilot-municipal
+    themes:
+      - ENV
+      - HEAL
+    formats:
+      - JSON
+      - NGSI-LD
+    pilot_cases:
+      - nestos
+    ngsi_entity_type: AirQualityObserved
+    storage_prefix: reports/nestos
+    distributions:
+      - id: nestos-municipal-history
+        title: REST API — municipal observation history (protected)
+        format: API
+        media_type: application/json
+        kind: protected_api
+        path: history
+
+  - id: sandanski-municipal-observations
+    name: sandanski-municipal-observations
+    title: "Sandanski municipal air-quality observations (restricted)"
+    title_el: "Δημοτικές παρατηρήσεις ποιότητας αέρα Σαντάνσκι (περιορισμένα)"
+    description: >
+      Historized air-quality observations attributed to the Sandanski pilot municipality.
+      Restricted to consortium members; cross-pilot access requires an approved ODRL share grant.
+    upstream_source: GeoTwin municipal historization
+    upstream_url: https://geotwin.local
+    license_id: consortium-restricted
+    license_uri: https://geotwin.local/policies/cross-pilot-municipal
+    access_level: restricted
+    owner_pilot: sandanski
+    policy_id: cross-pilot-municipal
+    themes:
+      - ENV
+      - HEAL
+    formats:
+      - JSON
+      - NGSI-LD
+    pilot_cases:
+      - sandanski
+    ngsi_entity_type: AirQualityObserved
+    storage_prefix: reports/sandanski
+    distributions:
+      - id: sandanski-municipal-history
+        title: REST API — municipal observation history (protected)
+        format: API
+        media_type: application/json
+        kind: protected_api
+        path: history

@@ -229,7 +229,7 @@ FastAPI backend for GeoTwin services. Uses the shared `auth` module for Keycloak
 | Endpoint group | Auth | Description |
 | --- | --- | --- |
 | `GET /` | Public | Infrastructure landing page (links to dashboards, Keycloak, map API, Garage, Scorpio) |
-| `GET /health` | Public | Health check (database, Garage, Scorpio, catalog, map layers, sources, EDC) |
+| `GET /health` | Public | Health check (database, Garage, Scorpio, catalog, map layers, sources, internal dataspace) |
 | `GET /catalog.jsonld` | Public | DCAT-AP 3.0 catalog export |
 | `GET /api/me` | Bearer JWT + role | Current user profile + roles |
 | `GET/POST/PATCH/DELETE /api/ngsi-ld/*` | Bearer JWT + role | Scorpio entities, subscriptions, historization, flow test |
@@ -240,7 +240,7 @@ FastAPI backend for GeoTwin services. Uses the shared `auth` module for Keycloak
 | `GET/POST /api/scenarios/*` | Bearer JWT + role | What-if scenarios and sensitivity studies |
 | `GET/POST /api/proposals/*` | Bearer JWT + role | Human-in-the-loop AI proposal review |
 | `GET/POST /api/sources/*` | Bearer JWT + role | External data source proxies (CAMS, EEA, OSM, …) |
-| `GET /api/platform/*` | Bearer JWT + role | Platform overview, analytics, municipal reports, EDC status |
+| `GET /api/platform/*` | Bearer JWT + role | Platform overview, analytics, municipal reports, dataspace status |
 | `GET /api/catalog/*` | Public / JWT | Open data catalog (public list; authenticated full list) |
 | `GET /api/map/*` | Bearer JWT + role | Map layer registry, GeoJSON vectors, raster PNG tiles |
 | `GET /docs` | Public | OpenAPI UI |

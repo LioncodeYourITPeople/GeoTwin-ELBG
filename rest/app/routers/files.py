@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
 from files.exceptions import FileStorageError
@@ -16,7 +17,9 @@ from files.service import (
     object_exists,
     upload_object,
 )
+from sharing.access import can_access_storage_key
 
+from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated, RequireOperator
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -33,9 +36,13 @@ def _require_garage() -> None:
 @router.head("/{storage_key:path}")
 async def head_object(
     storage_key: str,
-    _user: Annotated[User, Depends(RequireAuthenticated)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
 ) -> None:
     _require_garage()
+    decision = await can_access_storage_key(session, user, storage_key)
+    if not decision.allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=decision.reason)
     try:
         exists = await object_exists(storage_key)
     except FileStorageError as exc:
@@ -47,9 +54,13 @@ async def head_object(
 @router.get("/{storage_key:path}")
 async def download_object(
     storage_key: str,
-    _user: Annotated[User, Depends(RequireAuthenticated)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
 ) -> StreamingResponse:
     _require_garage()
+    decision = await can_access_storage_key(session, user, storage_key)
+    if not decision.allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=decision.reason)
     try:
         metadata, chunks = await get_object_stream(storage_key)
     except FileStorageError as exc:
