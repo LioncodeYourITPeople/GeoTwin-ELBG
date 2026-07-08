@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from broker.config import ScorpioSettings
-from broker.exceptions import BrokerNotFoundError
+from broker.exceptions import BrokerNotFoundError, BrokerOperationError
 from broker.retry import with_broker_retry
 from broker.service import ping_broker
 
@@ -118,5 +118,5 @@ async def test_ping_broker_raises_after_exhausted_retries(
     monkeypatch.setattr("broker.service.create_http_client", fake_client)
     monkeypatch.setattr("broker.service.with_broker_retry", two_attempt_retry)
 
-    with pytest.raises(httpx.ReadTimeout):
+    with pytest.raises(BrokerOperationError, match="read timed out"):
         await ping_broker(settings)

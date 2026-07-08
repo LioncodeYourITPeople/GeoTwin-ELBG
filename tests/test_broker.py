@@ -50,19 +50,26 @@ async def test_query_entities_wraps_transport_errors(
     from broker.exceptions import BrokerOperationError
     from broker.service import query_entities
 
-    class FailingTransport(httpx.AsyncBaseTransport):
-        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-            raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+    settings = ScorpioSettings.model_construct(
+        scorpio_enabled=True,
+        scorpio_url="http://scorpio:9090",
+        scorpio_timeout=10.0,
+    )
 
-    settings = ScorpioSettings(scorpio_url="http://scorpio:9090", scorpio_enabled=True)
+    def handler(_request: httpx.Request) -> httpx.Response:
+        raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
 
-    def _client_factory(_settings: ScorpioSettings | None = None) -> httpx.AsyncClient:
+    transport = httpx.MockTransport(handler)
+
+    def fake_client(_cfg: ScorpioSettings | None = None) -> httpx.AsyncClient:
         return httpx.AsyncClient(
             base_url=settings.api_base_url,
-            transport=FailingTransport(),
+            timeout=settings.scorpio_timeout,
+            headers={"Accept": "application/ld+json"},
+            transport=transport,
         )
 
-    monkeypatch.setattr("broker.service.create_http_client", _client_factory)
+    monkeypatch.setattr("broker.service.create_http_client", fake_client)
 
     with pytest.raises(BrokerOperationError, match="Server disconnected"):
         await query_entities(settings=settings)
