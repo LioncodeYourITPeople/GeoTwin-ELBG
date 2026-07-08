@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from pipelines.async_bridge import run_async
@@ -15,8 +15,8 @@ from pipelines.config import get_pipeline_settings
 from pipelines.nodes.extract import (
     _meteorology_row_to_reading,
     _observation_to_reading,
-    mock_cams_readings,
-    mock_cams_weather_readings,
+    synthetic_cams_readings,
+    synthetic_cams_weather_readings,
 )
 from pipelines.nodes.load import load_cams_entity
 from pipelines.nodes.transform import transform_cams_reading, transform_cams_weather_reading
@@ -42,12 +42,12 @@ class CamsBackfillResult:
 
 def _load_readings_at(observed_at: datetime) -> int:
     loaded = 0
-    for reading in mock_cams_readings():
-        entity = transform_cams_reading(replace(reading, observed_at=observed_at))
+    for reading in synthetic_cams_readings(observed_at):
+        entity = transform_cams_reading(reading)
         load_cams_entity(entity)
         loaded += 1
-    for reading in mock_cams_weather_readings():
-        entity = transform_cams_weather_reading(replace(reading, observed_at=observed_at))
+    for reading in synthetic_cams_weather_readings(observed_at):
+        entity = transform_cams_weather_reading(reading)
         load_cams_entity(entity)
         loaded += 1
     return loaded

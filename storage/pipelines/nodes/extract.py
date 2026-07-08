@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import math
+import random
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -137,6 +139,131 @@ def mock_cams_weather_readings() -> list[CamsWeatherReading]:
                 temperature=temperature,
                 relative_humidity=humidity,
                 wind_speed=wind_speed,
+                observed_at=observed_at,
+            ),
+        )
+    return readings
+
+
+# Annual-mean baselines for time-varying synthetic backfill readings. Unlike the
+# fixed mock values above, these are modulated by season/time-of-day so that
+# historical backfill produces a varying time series (constant series collapse to
+# all-zeros once StandardScaler is fit during dataset export).
+_SYNTHETIC_AIR_QUALITY_BASE: dict[str, dict[str, float]] = {
+    "nestos-aq-001": {"pm25": 18.0, "pm10": 28.0, "no2": 22.0, "o3": 48.0, "so2": 6.0},
+    "sandanski-aq-001": {"pm25": 22.0, "pm10": 32.0, "no2": 20.0, "o3": 52.0, "so2": 7.0},
+}
+
+_SYNTHETIC_WEATHER_BASE: dict[str, dict[str, float]] = {
+    "nestos-aq-001": {"temperature": 15.0, "relative_humidity": 62.0, "wind_speed": 2.4},
+    "sandanski-aq-001": {"temperature": 16.5, "relative_humidity": 55.0, "wind_speed": 1.8},
+}
+
+
+def _seasonal_factor(observed_at: datetime) -> float:
+    """Annual cycle: +1 in mid-winter, -1 in mid-summer."""
+    day_of_year = observed_at.timetuple().tm_yday
+    return math.cos(2 * math.pi * (day_of_year - 15) / 365.25)
+
+
+def _diurnal_factor(observed_at: datetime) -> float:
+    """Daily cycle: peaks in the afternoon (~15:00 UTC)."""
+    hour = observed_at.hour + observed_at.minute / 60.0
+    return math.sin(2 * math.pi * (hour - 9) / 24.0)
+
+
+def _weekly_factor(observed_at: datetime) -> float:
+    return math.sin(2 * math.pi * observed_at.weekday() / 7.0)
+
+
+def _deterministic_noise(*keys: object) -> float:
+    """Reproducible Gaussian noise keyed on site/pollutant/timestamp.
+
+    Seeding on the timestamp keeps backfill idempotent: re-running (or resuming)
+    a slot yields the same value instead of drifting.
+    """
+    rng = random.Random("|".join(str(key) for key in keys))
+    return rng.gauss(0.0, 1.0)
+
+
+def synthetic_cams_readings(observed_at: datetime) -> list[CamsReading]:
+    """Time-varying synthetic air-quality readings for a historical backfill slot."""
+    seasonal = _seasonal_factor(observed_at)
+    diurnal = _diurnal_factor(observed_at)
+    weekly = _weekly_factor(observed_at)
+    stamp = observed_at.isoformat()
+
+    readings: list[CamsReading] = []
+    for site in PILOT_SITES:
+        pilot_case, country_code = _PILOT_METADATA[site.site_id]
+        base = _SYNTHETIC_AIR_QUALITY_BASE[site.site_id]
+
+        # Particulates and NO2 rise in winter (heating) and overnight (inversion),
+        # so they track +seasonal and -diurnal.
+        pm25 = base["pm25"] * (1 + 0.35 * seasonal - 0.15 * diurnal + 0.06 * weekly)
+        pm25 = max(1.0, pm25 + 2.5 * _deterministic_noise(site.site_id, "pm25", stamp))
+        pm10 = max(1.0, base["pm10"] * (1 + 0.30 * seasonal) + pm25 * 0.25)
+        no2 = base["no2"] * (1 + 0.25 * seasonal - 0.20 * diurnal + 0.08 * weekly)
+        no2 = max(1.0, no2 + 1.8 * _deterministic_noise(site.site_id, "no2", stamp))
+        # Ozone is photochemical: high in summer afternoons (opposite phase).
+        o3 = base["o3"] * (1 - 0.25 * seasonal + 0.25 * diurnal)
+        o3 = max(1.0, o3 + 2.0 * _deterministic_noise(site.site_id, "o3", stamp))
+        so2 = max(0.1, base["so2"] * (1 + 0.20 * seasonal)
+                  + 0.4 * _deterministic_noise(site.site_id, "so2", stamp))
+        aqi = int(min(500, max(0, round(pm25 * 2.5))))
+
+        readings.append(
+            CamsReading(
+                local_id=site.site_id,
+                municipality=site.municipality,
+                pilot_case=pilot_case,
+                country_code=country_code,
+                coordinates=(site.longitude, site.latitude),
+                pm25=round(pm25, 2),
+                pm10=round(pm10, 2),
+                no2=round(no2, 2),
+                o3=round(o3, 2),
+                so2=round(so2, 2),
+                air_quality_index=aqi,
+                observed_at=observed_at,
+            ),
+        )
+    return readings
+
+
+def synthetic_cams_weather_readings(observed_at: datetime) -> list[CamsWeatherReading]:
+    """Time-varying synthetic meteorology readings for a historical backfill slot."""
+    seasonal = _seasonal_factor(observed_at)
+    diurnal = _diurnal_factor(observed_at)
+    stamp = observed_at.isoformat()
+
+    readings: list[CamsWeatherReading] = []
+    for site in PILOT_SITES:
+        pilot_case, country_code = _PILOT_METADATA[site.site_id]
+        base = _SYNTHETIC_WEATHER_BASE[site.site_id]
+
+        temperature = (
+            base["temperature"] - 10.0 * seasonal + 6.0 * diurnal
+            + _deterministic_noise(site.site_id, "temperature", stamp)
+        )
+        humidity = base["relative_humidity"] + 12.0 * seasonal - 8.0 * diurnal
+        humidity = min(98.0, max(15.0, humidity
+                       + 2.0 * _deterministic_noise(site.site_id, "humidity", stamp)))
+        wind_speed = max(
+            0.1,
+            base["wind_speed"] + 0.6 * _deterministic_noise(site.site_id, "wind", stamp),
+        )
+
+        readings.append(
+            CamsWeatherReading(
+                local_id=_weather_local_id(site.site_id),
+                municipality=site.municipality,
+                pilot_case=pilot_case,
+                country_code=country_code,
+                coordinates=(site.longitude, site.latitude),
+                temperature=round(temperature, 2),
+                relative_humidity=round(humidity, 2),
+                wind_speed=round(wind_speed, 2),
                 observed_at=observed_at,
             ),
         )

@@ -50,12 +50,54 @@ def _valid_value(variable, value: float) -> bool:
     return True
 
 
+def _variable_units(variable) -> str | None:
+    if "units" in variable.ncattrs():
+        return str(variable.getncattr("units")).strip().lower()
+    return None
+
+
+# Multipliers to convert a mass-concentration unit to micrograms per cubic metre.
+# CAMS pollutant fields are published in kg m**-3, which is ~1e9 times smaller
+# than the ug/m3 the rest of the pipeline (and the UGM3 unitCode) assumes.
+_MASS_CONCENTRATION_TO_UGM3: dict[str, float] = {
+    "kgm-3": 1e9,
+    "kgm3": 1e9,
+    "gm-3": 1e6,
+    "gm3": 1e6,
+    "mgm-3": 1e3,
+    "mgm3": 1e3,
+    "ugm-3": 1.0,
+    "ugm3": 1.0,
+    "\u00b5gm-3": 1.0,
+    "\u00b5gm3": 1.0,
+}
+
+
+def _normalize_units(units: str | None) -> str | None:
+    if units is None:
+        return None
+    return units.replace(" ", "").replace("**", "").replace("^", "").replace(".", "")
+
+
+def _to_micrograms_per_m3(value: float, units: str | None) -> float:
+    """Convert a mass-concentration reading to ug/m3 based on its NetCDF units.
+
+    Unknown or absent units are left unchanged so that already-normalized inputs
+    (and unit-less test fixtures) pass through untouched.
+    """
+    normalized = _normalize_units(units)
+    if normalized is None:
+        return value
+    factor = _MASS_CONCENTRATION_TO_UGM3.get(normalized)
+    return value * factor if factor is not None else value
+
+
 def _sample_variable(
     dataset,
     variable_names: tuple[str, ...],
     lat_idx: int,
     lon_idx: int,
-) -> float | None:
+) -> tuple[float | None, str | None]:
     for name in variable_names:
         if name not in dataset.variables:
             continue
@@ -74,12 +116,17 @@ def _sample_variable(
         else:
             continue
         if _valid_value(variable, candidate):
-            return candidate
-    return None
+            return candidate, _variable_units(variable)
+    return None, None
 
 
 def _sample_site_pollutants(dataset, site: PilotSite) -> dict[str, float | None]:
-    return _sample_site_variables(dataset, site, POLLUTANT_ALIASES)
+    return _sample_site_variables(
+        dataset,
+        site,
+        POLLUTANT_ALIASES,
+        convert_to_ugm3=True,
+    )
 
 
 def _sample_site_meteorology(dataset, site: PilotSite) -> dict[str, float | None]:
@@ -90,6 +137,8 @@ def _sample_site_variables(
     dataset,
     site: PilotSite,
     aliases: dict[str, tuple[str, ...]],
+    *,
+    convert_to_ugm3: bool = False,
 ) -> dict[str, float | None]:
     latitudes = _coord_values(dataset, ("latitude", "lat"))
     longitudes = _coord_values(dataset, ("longitude", "lon"))
@@ -101,7 +150,10 @@ def _sample_site_variables(
 
     values: dict[str, float | None] = {}
     for field_name, field_aliases in aliases.items():
-        values[field_name] = _sample_variable(dataset, field_aliases, lat_idx, lon_idx)
+        value, units = _sample_variable(dataset, field_aliases, lat_idx, lon_idx)
+        if value is not None and convert_to_ugm3:
+            value = _to_micrograms_per_m3(value, units)
+        values[field_name] = value
     return values
 
 

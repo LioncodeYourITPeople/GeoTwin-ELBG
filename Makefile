@@ -51,7 +51,7 @@ endif
 
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
 
-.PHONY: help env sourceme install install.dev test db.check garage.check broker.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build cron.start cron.stop cron.status cron.list cron.run-now postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test db.check garage.check broker.check cams.check backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build cron.start cron.stop cron.status cron.list cron.run-now postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
@@ -159,6 +159,10 @@ garage.check: env install ## Verify Garage bucket connectivity
 broker.check: env install ## Verify Scorpio NGSI-LD broker connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/check_broker.py
+
+cams.check: env install ## Verify CAMS ADS personal access token connectivity
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) $(CURDIR)/scripts/check_cams.py
 
 pipelines.demo: env install ## Run CAMS demo Bonobo pipeline (requires infra.up + migrate)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

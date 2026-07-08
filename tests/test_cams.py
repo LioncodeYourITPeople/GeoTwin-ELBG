@@ -247,3 +247,45 @@ def test_parse_pilot_observations_reads_zip_netcdf() -> None:
     assert nestos.pm25 == pytest.approx(18.4)
     assert nestos.pm10 == pytest.approx(28.0)
     assert nestos.no2 == pytest.approx(22.5)
+
+
+def _build_sample_netcdf_with_units(units: str) -> bytes:
+    import os
+    import tempfile
+
+    import netCDF4
+    import numpy as np
+
+    with tempfile.NamedTemporaryFile(suffix=".nc", delete=False) as handle:
+        path = handle.name
+
+    dataset = netCDF4.Dataset(path, mode="w")
+    dataset.createDimension("lat", 3)
+    dataset.createDimension("lon", 3)
+    latitudes = dataset.createVariable("latitude", "f4", ("lat",))
+    longitudes = dataset.createVariable("longitude", "f4", ("lon",))
+    latitudes[:] = np.array([41.0, 41.3, 41.6], dtype="f4")
+    longitudes[:] = np.array([23.0, 24.0, 25.0], dtype="f4")
+
+    # 18.4 ug/m3 expressed in kg/m3.
+    for variable_name, value in (("pm2p5", 1.84e-8), ("pm10", 2.8e-8)):
+        variable = dataset.createVariable(variable_name, "f8", ("lat", "lon"))
+        variable[:, :] = value
+        variable.units = units
+
+    dataset.close()
+    with open(path, "rb") as handle:
+        netcdf_bytes = handle.read()
+    os.unlink(path)
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, mode="w") as zf:
+        zf.writestr("sample.nc", netcdf_bytes)
+    return archive.getvalue()
+
+
+def test_parse_pilot_observations_converts_kg_per_m3_to_ugm3() -> None:
+    observations = parse_pilot_observations(_build_sample_netcdf_with_units("kg m**-3"))
+    nestos = next(item for item in observations if item.site_id == "nestos-aq-001")
+    assert nestos.pm25 == pytest.approx(18.4)
+    assert nestos.pm10 == pytest.approx(28.0)
