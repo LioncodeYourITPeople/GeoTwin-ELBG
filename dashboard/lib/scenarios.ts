@@ -151,15 +151,22 @@ export function parseInterventionParams(
   return params;
 }
 
-export function validateInterventionParams(
+export type ParamValidationError = {
+  param: string;
+  kind: "required" | "number" | "min" | "max" | "list";
+  min?: number;
+  max?: number;
+};
+
+export function validateInterventionParamErrors(
   paramSchemas: Record<string, InterventionParamSchema>,
   raw: Record<string, string>,
-): string[] {
-  const errors: string[] = [];
+): ParamValidationError[] {
+  const errors: ParamValidationError[] = [];
   for (const [key, schema] of Object.entries(paramSchemas)) {
     const value = raw[key]?.trim() ?? "";
     if (schema.required && !value) {
-      errors.push(`${key} is required`);
+      errors.push({ param: key, kind: "required" });
       continue;
     }
     if (!value) {
@@ -168,21 +175,47 @@ export function validateInterventionParams(
     if (schema.type === "float") {
       const parsed = Number.parseFloat(value);
       if (Number.isNaN(parsed)) {
-        errors.push(`${key} must be a number`);
+        errors.push({ param: key, kind: "number" });
         continue;
       }
       if (schema.min !== undefined && parsed < schema.min) {
-        errors.push(`${key} must be at least ${schema.min}`);
+        errors.push({ param: key, kind: "min", min: schema.min });
       }
       if (schema.max !== undefined && parsed > schema.max) {
-        errors.push(`${key} must be at most ${schema.max}`);
+        errors.push({ param: key, kind: "max", max: schema.max });
       }
     }
-    if (schema.type === "list[str]" && schema.required && value.split(",").every((v) => !v.trim())) {
-      errors.push(`${key} requires at least one value`);
+    if (
+      schema.type === "list[str]" &&
+      schema.required &&
+      value.split(",").every((v) => !v.trim())
+    ) {
+      errors.push({ param: key, kind: "list" });
     }
   }
   return errors;
+}
+
+export function validateInterventionParams(
+  paramSchemas: Record<string, InterventionParamSchema>,
+  raw: Record<string, string>,
+): string[] {
+  return validateInterventionParamErrors(paramSchemas, raw).map((error) => {
+    switch (error.kind) {
+      case "required":
+        return `${error.param} is required`;
+      case "number":
+        return `${error.param} must be a number`;
+      case "min":
+        return `${error.param} must be at least ${error.min}`;
+      case "max":
+        return `${error.param} must be at most ${error.max}`;
+      case "list":
+        return `${error.param} requires at least one value`;
+      default:
+        return `${error.param} is invalid`;
+    }
+  });
 }
 
 export function loadScenarioDraft(): ScenarioFormDraft | null {

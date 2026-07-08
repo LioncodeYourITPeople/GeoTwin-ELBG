@@ -33,6 +33,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { ChartWithTable } from "@/components/ui/chart-with-table";
 import { IngestionSchedulesPanel } from "@/components/analytics/ingestion-schedules-panel";
 import { MlArtifactReadiness } from "@/components/analytics/ml-artifact-readiness";
 import { DataHealthPanel } from "@/components/data-health/data-health-panel";
@@ -444,12 +445,26 @@ export function AnalyticsDashboard({
 
       <section className="grid gap-4 lg:grid-cols-2">
         <ChartCard
-          title={t('obs_trend_title')}
-          description={t('obs_trend_desc')}
+          title={t("obs_trend_title")}
+          description={t("obs_trend_desc")}
           className="lg:col-span-2"
         >
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={trendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <ChartWithTable
+            title={t("obs_trend_title")}
+            ariaLabel={t("obs_trend_desc")}
+            data={trendData}
+            height={280}
+            columns={[
+              { key: "name", header: t("obs_trend_title") },
+              ...trendRegions.map((region) => ({
+                key: region,
+                header: region,
+              })),
+            ]}
+            className="h-full"
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={trendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
               <CartesianGrid {...CHART_GRID} />
               <XAxis dataKey="name" {...CHART_AXIS} />
               <YAxis {...CHART_AXIS} allowDecimals={false} width={36} />
@@ -467,6 +482,7 @@ export function AnalyticsDashboard({
               ))}
             </LineChart>
           </ResponsiveContainer>
+          </ChartWithTable>
         </ChartCard>
 
         {showRegionalComparison ? (

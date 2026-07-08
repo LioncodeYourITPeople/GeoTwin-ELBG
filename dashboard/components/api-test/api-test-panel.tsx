@@ -118,7 +118,7 @@ function ActionButton({
         <Play className="size-4" />
       )}
       <span className="truncate">{action.label}</span>
-      <span className="ml-auto font-mono text-[10px] uppercase text-muted-foreground">
+      <span className="ml-auto font-mono text-xs uppercase text-muted-foreground">
         {action.method}
       </span>
     </Button>

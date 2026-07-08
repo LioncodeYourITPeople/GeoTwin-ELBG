@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Bell, LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { trapFocus } from "@/lib/focus-trap";
 import type {
   NotificationListResponse,
   UnreadCountResponse,
@@ -58,7 +59,9 @@ function computePanelPosition(trigger: HTMLElement): PanelPosition {
 
 export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellProps) {
   const t = useTranslations("notification");
-  const triggerRef = useRef<HTMLSpanElement>(null);
+  const tCommon = useTranslations("common");
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [panelPosition, setPanelPosition] = useState<PanelPosition | null>(null);
   const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
@@ -66,6 +69,11 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
   const [notifications, setNotifications] = useState<
     NotificationListResponse["notifications"]
   >([]);
+
+  const triggerLabel =
+    unreadCount > 0
+      ? `${t("title")}, ${t("unread_count", { count: unreadCount > 9 ? "9+" : unreadCount })}`
+      : t("title");
 
   const syncPanelPosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -120,6 +128,29 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
     return () => window.clearInterval(interval);
   }, [refreshCount]);
 
+  useEffect(() => {
+    if (!open || !panelRef.current) {
+      return;
+    }
+
+    const trigger = triggerRef.current;
+    const releaseTrap = trapFocus(panelRef.current);
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        setPanelPosition(null);
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      releaseTrap();
+      trigger?.focus();
+    };
+  }, [open]);
+
   const closePanel = useCallback(() => {
     setOpen(false);
     setPanelPosition(null);
@@ -153,12 +184,14 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
             <button
               type="button"
               className="fixed inset-0 z-[100] cursor-default bg-transparent"
-              aria-label={t('title')}
+              aria-label={tCommon("close")}
               onClick={closePanel}
             />
             <div
+              ref={panelRef}
               role="dialog"
-              aria-label={t('title')}
+              aria-modal="true"
+              aria-label={t("title")}
               className="fixed z-[110] flex flex-col overflow-hidden rounded-lg border border-border bg-background shadow-lg"
               style={{
                 top: panelPosition.top,
@@ -168,16 +201,20 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
               }}
             >
               <div className="shrink-0 border-b px-3 py-2 text-sm font-medium">
-                {t('title')}
+                {t("title")}
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+                aria-live="polite"
+              >
                 {loading ? (
                   <div className="flex items-center justify-center py-6 text-muted-foreground">
-                    <LoaderCircle className="size-4 animate-spin" />
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden />
+                    <span className="sr-only">{tCommon("loading")}</span>
                   </div>
                 ) : notifications.length === 0 ? (
                   <p className="px-3 py-4 text-sm text-muted-foreground">
-                    {t('no_notifications')}
+                    {t("no_notifications")}
                   </p>
                 ) : (
                   <ul>
@@ -203,7 +240,7 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
                                 closePanel();
                               }}
                             >
-                              {t('view_proposal')}
+                              {t("view_proposal")}
                             </Link>
                           ) : null}
                           {!item.read_at ? (
@@ -212,7 +249,7 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
                               className="text-xs text-muted-foreground underline-offset-4 hover:underline"
                               onClick={() => void markRead(item.notification_id)}
                             >
-                              {t('mark_read')}
+                              {t("mark_read")}
                             </button>
                           ) : null}
                         </div>
@@ -229,20 +266,24 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
 
   return (
     <>
-      <span ref={triggerRef} className="relative inline-flex">
+      <span className="relative inline-flex">
         <Button
+          ref={triggerRef}
           type="button"
           variant="outline"
           size="icon-sm"
-          aria-label={t('title')}
+          aria-label={triggerLabel}
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={() => void toggleOpen()}
         >
-          <Bell className="size-4" />
+          <Bell className="size-4" aria-hidden />
         </Button>
         {unreadCount > 0 ? (
-          <span className="pointer-events-none absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white">
+          <span
+            className="pointer-events-none absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-rose-600 text-xs font-bold text-white"
+            aria-hidden
+          >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         ) : null}

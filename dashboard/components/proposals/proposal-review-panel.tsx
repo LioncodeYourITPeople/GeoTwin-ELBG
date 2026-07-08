@@ -182,6 +182,7 @@ export function ProposalReviewPanel({
   const isOperator = userHasMinRole(userRoles, "operator");
   const isTerminal = ["approved", "adapted", "rejected"].includes(proposal.status);
   const t = useTranslations("proposals");
+  const tCommon = useTranslations("common");
   const transparency = proposal.transparency ?? {};
 
   const refreshDetail = useCallback(async () => {
@@ -218,7 +219,7 @@ export function ProposalReviewPanel({
       await refreshDetail();
       setSuccess("Comment added.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add comment");
+      setError(err instanceof Error ? err.message : t("comment_failed"));
     } finally {
       setLoading(false);
     }
@@ -226,7 +227,7 @@ export function ProposalReviewPanel({
 
   const submitDecision = async (action: "approve" | "adapt" | "reject") => {
     if (!rationale.trim()) {
-      setError("A rationale is required for every decision.");
+      setError(t("rationale_required_error"));
       return;
     }
     setLoading(true);
@@ -257,7 +258,7 @@ export function ProposalReviewPanel({
       await refreshDetail();
       setSuccess(`Proposal ${action === "approve" ? "approved" : action === "adapt" ? "adapted" : "rejected"}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Decision failed");
+      setError(err instanceof Error ? err.message : t("decision_failed"));
     } finally {
       setLoading(false);
     }
@@ -279,7 +280,7 @@ export function ProposalReviewPanel({
       await refreshDetail();
       setSuccess("Assigned to you.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Assignment failed");
+      setError(err instanceof Error ? err.message : t("assignment_failed"));
     } finally {
       setLoading(false);
     }
@@ -314,13 +315,13 @@ export function ProposalReviewPanel({
 
       {error ? (
         <Alert variant="destructive">
-          <AlertTitle>Error</AlertTitle>
+          <AlertTitle>{tCommon("error")}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
       {success ? (
         <Alert>
-          <AlertTitle>Success</AlertTitle>
+          <AlertTitle>{tCommon("success")}</AlertTitle>
           <AlertDescription>{success}</AlertDescription>
         </Alert>
       ) : null}
@@ -456,7 +457,10 @@ export function ProposalReviewPanel({
                   </label>
                   <textarea
                     id="rationale"
-                    className="min-h-24 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    className="min-h-24 w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    aria-required
+                    aria-invalid={error === t("rationale_required_error") ? true : undefined}
+                    aria-describedby={error === t("rationale_required_error") ? "rationale-error" : undefined}
                     value={rationale}
                     onChange={(e) => setRationale(e.target.value)}
                     placeholder={t('rationale_placeholder')}

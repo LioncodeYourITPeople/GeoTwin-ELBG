@@ -1012,6 +1012,8 @@ export function LayersMap({
   return (
     <div
       ref={shellRef}
+      role="region"
+      aria-label={t("map_view")}
       className="relative h-full min-h-[420px] w-full overflow-hidden rounded-lg border border-border bg-muted"
     >
       <div ref={containerRef} className="maplibre-layer-host absolute inset-0" />

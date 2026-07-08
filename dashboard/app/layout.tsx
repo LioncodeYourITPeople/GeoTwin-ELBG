@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTimeZone } from "next-intl/server";
 
+import { SkipLink } from "@/components/skip-link";
 import { ThemeScript } from "@/components/theme-script";
 import { resolveThemeMode, themeModeToClass, THEME_COOKIE } from "@/lib/theme-config";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,7 @@ export default async function RootLayout({
           messages={messages}
           timeZone={timeZone}
         >
+          <SkipLink />
           {children}
         </NextIntlClientProvider>
       </body>

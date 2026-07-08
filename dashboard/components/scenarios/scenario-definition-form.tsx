@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, History, LoaderCircle, Play, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FormErrorSummary, FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TogglePill } from "@/components/ui/toggle-pill";
 import type { InterventionType, ScenarioRun, ScenarioRunDetail } from "@/lib/scenario-types";
 import {
   ALL_FORECAST_HORIZONS,
@@ -23,7 +25,8 @@ import {
   loadScenarioDraft,
   paramsFromObject,
   saveScenarioDraft,
-  validateInterventionParams,
+  validateInterventionParamErrors,
+  type ParamValidationError,
   type ScenarioFormDraft,
   type ScenarioReadiness,
 } from "@/lib/scenarios";
@@ -77,16 +80,19 @@ function ListParamInput({
   value,
   onChange,
   placeholder,
+  paramLabel,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  paramLabel: string;
 }) {
   const selected = value
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
   const options = ["primary", "motorway", "trunk", "secondary"];
+  const inputId = useId();
 
   const toggle = (option: string) => {
     const next = selected.includes(option)
@@ -97,23 +103,24 @@ function ListParamInput({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={paramLabel}>
         {options.map((option) => (
-          <button
+          <TogglePill
             key={option}
-            type="button"
+            pressed={selected.includes(option)}
             onClick={() => toggle(option)}
-            className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
-              selected.includes(option)
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border text-muted-foreground hover:border-primary/40"
-            }`}
           >
             {option}
-          </button>
+          </TogglePill>
         ))}
       </div>
-      <Input value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      <Input
+        id={inputId}
+        value={value}
+        placeholder={placeholder}
+        aria-label={paramLabel}
+        onChange={(event) => onChange(event.target.value)}
+      />
     </div>
   );
 }
@@ -124,13 +131,17 @@ function FloatParamInput({
   min,
   max,
   description,
+  paramLabel,
 }: {
   value: string;
   onChange: (value: string) => void;
   min?: number;
   max?: number;
   description?: string;
+  paramLabel: string;
 }) {
+  const rangeId = useId();
+  const inputId = useId();
   const numeric = Number.parseFloat(value);
   const sliderValue = Number.isNaN(numeric)
     ? min ?? 0
@@ -140,16 +151,23 @@ function FloatParamInput({
     <div className="space-y-2">
       <div className="flex items-center gap-3">
         <input
+          id={rangeId}
           type="range"
           min={min ?? 0}
           max={max ?? 100}
           step={1}
           value={sliderValue}
+          aria-label={paramLabel}
+          aria-valuemin={min ?? 0}
+          aria-valuemax={max ?? 100}
+          aria-valuenow={sliderValue}
           onChange={(event) => onChange(event.target.value)}
           className="h-2 flex-1 accent-primary"
         />
         <Input
+          id={inputId}
           value={value}
+          aria-label={paramLabel}
           onChange={(event) => onChange(event.target.value)}
           className="w-24 font-mono text-xs"
         />
@@ -184,8 +202,30 @@ export function ScenarioDefinitionForm({
     initialDraft(visibleTypes, defaultType),
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [localErrors, setLocalErrors] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formErrors, setFormErrors] = useState<string[]>([]);
   const [loadRunId, setLoadRunId] = useState("");
+  const advancedPanelId = useId();
+
+  const formatParamError = useCallback(
+    (error: ParamValidationError) => {
+      switch (error.kind) {
+        case "required":
+          return t("param_required", { param: error.param });
+        case "number":
+          return t("param_number", { param: error.param });
+        case "min":
+          return t("param_min", { param: error.param, min: error.min ?? 0 });
+        case "max":
+          return t("param_max", { param: error.param, max: error.max ?? 0 });
+        case "list":
+          return t("param_list", { param: error.param });
+        default:
+          return t("param_required", { param: error.param });
+      }
+    },
+    [t],
+  );
 
   const interventionByType = useMemo(() => {
     const map = new Map<string, InterventionType>();
@@ -254,38 +294,44 @@ export function ScenarioDefinitionForm({
           })) ?? draft.interventions,
       });
     } catch (error) {
-      setLocalErrors([
-        error instanceof Error ? error.message : "Failed to load scenario from history",
+      setFormErrors([
+        error instanceof Error ? error.message : t("load_history_failed"),
       ]);
     }
   };
 
   const handleSubmit = () => {
-    const errors: string[] = [];
+    const nextFieldErrors: Record<string, string> = {};
+    const nextFormErrors: string[] = [];
+
     if (!draft.scenarioName.trim()) {
-      errors.push("Scenario name is required.");
+      nextFieldErrors["scenario-name"] = t("name_required");
     }
     if (draft.selectedPilots.length === 0) {
-      errors.push("Select at least one pilot case.");
+      nextFormErrors.push(t("select_pilot"));
     }
     if (draft.forecastHorizons.length === 0) {
-      errors.push("Select at least one forecast horizon.");
+      nextFormErrors.push(t("select_horizon"));
     }
     if (draft.interventions.length === 0) {
-      errors.push("Add at least one intervention.");
+      nextFormErrors.push(t("add_intervention"));
     }
-    for (const item of draft.interventions) {
+    for (const [index, item] of draft.interventions.entries()) {
       const meta = interventionByType.get(item.type);
       if (meta) {
-        errors.push(
-          ...validateInterventionParams(meta.params, item.params).map(
-            (message) => `${item.type}: ${message}`,
-          ),
-        );
+        for (const paramError of validateInterventionParamErrors(meta.params, item.params)) {
+          const message = formatParamError(paramError);
+          nextFieldErrors[`intervention-${index}-${paramError.param}`] = message;
+          nextFormErrors.push(
+            t("intervention_param_error", { type: item.type, message }),
+          );
+        }
       }
     }
-    setLocalErrors(errors);
-    if (errors.length > 0) {
+
+    setFieldErrors(nextFieldErrors);
+    setFormErrors(nextFormErrors);
+    if (nextFormErrors.length > 0 || Object.keys(nextFieldErrors).length > 0) {
       return;
     }
     onRun(buildScenarioRunRequest(draft, interventionByType));
@@ -305,13 +351,11 @@ export function ScenarioDefinitionForm({
         </Alert>
       ) : null}
 
-      {(validationError || localErrors.length > 0) ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t('cannot_run')}</AlertTitle>
-          <AlertDescription>
-            {validationError ?? localErrors.join(" ")}
-          </AlertDescription>
-        </Alert>
+      {(validationError || formErrors.length > 0) ? (
+        <FormErrorSummary
+          title={validationError ?? t("cannot_run")}
+          errors={validationError ? [validationError] : formErrors}
+        />
       ) : null}
 
       <div className="flex flex-wrap gap-2">
@@ -353,17 +397,23 @@ export function ScenarioDefinitionForm({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="scenario-name">{t('name')}</Label>
-        <Input
-          id="scenario-name"
-          value={draft.scenarioName}
-          onChange={(event) => updateDraft({ scenarioName: event.target.value })}
-        />
-      </div>
+      <FormField
+        id="scenario-name"
+        label={t("name")}
+        required
+        error={fieldErrors["scenario-name"]}
+      >
+        {(fieldProps) => (
+          <Input
+            {...fieldProps}
+            value={draft.scenarioName}
+            onChange={(event) => updateDraft({ scenarioName: event.target.value })}
+          />
+        )}
+      </FormField>
 
       <div className="space-y-2">
-        <Label htmlFor="scenario-description">{t('description')}</Label>
+        <Label htmlFor="scenario-description">{t("description")}</Label>
         <textarea
           id="scenario-description"
           className="min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -396,15 +446,24 @@ export function ScenarioDefinitionForm({
 
       <button
         type="button"
-        className="flex w-full items-center justify-between rounded-md border border-border/70 px-3 py-2 text-sm font-medium"
+        className="flex w-full items-center justify-between rounded-md border border-border/70 px-3 py-2 text-sm font-medium focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        aria-expanded={showAdvanced}
+        aria-controls={advancedPanelId}
         onClick={() => setShowAdvanced((value) => !value)}
       >
-        {t('advanced')}
-        {showAdvanced ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+        {t("advanced")}
+        {showAdvanced ? (
+          <ChevronUp className="size-4" aria-hidden />
+        ) : (
+          <ChevronDown className="size-4" aria-hidden />
+        )}
       </button>
 
       {showAdvanced ? (
-        <div className="space-y-4 rounded-lg border border-border/70 bg-muted/10 p-3">
+        <div
+          id={advancedPanelId}
+          className="space-y-4 rounded-lg border border-border/70 bg-muted/10 p-3"
+        >
           <div className="space-y-2">
             <Label>{t('forecast_horizons')}</Label>
             <div className="flex flex-wrap gap-3">
@@ -563,18 +622,19 @@ export function ScenarioDefinitionForm({
               ) : null}
 
               {meta
-                ? Object.entries(meta.params).map(([paramKey, schema]) => (
+                ? Object.entries(meta.params).map(([paramKey, schema]) => {
+                    const paramFieldId = `intervention-${index}-${paramKey}`;
+                    const paramLabel = `${paramKey}${schema.required ? " *" : ""}`;
+                    return (
                     <div key={paramKey} className="space-y-1">
-                      <Label>
-                        {paramKey}
-                        {schema.required ? " *" : ""}
-                      </Label>
+                      <Label htmlFor={paramFieldId}>{paramLabel}</Label>
                       {schema.type === "float" ? (
                         <FloatParamInput
                           value={item.params[paramKey] ?? ""}
                           min={schema.min}
                           max={schema.max}
                           description={schema.description}
+                          paramLabel={paramKey}
                           onChange={(value) => {
                             const interventions = draft.interventions.map((draftItem, draftIndex) =>
                               draftIndex === index
@@ -591,6 +651,7 @@ export function ScenarioDefinitionForm({
                         <ListParamInput
                           value={item.params[paramKey] ?? ""}
                           placeholder={schema.description}
+                          paramLabel={paramKey}
                           onChange={(value) => {
                             const interventions = draft.interventions.map((draftItem, draftIndex) =>
                               draftIndex === index
@@ -605,8 +666,13 @@ export function ScenarioDefinitionForm({
                         />
                       ) : (
                         <Input
+                          id={paramFieldId}
                           value={item.params[paramKey] ?? ""}
                           placeholder={schema.description}
+                          aria-invalid={Boolean(fieldErrors[paramFieldId])}
+                          aria-describedby={
+                            fieldErrors[paramFieldId] ? `${paramFieldId}-error` : undefined
+                          }
                           onChange={(event) => {
                             const interventions = draft.interventions.map((draftItem, draftIndex) =>
                               draftIndex === index
@@ -623,8 +689,14 @@ export function ScenarioDefinitionForm({
                           }}
                         />
                       )}
+                      {fieldErrors[paramFieldId] ? (
+                        <p id={`${paramFieldId}-error`} role="alert" className="text-xs text-destructive">
+                          {fieldErrors[paramFieldId]}
+                        </p>
+                      ) : null}
                     </div>
-                  ))
+                  );
+                  })
                 : null}
             </div>
           );

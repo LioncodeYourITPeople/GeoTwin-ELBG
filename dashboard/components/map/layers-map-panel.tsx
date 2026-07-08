@@ -609,7 +609,11 @@ export function LayersMapPanel({
           </CardContent>
         </Card>
 
-        <div className="h-[min(78vh,780px)] min-h-[480px]">
+        <div
+          className="h-[min(78vh,780px)] min-h-[480px]"
+          role="region"
+          aria-label={t("map_view")}
+        >
           <LayersMap
             layers={footprintLayers}
             selectedLayer={selectedLayer}

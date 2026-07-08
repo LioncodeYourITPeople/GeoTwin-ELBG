@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { FormErrorSummary, FormField } from "@/components/ui/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export function ForgotPasswordForm() {
   const t = useTranslations("auth");
@@ -58,20 +58,19 @@ export function ForgotPasswordForm() {
       </CardHeader>
       <CardContent>
         <form action={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="forgot-identifier">{t("email_or_username")}</Label>
-            <Input
-              id="forgot-identifier"
-              name="identifier"
-              autoComplete="username"
-              required
-              disabled={loading || Boolean(success)}
-            />
-          </div>
+          <FormField id="forgot-identifier" label={t("email_or_username")} required>
+            {(fieldProps) => (
+              <Input
+                {...fieldProps}
+                name="identifier"
+                autoComplete="username"
+                required
+                disabled={loading || Boolean(success)}
+              />
+            )}
+          </FormField>
           {error ? (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
+            <FormErrorSummary title={t("unable_to_reset")} errors={[error]} />
           ) : null}
           {success ? (
             <Alert>

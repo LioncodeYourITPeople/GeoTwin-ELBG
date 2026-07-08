@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { AppBrand } from "@/components/app-brand";
 import { LocaleThemeControls } from "@/components/locale-theme-controls";
 import { resolvePostAuthRedirect } from "@/lib/auth-redirect";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { FormErrorSummary, FormField } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -30,11 +30,13 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
   const searchParams = useSearchParams();
   const redirectTo = resolvePostAuthRedirect(searchParams.get("next"));
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
   async function handleLogin(formData: FormData) {
     setLoading(true);
     setError(null);
+    setFieldErrors({});
 
     const response = await fetch("/api/auth/login", {
       method: "POST",
@@ -61,13 +63,14 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
   async function handleSignup(formData: FormData) {
     setLoading(true);
     setError(null);
+    setFieldErrors({});
 
     const password = String(formData.get("password") ?? "");
     const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
     if (password !== confirmPassword) {
       setLoading(false);
-      setError(t("passwords_do_not_match"));
+      setFieldErrors({ "signup-confirm-password": t("passwords_do_not_match") });
       return;
     }
 
@@ -109,27 +112,29 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
 
           <TabsContent value="login" className="mt-6">
             <form action={handleLogin} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="login-username">{t("email_or_username")}</Label>
-                <Input
-                  id="login-username"
-                  name="username"
-                  autoComplete="username"
-                  required
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="login-password">{t("password")}</Label>
-                <Input
-                  id="login-password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  disabled={loading}
-                />
-              </div>
+              <FormField id="login-username" label={t("email_or_username")} required>
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    name="username"
+                    autoComplete="username"
+                    required
+                    disabled={loading}
+                  />
+                )}
+              </FormField>
+              <FormField id="login-password" label={t("password")} required>
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    disabled={loading}
+                  />
+                )}
+              </FormField>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <input
@@ -154,9 +159,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
                 </Link>
               </div>
               {error ? (
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
+                <FormErrorSummary title={t("unable_to_sign_in")} errors={[error]} />
               ) : null}
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? t("signing_in") : t("sign_in")}
@@ -167,74 +170,83 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
           <TabsContent value="signup" className="mt-6">
             <form action={handleSignup} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="signup-first-name">{t("first_name")}</Label>
+                <FormField id="signup-first-name" label={t("first_name")}>
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      name="firstName"
+                      autoComplete="given-name"
+                      disabled={loading}
+                    />
+                  )}
+                </FormField>
+                <FormField id="signup-last-name" label={t("last_name")}>
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      name="lastName"
+                      autoComplete="family-name"
+                      disabled={loading}
+                    />
+                  )}
+                </FormField>
+              </div>
+              <FormField id="signup-email" label={t("email")} required>
+                {(fieldProps) => (
                   <Input
-                    id="signup-first-name"
-                    name="firstName"
-                    autoComplete="given-name"
+                    {...fieldProps}
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
                     disabled={loading}
                   />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="signup-last-name">{t("last_name")}</Label>
+                )}
+              </FormField>
+              <FormField id="signup-username" label={t("username")}>
+                {(fieldProps) => (
                   <Input
-                    id="signup-last-name"
-                    name="lastName"
-                    autoComplete="family-name"
+                    {...fieldProps}
+                    name="username"
+                    autoComplete="username"
+                    placeholder={t("defaults_to_email")}
                     disabled={loading}
                   />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="signup-email">{t("email")}</Label>
-                <Input
-                  id="signup-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="signup-username">{t("username")}</Label>
-                <Input
-                  id="signup-username"
-                  name="username"
-                  autoComplete="username"
-                  placeholder={t("defaults_to_email")}
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="signup-password">{t("password")}</Label>
-                <Input
-                  id="signup-password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="signup-confirm-password">{t("confirm_password")}</Label>
-                <Input
-                  id="signup-confirm-password"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                  disabled={loading}
-                />
-              </div>
+                )}
+              </FormField>
+              <FormField id="signup-password" label={t("password")} required>
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                    disabled={loading}
+                  />
+                )}
+              </FormField>
+              <FormField
+                id="signup-confirm-password"
+                label={t("confirm_password")}
+                required
+                error={fieldErrors["signup-confirm-password"]}
+              >
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    name="confirmPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                    disabled={loading}
+                  />
+                )}
+              </FormField>
               {error ? (
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
+                <FormErrorSummary title={t("unable_to_create_account")} errors={[error]} />
               ) : null}
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? t("creating_account") : t("create_account")}
@@ -262,9 +274,13 @@ export function AuthPageShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-full flex-1 items-center justify-center overflow-hidden bg-muted/40 px-4 py-12">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.12),_transparent_45%),radial-gradient(circle_at_bottom_right,_rgba(14,165,233,0.12),_transparent_40%)]" />
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="relative flex min-h-full flex-1 items-center justify-center overflow-hidden bg-muted/40 px-4 py-12"
+    >
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.12),_transparent_45%),radial-gradient(circle_at_bottom_right,_rgba(14,165,233,0.12),_transparent_40%)]" aria-hidden />
       <div className="relative z-10 w-full max-w-md">{children}</div>
-    </div>
+    </main>
   );
 }
