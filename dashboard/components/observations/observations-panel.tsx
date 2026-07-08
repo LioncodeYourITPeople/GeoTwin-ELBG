@@ -263,6 +263,9 @@ export function ObservationsPanel() {
   );
 
   useEffect(() => {
+    // Intentional data fetch on mount / dependency change; load() manages its
+    // own loading state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 

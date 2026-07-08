@@ -348,6 +348,8 @@ export function DataHealthPanel({
 
   useEffect(() => {
     if (!initialReport) {
+      // Intentional data fetch on mount; load() manages its own loading state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       void load();
     }
   }, [initialReport, load]);
