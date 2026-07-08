@@ -27,7 +27,7 @@ def test_has_sufficient_lookback() -> None:
 def test_load_dataset_history_frame_uses_dataset_tail(tmp_path: Path) -> None:
     paths = _write_synthetic_dataset(tmp_path, n_rows=120)
     config = InferenceConfig(
-        dataset_dir=paths.root,
+        dataset_dir=paths.dataset_dir,
         pilot_cases=("nestos",),
         history_days=90,
     )
@@ -46,7 +46,7 @@ def test_build_scenario_inference_frame_prefers_dataset(
 ) -> None:
     paths = _write_synthetic_dataset(tmp_path, n_rows=120)
     config = InferenceConfig(
-        dataset_dir=paths.root,
+        dataset_dir=paths.dataset_dir,
         pilot_cases=("nestos",),
         history_days=90,
     )
@@ -58,12 +58,12 @@ def test_build_scenario_inference_frame_prefers_dataset(
 def test_build_scenario_inference_frame_merges_multiple_pilots(tmp_path: Path) -> None:
     paths = _write_synthetic_dataset(tmp_path, n_rows=80)
     sandanski = _synthetic_frame(pilot_case="sandanski", n_rows=80)
-    train = pd.read_parquet(paths.root / "train.parquet")
+    train = pd.read_parquet(paths.dataset_dir / "train.parquet")
     combined = pd.concat([train, sandanski.iloc[: int(80 * 0.7)]], ignore_index=True)
-    combined.to_parquet(paths.root / "train.parquet", index=False)
+    combined.to_parquet(paths.dataset_dir / "train.parquet", index=False)
 
     config = InferenceConfig(
-        dataset_dir=paths.root,
+        dataset_dir=paths.dataset_dir,
         pilot_cases=("nestos", "sandanski"),
         history_days=365,
     )

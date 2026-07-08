@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from unittest.mock import patch
 
 from ml.data_health import build_data_health_report
@@ -24,7 +25,7 @@ def _ready_readiness(**overrides) -> ScenarioReadiness:
         ready=True,
         message=None,
     )
-    return ScenarioReadiness(**{**base.__dict__, **overrides})
+    return replace(base, **overrides)
 
 
 def test_build_data_health_report_healthy() -> None:

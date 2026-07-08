@@ -18,6 +18,25 @@ from sharing.odrl import build_odrl_offer, list_policy_ids, summarize_policy
 from sharing.models import ShareRequestStatus
 
 
+@pytest.fixture
+async def clean_share_tables(fresh_db_engine):
+    """Truncate data-sharing tables so DB-backed tests start from a clean slate.
+
+    These tests run against the shared dev Postgres; leftover rows from prior
+    runs or manual dashboard use would otherwise break isolation assertions.
+    """
+    from sqlalchemy import text
+
+    async with fresh_db_engine.begin() as conn:
+        await conn.execute(
+            text(
+                "TRUNCATE data_share_audit_events, data_share_grants, "
+                "data_share_requests RESTART IDENTITY CASCADE"
+            )
+        )
+    yield
+
+
 def _override_user(*roles: str, pilot_case: str | None = None):
     claims: dict[str, object] = {}
     if pilot_case:
@@ -150,7 +169,7 @@ def test_sandanski_user_denied_nestos_distribution_without_grant() -> None:
 
 
 @pytest.mark.asyncio
-async def test_share_request_approve_access_revoke_flow(fresh_db_engine) -> None:
+async def test_share_request_approve_access_revoke_flow(clean_share_tables) -> None:
     from db.session import AsyncSessionLocal
     from sharing.workflow import (
         create_share_request,
@@ -229,7 +248,7 @@ async def test_share_request_approve_access_revoke_flow(fresh_db_engine) -> None
 
 
 @pytest.mark.asyncio
-async def test_expired_grant_denies_access(fresh_db_engine) -> None:
+async def test_expired_grant_denies_access(clean_share_tables) -> None:
     from db.session import AsyncSessionLocal
     from db.models.data_share import DataShareGrant, DataShareRequest
     from sharing.access import can_access_dataset
