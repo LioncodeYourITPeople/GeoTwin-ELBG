@@ -221,6 +221,7 @@ export function ObservationsPanel() {
   const [pilotCase, setPilotCase] = useState<string>("all");
   const [offset, setOffset] = useState(0);
   const [summary, setSummary] = useState<ObservationSummaryResponse | null>(null);
+  const [availablePilots, setAvailablePilots] = useState<string[]>([...PILOT_CASES]);
   const [items, setItems] = useState<FlatObservation[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -248,6 +249,11 @@ export function ObservationsPanel() {
           }),
         ]);
         setSummary(summaryPayload);
+        // Only the unfiltered summary lists every pilot; a pilot-scoped summary
+        // returns just the selected one, so avoid narrowing the filter options.
+        if (!pilotFilter && summaryPayload.pilot_cases.length > 0) {
+          setAvailablePilots(summaryPayload.pilot_cases);
+        }
         setItems(listPayload.items);
         setTotal(listPayload.total);
       } catch (loadError) {
@@ -324,7 +330,7 @@ export function ObservationsPanel() {
             <div className="flex flex-wrap gap-2">
               <PilotFilter
                 value={pilotCase}
-                allowed={summary?.pilot_cases ?? [...PILOT_CASES]}
+                allowed={availablePilots}
                 onChange={(next) => {
                   setPilotCase(next);
                   setOffset(0);
