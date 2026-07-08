@@ -21,6 +21,8 @@ def _is_retryable(exc: BaseException) -> bool:
     if isinstance(exc, httpx.TimeoutException | httpx.NetworkError):
         return True
     if isinstance(exc, BrokerOperationError):
+        if str(exc).startswith("Scorpio request failed:"):
+            return True
         for code in _RETRYABLE_STATUS_CODES:
             if f"({code})" in str(exc):
                 return True

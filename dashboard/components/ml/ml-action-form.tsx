@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TogglePill } from "@/components/ui/toggle-pill";
 import {
   ML_PILOT_CASES,
   type BuildDatasetForm,
@@ -14,7 +15,6 @@ import {
   type TuneLstmForm,
   actionHasForm,
 } from "@/lib/ml-forms";
-import { cn } from "@/lib/utils";
 
 type MlActionFormProps = {
   actionId: string;
@@ -44,22 +44,16 @@ function PilotCasePicker({
   return (
     <div className="space-y-2">
       <Label>{t("pilot_cases")}</Label>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("pilot_cases")}>
         {ML_PILOT_CASES.map((pilot) => (
-          <button
+          <TogglePill
             key={pilot}
-            type="button"
+            pressed={selected.includes(pilot)}
             disabled={disabled}
             onClick={() => toggle(pilot)}
-            className={cn(
-              "rounded-full border px-3 py-1 text-xs capitalize transition-colors disabled:opacity-50",
-              selected.includes(pilot)
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border text-muted-foreground hover:border-primary/40",
-            )}
           >
             {pilot}
-          </button>
+          </TogglePill>
         ))}
       </div>
     </div>

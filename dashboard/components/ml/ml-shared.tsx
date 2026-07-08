@@ -19,7 +19,7 @@ export function MetricTile({
     <div className={cn("rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5", className)}>
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-lg font-semibold tabular-nums">{value}</p>
-      {hint ? <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -32,7 +32,7 @@ export function PathRow({ label, path }: { label: string; path: string }) {
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="break-all rounded-md bg-muted/40 px-2 py-1.5 font-mono text-[11px]">{path}</p>
+      <p className="break-all rounded-md bg-muted/40 px-2 py-1.5 font-mono text-xs">{path}</p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 
 import { AppBrand } from "@/components/app-brand";
@@ -14,6 +14,7 @@ import {
   isDashboardNavActive,
   type DashboardNavItem,
 } from "@/lib/dashboard-nav";
+import { trapFocus } from "@/lib/focus-trap";
 import {
   getKeycloakPublicConfig,
   keycloakAccountUrl,
@@ -26,6 +27,7 @@ type DashboardSidebarProps = {
   activePath: string;
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
+  mobileNavTriggerRef?: RefObject<HTMLButtonElement | null>;
   initialUnreadCount?: number;
 };
 
@@ -58,7 +60,7 @@ function SidebarNavLink({
           : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
       )}
     >
-      <Icon className="size-4 shrink-0 opacity-80" />
+      <Icon className="size-4 shrink-0 opacity-80" aria-hidden />
       <span className="truncate">{label}</span>
     </Link>
   );
@@ -188,9 +190,11 @@ export function DashboardSidebar({
   activePath,
   mobileOpen,
   onMobileOpenChange,
+  mobileNavTriggerRef,
   initialUnreadCount = 0,
 }: DashboardSidebarProps) {
   const t = useTranslations("common");
+  const mobileNavRef = useRef<HTMLElement>(null);
   useEffect(() => {
     onMobileOpenChange(false);
   }, [activePath, onMobileOpenChange]);
@@ -203,6 +207,12 @@ export function DashboardSidebar({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
+    const releaseTrap = mobileNavRef.current
+      ? trapFocus(mobileNavRef.current)
+      : () => {};
+
+    const trigger = mobileNavTriggerRef?.current;
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         onMobileOpenChange(false);
@@ -213,8 +223,10 @@ export function DashboardSidebar({
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
+      releaseTrap();
+      trigger?.focus();
     };
-  }, [mobileOpen, onMobileOpenChange]);
+  }, [mobileOpen, mobileNavTriggerRef, onMobileOpenChange]);
 
   return (
     <>
@@ -234,7 +246,11 @@ export function DashboardSidebar({
             className="fixed inset-0 z-40 bg-foreground/15 backdrop-blur-[1px] lg:hidden"
             onClick={() => onMobileOpenChange(false)}
           />
-          <aside className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border/80 bg-background shadow-lg lg:hidden">
+          <aside
+            id="dashboard-mobile-nav"
+            ref={mobileNavRef}
+            className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border/80 bg-background shadow-lg lg:hidden"
+          >
             <SidebarContent
               user={user}
               activePath={activePath}

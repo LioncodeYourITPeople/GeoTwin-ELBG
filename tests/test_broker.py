@@ -39,3 +39,30 @@ def test_build_json_ld_link_header() -> None:
     headers = build_json_ld_link_header("https://uri.etsi.org/ngsi-ld/default-context.jsonld")
     assert "Link" in headers
     assert "default-context.jsonld" in headers["Link"]
+
+
+@pytest.mark.asyncio
+async def test_query_entities_wraps_transport_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    from broker.exceptions import BrokerOperationError
+    from broker.service import query_entities
+
+    class FailingTransport(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+
+    settings = ScorpioSettings(scorpio_url="http://scorpio:9090", scorpio_enabled=True)
+
+    def _client_factory(_settings: ScorpioSettings | None = None) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            base_url=settings.api_base_url,
+            transport=FailingTransport(),
+        )
+
+    monkeypatch.setattr("broker.service.create_http_client", _client_factory)
+
+    with pytest.raises(BrokerOperationError, match="Server disconnected"):
+        await query_entities(settings=settings)

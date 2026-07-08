@@ -2,7 +2,7 @@
 
 import { Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 
 import { AppBrand } from "@/components/app-brand";
@@ -28,6 +28,7 @@ export function DashboardChrome({
   const t = useTranslations("common");
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileNavTriggerRef = useRef<HTMLButtonElement>(null);
   const mainClassName = pathname === "/map" ? "max-w-7xl" : undefined;
 
   return (
@@ -37,12 +38,14 @@ export function DashboardChrome({
         activePath={pathname}
         mobileOpen={mobileNavOpen}
         onMobileOpenChange={setMobileNavOpen}
+        mobileNavTriggerRef={mobileNavTriggerRef}
         initialUnreadCount={initialUnreadCount}
       />
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:px-6 lg:hidden">
           <Button
+            ref={mobileNavTriggerRef}
             type="button"
             variant="outline"
             size="icon-sm"
@@ -53,7 +56,7 @@ export function DashboardChrome({
             }
             onClick={() => setMobileNavOpen((open) => !open)}
           >
-            <Menu className="size-4" />
+            <Menu className="size-4" aria-hidden />
           </Button>
           <AppBrand size="sm" />
           <div className="ml-auto flex items-center gap-2">
@@ -64,6 +67,8 @@ export function DashboardChrome({
         </header>
 
         <main
+          id="main-content"
+          tabIndex={-1}
           className={cn(
             "mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 sm:px-6",
             mainClassName,

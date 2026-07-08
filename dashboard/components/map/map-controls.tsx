@@ -266,6 +266,8 @@ export function CollapsibleMapInfoBox({
   showRestoreButton = true,
   children,
 }: CollapsibleMapInfoBoxProps) {
+  const tCommon = useTranslations("common");
+
   if (!visible) {
     if (!showRestoreButton) {
       return null;
@@ -302,7 +304,7 @@ export function CollapsibleMapInfoBox({
           "opacity-80 transition-opacity hover:bg-muted hover:text-foreground hover:opacity-100",
         )}
         title="Hide"
-        aria-label="Hide"
+        aria-label={tCommon("hide")}
       >
         <X className="size-3" />
       </button>

@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { ChartWithTable } from "@/components/ui/chart-with-table";
 import {
   CHART_AXIS,
   CHART_GRID,
@@ -339,12 +340,22 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
                   )}
                 >
                   <h4 className="mb-2 text-sm font-medium">{entry.scenario_name}</h4>
-                  <div className="h-44">
+                  <ChartWithTable
+                    title={entry.scenario_name}
+                    ariaLabel={`${entry.scenario_name} ${t("pollution_deltas")}`}
+                    data={chartData}
+                    height={176}
+                    columns={[
+                      { key: "label", header: t("pilot") },
+                      { key: "delta_pm25", header: t("delta_pm25") },
+                    ]}
+                  >
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={chartData}
                         layout="vertical"
                         margin={{ top: 4, right: 4, left: 4, bottom: 0 }}
+                        accessibilityLayer
                       >
                         <CartesianGrid {...CHART_GRID} horizontal={false} />
                         <XAxis type="number" {...CHART_AXIS} />
@@ -360,7 +371,7 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
                         </Bar>
                       </BarChart>
                     </ResponsiveContainer>
-                  </div>
+                  </ChartWithTable>
                 </div>
               );
             })}

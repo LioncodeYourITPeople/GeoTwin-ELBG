@@ -316,7 +316,7 @@ export function MlPanel({
                       <p className="text-sm text-muted-foreground">{job.description}</p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <span className="rounded-full border border-border px-2 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
+                      <span className="rounded-full border border-border px-2 py-0.5 font-mono text-xs uppercase text-muted-foreground">
                         {job.method}
                       </span>
                     </div>

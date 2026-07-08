@@ -126,7 +126,7 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
     {Object.keys(run.model_versions).length > 0 ? (
       <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs">
         <div className="font-medium">{t('model_versions')}</div>
-        <pre className="mt-1 overflow-auto font-mono text-[11px]">
+        <pre className="mt-1 overflow-auto font-mono text-xs">
           {JSON.stringify(run.model_versions, null, 2)}
         </pre>
       </div>
@@ -137,13 +137,13 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
       <div className="grid gap-3 md:grid-cols-2">
         <div className="rounded-lg border border-border/70 p-3 text-xs">
           <div className="font-medium">{t('baseline_metrics')}</div>
-          <pre className="mt-1 overflow-auto font-mono text-[11px]">
+          <pre className="mt-1 overflow-auto font-mono text-xs">
             {JSON.stringify(run.baseline_metrics, null, 2)}
           </pre>
         </div>
         <div className="rounded-lg border border-border/70 p-3 text-xs">
           <div className="font-medium">{t('scenario_metrics')}</div>
-          <pre className="mt-1 overflow-auto font-mono text-[11px]">
+          <pre className="mt-1 overflow-auto font-mono text-xs">
             {JSON.stringify(run.scenario_metrics, null, 2)}
           </pre>
         </div>
@@ -453,7 +453,7 @@ export function ScenariosPanel({
               {selectedRunDetail ? (
                 <div className="space-y-4 rounded-lg border border-border/70 p-4">
                   <RunResultCard run={selectedRunDetail} />
-                  <pre className="max-h-48 overflow-auto rounded-lg bg-muted/40 p-3 font-mono text-[11px] leading-relaxed">
+                  <pre className="max-h-48 overflow-auto rounded-lg bg-muted/40 p-3 font-mono text-xs leading-relaxed">
                     {JSON.stringify(selectedRunDetail.scenario_definition, null, 2)}
                   </pre>
                 </div>

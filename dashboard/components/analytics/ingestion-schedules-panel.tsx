@@ -125,7 +125,7 @@ export function IngestionSchedulesPanel({
                       ) : null}
                     </div>
                     {cron && !CRON_LABELS[cron] ? (
-                      <p className="font-mono text-[11px] text-muted-foreground">{cron}</p>
+                      <p className="font-mono text-xs text-muted-foreground">{cron}</p>
                     ) : null}
                   </div>
                   <span
