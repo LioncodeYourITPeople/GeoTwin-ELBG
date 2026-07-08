@@ -45,9 +45,12 @@ export function buildSession(
 ): SessionData {
   const rememberMe = options?.rememberMe ?? true;
   const expiresAt = Date.now() + tokens.expires_in * 1000 - 30_000;
+  // Keep the refresh token regardless of rememberMe so the session can be
+  // refreshed silently while the browser is open. rememberMe only controls
+  // whether the cookie survives a browser restart (see sessionCookieOptions).
   return {
     accessToken: tokens.access_token,
-    refreshToken: rememberMe ? tokens.refresh_token : undefined,
+    refreshToken: tokens.refresh_token,
     expiresAt,
     rememberMe,
   };
