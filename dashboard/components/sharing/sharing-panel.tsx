@@ -63,7 +63,7 @@ export function SharingPanel({
   const t = useTranslations("sharing");
   const tc = useTranslations("common");
   const canDecide = userHasMinRole(userRoles, "operator");
-  const canRequest = userHasMinRole(userRoles, "researcher");
+  const canRequest = userHasMinRole(userRoles, "authenticated");
 
   const refresh = useCallback(async () => {
     setLoading(true);

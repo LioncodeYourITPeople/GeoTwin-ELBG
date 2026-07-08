@@ -278,7 +278,7 @@ function platformServiceChecks(
       latencyMs: null,
       message: payload.dataspace
         ? `Mode ${payload.dataspace.mode ?? "internal"} · ${payload.dataspace.grants_active ?? 0} active grant(s)`
-        : dependencyMessage(dataspaceStatus, payload.dataspace?.status),
+        : dependencyMessage(dataspaceStatus, undefined),
     },
   ];
 }
