@@ -12,7 +12,8 @@ CAMS_FORECAST_CYCLES: tuple[int, ...] = (0, 12)
 CAMS_FORECAST_TYPE = "forecast"
 CAMS_DEFAULT_LEADTIME_HOUR = "0"
 CAMS_PUBLICATION_LAG_DAYS = 1
-CAMS_SURFACE_MODEL_LEVEL = "1"
+# ECMWF/CAMS model level 1 is the top of the atmosphere; 137 is the surface layer.
+CAMS_SURFACE_MODEL_LEVEL = "137"
 
 PILOT_PARTICULATE_VARIABLES: tuple[str, ...] = (
     "particulate_matter_2.5um",

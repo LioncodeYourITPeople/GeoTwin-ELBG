@@ -56,9 +56,12 @@ def _variable_units(variable) -> str | None:
     return None
 
 
+# Standard surface air density (kg/m3) for converting mass mixing ratio (kg/kg) to
+# mass concentration (ug/m3): C = q * rho_air.
+_SURFACE_AIR_DENSITY_KG_M3 = 1.225
+
 # Multipliers to convert a mass-concentration unit to micrograms per cubic metre.
-# CAMS pollutant fields are published in kg m**-3, which is ~1e9 times smaller
-# than the ug/m3 the rest of the pipeline (and the UGM3 unitCode) assumes.
+# CAMS particulate fields are published in kg m**-3.
 _MASS_CONCENTRATION_TO_UGM3: dict[str, float] = {
     "kgm-3": 1e9,
     "kgm3": 1e9,
@@ -72,6 +75,12 @@ _MASS_CONCENTRATION_TO_UGM3: dict[str, float] = {
     "\u00b5gm3": 1.0,
 }
 
+# CAMS trace gases on model levels are mass mixing ratios (kg/kg), not kg/m3.
+_MIXING_RATIO_TO_UGM3: dict[str, float] = {
+    "kgkg-1": _SURFACE_AIR_DENSITY_KG_M3 * 1e9,
+    "kgkg1": _SURFACE_AIR_DENSITY_KG_M3 * 1e9,
+}
+
 
 def _normalize_units(units: str | None) -> str | None:
     if units is None:
@@ -80,7 +89,10 @@ def _normalize_units(units: str | None) -> str | None:
 
 
 def _to_micrograms_per_m3(value: float, units: str | None) -> float:
-    """Convert a mass-concentration reading to ug/m3 based on its NetCDF units.
+    """Convert a CAMS reading to ug/m3 based on its NetCDF units.
+
+    Particulates use mass concentration (kg/m3). Trace gases on model levels use
+    mass mixing ratio (kg/kg) and need multiplication by surface air density.
 
     Unknown or absent units are left unchanged so that already-normalized inputs
     (and unit-less test fixtures) pass through untouched.
@@ -89,6 +101,9 @@ def _to_micrograms_per_m3(value: float, units: str | None) -> float:
     if normalized is None:
         return value
     factor = _MASS_CONCENTRATION_TO_UGM3.get(normalized)
+    if factor is not None:
+        return value * factor
+    factor = _MIXING_RATIO_TO_UGM3.get(normalized)
     return value * factor if factor is not None else value
 
 

@@ -294,7 +294,7 @@ def test_build_pilot_forecast_request_uses_pilot_bbox() -> None:
 
     particulate, gases = build_pilot_pollutant_requests(date="2024-06-01", time="12:00")
     assert particulate.model_level is None
-    assert gases.model_level == ["1"]
+    assert gases.model_level == ["137"]
     assert set(particulate.variable) == {
         "particulate_matter_2.5um",
         "particulate_matter_10um",

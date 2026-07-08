@@ -289,3 +289,46 @@ def test_parse_pilot_observations_converts_kg_per_m3_to_ugm3() -> None:
     nestos = next(item for item in observations if item.site_id == "nestos-aq-001")
     assert nestos.pm25 == pytest.approx(18.4)
     assert nestos.pm10 == pytest.approx(28.0)
+
+
+def _build_sample_gas_netcdf_with_mixing_ratio() -> bytes:
+    import os
+    import tempfile
+
+    import netCDF4
+    import numpy as np
+
+    with tempfile.NamedTemporaryFile(suffix=".nc", delete=False) as handle:
+        path = handle.name
+
+    dataset = netCDF4.Dataset(path, mode="w")
+    dataset.createDimension("forecast_period", 1)
+    dataset.createDimension("forecast_reference_time", 1)
+    dataset.createDimension("model_level", 1)
+    dataset.createDimension("lat", 3)
+    dataset.createDimension("lon", 3)
+    latitudes = dataset.createVariable("latitude", "f4", ("lat",))
+    longitudes = dataset.createVariable("longitude", "f4", ("lon",))
+    latitudes[:] = np.array([41.0, 41.3, 41.6], dtype="f4")
+    longitudes[:] = np.array([23.0, 24.0, 25.0], dtype="f4")
+
+    # ~0.71 ug/m3 NO2 at surface: 5.803487e-10 kg/kg * 1.225 * 1e9
+    no2 = dataset.createVariable("no2", "f8", ("forecast_period", "forecast_reference_time", "model_level", "lat", "lon"))
+    no2[:, :, :, :, :] = 5.803487e-10
+    no2.units = "kg kg**-1"
+
+    dataset.close()
+    with open(path, "rb") as handle:
+        netcdf_bytes = handle.read()
+    os.unlink(path)
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, mode="w") as zf:
+        zf.writestr("sample.nc", netcdf_bytes)
+    return archive.getvalue()
+
+
+def test_parse_pilot_observations_converts_mixing_ratio_to_ugm3() -> None:
+    observations = parse_pilot_observations(_build_sample_gas_netcdf_with_mixing_ratio())
+    nestos = next(item for item in observations if item.site_id == "nestos-aq-001")
+    assert nestos.no2 == pytest.approx(0.711, rel=1e-3)
