@@ -13,7 +13,7 @@ type ChartColumn<T> = {
 };
 
 type ChartWithTableProps<T extends Record<string, unknown>> = {
-  title: string;
+  title?: string;
   ariaLabel: string;
   data: T[];
   columns: ChartColumn<T>[];
@@ -37,8 +37,8 @@ export function ChartWithTable<T extends Record<string, unknown>>({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-medium">{title}</h4>
+      <div className={cn("flex items-center gap-2", title ? "justify-between" : "justify-end")}>
+        {title ? <h4 className="text-sm font-medium">{title}</h4> : null}
         <button
           type="button"
           aria-expanded={showTable}

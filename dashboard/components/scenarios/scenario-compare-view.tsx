@@ -339,7 +339,6 @@ export function ScenarioCompareView({ runs, onError }: ScenarioCompareViewProps)
                     entry.run_id === winnerId && "border-emerald-500/40",
                   )}
                 >
-                  <h4 className="mb-2 text-sm font-medium">{entry.scenario_name}</h4>
                   <ChartWithTable
                     title={entry.scenario_name}
                     ariaLabel={`${entry.scenario_name} ${t("pollution_deltas")}`}

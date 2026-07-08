@@ -444,46 +444,46 @@ export function AnalyticsDashboard({
       <Separator className="my-8" />
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <ChartCard
-          title={t("obs_trend_title")}
-          description={t("obs_trend_desc")}
-          className="lg:col-span-2"
-        >
-          <ChartWithTable
-            title={t("obs_trend_title")}
-            ariaLabel={t("obs_trend_desc")}
-            data={trendData}
-            height={280}
-            columns={[
-              { key: "name", header: t("obs_trend_title") },
-              ...trendRegions.map((region) => ({
-                key: region,
-                header: region,
-              })),
-            ]}
-            className="h-full"
-          >
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
-              <CartesianGrid {...CHART_GRID} />
-              <XAxis dataKey="name" {...CHART_AXIS} />
-              <YAxis {...CHART_AXIS} allowDecimals={false} width={36} />
-              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              {trendRegions.map((region, index) => (
-                <Line
-                  key={region}
-                  type="monotone"
-                  dataKey={region}
-                  stroke={chartColor(index)}
-                  strokeWidth={2}
-                  dot={false}
-                />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
-          </ChartWithTable>
-        </ChartCard>
+        <Card className="border-border/70 lg:col-span-2">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">{t("obs_trend_title")}</CardTitle>
+            <CardDescription>{t("obs_trend_desc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <ChartWithTable
+              ariaLabel={t("obs_trend_desc")}
+              data={trendData}
+              height={280}
+              columns={[
+                { key: "name", header: t("obs_trend_title") },
+                ...trendRegions.map((region) => ({
+                  key: region,
+                  header: region,
+                })),
+              ]}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
+                  <CartesianGrid {...CHART_GRID} />
+                  <XAxis dataKey="name" {...CHART_AXIS} />
+                  <YAxis {...CHART_AXIS} allowDecimals={false} width={36} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  {trendRegions.map((region, index) => (
+                    <Line
+                      key={region}
+                      type="monotone"
+                      dataKey={region}
+                      stroke={chartColor(index)}
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
+            </ChartWithTable>
+          </CardContent>
+        </Card>
 
         {showRegionalComparison ? (
           <ChartCard
