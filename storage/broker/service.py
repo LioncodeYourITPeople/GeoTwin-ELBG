@@ -59,6 +59,18 @@ def _raise_for_response(response: httpx.Response) -> None:
         )
 
 
+async def _request(
+    client: httpx.AsyncClient,
+    method: str,
+    url: str,
+    **kwargs: object,
+) -> httpx.Response:
+    try:
+        return await client.request(method, url, **kwargs)
+    except httpx.HTTPError as exc:
+        raise BrokerOperationError(f"Scorpio request failed: {exc}") from exc
+
+
 async def ping_broker(settings: ScorpioSettings | None = None) -> None:
     """Verify connectivity to the Scorpio NGSI-LD API."""
     cfg = settings or get_broker_settings()
@@ -66,7 +78,9 @@ async def ping_broker(settings: ScorpioSettings | None = None) -> None:
 
     async def _ping_once() -> None:
         async with create_http_client(cfg) as client:
-            response = await client.get(
+            response = await _request(
+                client,
+                "GET",
                 "/entities",
                 params={"type": ENTITY_TYPE_AIR_QUALITY, "limit": 1},
             )
@@ -90,7 +104,7 @@ async def query_entities(
             headers.update(build_json_ld_link_header(context_url))
 
     async with create_http_client(cfg) as client:
-        response = await client.get("/entities", params=params, headers=headers or None)
+        response = await _request(client, "GET", "/entities", params=params, headers=headers or None)
     _raise_for_response(response)
 
     payload = response.json()
@@ -110,7 +124,7 @@ async def get_entity(
     params = {"type": entity_type} if entity_type else None
 
     async with create_http_client(cfg) as client:
-        response = await client.get(f"/entities/{entity_id}", params=params)
+        response = await _request(client, "GET", f"/entities/{entity_id}", params=params)
     _raise_for_response(response)
     payload = response.json()
     if not isinstance(payload, dict):
@@ -128,7 +142,9 @@ async def create_entity(
     body = attach_json_ld_context(entity)
 
     async with create_http_client(cfg) as client:
-        response = await client.post(
+        response = await _request(
+            client,
+            "POST",
             "/entities",
             json=body,
             headers={"Content-Type": "application/ld+json"},
@@ -146,7 +162,9 @@ async def upsert_entity(
     body = attach_json_ld_context(entity)
 
     async with create_http_client(cfg) as client:
-        response = await client.post(
+        response = await _request(
+            client,
+            "POST",
             "/entityOperations/upsert",
             params={"options": "update"},
             json=[body],
@@ -168,7 +186,9 @@ async def update_entity_attributes(
     body = attach_json_ld_context(attributes)
 
     async with create_http_client(cfg) as client:
-        response = await client.patch(
+        response = await _request(
+            client,
+            "PATCH",
             f"/entities/{entity_id}/attrs",
             params=params,
             json=body,
@@ -188,7 +208,7 @@ async def delete_entity(
     params = {"type": entity_type} if entity_type else None
 
     async with create_http_client(cfg) as client:
-        response = await client.delete(f"/entities/{entity_id}", params=params)
+        response = await _request(client, "DELETE", f"/entities/{entity_id}", params=params)
     _raise_for_response(response)
 
 
@@ -202,7 +222,9 @@ async def create_subscription(
     body = attach_json_ld_context(subscription)
 
     async with create_http_client(cfg) as client:
-        response = await client.post(
+        response = await _request(
+            client,
+            "POST",
             "/subscriptions",
             json=body,
             headers={"Content-Type": "application/ld+json"},
@@ -225,7 +247,7 @@ async def query_subscriptions(
     params = (query or SubscriptionQuery()).to_params()
 
     async with create_http_client(cfg) as client:
-        response = await client.get("/subscriptions", params=params)
+        response = await _request(client, "GET", "/subscriptions", params=params)
     _raise_for_response(response)
 
     payload = response.json()
@@ -243,5 +265,5 @@ async def delete_subscription(
     _require_configured(cfg)
 
     async with create_http_client(cfg) as client:
-        response = await client.delete(f"/subscriptions/{subscription_id}")
+        response = await _request(client, "DELETE", f"/subscriptions/{subscription_id}")
     _raise_for_response(response)
