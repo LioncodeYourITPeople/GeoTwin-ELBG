@@ -216,4 +216,98 @@
   .page-title-accent {
     @apply border-l-2 border-l-primary/15 pl-3;
   }
+
+  .manual-content {
+    @apply max-w-none text-foreground;
+  }
+
+  .manual-content > :first-child {
+    @apply mt-0;
+  }
+
+  .manual-content h1 {
+    @apply mb-6 text-3xl font-semibold tracking-tight text-foreground;
+  }
+
+  .manual-content h2 {
+    @apply mb-3 mt-8 border-b border-border/80 pb-2 text-xl font-semibold tracking-tight text-foreground;
+  }
+
+  .manual-content h3 {
+    @apply mb-2 mt-6 text-lg font-semibold text-foreground;
+  }
+
+  .manual-content h4 {
+    @apply mb-2 mt-4 text-base font-semibold text-foreground;
+  }
+
+  .manual-content p {
+    @apply mb-4 leading-7 text-foreground/90;
+  }
+
+  .manual-content ul,
+  .manual-content ol {
+    @apply mb-4 ml-6 space-y-2;
+  }
+
+  .manual-content ul {
+    @apply list-disc;
+  }
+
+  .manual-content ol {
+    @apply list-decimal;
+  }
+
+  .manual-content li {
+    @apply leading-7 text-foreground/90;
+  }
+
+  .manual-content table {
+    @apply mb-6 w-full border-collapse overflow-hidden rounded-lg text-sm;
+  }
+
+  .manual-content th,
+  .manual-content td {
+    @apply border border-border/80 px-3 py-2 text-left align-top;
+  }
+
+  .manual-content th {
+    @apply bg-muted/50 font-medium text-foreground;
+  }
+
+  .manual-content tr:nth-child(even) td {
+    @apply bg-muted/25;
+  }
+
+  .manual-content blockquote {
+    @apply mb-4 rounded-r-lg border-l-4 border-l-primary/40 bg-accent/20 px-4 py-3 text-foreground/90;
+  }
+
+  .manual-content blockquote p:last-child {
+    @apply mb-0;
+  }
+
+  .manual-content code {
+    @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em] text-foreground;
+  }
+
+  .manual-content pre {
+    @apply mb-4 overflow-x-auto rounded-lg bg-muted px-4 py-3 font-mono text-sm;
+  }
+
+  .manual-content pre code {
+    @apply bg-transparent p-0;
+  }
+
+  .manual-content hr {
+    @apply my-8 border-border/80;
+  }
+
+  .manual-content img {
+    @apply my-4 max-w-full rounded-lg border border-border/70;
+  }
+
+  .manual-content strong {
+    @apply font-semibold text-foreground;
+  }
 }

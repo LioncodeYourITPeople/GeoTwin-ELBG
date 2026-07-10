@@ -1,0 +1,63 @@
+# Data and privacy
+
+GeoTwin brings together environmental measurements, forecasts, and municipal records to support public decisions. This guide explains what that means for you as a user — in plain language.
+
+## What kind of data is involved
+
+GeoTwin may include:
+
+- **Environmental readings** — Air quality sensors, weather stations, and satellite-based estimates.
+- **Geographic information** — Boundaries, land use, and points of interest in pilot municipalities.
+- **Operational records** — Who ran a forecast, which scenario was saved, and approval steps for sharing data.
+
+Personal data is limited. Accounts use your name, email, and role so the system knows who is allowed to see what.
+
+## Who can see your activity
+
+Access depends on your role:
+
+| Role (typical) | What you can usually do |
+| --- | --- |
+| **Municipal staff** | View local data, run scenarios, submit proposals |
+| **Reviewers / approvers** | Approve or reject data-sharing and policy proposals |
+| **Coordinators** | Manage users and support day-to-day use |
+| **Public partners** | Only what has been explicitly shared with them |
+
+If you are unsure of your role, ask your municipality’s GeoTwin coordinator.
+
+## Data sharing requests
+
+When someone asks to share a dataset outside the usual circle:
+
+1. The request appears under **Data sharing**.
+2. Reviewers check purpose, legal basis, and retention period.
+3. Approved shares are logged; you can often see status and history in the same section.
+
+Do not copy sensitive exports to personal email or USB drives unless your organisation’s policy allows it and the share was approved.
+
+## Your rights
+
+Depending on applicable law (including GDPR in the EU), you may have the right to:
+
+- Access personal data held about you
+- Request correction of inaccurate information
+- Ask for deletion where there is no lawful reason to keep the data
+- Object to certain processing
+
+Contact your municipality’s data protection officer or GeoTwin coordinator to exercise these rights. The project team can support municipalities but cannot override local legal responsibility.
+
+## Security habits
+
+- Use a **strong, unique password** and do not share your account.
+- **Sign out** on shared computers.
+- Report suspicious activity (unknown logins, unexpected data exports) to your coordinator immediately.
+
+## Retention and backups
+
+Environmental and scenario data may be kept for years so trends can be studied and audits can be satisfied. Exact retention periods are set by project and municipal policy. Backups protect against accidental loss; only authorised staff can restore them.
+
+## Questions
+
+For technical incidents (the site is down, a number looks wrong), use **System health** or contact your coordinator.
+
+For legal or privacy questions, contact your municipality’s data protection officer.

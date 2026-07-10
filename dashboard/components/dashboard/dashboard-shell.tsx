@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, LayoutDashboard, Leaf, Map as MapIcon, Sparkles } from "lucide-react";
+import { BarChart3, BookOpen, LayoutDashboard, Leaf, Map as MapIcon, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -57,6 +57,13 @@ export function DashboardShell({ user, stats }: DashboardShellProps) {
       icon: Leaf,
       href: "/map",
       cta: t("indicators_cta"),
+    },
+    {
+      title: t("user_guides_title"),
+      description: t("user_guides_desc"),
+      icon: BookOpen,
+      href: "/help",
+      cta: t("user_guides_cta"),
     },
   ];
 

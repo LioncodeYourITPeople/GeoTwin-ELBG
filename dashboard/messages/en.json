@@ -30,7 +30,17 @@
     "api_tests": "API tests",
     "tests": "Tests",
     "ngsi_ld_flow": "NGSI-LD flow",
-    "flow": "Flow"
+    "flow": "Flow",
+    "help": "Help",
+    "user_guides": "User guides",
+    "guides": "Guides"
+  },
+  "help": {
+    "title": "User guides",
+    "description": "Plain-language guides for using GeoTwin — no technical background needed.",
+    "all_guides": "All guides",
+    "open_guide": "Read guide",
+    "back_to_guides": "Back to all guides"
   },
   "dashboard": {
     "welcome_back": "Welcome back, {name}",
@@ -53,7 +63,10 @@
     "sign_out": "Sign out",
     "signing_out": "Signing out\u2026",
     "platform_overview": "Platform overview",
-    "stats_description": "Counts by dataset, entity type, layer, model, and ingestion job."
+    "stats_description": "Counts by dataset, entity type, layer, model, and ingestion job.",
+    "user_guides_title": "User guides",
+    "user_guides_desc": "Step-by-step help for the map, forecasts, scenarios, and your data rights.",
+    "user_guides_cta": "Open user guides"
   },
   "auth": {
     "sign_in": "Sign in",
