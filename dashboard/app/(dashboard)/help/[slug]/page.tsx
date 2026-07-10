@@ -27,16 +27,18 @@ export default async function HelpManualPage({ params }: HelpManualPageProps) {
     notFound();
   }
 
+  let manual;
   try {
-    const manual = await readUserManual(slug, locale);
-    return (
-      <UserManualPage
-        title={manual.title}
-        content={stripLeadingHeading(manual.content)}
-        slug={manual.slug}
-      />
-    );
+    manual = await readUserManual(slug, locale);
   } catch {
     notFound();
   }
+
+  return (
+    <UserManualPage
+      title={manual.title}
+      content={stripLeadingHeading(manual.content)}
+      slug={manual.slug}
+    />
+  );
 }
