@@ -230,7 +230,7 @@ export function DashboardSidebar({
 
   return (
     <>
-      <aside className="hidden w-60 shrink-0 border-r border-border/80 bg-background lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:flex-col">
+      <aside className="print:hidden hidden w-60 shrink-0 border-r border-border/80 bg-background lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:flex-col">
         <SidebarContent
           user={user}
           activePath={activePath}
@@ -243,13 +243,13 @@ export function DashboardSidebar({
           <button
             type="button"
             aria-label={t("close_nav")}
-            className="fixed inset-0 z-40 bg-foreground/15 backdrop-blur-[1px] lg:hidden"
+            className="no-print fixed inset-0 z-40 bg-foreground/15 backdrop-blur-[1px] lg:hidden"
             onClick={() => onMobileOpenChange(false)}
           />
           <aside
             id="dashboard-mobile-nav"
             ref={mobileNavRef}
-            className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border/80 bg-background shadow-lg lg:hidden"
+            className="no-print fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border/80 bg-background shadow-lg lg:hidden"
           >
             <SidebarContent
               user={user}

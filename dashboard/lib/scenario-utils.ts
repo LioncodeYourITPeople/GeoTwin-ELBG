@@ -3,6 +3,10 @@
 import type { ImpactSummary } from "@/lib/scenario-types";
 import { cn } from "@/lib/utils";
 
+export function isScenarioBriefPath(pathname: string | null | undefined): boolean {
+  return Boolean(pathname?.match(/^\/scenarios\/runs\/[^/]+\/brief\/?$/));
+}
+
 export function formatTimestamp(value: string | null | undefined): string {
   if (!value) {
     return "—";

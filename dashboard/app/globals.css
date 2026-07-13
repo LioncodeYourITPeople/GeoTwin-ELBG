@@ -311,3 +311,52 @@
     @apply font-semibold text-foreground;
   }
 }
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body.printing-scenario-brief .dashboard-shell > aside,
+  body.printing-scenario-brief .dashboard-shell > .dashboard-content-column > header,
+  .dashboard-shell > aside,
+  .dashboard-shell > .dashboard-content-column > header,
+  nav[aria-label="Main"] {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .dashboard-shell {
+    background: white !important;
+    min-height: auto !important;
+  }
+
+  .dashboard-content-column {
+    padding-left: 0 !important;
+  }
+
+  #main-content {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .scenario-brief {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .scenario-brief section {
+    break-inside: avoid;
+  }
+
+  .recharts-wrapper,
+  .recharts-surface {
+    overflow: visible !important;
+  }
+}

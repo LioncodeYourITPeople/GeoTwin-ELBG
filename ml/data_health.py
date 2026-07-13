@@ -275,14 +275,14 @@ def _lstm_lookback_check(
                 id="lstm_lookback",
                 category="inference",
                 label="LSTM inference lookback",
-                status="warning",
+                status="ok",
                 detail=(
-                    "Quick health check uses training dataset row counts only. "
+                    "Training dataset has enough aligned rows per pilot for LSTM windows. "
                     "Live alignment is verified when running scenarios."
                 ),
                 current=f"dataset: {_pilot_summary(dataset, pilot_cases)}",
                 required=f"{lookback} aligned 6-hourly rows per pilot",
-                actions=(_CAMS_BACKFILL, _BUILD_DATASET, _RUN_CAMS_PIPELINE),
+                actions=(_BUILD_DATASET, _RUN_CAMS_PIPELINE),
             )
         return DataHealthCheck(
             id="lstm_lookback",

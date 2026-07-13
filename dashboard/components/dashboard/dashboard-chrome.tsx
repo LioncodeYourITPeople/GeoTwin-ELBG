@@ -12,6 +12,7 @@ import { LogoutButton } from "@/components/dashboard/logout-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { isScenarioBriefPath } from "@/lib/scenario-utils";
 import type { AuthUser } from "@/lib/session";
 
 type DashboardChromeProps = {
@@ -30,9 +31,18 @@ export function DashboardChrome({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavTriggerRef = useRef<HTMLButtonElement>(null);
   const mainClassName = pathname === "/map" ? "max-w-7xl" : undefined;
+  const standaloneBrief = isScenarioBriefPath(pathname);
+
+  if (standaloneBrief) {
+    return (
+      <main id="main-content" tabIndex={-1} className="min-h-full bg-background">
+        {children}
+      </main>
+    );
+  }
 
   return (
-    <div className="flex min-h-full bg-muted/20">
+    <div className="dashboard-shell flex min-h-full bg-muted/20">
       <DashboardSidebar
         user={user}
         activePath={pathname}
@@ -42,8 +52,8 @@ export function DashboardChrome({
         initialUnreadCount={initialUnreadCount}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:px-6 lg:hidden">
+      <div className="dashboard-content-column flex min-w-0 flex-1 flex-col lg:pl-60">
+        <header className="print:hidden sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:px-6 lg:hidden">
           <Button
             ref={mobileNavTriggerRef}
             type="button"

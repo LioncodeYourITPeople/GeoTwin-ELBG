@@ -69,6 +69,21 @@ def test_build_data_health_report_live_fallback_warning() -> None:
     assert report.overall == "degraded"
 
 
+def test_build_data_health_report_quick_check_ok_when_dataset_sufficient() -> None:
+    report = build_data_health_report(
+        readiness=_ready_readiness(
+            live_rows_per_pilot={},
+            live_inference_checked=False,
+            ready=True,
+        ),
+        aq_counts_by_pilot={"nestos": 120, "sandanski": 120},
+        pilot_cases=("nestos", "sandanski"),
+    )
+    lookback = next(check for check in report.checks if check.id == "lstm_lookback")
+    assert lookback.status == "ok"
+    assert report.overall == "healthy"
+
+
 @patch("ml.data_health.check_scenario_readiness")
 def test_build_data_health_report_defaults(mock_readiness) -> None:
     mock_readiness.return_value = _ready_readiness()

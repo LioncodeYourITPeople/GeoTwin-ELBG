@@ -32,15 +32,8 @@ export default async function ScenarioBriefPage({ params }: BriefPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6 print:p-4">
-      <style>{`
-        @media print {
-          .no-print { display: none !important; }
-          body { background: white; }
-        }
-      `}</style>
-
-      <div className="no-print flex flex-wrap gap-2">
+    <div className="scenario-brief mx-auto max-w-4xl space-y-6 p-6 print:space-y-4 print:p-0">
+      <div className="print:hidden flex flex-wrap gap-2">
         <Link
           href="/scenarios"
           className={cn(buttonVariants({ variant: "outline" }))}
