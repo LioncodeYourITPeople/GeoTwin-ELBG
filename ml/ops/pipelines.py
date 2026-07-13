@@ -16,7 +16,7 @@ from ml.ops.models import (
     MODEL_RANDOM_FOREST_RISK,
     ModelVersionRecord,
 )
-from ml.ops.registry import register_model_version
+from ml.ops.registry import register_model_version, sync_registered_artifact_metadata
 from ml.ops.tracking import RunContext, start_run
 from ml.prediction.backtest import evaluate_lstm
 from ml.prediction.config import DatasetPaths, LstmConfig, TuneConfig
@@ -207,6 +207,16 @@ def train_random_forest_pipeline(
             },
             artifact_names=_rf_artifact_names(),
         )
+        if version_record.version > 0:
+            sync_registered_artifact_metadata(
+                version_record,
+                artifact_updates={
+                    "metrics.json": {
+                        "model_version": str(version_record.version),
+                        "run_id": run.run_id,
+                    },
+                },
+            )
         if result.val_accuracy is not None:
             run.log_metrics({"val_accuracy": float(result.val_accuracy)})
         run.log_artifacts(result.output_dir, names=_rf_artifact_names())

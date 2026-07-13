@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ml.inference.errors import InferenceError
+from ml.ops.models import MODEL_LSTM_FORECAST, MODEL_RANDOM_FOREST_RISK
+from ml.ops.registry import resolve_model_version_label
 from ml.ops.tracking import start_run
 from ml.whatif.config import WhatIfConfig
 from ml.whatif.impacts import aggregate_metrics, compute_impacts, impacts_to_dicts
@@ -75,13 +77,20 @@ def _collect_forecast_diagnostics(result: ScenarioPipelineResult) -> None:
 
 def _model_versions(simulation: SimulationResult) -> dict[str, str]:
     versions: dict[str, str] = {
-        "lstm": simulation.baseline_forecast.model_version,
+        "lstm": resolve_model_version_label(
+            MODEL_LSTM_FORECAST,
+            simulation.baseline_forecast.model_version,
+        ),
     }
     metrics_path = simulation.baseline_risk.model_dir / "metrics.json"
     if metrics_path.exists():
-        versions["random_forest"] = json.loads(
+        manifest_version = json.loads(
             metrics_path.read_text(encoding="utf-8"),
         ).get("model_version", "unknown")
+        versions["random_forest"] = resolve_model_version_label(
+            MODEL_RANDOM_FOREST_RISK,
+            manifest_version,
+        )
     return versions
 
 

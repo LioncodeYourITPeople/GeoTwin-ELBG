@@ -16,6 +16,8 @@ from ml.inference.lstm import LstmForecastResult, run_lstm_forecast
 from ml.inference.publish import PublishResult, publish_forecasts, publish_risk_scores
 from ml.inference.risk import RiskScoreResult, run_risk_scoring
 from ml.inference.runs import InferenceRun, persist_run
+from ml.ops.models import MODEL_LSTM_FORECAST, MODEL_RANDOM_FOREST_RISK
+from ml.ops.registry import resolve_model_version_label
 from ml.ops.tracking import start_run
 
 logger = logging.getLogger(__name__)
@@ -88,7 +90,10 @@ def run_inference_pipeline(config: InferenceConfig | None = None) -> InferencePi
                     forecast_horizons_hours=cfg.forecast_horizons_hours,
                 )
                 result.warnings.extend(result.forecast.warnings)
-                run.model_versions["lstm"] = result.forecast.model_version
+                run.model_versions["lstm"] = resolve_model_version_label(
+                    MODEL_LSTM_FORECAST,
+                    result.forecast.model_version,
+                )
                 run.metrics["forecast_points"] = len(result.forecast.forecasts)
                 if cfg.publish:
                     result.forecast_publish = publish_forecasts(result.forecast)
@@ -110,9 +115,13 @@ def run_inference_pipeline(config: InferenceConfig | None = None) -> InferencePi
                 result.warnings.extend(result.risk.warnings)
                 metrics_path = cfg.rf_model_dir / "metrics.json"
                 if metrics_path.exists():
-                    run.model_versions["random_forest"] = json.loads(
+                    manifest_version = json.loads(
                         metrics_path.read_text(encoding="utf-8"),
                     ).get("model_version", "unknown")
+                    run.model_versions["random_forest"] = resolve_model_version_label(
+                        MODEL_RANDOM_FOREST_RISK,
+                        manifest_version,
+                    )
                 run.metrics["risk_scores"] = len(result.risk.scores)
                 run.metrics["high_risk_pilots"] = len(result.risk.high_risk_pilots)
                 if cfg.publish:

@@ -11,7 +11,12 @@ from geotwin_paths import processed_dir
 from ml.ops.config import MlOpsSettings, get_mlops_settings
 from ml.ops.models import MODEL_LSTM_FORECAST, MODEL_RANDOM_FOREST_RISK, ModelStage
 from ml.ops.promotion import PromotionError, promote_model_version, sync_to_canonical
-from ml.ops.registry import get_model_version, list_model_versions, register_model_version
+from ml.ops.registry import (
+    get_model_version,
+    list_model_versions,
+    register_model_version,
+    resolve_model_version_label,
+)
 from ml.ops.store import MlOpsStore, get_store, reset_store_cache
 from ml.ops.tracking import list_runs, start_run
 
@@ -183,3 +188,37 @@ def test_sync_to_canonical_copies_files(tmp_path: Path) -> None:
         root=tmp_path,
     )
     assert (canonical / "metrics.json").exists()
+
+
+def test_resolve_model_version_label_falls_back_to_production(
+    mlops_root: Path,
+    tmp_path: Path,
+) -> None:
+    store = get_store()
+    run = store.create_run("lstm-forecast")
+    source = tmp_path / "bundle"
+    source.mkdir()
+    (source / "prediction_manifest.json").write_text(
+        json.dumps({"model_version": "unregistered"}),
+        encoding="utf-8",
+    )
+
+    record = register_model_version(
+        MODEL_LSTM_FORECAST,
+        run.id,
+        source_dir=source,
+        metrics_summary={"best_val_rmse": 0.5},
+        manifest={"model_version": "unregistered"},
+        artifact_names=["prediction_manifest.json"],
+    )
+    promote_model_version(
+        MODEL_LSTM_FORECAST,
+        record.version,
+        ModelStage.PRODUCTION,
+        settings=MlOpsSettings(registry_root=mlops_root, enabled=True),
+        root=tmp_path,
+    )
+
+    assert resolve_model_version_label(MODEL_LSTM_FORECAST, "unregistered") == str(record.version)
+    assert resolve_model_version_label(MODEL_LSTM_FORECAST, "unknown") == str(record.version)
+    assert resolve_model_version_label(MODEL_LSTM_FORECAST, "3") == "3"

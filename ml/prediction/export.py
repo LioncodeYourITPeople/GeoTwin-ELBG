@@ -13,7 +13,9 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 from ml.ops.models import MODEL_LSTM_FORECAST, ModelVersionRecord
-from ml.ops.registry import register_model_version
+from ml.ops.config import get_mlops_settings
+from ml.ops.registry import register_model_version, sync_registered_artifact_metadata
+from ml.ops.store import get_store
 from ml.prediction.config import DatasetPaths, LstmConfig
 from ml.prediction.dataset import load_split_sequences
 from ml.prediction.io import json_default, load_manifest
@@ -121,8 +123,22 @@ def export_model_bundle(
     if not scaler_dest.exists():
         shutil.copy2(paths.scaler_path, scaler_dest)
 
+    version_record: ModelVersionRecord | None = None
+    resolved_version = model_version
+    if run is not None and resolved_version is None:
+        settings = get_mlops_settings()
+        if settings.enabled:
+            resolved_version = str(
+                get_store(settings).next_model_version(MODEL_LSTM_FORECAST),
+            )
+            prediction_manifest_run_id = run.run_id
+        else:
+            prediction_manifest_run_id = None
+    else:
+        prediction_manifest_run_id = run.run_id if run is not None else None
+
     prediction_manifest = {
-        "model_version": model_version or "unregistered",
+        "model_version": resolved_version or "unregistered",
         "trained_at": datetime.now(UTC).isoformat(),
         "git_commit": _git_commit(),
         "model_type": "encoder_decoder_lstm",
@@ -145,13 +161,14 @@ def export_model_bundle(
         },
         "evaluation": evaluation_report,
     }
+    if prediction_manifest_run_id is not None:
+        prediction_manifest["run_id"] = prediction_manifest_run_id
     manifest_path = output_dir / "prediction_manifest.json"
     manifest_path.write_text(
         json.dumps(prediction_manifest, indent=2, default=json_default),
         encoding="utf-8",
     )
 
-    version_record: ModelVersionRecord | None = None
     if run is not None:
         version_record = register_model_version(
             MODEL_LSTM_FORECAST,
@@ -170,12 +187,22 @@ def export_model_bundle(
                 "training_meta.json",
             ],
         )
-        prediction_manifest["model_version"] = str(version_record.version)
-        prediction_manifest["run_id"] = run.run_id
-        manifest_path.write_text(
-            json.dumps(prediction_manifest, indent=2, default=json_default),
-            encoding="utf-8",
-        )
+        if version_record.version > 0:
+            prediction_manifest["model_version"] = str(version_record.version)
+            prediction_manifest["run_id"] = run.run_id
+            manifest_path.write_text(
+                json.dumps(prediction_manifest, indent=2, default=json_default),
+                encoding="utf-8",
+            )
+            sync_registered_artifact_metadata(
+                version_record,
+                artifact_updates={
+                    "prediction_manifest.json": {
+                        "model_version": str(version_record.version),
+                        "run_id": run.run_id,
+                    },
+                },
+            )
 
     return manifest_path, version_record
 

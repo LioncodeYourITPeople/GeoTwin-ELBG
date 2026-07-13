@@ -101,3 +101,54 @@ def get_production_version(
     settings: MlOpsSettings | None = None,
 ) -> ModelVersionRecord | None:
     return get_store(settings).get_production_version(model_name)
+
+
+_PLACEHOLDER_VERSIONS = frozenset({"unknown", "unregistered", ""})
+
+
+def resolve_model_version_label(
+    model_name: str,
+    manifest_version: str | None,
+    *,
+    settings: MlOpsSettings | None = None,
+) -> str:
+    """Return a displayable model version, falling back to the production registry entry."""
+    label = str(manifest_version or "").strip()
+    if label and label not in _PLACEHOLDER_VERSIONS:
+        return label
+    production = get_production_version(model_name, settings)
+    if production is not None:
+        return str(production.version)
+    return label or "unknown"
+
+
+def sync_registered_artifact_metadata(
+    version_record: ModelVersionRecord,
+    *,
+    artifact_updates: dict[str, dict[str, Any]],
+) -> None:
+    """Rewrite JSON sidecar files in both source and registered version directories."""
+    if version_record.version <= 0:
+        return
+
+    version_dir = Path(version_record.artifact_dir)
+    source_dir = Path(version_record.manifest.get("source_dir", version_dir))
+
+    for filename, updates in artifact_updates.items():
+        for directory in (version_dir, source_dir):
+            path = directory / filename
+            if not path.is_file():
+                continue
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload.update(updates)
+            path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+
+    registry_manifest_path = version_dir / "registry_manifest.json"
+    if registry_manifest_path.is_file():
+        registry_manifest = json.loads(registry_manifest_path.read_text(encoding="utf-8"))
+        for updates in artifact_updates.values():
+            registry_manifest.update(updates)
+        registry_manifest_path.write_text(
+            json.dumps(registry_manifest, indent=2, default=str),
+            encoding="utf-8",
+        )
