@@ -440,3 +440,4 @@ API: `POST /api/proposals/seed` with body `{ "fresh": false }`.
 | Cron schedules | [cron/README.md](../cron/README.md) |
 | NGSI-LD broker | [storage/broker/README.md](../storage/broker/README.md) |
 | Architecture (project) | [docs/Description.md](Description.md) |
+| Sustainability & adoption (PD5 input) | [docs/Sustainability-and-Adoption.md](Sustainability-and-Adoption.md) |
