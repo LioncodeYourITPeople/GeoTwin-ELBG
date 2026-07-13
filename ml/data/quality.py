@@ -42,17 +42,6 @@ def validate_quality(
             f"minimum is {gates.min_val_rows}",
         )
 
-    missing_features = [
-        col
-        for col in config.target_columns
-        if col not in splits.feature_columns and col in frame.columns
-    ]
-    if missing_features:
-        warnings.append(
-            "Target columns present in frame but excluded from features: "
-            + ", ".join(missing_features),
-        )
-
     coverage = weather_coverage(frame)
     if gates.require_weather_columns:
         present = [col for col in WEATHER_COLUMNS if col in frame.columns]

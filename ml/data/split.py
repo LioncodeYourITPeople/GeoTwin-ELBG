@@ -41,7 +41,11 @@ def _split_group(
     return train, val, test
 
 
-def _feature_columns(frame: pd.DataFrame, config: DatasetBuildConfig) -> list[str]:
+def _feature_columns(
+    frame: pd.DataFrame,
+    train: pd.DataFrame,
+    config: DatasetBuildConfig,
+) -> list[str]:
     exclude = set(KEY_COLUMNS) | set(config.target_columns)
     return [
         col
@@ -49,6 +53,8 @@ def _feature_columns(frame: pd.DataFrame, config: DatasetBuildConfig) -> list[st
         if col not in exclude
         and not col.startswith(LABEL_RAW_PREFIX)
         and pd.api.types.is_numeric_dtype(frame[col])
+        and train[col].notna().any()
+        and train[col].nunique(dropna=True) > 1
     ]
 
 
@@ -71,7 +77,7 @@ def split_and_scale(
     val = pd.concat(val_parts, ignore_index=True)
     test = pd.concat(test_parts, ignore_index=True)
 
-    feature_columns = _feature_columns(frame, config)
+    feature_columns = _feature_columns(frame, train, config)
     scaler = StandardScaler()
     if feature_columns and not train.empty:
         float_train = train[feature_columns].astype(float)

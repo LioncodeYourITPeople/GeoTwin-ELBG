@@ -28,10 +28,18 @@ def _add_rolling(
     window: int,
 ) -> pd.DataFrame:
     for column in columns:
-        if column not in group.columns:
+        if column not in group.columns or not group[column].notna().any():
             continue
-        group[f"{column}_roll_mean"] = group[column].rolling(window=window, min_periods=1).mean()
-        group[f"{column}_roll_std"] = group[column].rolling(window=window, min_periods=1).std()
+        series = group[column]
+        rolling = series.rolling(window=window, min_periods=1)
+        counts = rolling.count()
+        group[f"{column}_roll_mean"] = rolling.sum() / counts
+        std_window = series.rolling(window=window, min_periods=2)
+        std_counts = std_window.count()
+        means = std_window.sum() / std_counts
+        sq_means = (series.pow(2)).rolling(window=window, min_periods=2).sum() / std_counts
+        variance = (sq_means - means.pow(2)).clip(lower=0)
+        group[f"{column}_roll_std"] = np.sqrt(variance).fillna(0.0)
     return group
 
 

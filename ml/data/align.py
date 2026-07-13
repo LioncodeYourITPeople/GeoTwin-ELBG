@@ -53,7 +53,8 @@ def _resample_group(
     if method == "last":
         reduced = resampled.last()
     else:
-        reduced = resampled.mean()
+        counts = resampled.count()
+        reduced = resampled.sum() / counts
 
     reduced = reduced.reset_index()
     reduced["pilot_case"] = pilot_case
@@ -110,7 +111,11 @@ def _enrich_spatial(frame: pd.DataFrame) -> gpd.GeoDataFrame:
             if key not in enriched.columns:
                 enriched[key] = pd.NA
             if key in meta:
-                enriched.loc[mask, key] = enriched.loc[mask, key].fillna(meta[key])
+                pilot_values = enriched.loc[mask, key]
+                enriched.loc[mask, key] = pilot_values.mask(
+                    pilot_values.isna(),
+                    meta[key],
+                )
 
     geometry = [
         Point(row.longitude, row.latitude)

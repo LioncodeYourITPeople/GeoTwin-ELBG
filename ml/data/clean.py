@@ -62,6 +62,9 @@ def _median_fill_group(
         if missing_before == 0:
             group[column] = series
             continue
+        if series.notna().sum() == 0:
+            group[column] = series
+            continue
         median = series.median()
         if pd.isna(median):
             group[column] = series
