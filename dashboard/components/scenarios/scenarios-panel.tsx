@@ -42,6 +42,7 @@ import {
   runBriefUrl,
   runScenario,
   type ScenarioReadiness,
+  isScenarioProxyTimeoutError,
 } from "@/lib/scenarios";
 import {
   formatDelta,
@@ -315,7 +316,9 @@ export function ScenariosPanel({
       {error ? (
         <Alert variant="destructive">
           <AlertTitle>{t('request_failed')}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>
+            {isScenarioProxyTimeoutError(error) ? t('proxy_timeout_hint') : error}
+          </AlertDescription>
         </Alert>
       ) : null}
 

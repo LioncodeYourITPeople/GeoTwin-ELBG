@@ -696,6 +696,7 @@
     "models_ready": "Models ready",
     "models_ready_desc": "LSTM and Random Forest artifacts are available",
     "request_failed": "Request failed",
+    "proxy_timeout_hint": "The dashboard proxy lost contact with the API before the simulation finished. The run may still complete in the background — check Run history. If it stays stuck, restart the API and dashboard, then try again.",
     "tab_run": "Run scenario",
     "tab_history": "Run history",
     "tab_compare": "Compare",

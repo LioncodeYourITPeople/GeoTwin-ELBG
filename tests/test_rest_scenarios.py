@@ -89,12 +89,12 @@ def test_scenario_run_maps_model_not_found_to_503() -> None:
     app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
     try:
         with patch(
-            "app.routers.scenarios._execute_scenario",
+            "app.routers.scenarios._execute_scenario_pipeline",
             side_effect=ModelNotFoundError("LSTM model not found"),
         ):
             client = TestClient(app)
             response = client.post(
-                "/api/ml/scenarios/run",
+                "/api/ml/scenarios/run?sync=true",
                 json={
                     "scenario": {
                         "name": "Test",
@@ -106,6 +106,31 @@ def test_scenario_run_maps_model_not_found_to_503() -> None:
             )
         assert response.status_code == 503
         assert "make ml.train" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_scenario_run_starts_async_by_default() -> None:
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    try:
+        with patch("app.routers.scenarios._execute_scenario_pipeline"):
+            client = TestClient(app)
+            response = client.post(
+                "/api/ml/scenarios/run",
+                json={
+                    "scenario": {
+                        "name": "Async test",
+                        "interventions": [
+                            {"type": "traffic_reduction", "params": {"percent": 10}},
+                        ],
+                    },
+                },
+            )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["status"] == "running"
+        assert payload["finished_at"] is None
+        assert payload["run_id"]
     finally:
         app.dependency_overrides.clear()
 

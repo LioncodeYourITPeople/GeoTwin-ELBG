@@ -67,24 +67,28 @@ def save_run_artifact(run: ScenarioRun, root: Path | None = None) -> Path:
     return path
 
 
+def _apply_run_to_row(row, run: ScenarioRun) -> None:
+    row.scenario_name = run.scenario_name
+    row.scenario_definition = run.scenario_definition
+    row.started_at = run.started_at
+    row.finished_at = run.finished_at
+    row.status = run.status
+    row.impacts = run.impacts
+    row.baseline_metrics = run.baseline_metrics
+    row.scenario_metrics = run.scenario_metrics
+    row.model_versions = run.model_versions
+    row.metrics = {**run.metrics, "warnings": run.warnings}
+    row.errors = run.errors
+
+
 async def _persist_run(session, run: ScenarioRun) -> None:
     from db.models.ml_scenario import MlScenarioRun
 
-    row = MlScenarioRun(
-        run_id=run.run_id,
-        scenario_name=run.scenario_name,
-        scenario_definition=run.scenario_definition,
-        started_at=run.started_at,
-        finished_at=run.finished_at,
-        status=run.status,
-        impacts=run.impacts,
-        baseline_metrics=run.baseline_metrics,
-        scenario_metrics=run.scenario_metrics,
-        model_versions=run.model_versions,
-        metrics={**run.metrics, "warnings": run.warnings},
-        errors=run.errors,
-    )
-    session.add(row)
+    row = await session.get(MlScenarioRun, run.run_id)
+    if row is None:
+        row = MlScenarioRun(run_id=run.run_id)
+        session.add(row)
+    _apply_run_to_row(row, run)
     await session.commit()
 
 

@@ -94,11 +94,21 @@ def _model_versions(simulation: SimulationResult) -> dict[str, str]:
     return versions
 
 
-def run_scenario_pipeline(config: WhatIfConfig) -> ScenarioPipelineResult:
+def run_scenario_pipeline(
+    config: WhatIfConfig,
+    *,
+    existing_run: ScenarioRun | None = None,
+) -> ScenarioPipelineResult:
     """Execute a what-if scenario: baseline vs perturbed model inference."""
     if not config.scenario.name:
         raise ValueError("scenario name is required")
-    run = ScenarioRun.start(config.scenario.name, config.scenario.to_dict())
+
+    if existing_run is not None:
+        run = existing_run
+    else:
+        run = ScenarioRun.start(config.scenario.name, config.scenario.to_dict())
+        persist_scenario_run(run)
+
     result = ScenarioPipelineResult(run=run)
 
     logger.info(

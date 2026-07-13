@@ -6,7 +6,7 @@ import asyncio
 from pathlib import Path
 from typing import Annotated, Any, Callable, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from fastapi.responses import HTMLResponse, Response
 
 from auth.models import User
@@ -18,9 +18,9 @@ from ml.sensitivity.runs import get_sensitivity_study, list_sensitivity_studies
 from ml.whatif.compare import compare_scenario_runs
 from ml.whatif.config import WhatIfConfig
 from ml.whatif.interventions import Intervention, ScenarioDefinition, list_intervention_types
-from ml.whatif.orchestrator import run_scenario_pipeline
+from ml.whatif.orchestrator import ScenarioPipelineResult, run_scenario_pipeline
 from ml.whatif.readiness import check_scenario_readiness
-from ml.whatif.runs import get_scenario_run, list_scenario_runs
+from ml.whatif.runs import ScenarioRun, get_scenario_run, list_scenario_runs, persist_scenario_run
 
 from app.dependencies.roles import RequireAuthenticated
 from app.scenario_export import (
@@ -110,9 +110,22 @@ def _run_to_response(run, *, warnings: list[str] | None = None) -> ScenarioRunRe
     )
 
 
-def _execute_scenario(request: ScenarioRunRequest) -> ScenarioRunResponse:
+def _start_scenario_run(request: ScenarioRunRequest) -> tuple[WhatIfConfig, ScenarioRun]:
     config = _whatif_config_from_request(request)
-    result = run_scenario_pipeline(config)
+    if not config.scenario.name:
+        raise ValueError("scenario name is required")
+    run = ScenarioRun.start(config.scenario.name, config.scenario.to_dict())
+    persist_scenario_run(run)
+    return config, run
+
+
+def _execute_scenario_pipeline(config: WhatIfConfig, run: ScenarioRun) -> ScenarioPipelineResult:
+    return run_scenario_pipeline(config, existing_run=run)
+
+
+def _execute_scenario(request: ScenarioRunRequest) -> ScenarioRunResponse:
+    config, run = _start_scenario_run(request)
+    result = _execute_scenario_pipeline(config, run)
     return _run_to_response(result.run, warnings=result.warnings)
 
 
@@ -150,9 +163,24 @@ async def get_scenario_readiness(
 @router.post("/run", response_model=ScenarioRunResponse)
 async def run_scenario(
     request: ScenarioRunRequest,
+    background_tasks: BackgroundTasks,
     _user: Annotated[User, Depends(RequireAuthenticated)],
+    sync: bool = Query(
+        False,
+        description="Block until the simulation finishes (for tests/CLI). Default: start async.",
+    ),
 ) -> ScenarioRunResponse:
-    return await _run_in_thread(_execute_scenario, request)
+    try:
+        config, run = await _run_in_thread(_start_scenario_run, request)
+    except Exception as exc:
+        raise ml_http_exception(exc) from exc
+
+    if sync:
+        result = await _run_in_thread(_execute_scenario_pipeline, config, run)
+        return _run_to_response(result.run, warnings=result.warnings)
+
+    background_tasks.add_task(_execute_scenario_pipeline, config, run)
+    return _run_to_response(run)
 
 
 @router.get("/runs", response_model=ScenarioRunListResponse)

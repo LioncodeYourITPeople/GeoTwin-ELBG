@@ -293,6 +293,47 @@ export async function fetchScenarioReadiness(): Promise<ScenarioReadiness> {
   return (await response.json()) as ScenarioReadiness;
 }
 
+const TERMINAL_SCENARIO_STATUSES = new Set(["success", "partial", "failed"]);
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+function parseScenarioError(raw: string, status: number): string {
+  try {
+    const parsed = JSON.parse(raw) as { detail?: string; error?: string };
+    if (status === 502 && parsed.error?.includes("fetch failed")) {
+      return "PROXY_TIMEOUT";
+    }
+    return parsed.detail ?? parsed.error ?? raw;
+  } catch {
+    return raw;
+  }
+}
+
+async function waitForScenarioRun(
+  runId: string,
+  options?: { intervalMs?: number; timeoutMs?: number },
+): Promise<import("@/lib/scenario-types").ScenarioRun> {
+  const intervalMs = options?.intervalMs ?? 3_000;
+  const timeoutMs = options?.timeoutMs ?? 4 * 60 * 60 * 1000;
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    await sleep(intervalMs);
+    const detail = await fetchRunDetail(runId);
+    if (TERMINAL_SCENARIO_STATUSES.has(detail.status)) {
+      return detail;
+    }
+  }
+
+  throw new Error(
+    `Scenario run ${runId} did not finish within ${Math.round(timeoutMs / 60_000)} minutes.`,
+  );
+}
+
 export async function runScenario(request: ScenarioRunRequest): Promise<import("@/lib/scenario-types").ScenarioRun> {
   const response = await fetch("/api/backend/api/ml/scenarios/run", {
     method: "POST",
@@ -302,16 +343,22 @@ export async function runScenario(request: ScenarioRunRequest): Promise<import("
   });
   const raw = await response.text();
   if (!response.ok) {
-    let message = raw;
-    try {
-      const parsed = JSON.parse(raw) as { detail?: string };
-      message = parsed.detail ?? raw;
-    } catch {
-      // keep raw
-    }
-    throw new Error(message || `Scenario run failed (${response.status})`);
+    const message = parseScenarioError(raw, response.status);
+    throw new Error(
+      message === "PROXY_TIMEOUT"
+        ? message
+        : message || `Scenario run failed (${response.status})`,
+    );
   }
-  return JSON.parse(raw) as import("@/lib/scenario-types").ScenarioRun;
+  const started = JSON.parse(raw) as import("@/lib/scenario-types").ScenarioRun;
+  if (TERMINAL_SCENARIO_STATUSES.has(started.status)) {
+    return started;
+  }
+  return waitForScenarioRun(started.run_id);
+}
+
+export function isScenarioProxyTimeoutError(message: string | null | undefined): boolean {
+  return message === "PROXY_TIMEOUT" || Boolean(message?.includes("fetch failed"));
 }
 
 export async function fetchRuns(): Promise<import("@/lib/scenario-types").ScenarioRun[]> {
