@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
+from ml.sensitivity.types import NEGLIGIBLE_PM25_ABS, NEGLIGIBLE_PM25_PCT
 from ml.sensitivity.oat import OATResult
 from ml.sensitivity.problem import SensitivityProblem
 from ml.sensitivity.quantify import QuantifiedImpact
@@ -34,10 +35,19 @@ class FactorRanking:
 
 
 def _direction(impact_pm25_pct: float | None, impact_pm25_abs: float) -> Direction:
-    value = impact_pm25_pct if impact_pm25_pct is not None else impact_pm25_abs
-    if value < -0.01:
+    if impact_pm25_pct is not None:
+        if abs(impact_pm25_pct) < NEGLIGIBLE_PM25_PCT:
+            return "neutral"
+        if impact_pm25_pct < 0:
+            return "reduces"
+        if impact_pm25_pct > 0:
+            return "increases"
+        return "neutral"
+    if abs(impact_pm25_abs) < NEGLIGIBLE_PM25_ABS:
+        return "neutral"
+    if impact_pm25_abs < 0:
         return "reduces"
-    if value > 0.01:
+    if impact_pm25_abs > 0:
         return "increases"
     return "neutral"
 

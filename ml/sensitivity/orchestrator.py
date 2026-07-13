@@ -106,7 +106,12 @@ def run_sensitivity_study(
                     sobol_result,
                     method=ranking_method,  # type: ignore[arg-type]
                 )
-                summary = build_summary(rankings, quantified, problem)
+                summary = build_summary(
+                    rankings,
+                    quantified,
+                    problem,
+                    warnings=tuple(result.warnings),
+                )
 
                 result.quantified_impacts = quantified
                 result.rankings = rankings

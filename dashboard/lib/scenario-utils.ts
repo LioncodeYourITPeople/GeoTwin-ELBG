@@ -22,6 +22,31 @@ export function formatDelta(value: number | null | undefined, suffix = ""): stri
   return `${sign}${value.toFixed(2)}${suffix}`;
 }
 
+export function formatSensitivityPct(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  if (Math.abs(value) < 0.05) {
+    return "0.0%";
+  }
+  if (Math.abs(value) < 1) {
+    const sign = value > 0 ? "+" : "";
+    return `${sign}${value.toFixed(2)}%`;
+  }
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(1)}%`;
+}
+
+export function isNegligibleSensitivityImpact(
+  impactPm25Pct: number | null | undefined,
+  impactPm25Abs: number,
+): boolean {
+  if (impactPm25Pct !== null && impactPm25Pct !== undefined && !Number.isNaN(impactPm25Pct)) {
+    return Math.abs(impactPm25Pct) < 0.05;
+  }
+  return Math.abs(impactPm25Abs) < 0.01;
+}
+
 export function trendClass(trend: string): string {
   switch (trend) {
     case "improved":

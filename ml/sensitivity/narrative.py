@@ -8,10 +8,17 @@ from typing import Any
 from ml.sensitivity.problem import SensitivityProblem
 from ml.sensitivity.quantify import QuantifiedImpact
 from ml.sensitivity.rank import FactorRanking
+from ml.sensitivity.types import NEGLIGIBLE_PM25_ABS, NEGLIGIBLE_PM25_PCT
 
 CAVEAT_EN = (
     "Estimates are derived from statistical models (Service 1) and are not "
     "physical simulations. Use them to compare policy levers, not as exact forecasts."
+)
+
+COVARIATE_HINT = (
+    "Levers with 0% change usually mean required covariates are missing from the "
+    "training dataset (OSM for traffic, Sentinel for greening/industrial). "
+    "Rebuild the dataset after running the data pipelines."
 )
 
 
@@ -33,14 +40,44 @@ class SensitivitySummary:
         }
 
 
+def is_negligible_impact(
+    impact_pm25_pct: float | None,
+    impact_pm25_abs: float,
+) -> bool:
+    """Return True when a lever's PM2.5 effect is too small to report meaningfully."""
+    if impact_pm25_pct is not None:
+        return abs(impact_pm25_pct) < NEGLIGIBLE_PM25_PCT
+    return abs(impact_pm25_abs) < NEGLIGIBLE_PM25_ABS
+
+
+def _is_negligible(rank: FactorRanking) -> bool:
+    return is_negligible_impact(rank.impact_pm25_pct, rank.impact_pm25_abs)
+
+
 def _format_pct(value: float | None) -> str:
     if value is None:
         return "—"
+    if abs(value) < NEGLIGIBLE_PM25_PCT:
+        return "0.0%"
+    if abs(value) < 1.0:
+        sign = "+" if value > 0 else ""
+        return f"{sign}{value:.2f}%"
     sign = "+" if value > 0 else ""
     return f"{sign}{value:.1f}%"
 
 
+def _headline_all_negligible(problem: SensitivityProblem) -> str:
+    ref = problem.reference_value
+    return (
+        f"No policy lever produced a measurable PM2.5 change at a {ref:.0f}% "
+        "intervention level in this study."
+    )
+
+
 def _headline(top: FactorRanking, problem: SensitivityProblem) -> str:
+    if _is_negligible(top):
+        return _headline_all_negligible(problem)
+
     direction_word = {
         "reduces": "reduces",
         "increases": "increases",
@@ -54,15 +91,38 @@ def _headline(top: FactorRanking, problem: SensitivityProblem) -> str:
     )
 
 
-def _bullet(rank: FactorRanking, problem: SensitivityProblem) -> str:
-    pct = _format_pct(rank.impact_pm25_pct)
+def _bullet(
+    rank: FactorRanking,
+    problem: SensitivityProblem,
+    *,
+    all_negligible: bool,
+) -> str:
     ref = problem.reference_value
-    parts = [
-        f"{rank.label}: {pct} PM2.5 change at {ref:.0f}% intervention",
-    ]
-    if rank.importance_share_pct is not None:
+    if _is_negligible(rank):
+        parts = [f"{rank.label}: no measurable PM2.5 change at {ref:.0f}% intervention"]
+        if all_negligible and rank.rank == 1 and rank.importance_share_pct is not None:
+            parts.append(
+                "ranked first only because other levers also had no model response",
+            )
+        return " — ".join(parts)
+
+    pct = _format_pct(rank.impact_pm25_pct)
+    parts = [f"{rank.label}: {pct} PM2.5 change at {ref:.0f}% intervention"]
+    if rank.importance_share_pct is not None and not _is_negligible(rank):
         parts.append(f"contributes ~{rank.importance_share_pct:.0f}% of outcome variation")
     return " — ".join(parts)
+
+
+def _warning_bullets(warnings: tuple[str, ...]) -> tuple[str, ...]:
+    unique = []
+    seen: set[str] = set()
+    for warning in warnings:
+        normalized = warning.strip()
+        if not normalized or normalized in seen:
+            continue
+        seen.add(normalized)
+        unique.append(normalized)
+    return tuple(unique[:2])
 
 
 def build_summary(
@@ -72,6 +132,7 @@ def build_summary(
     *,
     locale: str = "en",
     top_n: int = 3,
+    warnings: tuple[str, ...] = (),
 ) -> SensitivitySummary:
     """Build headline and bullet summary for dashboard display."""
     _ = quantified
@@ -83,12 +144,20 @@ def build_summary(
             locale=locale,
         )
 
+    all_negligible = all(_is_negligible(rank) for rank in rankings)
     top = rankings[0]
     headline = _headline(top, problem)
-    bullets = tuple(_bullet(item, problem) for item in rankings[:top_n])
+    bullets = [
+        _bullet(item, problem, all_negligible=all_negligible)
+        for item in rankings[:top_n]
+    ]
+    if all_negligible:
+        bullets.append(COVARIATE_HINT)
+    bullets.extend(_warning_bullets(warnings))
+
     return SensitivitySummary(
         headline=headline,
-        bullets=bullets,
+        bullets=tuple(bullets),
         caveat=CAVEAT_EN,
         locale=locale,
     )

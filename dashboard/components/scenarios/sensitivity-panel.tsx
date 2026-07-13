@@ -40,6 +40,10 @@ import type {
   SensitivityStudySummary,
 } from "@/lib/scenario-types";
 import { cn } from "@/lib/utils";
+import {
+  formatSensitivityPct,
+  isNegligibleSensitivityImpact,
+} from "@/lib/scenario-utils";
 
 type SensitivityPanelProps = {
   interventionTypes: InterventionType[];
@@ -53,12 +57,16 @@ const DEFAULT_SENSITIVITY_PARAMS = [
   { intervention_type: "industrial_reduction", param_key: "percent" },
 ] as const;
 
+const SENSITIVITY_PARAM_IDS = new Set(
+  DEFAULT_SENSITIVITY_PARAMS.map((item) => `${item.intervention_type}.${item.param_key}`),
+);
+
+function sensitivityParamOptions(types: InterventionType[]) {
+  return numericParamOptions(types).filter((item) => SENSITIVITY_PARAM_IDS.has(item.id));
+}
+
 function formatPct(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) {
-    return "—";
-  }
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${value.toFixed(1)}%`;
+  return formatSensitivityPct(value);
 }
 
 function formatTimestamp(value: string | null | undefined): string {
@@ -106,18 +114,34 @@ function numericParamOptions(types: InterventionType[]) {
 }
 
 function TornadoChart({ rankings }: { rankings: FactorRanking[] }) {
+  const t = useTranslations("scenarios");
   const maxImpact = useMemo(() => {
     const values = rankings.map((item) =>
       Math.abs(item.impact_pm25_pct ?? item.impact_pm25_abs),
     );
-    return Math.max(...values, 1);
+    return Math.max(...values, 0);
   }, [rankings]);
+
+  if (maxImpact < 0.05) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("negligible_lever_impacts")}
+      </p>
+    );
+  }
+
+  const scaleMax = Math.max(maxImpact, 1);
 
   return (
     <div className="space-y-3">
       {rankings.map((item) => {
         const magnitude = Math.abs(item.impact_pm25_pct ?? item.impact_pm25_abs);
-        const width = Math.max((magnitude / maxImpact) * 100, 4);
+        const width = isNegligibleSensitivityImpact(
+          item.impact_pm25_pct,
+          item.impact_pm25_abs,
+        )
+          ? 0
+          : Math.max((magnitude / scaleMax) * 100, 4);
         const isReduction = item.direction === "reduces";
         return (
           <div key={item.factor_id} className="space-y-1">
@@ -225,7 +249,7 @@ export function SensitivityPanel({
 }: SensitivityPanelProps) {
   const t = useTranslations("scenarios");
   const paramOptions = useMemo(
-    () => numericParamOptions(interventionTypes),
+    () => sensitivityParamOptions(interventionTypes),
     [interventionTypes],
   );
   const defaultSelected = useMemo(

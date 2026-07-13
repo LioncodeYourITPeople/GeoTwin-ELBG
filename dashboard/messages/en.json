@@ -825,6 +825,7 @@
     "sobol_warning": "Sobol analysis can take a few minutes. Keep this tab open.",
     "key_findings": "Key findings",
     "key_findings_desc": "Ranked policy levers by projected air-quality impact.",
+    "negligible_lever_impacts": "All policy levers produced negligible PM2.5 change at the reference intervention level.",
     "no_study_result": "Run a study to see which policy levers matter most.",
     "impact_at_reference": "Impact at reference level",
     "impact_at_reference_desc": "Estimated pollution change at {percent}% intervention for each policy lever.",

@@ -9,6 +9,9 @@ import numpy as np
 
 from ml.sensitivity.problem import OutputMetric
 
+NEGLIGIBLE_PM25_PCT = 0.05
+NEGLIGIBLE_PM25_ABS = 0.01
+
 
 @dataclass(frozen=True, slots=True)
 class SensitivityOutput:

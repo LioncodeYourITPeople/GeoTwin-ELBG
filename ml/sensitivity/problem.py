@@ -17,6 +17,13 @@ DEFAULT_NUMERIC_LEVERS: tuple[tuple[str, str], ...] = (
     ("industrial_reduction", "percent"),
 )
 
+SENSITIVITY_SUPPORTED_LEVERS: frozenset[tuple[str, str]] = frozenset(
+    {
+        *DEFAULT_NUMERIC_LEVERS,
+        ("greening", "ndvi_delta"),
+    },
+)
+
 
 @dataclass(frozen=True, slots=True)
 class SensitivityParameter:
@@ -85,6 +92,8 @@ def parameter_from_intervention(
     bounds: tuple[float, float] | None = None,
 ) -> SensitivityParameter | None:
     """Build a sensitivity parameter from intervention registry metadata."""
+    if (intervention_type, param_key) not in SENSITIVITY_SUPPORTED_LEVERS:
+        return None
     meta = INTERVENTION_TYPES.get(intervention_type)
     if meta is None:
         return None
@@ -169,15 +178,14 @@ def interventions_from_values(
     values: dict[str, float],
 ) -> tuple[Intervention, ...]:
     """Map parameter values to what-if interventions."""
-    interventions: list[Intervention] = []
+    params_by_type: dict[str, dict[str, float]] = {}
     for param in problem.parameters:
         value = float(values.get(param.name, param.baseline_value))
         if value == param.baseline_value:
             continue
-        interventions.append(
-            Intervention(
-                type=param.intervention_type,
-                params={param.param_key: value},
-            ),
-        )
-    return tuple(interventions)
+        params_by_type.setdefault(param.intervention_type, {})[param.param_key] = value
+
+    return tuple(
+        Intervention(type=intervention_type, params=params)
+        for intervention_type, params in params_by_type.items()
+    )
