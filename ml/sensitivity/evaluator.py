@@ -9,13 +9,13 @@ import numpy as np
 import pandas as pd
 
 from ml.inference.errors import ModelNotFoundError
-from ml.inference.features import build_inference_frame
+from ml.inference.features import build_scenario_inference_frame
 from ml.inference.lstm import LstmForecastResult, run_lstm_forecast
 from ml.inference.risk import RiskScoreResult, run_risk_scoring
 from ml.whatif.config import WhatIfConfig
 from ml.whatif.impacts import ImpactSummary, compute_impacts
 from ml.whatif.perturb import apply_interventions
-from ml.whatif.simulate import SimulationResult
+from ml.whatif.simulate import SimulationResult, _lookback_steps
 
 from ml.sensitivity.problem import SensitivityProblem, interventions_from_values
 from ml.sensitivity.types import SensitivityOutput
@@ -51,6 +51,23 @@ def _aggregate_impacts(impacts: list[ImpactSummary]) -> SensitivityOutput:
     )
 
 
+def _warn_missing_covariates(frame: pd.DataFrame, warnings: list[str]) -> None:
+    """Surface which policy levers cannot perturb the loaded feature frame."""
+    missing: list[str] = []
+    if not any(col.startswith("osm_") for col in frame.columns):
+        missing.append("traffic_reduction (osm_* columns)")
+    if "sat_ndvi_mean" not in frame.columns:
+        missing.append("greening (sat_ndvi_mean)")
+    if "sat_no2_mean" not in frame.columns and "sat_aerosol_mean" not in frame.columns:
+        missing.append("industrial_reduction (sat_no2_mean / sat_aerosol_mean)")
+    if missing:
+        warnings.append(
+            "Sensitivity covariates missing for: "
+            + "; ".join(missing)
+            + ". Re-run OSM / sentinel-openeo pipelines and rebuild the training dataset."
+        )
+
+
 class ScenarioEvaluator:
     """Black-box model evaluator with cached baseline inference."""
 
@@ -78,7 +95,13 @@ class ScenarioEvaluator:
             )
 
         inference_cfg = self.config.to_inference_config()
-        self._baseline_frame = build_inference_frame(inference_cfg)
+        lookback_steps = _lookback_steps(self.config.lstm_model_dir)
+        self._baseline_frame, frame_warnings = build_scenario_inference_frame(
+            inference_cfg,
+            lookback_steps=lookback_steps,
+        )
+        self._warnings.extend(frame_warnings)
+        _warn_missing_covariates(self._baseline_frame, self._warnings)
         self._baseline_forecast = run_lstm_forecast(
             self._baseline_frame,
             model_dir=self.config.lstm_model_dir,

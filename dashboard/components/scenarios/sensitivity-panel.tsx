@@ -507,6 +507,13 @@ export function SensitivityPanel({
                   </span>
                 </div>
 
+                {result.warnings.length > 0 ? (
+                  <Alert>
+                    <AlertTitle>{t('warnings')}</AlertTitle>
+                    <AlertDescription>{result.warnings.join(" ")}</AlertDescription>
+                  </Alert>
+                ) : null}
+
                 {result.summary ? (
                   <div className="space-y-2 rounded-lg bg-muted/50 p-4">
                     <p className="font-medium">{result.summary.headline}</p>
