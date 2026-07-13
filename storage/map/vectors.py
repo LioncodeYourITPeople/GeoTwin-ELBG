@@ -74,6 +74,8 @@ async def fetch_vector_geojson(
             if column is None:
                 raise ValueError(f"Unsupported filter field: {key}")
             query = query.where(column == value)
+    if layer_id == "poi_vulnerability" and model is ScorpioLocation:
+        query = query.where(ScorpioLocation.vulnerability_score.is_not(None))
     query = query.limit(MAX_FEATURES)
 
     result = await session.execute(query)

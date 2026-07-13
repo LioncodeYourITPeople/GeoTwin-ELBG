@@ -1,0 +1,20 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "pilotRegion": "nestos",
+    "source": "OpenStreetMap snapshot (2026-07-13) within Nestos pilot bbox",
+    "note": "Replace with official Nestos municipal GIS export via MUNICIPAL_GIS_NESTOS_PATH"
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [24.7038598, 41.1956103] },
+      "properties": {
+        "sourceId": "osm-node-3399662437",
+        "name": "Κέντρο Υγείας Σταυρούπολης",
+        "facilityType": "hospital",
+        "amenity": "hospital"
+      }
+    }
+  ]
+}

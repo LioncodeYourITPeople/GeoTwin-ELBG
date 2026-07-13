@@ -186,6 +186,22 @@ def get_openeo_settings() -> OpenEoSettings:
     return OpenEoSettings()
 
 
+class MunicipalGisSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    nestos_path: str | None = Field(default=None, validation_alias="MUNICIPAL_GIS_NESTOS_PATH")
+    sandanski_path: str | None = Field(default=None, validation_alias="MUNICIPAL_GIS_SANDANSKI_PATH")
+
+
+@lru_cache
+def get_municipal_gis_settings() -> MunicipalGisSettings:
+    return MunicipalGisSettings()
+
+
 @lru_cache
 def get_http_retry_settings() -> HttpRetrySettings:
     return HttpRetrySettings()

@@ -27,12 +27,19 @@ def _default_headers(settings: OsmSettings) -> dict[str, str]:
 
 
 def _element_from_payload(item: dict[str, Any]) -> OsmElement:
+    center = item.get("center") if isinstance(item.get("center"), dict) else {}
+    latitude = item.get("lat")
+    longitude = item.get("lon")
+    if latitude is None:
+        latitude = center.get("lat")
+    if longitude is None:
+        longitude = center.get("lon")
     return OsmElement(
         element_type=str(item.get("type") or "unknown"),
         element_id=int(item.get("id") or 0),
         tags={str(k): str(v) for k, v in (item.get("tags") or {}).items()},
-        latitude=item.get("lat"),
-        longitude=item.get("lon"),
+        latitude=latitude,
+        longitude=longitude,
         nodes=[int(node) for node in item.get("nodes") or [] if node is not None],
         members=[member for member in item.get("members") or [] if isinstance(member, dict)],
     )
@@ -95,6 +102,28 @@ async def fetch_geometries_in_bbox(
     out body;
     >;
     out skel qt;
+    """
+    return await overpass_query(query, settings=settings)
+
+
+async def fetch_vulnerable_facilities_in_bbox(
+    bbox: GeoBBox,
+    *,
+    settings: OsmSettings | None = None,
+) -> OsmQueryResult:
+    """Fetch schools, hospitals, and care homes as node/way centers."""
+    query = f"""
+    [out:json][timeout:60];
+    (
+      node["amenity"="school"]({bbox.to_overpass_bbox()});
+      way["amenity"="school"]({bbox.to_overpass_bbox()});
+      node["amenity"="hospital"]({bbox.to_overpass_bbox()});
+      way["amenity"="hospital"]({bbox.to_overpass_bbox()});
+      node["amenity"="nursing_home"]({bbox.to_overpass_bbox()});
+      way["amenity"="nursing_home"]({bbox.to_overpass_bbox()});
+      node["social_facility"="nursing_home"]({bbox.to_overpass_bbox()});
+    );
+    out center tags;
     """
     return await overpass_query(query, settings=settings)
 

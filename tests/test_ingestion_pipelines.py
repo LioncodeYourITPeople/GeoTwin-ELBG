@@ -7,6 +7,7 @@ import pytest
 from broker.context import ENTITY_TYPE_POINT_OF_INTEREST
 from broker.extensions import FacilityType, PilotCase
 from pipelines.config import get_pipeline_settings
+from pipelines.nodes.extract_vulnerable_facilities import extract_vulnerable_facilities
 from pipelines.nodes.extract_eea import extract_eea_stations, mock_eea_stations
 from pipelines.nodes.extract_eurostat import extract_eurostat_context, mock_eurostat_context
 from pipelines.nodes.extract_osm import extract_osm_road_networks, mock_osm_road_networks
@@ -25,6 +26,7 @@ def _pipeline_mock_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PIPELINES_OSM_USE_MOCK", "true")
     monkeypatch.setenv("PIPELINES_EUROSTAT_USE_MOCK", "true")
     monkeypatch.setenv("PIPELINES_SENTINEL_USE_MOCK", "true")
+    monkeypatch.setenv("PIPELINES_MUNICIPAL_GIS_USE_MOCK", "true")
     get_pipeline_settings.cache_clear()
     yield
     get_pipeline_settings.cache_clear()
@@ -36,15 +38,23 @@ def test_extract_eea_stations_yields_pilot_regions() -> None:
     assert {row.municipality for row in rows} == {"Nestos", "Sandanski"}
 
 
-def test_transform_vulnerable_facility_requires_score() -> None:
-    from broker.smart_models import geotwin_demo_entities
+def test_extract_vulnerable_facilities_yields_pilot_regions() -> None:
+    rows = list(extract_vulnerable_facilities())
+    assert len(rows) >= 2
+    assert {row.municipality for row in rows} == {"Nestos", "Sandanski"}
+    assert all(row.vulnerability_score is not None for row in rows)
 
-    entity = next(
-        e for e in geotwin_demo_entities() if e.get("vulnerabilityScore") is not None
-    )
-    validated = transform_vulnerable_facility(entity)
-    assert validated["id"] == entity["id"]
-    assert validated["vulnerabilityScore"] == entity["vulnerabilityScore"]
+
+from sources.municipal_gis.service import load_fixture_facilities
+from sources.pilot_regions import PILOT_REGIONS
+
+
+def test_transform_vulnerable_facility_builds_poi() -> None:
+    reading = load_fixture_facilities(PILOT_REGIONS[1])[0]
+    validated = transform_vulnerable_facility(reading)
+    assert validated["type"] == "PointOfInterest"
+    assert validated["facilityType"]["value"] == reading.facility_type.value
+    assert validated["vulnerabilityScore"]["value"] == reading.vulnerability_score
 
 
 def test_vulnerable_facilities_graph_runs_with_threadpool(

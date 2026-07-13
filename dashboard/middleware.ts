@@ -25,6 +25,7 @@ function isPublicPath(pathname: string): boolean {
   return (
     PUBLIC_PATHS.includes(pathname) ||
     pathname.startsWith("/api/auth/") ||
+    pathname.startsWith("/api/open/") ||
     pathname.startsWith("/_next/") ||
     pathname === "/favicon.ico"
   );

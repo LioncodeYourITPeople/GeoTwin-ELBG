@@ -1,6 +1,7 @@
 import type { MapGeometryKind } from "@/lib/map-layer-types";
 
-const MAP_API_BASE = "/api/backend/api/map";
+/** Public map layer reads (proxied to backend /api/open/map without auth). */
+const MAP_API_BASE = "/api/open/map";
 
 export const MAP_GROUP_LABELS: Record<string, string> = {
   reference: "Reference (OSM / EEA / INSPIRE)",

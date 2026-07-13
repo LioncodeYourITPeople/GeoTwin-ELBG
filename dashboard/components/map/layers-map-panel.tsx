@@ -249,7 +249,7 @@ export function LayersMapPanel({
   const [mapLayers] = useState(initialMapLayers);
   const [showReferenceOverlays, setShowReferenceOverlays] = useState(true);
   const [showRasterOverlay, setShowRasterOverlay] = useState(true);
-  const [showVulnerabilityWfs, setShowVulnerabilityWfs] = useState(false);
+  const [showVulnerabilityWfs, setShowVulnerabilityWfs] = useState(true);
   const [showAqWfs, setShowAqWfs] = useState(false);
   const [rasterOpacity, setRasterOpacity] = useState(0.8);
   const [selectedId, setSelectedId] = useState<number | null>(

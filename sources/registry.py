@@ -222,6 +222,15 @@ REFERENCES: tuple[SourceReference, ...] = (
         description="Web map rendering library (dashboard).",
     ),
     SourceReference(
+        id="municipal-gis",
+        name="Municipal GIS",
+        url="",
+        category=SourceCategory.GEOSPATIAL,
+        kind=SourceKind.STANDARD,
+        client_module="sources.municipal_gis",
+        description="Nestos and Sandanski vulnerability facility exports (schools, hospitals, care homes).",
+    ),
+    SourceReference(
         id="osm",
         name="OpenStreetMap",
         url="https://openstreetmap.org",

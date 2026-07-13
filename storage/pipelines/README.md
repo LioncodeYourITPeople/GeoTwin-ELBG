@@ -40,6 +40,10 @@ Located at `storage/pipelines/`; import as `pipelines` (with `storage/` on `PYTH
 | `PIPELINES_SENTINEL_MAX_CLOUD_COVER` | `20` | Max cloud cover % for S2/S5P load_collection |
 | `PIPELINES_SENTINEL_RASTER_PREFIX` | `pipelines/sentinel/cog` | Garage key prefix for indicator COGs |
 | `PIPELINES_SENTINEL_MAX_NODATA_RATIO` | `0.85` | Reject rasters with more nodata than this |
+| `PIPELINES_MUNICIPAL_GIS_USE_MOCK` | `false` | Force bundled municipal GIS fixtures |
+| `PIPELINES_MUNICIPAL_GIS_SIDECAR_PREFIX` | `pipelines/municipal` | Garage prefix for vulnerable-facility entities |
+| `MUNICIPAL_GIS_NESTOS_PATH` | — | Optional Nestos municipal GeoJSON export |
+| `MUNICIPAL_GIS_SANDANSKI_PATH` | — | Optional Sandanski municipal GeoJSON export |
 | `SOURCES_HTTP_MAX_RETRIES` | `3` | HTTP retry attempts for external APIs |
 | `SOURCES_HTTP_RETRY_BASE_DELAY` | `1.0` | Initial retry delay (seconds) |
 | `SOURCES_HTTP_RETRY_MAX_DELAY` | `30.0` | Maximum retry delay (seconds) |
@@ -59,7 +63,7 @@ Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_U
 | `sentinel_openeo` | openEO NDVI / NO₂ / aerosol / LST composites → Garage COG + PostGIS |
 | `reference_geodata` | OSM roads, EEA land use, INSPIRE admin boundaries → PostGIS (GeoServer) |
 | `scorpio_to_postgis` | Scorpio entity locations → PostGIS `scorpio_locations` (WFS) |
-| `vulnerable_facilities` | Demo schools and hospitals with `vulnerabilityScore` → Scorpio + TimescaleDB |
+| `vulnerable_facilities` | Municipal GIS / OSM schools, hospitals, care homes → Scorpio + TimescaleDB |
 | `all` | Run every graph sequentially |
 
 ## Usage

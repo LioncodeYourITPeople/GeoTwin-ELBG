@@ -133,6 +133,11 @@ def load_eea_entity(entity: dict[str, Any]) -> LoadResult:
     return load_entity(entity, sidecar_prefix=settings.eea_sidecar_prefix)
 
 
+def load_vulnerable_facility_entity(entity: dict[str, Any]) -> LoadResult:
+    settings = get_pipeline_settings()
+    return load_entity(entity, sidecar_prefix=settings.municipal_gis_sidecar_prefix)
+
+
 def load_sidecar(payload: dict[str, Any], *, prefix: str, local_id: str) -> LoadResult:
     """Bonobo load node: upload a JSON sidecar to Garage (no Scorpio write)."""
     settings = get_pipeline_settings()

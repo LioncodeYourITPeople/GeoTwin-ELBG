@@ -1,0 +1,110 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "pilotRegion": "sandanski",
+    "source": "OpenStreetMap snapshot (2026-07-13) within Sandanski pilot bbox",
+    "note": "Replace with official Sandanski municipal GIS export via MUNICIPAL_GIS_SANDANSKI_PATH"
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.3934871, 41.5234893] },
+      "properties": {
+        "sourceId": "osm-way-258540085",
+        "name": "Неофит Рилски",
+        "facilityType": "school",
+        "amenity": "school"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.2755424, 41.5607711] },
+      "properties": {
+        "sourceId": "osm-way-545143597",
+        "name": "Земеделска професионална гимназия \"Кл. Тимирязев\" гр. Сандански",
+        "facilityType": "school",
+        "amenity": "school"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.2800486, 41.5714576] },
+      "properties": {
+        "sourceId": "osm-way-652930201",
+        "name": "ДГ \"Дора Габе\"",
+        "facilityType": "school",
+        "amenity": "school"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.2852427, 41.5706979] },
+      "properties": {
+        "sourceId": "osm-way-962780086",
+        "name": "МБАЛ „Югозападна болница“",
+        "facilityType": "hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.2802825, 41.5597953] },
+      "properties": {
+        "sourceId": "osm-way-1049317394",
+        "name": "Трето Основно Училище \"Христо Ботев\"",
+        "facilityType": "school",
+        "amenity": "school"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.2847259, 41.5789229] },
+      "properties": {
+        "sourceId": "osm-way-1067194325",
+        "name": "Специализирана болница за рехабилитация \"Сандански\"",
+        "facilityType": "hospital",
+        "amenity": "hospital"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.1947253, 41.6265857] },
+      "properties": {
+        "sourceId": "osm-way-1096960469",
+        "name": "СУ \"Св. Паисий Хилендарски\"",
+        "facilityType": "school",
+        "amenity": "school"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.3184669, 41.5212667] },
+      "properties": {
+        "sourceId": "osm-way-1384526660",
+        "name": "Sandanski school (OSM)",
+        "facilityType": "school",
+        "amenity": "school"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.2645481, 41.5106946] },
+      "properties": {
+        "sourceId": "osm-way-1384531608",
+        "name": "Sandanski school (OSM)",
+        "facilityType": "school",
+        "amenity": "school"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.1964241, 41.6259927] },
+      "properties": {
+        "sourceId": "osm-way-1530103332",
+        "name": "Sandanski school (OSM)",
+        "facilityType": "school",
+        "amenity": "school"
+      }
+    }
+  ]
+}

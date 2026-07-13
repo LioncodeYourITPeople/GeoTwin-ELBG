@@ -83,6 +83,14 @@ class PipelineSettings(BaseSettings):
         default=False,
         validation_alias="PIPELINES_REFERENCE_USE_MOCK",
     )
+    municipal_gis_use_mock: bool = Field(
+        default=False,
+        validation_alias="PIPELINES_MUNICIPAL_GIS_USE_MOCK",
+    )
+    municipal_gis_sidecar_prefix: str = Field(
+        default="pipelines/municipal",
+        validation_alias="PIPELINES_MUNICIPAL_GIS_SIDECAR_PREFIX",
+    )
 
 @lru_cache
 def get_pipeline_settings() -> PipelineSettings:

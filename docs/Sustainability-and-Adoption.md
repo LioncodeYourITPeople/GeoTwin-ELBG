@@ -68,7 +68,7 @@ Supported models are registered in `GEOTWIN_SUPPORTED_MODELS` in `storage/broker
 | `sentinel_openeo` | `make pipelines.sentinel-openeo`, cron `sentinel-indicators` | NDVI / NO₂ / aerosol / LST COGs → Garage + PostGIS |
 | `reference_geodata` | `make pipelines.reference-geodata`, cron `reference-geodata` | OSM / EEA / INSPIRE vectors → PostGIS (map API) |
 | `scorpio_to_postgis` | `make pipelines.scorpio-sync`, cron `scorpio-sync` | Scorpio locations → PostGIS WFS layer |
-| `vulnerable_facilities` | (manual / demo) | Demo POIs with `vulnerabilityScore` |
+| `vulnerable_facilities` | municipal GIS / OSM | Schools, hospitals, care homes with baseline `vulnerabilityScore` |
 | `all` | `make pipelines.all` | Runs every graph sequentially |
 
 Source: `storage/pipelines/README.md`, `cron/README.md`. Production NiFi mapping (reference only): `docs/ingestion/nifi-flows.md`.

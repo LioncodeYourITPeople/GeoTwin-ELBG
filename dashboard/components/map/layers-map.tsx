@@ -300,6 +300,111 @@ function removeVectorOverlay(map: maplibregl.Map, layerId: string) {
   }
 }
 
+function listActiveOverlayIds(map: maplibregl.Map): string[] {
+  const ids = new Set<string>();
+  for (const layer of safeGetStyleLayers(map)) {
+    for (const prefix of [VECTOR_FILL_PREFIX, VECTOR_LINE_PREFIX, VECTOR_CIRCLE_PREFIX]) {
+      if (layer.id.startsWith(prefix)) {
+        ids.add(layer.id.slice(prefix.length));
+      }
+    }
+  }
+  return [...ids];
+}
+
+function insertBeforeFootprints(map: maplibregl.Map): string | undefined {
+  return hasLayer(map, FILL_LAYER_ID) ? FILL_LAYER_ID : undefined;
+}
+
+function ensureVectorLayers(
+  map: maplibregl.Map,
+  layerId: string,
+  geometry: MapGeometryKind,
+  sourceId: string,
+) {
+  if (geometry === "point") {
+    const circleId = `${VECTOR_CIRCLE_PREFIX}${layerId}`;
+    if (hasLayer(map, circleId)) {
+      return;
+    }
+    map.addLayer({
+      id: circleId,
+      type: "circle",
+      source: sourceId,
+      paint: {
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          6,
+          5,
+          10,
+          8,
+          14,
+          12,
+        ],
+        "circle-color": pointLayerColor(layerId),
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 2,
+        "circle-opacity": 0.95,
+      },
+    });
+    return;
+  }
+
+  const beforeId = insertBeforeFootprints(map);
+  if (geometry === "polygon") {
+    const fillId = `${VECTOR_FILL_PREFIX}${layerId}`;
+    const lineId = `${VECTOR_LINE_PREFIX}${layerId}`;
+    if (!hasLayer(map, fillId)) {
+      map.addLayer(
+        {
+          id: fillId,
+          type: "fill",
+          source: sourceId,
+          paint: {
+            "fill-color": "#74c0fc",
+            "fill-opacity": 0.25,
+          },
+        },
+        beforeId,
+      );
+    }
+    if (!hasLayer(map, lineId)) {
+      map.addLayer(
+        {
+          id: lineId,
+          type: "line",
+          source: sourceId,
+          paint: {
+            "line-color": "#1864ab",
+            "line-width": 1.2,
+          },
+        },
+        beforeId,
+      );
+    }
+    return;
+  }
+
+  const lineId = `${VECTOR_LINE_PREFIX}${layerId}`;
+  if (!hasLayer(map, lineId)) {
+    map.addLayer(
+      {
+        id: lineId,
+        type: "line",
+        source: sourceId,
+        paint: {
+          "line-color": "#4c6ef5",
+          "line-width": 1.5,
+          "line-opacity": 0.85,
+        },
+      },
+      beforeId,
+    );
+  }
+}
+
 function removeRasterTileOverlay(map: maplibregl.Map) {
   if (!canUseMapStyle(map)) {
     return;
@@ -315,10 +420,10 @@ function removeRasterTileOverlay(map: maplibregl.Map) {
   }
 }
 
-async function syncVectorOverlays(
+function applyVectorOverlayData(
   map: maplibregl.Map,
   overlays: VectorOverlayState[],
-  signal: AbortSignal,
+  dataByLayerId: Record<string, GeoJSON.FeatureCollection>,
 ) {
   if (!canUseMapStyle(map)) {
     return;
@@ -328,122 +433,35 @@ async function syncVectorOverlays(
     overlays.filter((overlay) => overlay.visible).map((overlay) => overlay.layerId),
   );
 
-  const existing = safeGetStyleLayers(map)
-    .map((layer) => layer.id)
-    .filter((id) => id.startsWith(VECTOR_LINE_PREFIX))
-    .map((id) => id.slice(VECTOR_LINE_PREFIX.length));
-
-  for (const layerId of existing) {
+  for (const layerId of listActiveOverlayIds(map)) {
     if (!activeVisible.has(layerId)) {
       removeVectorOverlay(map, layerId);
     }
   }
 
   for (const overlay of overlays) {
-    if (signal.aborted || !canUseMapStyle(map)) {
-      return;
-    }
-
     if (!overlay.visible) {
       removeVectorOverlay(map, overlay.layerId);
       continue;
     }
 
-    const sourceId = `${VECTOR_SOURCE_PREFIX}${overlay.layerId}`;
-    if (map.getSource(sourceId)) {
+    const data = dataByLayerId[overlay.layerId];
+    if (!data) {
       continue;
     }
 
-    try {
-      const response = await fetch(buildVectorGeoJsonUrl(overlay.layerId), {
-        signal,
-      });
-      if (!response.ok || signal.aborted || !canUseMapStyle(map)) {
-        continue;
-      }
-      const data = await response.json();
-      if (signal.aborted || !canUseMapStyle(map)) {
-        return;
-      }
+    const sourceId = `${VECTOR_SOURCE_PREFIX}${overlay.layerId}`;
+    const existingSource = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
+    if (existingSource) {
+      existingSource.setData(data);
+    } else {
       map.addSource(sourceId, {
         type: "geojson",
         data,
       });
-      addVectorLayers(map, overlay.layerId, overlay.geometry, sourceId);
-    } catch (error) {
-      if (signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
-        return;
-      }
     }
+    ensureVectorLayers(map, overlay.layerId, overlay.geometry, sourceId);
   }
-}
-
-function addVectorLayers(
-  map: maplibregl.Map,
-  layerId: string,
-  geometry: MapGeometryKind,
-  sourceId: string,
-) {
-  const beforeId = hasLayer(map, FILL_LAYER_ID) ? FILL_LAYER_ID : undefined;
-  if (geometry === "polygon") {
-    map.addLayer(
-      {
-        id: `${VECTOR_FILL_PREFIX}${layerId}`,
-        type: "fill",
-        source: sourceId,
-        paint: {
-          "fill-color": "#74c0fc",
-          "fill-opacity": 0.25,
-        },
-      },
-      beforeId,
-    );
-    map.addLayer(
-      {
-        id: `${VECTOR_LINE_PREFIX}${layerId}`,
-        type: "line",
-        source: sourceId,
-        paint: {
-          "line-color": "#1864ab",
-          "line-width": 1.2,
-        },
-      },
-      beforeId,
-    );
-    return;
-  }
-
-  if (geometry === "line") {
-    map.addLayer(
-      {
-        id: `${VECTOR_LINE_PREFIX}${layerId}`,
-        type: "line",
-        source: sourceId,
-        paint: {
-          "line-color": "#4c6ef5",
-          "line-width": 1.5,
-          "line-opacity": 0.85,
-        },
-      },
-      beforeId,
-    );
-    return;
-  }
-
-  map.addLayer(
-    {
-      id: `${VECTOR_CIRCLE_PREFIX}${layerId}`,
-      type: "circle",
-      source: sourceId,
-      paint: {
-        "circle-radius": 6,
-        "circle-color": pointLayerColor(layerId),
-        "circle-stroke-color": "#ffffff",
-        "circle-stroke-width": 1,
-      },
-    },
-    beforeId,
-  );
 }
 
 function syncRasterTileOverlay(
@@ -573,7 +591,7 @@ export function LayersMap({
     ...initialDisplay,
   });
   const hoverIdRef = useRef<number | null>(null);
-  const wfsAbortRef = useRef<AbortController | null>(null);
+  const rasterTileOverlayRef = useRef(rasterTileOverlay);
   const interactivityBoundRef = useRef(false);
   const basemapRef = useRef(
     initialDisplay?.basemapId ?? DEFAULT_MAP_DISPLAY.basemapId,
@@ -581,6 +599,9 @@ export function LayersMap({
 
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [vectorOverlayData, setVectorOverlayData] = useState<
+    Record<string, GeoJSON.FeatureCollection>
+  >({});
   const [display, setDisplay] = useState<MapDisplaySettings>({
     ...DEFAULT_MAP_DISPLAY,
     ...initialDisplay,
@@ -610,33 +631,83 @@ export function LayersMap({
     displayRef.current = display;
   }, [display]);
 
-  const syncMapContent = useCallback(
-    async (map: maplibregl.Map, signal?: AbortSignal) => {
-      if (!canUseMapStyle(map)) {
-        return;
-      }
+  useEffect(() => {
+    rasterTileOverlayRef.current = rasterTileOverlay;
+  }, [rasterTileOverlay]);
 
-      addLayerSource(map, layersRef.current);
-      applySelection(map, selectedIdRef.current, hoverIdRef.current);
-      applyDisplaySettings(
-        map,
-        displayRef.current,
-        selectedIdRef.current,
-        hoverIdRef.current,
-      );
-      syncRasterTileOverlay(map, rasterTileOverlay);
+  useEffect(() => {
+    const controller = new AbortController();
+    const activeOverlays = vectorOverlays.filter((overlay) => overlay.visible);
+    const activeIds = new Set(activeOverlays.map((overlay) => overlay.layerId));
 
-      if (signal) {
-        await syncVectorOverlays(map, vectorOverlays, signal);
-      } else {
-        const controller = new AbortController();
-        wfsAbortRef.current?.abort();
-        wfsAbortRef.current = controller;
-        await syncVectorOverlays(map, vectorOverlays, controller.signal);
+    setVectorOverlayData((current) => {
+      const next: Record<string, GeoJSON.FeatureCollection> = {};
+      for (const [layerId, data] of Object.entries(current)) {
+        if (activeIds.has(layerId)) {
+          next[layerId] = data;
+        }
       }
-    },
-    [rasterTileOverlay, vectorOverlays],
-  );
+      return next;
+    });
+
+    if (activeOverlays.length === 0) {
+      return () => {
+        controller.abort();
+      };
+    }
+
+    void (async () => {
+      for (const overlay of activeOverlays) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        try {
+          const response = await fetch(buildVectorGeoJsonUrl(overlay.layerId), {
+            signal: controller.signal,
+            cache: "no-store",
+          });
+          if (!response.ok || controller.signal.aborted) {
+            continue;
+          }
+          const data = (await response.json()) as GeoJSON.FeatureCollection;
+          if (controller.signal.aborted) {
+            return;
+          }
+          setVectorOverlayData((current) => ({
+            ...current,
+            [overlay.layerId]: data,
+          }));
+        } catch (error) {
+          if (
+            controller.signal.aborted ||
+            (error instanceof DOMException && error.name === "AbortError")
+          ) {
+            return;
+          }
+        }
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
+  }, [vectorOverlays]);
+
+  const syncFootprintsAndRaster = useCallback((map: maplibregl.Map) => {
+    if (!canUseMapStyle(map)) {
+      return;
+    }
+
+    addLayerSource(map, layersRef.current);
+    applySelection(map, selectedIdRef.current, hoverIdRef.current);
+    applyDisplaySettings(
+      map,
+      displayRef.current,
+      selectedIdRef.current,
+      hoverIdRef.current,
+    );
+    syncRasterTileOverlay(map, rasterTileOverlayRef.current);
+  }, []);
 
   const bindFootprintInteractivity = useCallback((map: maplibregl.Map) => {
     if (!hasLayer(map, FILL_LAYER_ID)) {
@@ -869,17 +940,15 @@ export function LayersMap({
     });
 
     const onStyleReady = () => {
-      if (!canUseMapStyle(map)) {
+      if (!isMapAlive(map) || !map.isStyleLoaded()) {
+        map.once("idle", onStyleReady);
         return;
       }
       map.resize();
-      if (basemapRef.current === displayRef.current.basemapId) {
-        void syncMapContent(map).then(() => {
-          bindFootprintInteractivity(map);
-          setMapError(null);
-          setMapReady(true);
-        });
-      }
+      syncFootprintsAndRaster(map);
+      bindFootprintInteractivity(map);
+      setMapError(null);
+      setMapReady(true);
     };
 
     map.on("load", () => {
@@ -894,8 +963,6 @@ export function LayersMap({
     mapRef.current = map;
 
     return () => {
-      wfsAbortRef.current?.abort();
-      wfsAbortRef.current = null;
       popupRef.current?.remove();
       popupRef.current = null;
       interactivityBoundRef.current = false;
@@ -903,7 +970,7 @@ export function LayersMap({
       mapRef.current = null;
       setMapReady(false);
     };
-  }, [bindFootprintInteractivity, syncMapContent]);
+  }, [bindFootprintInteractivity, syncFootprintsAndRaster]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -925,15 +992,18 @@ export function LayersMap({
 
     map.setStyle(getBasemapStyle(display.basemapId));
     map.once("style.load", () => {
-      if (!canUseMapStyle(map)) {
-        return;
-      }
-      void syncMapContent(map).then(() => {
+      const finishStyleSwap = () => {
+        syncFootprintsAndRaster(map);
         bindFootprintInteractivity(map);
         setMapReady(true);
-      });
+      };
+      if (!isMapAlive(map) || !map.isStyleLoaded()) {
+        map.once("idle", finishStyleSwap);
+        return;
+      }
+      finishStyleSwap();
     });
-  }, [bindFootprintInteractivity, display.basemapId, mapReady, syncMapContent]);
+  }, [bindFootprintInteractivity, display.basemapId, mapReady, syncFootprintsAndRaster]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -965,16 +1035,8 @@ export function LayersMap({
       return;
     }
 
-    wfsAbortRef.current?.abort();
-    const controller = new AbortController();
-    wfsAbortRef.current = controller;
-
-    void syncVectorOverlays(map, vectorOverlays, controller.signal);
-
-    return () => {
-      controller.abort();
-    };
-  }, [mapReady, vectorOverlays]);
+    applyVectorOverlayData(map, vectorOverlays, vectorOverlayData);
+  }, [mapReady, vectorOverlays, vectorOverlayData]);
 
   useEffect(() => {
     const map = mapRef.current;
