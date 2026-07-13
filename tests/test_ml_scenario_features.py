@@ -31,7 +31,7 @@ def test_load_dataset_history_frame_uses_dataset_tail(tmp_path: Path) -> None:
         pilot_cases=("nestos",),
         history_days=90,
     )
-    frame = load_dataset_history_frame(config)
+    frame, _ = load_dataset_history_frame(config)
     assert len(frame) >= 24
     assert set(frame["pilot_case"]) == {"nestos"}
 
@@ -55,6 +55,37 @@ def test_build_scenario_inference_frame_prefers_dataset(
     assert any("training dataset" in warning.lower() for warning in warnings)
 
 
+def test_load_dataset_history_frame_expands_when_history_window_is_sparse(
+    tmp_path: Path,
+) -> None:
+    paths = _write_synthetic_dataset(tmp_path, n_rows=120)
+    config = InferenceConfig(
+        dataset_dir=paths.dataset_dir,
+        pilot_cases=("nestos",),
+        history_days=3,
+    )
+    frame, warnings = load_dataset_history_frame(config, min_rows_per_pilot=24)
+    assert len(frame) >= 24
+    assert any("expanded dataset history" in warning for warning in warnings)
+
+
+def test_build_scenario_inference_frame_raises_when_lookback_unavailable(
+    tmp_path: Path,
+) -> None:
+    paths = _write_synthetic_dataset(tmp_path, n_rows=20)
+    config = InferenceConfig(
+        dataset_dir=paths.dataset_dir,
+        pilot_cases=("nestos",),
+        history_days=90,
+    )
+    with patch(
+        "ml.inference.features.build_inference_frame",
+        side_effect=InsufficientDataError("no live data"),
+    ):
+        with pytest.raises(InsufficientDataError, match="Insufficient history"):
+            build_scenario_inference_frame(config, lookback_steps=24)
+
+
 def test_build_scenario_inference_frame_merges_multiple_pilots(tmp_path: Path) -> None:
     paths = _write_synthetic_dataset(tmp_path, n_rows=80)
     sandanski = _synthetic_frame(pilot_case="sandanski", n_rows=80)
@@ -67,7 +98,7 @@ def test_build_scenario_inference_frame_merges_multiple_pilots(tmp_path: Path) -
         pilot_cases=("nestos", "sandanski"),
         history_days=365,
     )
-    frame = load_dataset_history_frame(config)
+    frame, _ = load_dataset_history_frame(config)
     counts = frame.groupby("pilot_case").size()
     assert counts.get("nestos", 0) >= 24
     assert counts.get("sandanski", 0) >= 24

@@ -98,7 +98,8 @@ def _dataset_rows_per_pilot_fast(dataset_dir: Path, pilot_cases: tuple[str, ...]
 def _dataset_rows_per_pilot(dataset_dir: Path) -> dict[str, int]:
     config = InferenceConfig(dataset_dir=dataset_dir)
     try:
-        return pilot_row_counts(load_dataset_history_frame(config))
+        frame, _ = load_dataset_history_frame(config)
+        return pilot_row_counts(frame)
     except Exception:
         logger.exception("Failed to load dataset history frame for readiness check")
         return {}

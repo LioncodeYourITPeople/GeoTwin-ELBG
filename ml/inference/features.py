@@ -233,8 +233,13 @@ def has_sufficient_lookback(
     )
 
 
-def load_dataset_history_frame(config: InferenceConfig) -> pd.DataFrame:
+def load_dataset_history_frame(
+    config: InferenceConfig,
+    *,
+    min_rows_per_pilot: int = 0,
+) -> tuple[pd.DataFrame, list[str]]:
     """Load recent featured rows from the exported training dataset."""
+    warnings: list[str] = []
     dataset_dir = Path(config.dataset_dir)
     parts: list[pd.DataFrame] = []
     for filename in ("train.parquet", "val.parquet", "test.parquet"):
@@ -243,34 +248,48 @@ def load_dataset_history_frame(config: InferenceConfig) -> pd.DataFrame:
             parts.append(pd.read_parquet(path))
 
     if not parts:
-        return pd.DataFrame()
+        return pd.DataFrame(), warnings
 
     combined = pd.concat(parts, ignore_index=True)
     if "pilot_case" not in combined.columns:
-        return pd.DataFrame()
+        return pd.DataFrame(), warnings
 
     combined = combined[combined["pilot_case"].isin(config.pilot_cases)].copy()
     if combined.empty or "observed_at" not in combined.columns:
-        return combined
+        return combined, warnings
 
     combined["observed_at"] = pd.to_datetime(combined["observed_at"], utc=True)
     trimmed_parts: list[pd.DataFrame] = []
-    for _, group in combined.groupby("pilot_case", sort=False):
+    for pilot_case, group in combined.groupby("pilot_case", sort=False):
         group = group.sort_values("observed_at")
+        selected = group
+        window_count = len(group)
         if config.history_days > 0:
             max_ts = group["observed_at"].max()
             start = max_ts - timedelta(days=config.history_days)
-            group = group[group["observed_at"] >= start]
-        trimmed_parts.append(group)
+            selected = group[group["observed_at"] >= start]
+            window_count = len(selected)
+        if min_rows_per_pilot > 0 and len(selected) < min_rows_per_pilot:
+            if len(group) >= min_rows_per_pilot:
+                if window_count < min_rows_per_pilot:
+                    warnings.append(
+                        f"{pilot_case}: expanded dataset history from {window_count} to "
+                        f"{min_rows_per_pilot} rows for LSTM lookback.",
+                    )
+                selected = group.tail(min_rows_per_pilot)
+            else:
+                selected = group
+        trimmed_parts.append(selected)
 
     if not trimmed_parts:
-        return pd.DataFrame()
+        return pd.DataFrame(), warnings
 
     return (
         pd.concat(trimmed_parts, ignore_index=True)
         .sort_values(["pilot_case", "observed_at"])
         .drop_duplicates(subset=["pilot_case", "observed_at"], keep="last")
-        .reset_index(drop=True)
+        .reset_index(drop=True),
+        warnings,
     )
 
 
@@ -281,7 +300,11 @@ def build_scenario_inference_frame(
 ) -> tuple[pd.DataFrame, list[str]]:
     """Load features for what-if simulation, preferring dataset history when live data is sparse."""
     warnings: list[str] = []
-    dataset_frame = load_dataset_history_frame(config)
+    dataset_frame, dataset_warnings = load_dataset_history_frame(
+        config,
+        min_rows_per_pilot=lookback_steps,
+    )
+    warnings.extend(dataset_warnings)
 
     try:
         live_frame = build_inference_frame(config)
@@ -306,19 +329,15 @@ def build_scenario_inference_frame(
         )
         return dataset_frame, warnings
 
-    if not dataset_frame.empty:
-        counts = pilot_row_counts(dataset_frame)
-        warnings.append(
-            "Live observations lack LSTM lookback history; using best available training dataset rows "
-            f"({', '.join(f'{pilot}={counts.get(pilot, 0)} rows' for pilot in config.pilot_cases)}).",
-        )
-        return dataset_frame, warnings
-
-    if live_frame.empty:
-        raise InsufficientDataError(
-            "No feature rows available for scenario simulation",
-        )
-    return live_frame, warnings
+    counts = pilot_row_counts(dataset_frame) or pilot_row_counts(live_frame)
+    details = "; ".join(
+        f"{pilot}: {counts.get(pilot, 0)} rows (need {lookback_steps})"
+        for pilot in config.pilot_cases
+    )
+    raise InsufficientDataError(
+        "Insufficient history for scenario simulation — "
+        f"{details}. Rebuild the training dataset or reduce the LSTM lookback window.",
+    )
 
 
 def latest_rows_per_pilot(frame: pd.DataFrame) -> pd.DataFrame:
