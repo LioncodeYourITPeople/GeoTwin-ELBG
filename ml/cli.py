@@ -559,7 +559,7 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument(
         "--cache-dir",
         default=".cache/ml",
-        help="Cache directory for CAMS meteorology downloads",
+        help="Unused legacy option (kept for CLI compatibility)",
     )
     build.add_argument(
         "--pilot-case",

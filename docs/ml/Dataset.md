@@ -2,21 +2,20 @@
 
 > **Start here:** [Training and using ML models](README.md) — end-to-end guide (ingestion → dataset → train → score).
 
-The `ml/data` package builds a unified training dataset from ingested GeoTwin sources: air-quality observations, CAMS meteorology, Sentinel raster indicators, OSM road-network covariates, and Eurostat demographic context.
+The `ml/data` package builds a unified training dataset from ingested GeoTwin sources: air-quality observations, historized weather observations, Sentinel raster indicators, OSM road-network covariates, and Eurostat demographic context.
 
 ## Prerequisites
 
 | Dependency | Purpose |
 | --- | --- |
-| Postgres + TimescaleDB | `NgsiObservationHistory` air-quality rows; Sentinel raster catalog |
-| Garage | CAMS / OSM / Eurostat JSON sidecars (fallback for air quality) |
-| CAMS API credentials | Meteorology (`temperature`, `relative_humidity`, `wind_speed`) |
+| Postgres + TimescaleDB | `NgsiObservationHistory` air-quality and weather rows; Sentinel raster catalog |
+| Garage | CAMS / weather / OSM / Eurostat JSON sidecars (fallback when TimescaleDB is empty) |
 | Ingestion pipelines | Run `make pipelines.all` (or individual jobs) before building |
 
 Minimum viable data:
 
 - At least one `AirQualityObserved` row per pilot case in the requested date range
-- CAMS configured for weather features (otherwise builds succeed with warnings)
+- Matching `WeatherObserved` rows for meteorology features (from the CAMS pipeline or backfill)
 - Optional: Sentinel openEO job for `sat_*` columns; OSM and Eurostat sidecars for static covariates
 
 ## Build a dataset
@@ -89,10 +88,11 @@ make cron.run-now JOB=ml-train
 ```mermaid
 flowchart LR
   TS[(TimescaleDB)] --> AQ[Air quality]
+  TS --> MET[Weather observations]
   GARAGE[Garage sidecars] --> AQ
+  GARAGE --> MET
   GARAGE --> OSM[OSM features]
   GARAGE --> EURO[Eurostat features]
-  CAMS[CAMS API] --> MET[Meteorology]
   PG[(PostGIS rasters)] --> SAT[Satellite layers]
   AQ --> ALIGN[Align + resample]
   MET --> ALIGN
@@ -111,7 +111,7 @@ flowchart LR
 | Symptom | Likely cause |
 | --- | --- |
 | `No air-quality observations` | Pipelines not run or date range has no data |
-| `CAMS meteorology returned no rows` | Missing `CAMS_*` env vars; check `.env.example` |
-| `Weather coverage is X%` | CAMS fetch failures for some dates; inspect warnings in manifest |
+| `No WeatherObserved rows` / empty meteorology | CAMS pipeline or backfill not run for the date range |
+| `Weather coverage is X%` | Missing historized weather for some dates; inspect warnings in manifest |
 | Strict build fails on row count | Increase date range or run pipelines more frequently |
 | Garage sidecars truncated | Re-run with `--no-garage-limit` |

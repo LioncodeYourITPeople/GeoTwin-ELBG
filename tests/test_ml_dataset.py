@@ -15,7 +15,7 @@ from ml.data.config import DatasetBuildConfig
 from ml.data.export import export_dataset
 from ml.data.features import engineer_features
 from ml.data.labels import snapshot_label_columns
-from ml.data.sources.base import flatten_air_quality_entity
+from ml.data.sources.base import flatten_air_quality_entity, flatten_weather_entity
 from ml.data.sources.static import _flatten_osm_sidecar
 from ml.data.sources.statistics import _flatten_eurostat_sidecar
 from ml.data.split import split_and_scale
@@ -53,6 +53,25 @@ def _sample_aq_entity(
         "o3": {"type": "Property", "value": 48.0, "unitCode": "UGM3"},
         "so2": {"type": "Property", "value": 6.0, "unitCode": "UGM3"},
         "airQualityIndex": {"type": "Property", "value": 45},
+    }
+
+
+def _sample_weather_entity(
+    *,
+    pilot_case: str = "nestos",
+    observed_at: datetime | None = None,
+    temperature: float = 20.0,
+) -> dict:
+    ts = observed_at or datetime(2025, 6, 1, 12, 0, tzinfo=UTC)
+    local_id = f"{pilot_case}-weather-001"
+    return {
+        "id": f"urn:ngsi-ld:WeatherObserved:GeoTwin:local:{local_id}",
+        "type": "WeatherObserved",
+        "dateObserved": {"type": "Property", "value": ts.strftime("%Y-%m-%dT%H:%M:%SZ")},
+        "pilotCase": {"type": "Property", "value": pilot_case},
+        "temperature": {"type": "Property", "value": temperature, "unitCode": "CEL"},
+        "relativeHumidity": {"type": "Property", "value": 55.0, "unitCode": "P1"},
+        "windSpeed": {"type": "Property", "value": 3.0, "unitCode": "MTS"},
     }
 
 
@@ -197,6 +216,16 @@ def test_label_raw_snapshots_are_not_scaled_features(tmp_path: Path) -> None:
     assert splits.train["label_raw_eurostat_elderly_share"].iloc[0] == pytest.approx(0.22)
 
 
+def test_flatten_weather_entity_maps_core_fields() -> None:
+    entity = _sample_weather_entity(temperature=21.5)
+    row = flatten_weather_entity(entity)
+    assert row is not None
+    assert row["pilot_case"] == "nestos"
+    assert row["temperature"] == pytest.approx(21.5)
+    assert row["relative_humidity"] == pytest.approx(55.0)
+    assert row["wind_speed"] == pytest.approx(3.0)
+
+
 def test_meteorology_daily_merge_aligns_by_date() -> None:
     import pandas as pd
 
@@ -268,6 +297,45 @@ def test_export_writes_parquet_and_manifest(tmp_path: Path) -> None:
     assert manifest["warnings"] == ["test warning"]
 
 
+@pytest.mark.asyncio
+async def test_load_meteorology_reads_historized_weather(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ml.data.sources import weather
+
+    pollution = _pollution_frame().head(4)
+    weather_rows = pd.DataFrame(
+        [
+            flatten_weather_entity(
+                _sample_weather_entity(
+                    pilot_case="nestos",
+                    observed_at=datetime(2025, 6, 1, 12, 0, tzinfo=UTC),
+                    temperature=19.0,
+                ),
+            ),
+            flatten_weather_entity(
+                _sample_weather_entity(
+                    pilot_case="sandanski",
+                    observed_at=datetime(2025, 6, 1, 12, 0, tzinfo=UTC),
+                    temperature=20.0,
+                ),
+            ),
+        ],
+    )
+
+    async def _fake_load_weather_rows(_config: DatasetBuildConfig) -> tuple[pd.DataFrame, list[str]]:
+        return weather_rows, []
+
+    monkeypatch.setattr(weather, "_load_weather_rows", _fake_load_weather_rows)
+
+    frame, warnings = await weather.load_meteorology_async(pollution, _build_config(tmp_path))
+
+    assert not warnings
+    assert len(frame) == len(pollution)
+    assert frame["temperature"].notna().all()
+
+
 def test_parse_pilot_meteorology_from_sample_netcdf() -> None:
     import io
     import os
@@ -311,72 +379,3 @@ def test_parse_pilot_meteorology_from_sample_netcdf() -> None:
     assert len(rows) == 2
     assert rows[0]["temperature"] == 295.0
     assert rows[0]["wind_speed"] == pytest.approx(2.236, rel=1e-3)
-
-
-@pytest.mark.asyncio
-async def test_fetch_met_creates_cache_subdirectory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from ml.data.sources import weather
-
-    cache_dir = tmp_path / "cache"
-    payload = b"PK\x03\x04"  # not valid netcdf; retrieve is mocked
-    captured: dict[str, str] = {}
-
-    async def _fake_retrieve_bytes(request, *_args, **_kwargs) -> bytes:
-        captured["date"] = request.date[0]
-        captured["time"] = request.time[0]
-        return payload
-
-    monkeypatch.setattr(weather, "retrieve_bytes", _fake_retrieve_bytes)
-    monkeypatch.setattr(
-        weather,
-        "parse_pilot_meteorology",
-        lambda _payload, observed_at=None: [{"site_id": "nestos-aq-001", "pilot_case": "nestos"}],
-    )
-
-    await weather._fetch_met_for_date(
-        "2026-06-19",
-        cache_dir=cache_dir,
-        observed_at=datetime(2026, 6, 19, 12, tzinfo=UTC),
-    )
-
-    cache_file = cache_dir / "cams_met" / "2026-06-19.nc.zip"
-    assert cache_file.exists()
-    assert cache_file.read_bytes() == payload
-    assert captured["date"] == "2026-06-19"
-    assert captured["time"] == "12:00"
-
-
-@pytest.mark.asyncio
-async def test_fetch_met_clamps_unpublished_pollution_date(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from ml.data.sources import weather
-
-    cache_dir = tmp_path / "cache"
-    payload = b"PK\x03\x04"
-    captured: dict[str, str] = {}
-
-    async def _fake_retrieve_bytes(request, *_args, **_kwargs) -> bytes:
-        captured["date"] = request.date[0]
-        return payload
-
-    monkeypatch.setattr(weather, "retrieve_bytes", _fake_retrieve_bytes)
-    monkeypatch.setattr(
-        weather,
-        "parse_pilot_meteorology",
-        lambda _payload, observed_at=None: [{"site_id": "nestos-aq-001", "pilot_case": "nestos"}],
-    )
-    monkeypatch.setattr(
-        weather,
-        "resolve_cams_forecast_slot_for_date",
-        lambda _date_str: ("2026-06-24", "12:00"),
-    )
-
-    await weather._fetch_met_for_date(
-        "2026-06-25",
-        cache_dir=cache_dir,
-        observed_at=datetime(2026, 6, 25, 12, tzinfo=UTC),
-    )
-
-    assert captured["date"] == "2026-06-24"

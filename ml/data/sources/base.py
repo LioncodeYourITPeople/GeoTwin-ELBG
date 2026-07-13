@@ -12,6 +12,8 @@ from sources.cams.pilot import PILOT_SITES
 SITE_ID_TO_PILOT: dict[str, str] = {
     "nestos-aq-001": "nestos",
     "sandanski-aq-001": "sandanski",
+    "nestos-weather-001": "nestos",
+    "sandanski-weather-001": "sandanski",
 }
 
 PILOT_TO_SITE: dict[str, str] = {pilot: site_id for site_id, pilot in SITE_ID_TO_PILOT.items()}
@@ -91,6 +93,33 @@ def flatten_air_quality_entity(entity: dict[str, Any]) -> dict[str, Any] | None:
         "o3": _to_float(ngsi_property_value(entity, "o3")),
         "so2": _to_float(ngsi_property_value(entity, "so2")),
         "air_quality_index": _to_float(ngsi_property_value(entity, "airQualityIndex")),
+    }
+    return row
+
+
+def flatten_weather_entity(entity: dict[str, Any]) -> dict[str, Any] | None:
+    if entity.get("type") != "WeatherObserved":
+        return None
+
+    observed_at = parse_observed_at(ngsi_property_value(entity, "dateObserved"))
+    if observed_at is None:
+        return None
+
+    pilot_case = ngsi_property_value(entity, "pilotCase")
+    if not pilot_case:
+        entity_id = entity.get("id", "")
+        local_id = str(entity_id).rsplit(":", maxsplit=1)[-1]
+        pilot_case = SITE_ID_TO_PILOT.get(local_id)
+
+    if not pilot_case:
+        return None
+
+    row: dict[str, Any] = {
+        "observed_at": observed_at,
+        "pilot_case": str(pilot_case),
+        "temperature": _to_float(ngsi_property_value(entity, "temperature")),
+        "relative_humidity": _to_float(ngsi_property_value(entity, "relativeHumidity")),
+        "wind_speed": _to_float(ngsi_property_value(entity, "windSpeed")),
     }
     return row
 

@@ -37,6 +37,7 @@ class DatasetBuildConfig:
     freq: str = "6h"
     cache_dir: Path = Path(".cache/ml")
     cams_sidecar_prefix: str = "pipelines/cams"
+    cams_weather_sidecar_prefix: str = "pipelines/cams/weather"
     osm_sidecar_prefix: str = "pipelines/osm"
     eurostat_sidecar_prefix: str = "pipelines/eurostat"
     target_columns: tuple[str, ...] = ("pm25", "no2")

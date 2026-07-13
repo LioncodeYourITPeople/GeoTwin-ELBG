@@ -7,7 +7,7 @@ GeoTwin ships two machine-learning models for **Service 1 — environmental heal
 | **LSTM forecaster** | `ml/prediction` | 48–72 h neighbourhood-scale `pm25` / `no2` forecasts | `best_model.pt`, `prediction_manifest.json` |
 | **Random Forest classifier** | `ml/forest` | Health risk levels (low / moderate / high) and red zones | `model.joblib`, `red_zones.geojson` |
 
-Both models consume the **same unified training dataset** built by `ml/data` from ingested air quality, CAMS weather, Sentinel indicators, OSM, and Eurostat sidecars.
+Both models consume the **same unified training dataset** built by `ml/data` from ingested air quality, historized weather, Sentinel indicators, OSM, and Eurostat sidecars.
 
 Deep dives:
 
@@ -44,7 +44,7 @@ flowchart LR
 | Ingestion pipelines | Air-quality rows and covariates for dataset build |
 | Python env | `make install` (includes `ml/requirements.txt` and PyTorch) |
 | Keycloak (API / dashboard) | ML routes require a JWT with `researcher` or `admin` |
-| CAMS credentials (optional) | Weather features; builds succeed with warnings if missing |
+| Ingested weather history | `WeatherObserved` rows from the CAMS pipeline or backfill (TimescaleDB, Garage fallback) |
 
 Minimum viable data for **LSTM** training (defaults `lookback_steps=24`, `forecast_steps=12`):
 
