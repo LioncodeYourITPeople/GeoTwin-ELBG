@@ -61,7 +61,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 
 help: ## Show this help message
 	@grep -h -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
+		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
 env: ## Copy .env.example to .env if missing
 	@test -f .env || cp .env.example .env
@@ -70,7 +70,7 @@ env: ## Copy .env.example to .env if missing
 sourceme: ## Print the command to activate the shared Python environment
 	@echo "source scripts/sourceme"
 
-$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt storage/map/requirements.txt storage/pipelines/requirements.txt sources/requirements.txt rest/requirements.txt docs/service/requirements.txt ml/requirements.txt
+$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt storage/map/requirements.txt storage/pipelines/requirements.txt sources/requirements.txt rest/requirements.txt ml/requirements.txt
 	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
 	$$PY -m venv $(VENV_DIR)
 	INSTALL_DEV=0 PATH="$(abspath $(VENV_DIR))/bin:$$PATH" bash scripts/install-python-deps.sh
@@ -112,9 +112,7 @@ dev.dashboard: env ## Run the Next.js dashboard (http://localhost:3000)
 	cd $(DASHBOARD_DIR) && npm install && npm run dev -- --port $(DASHBOARD_PORT)
 
 dev.docs: install ## Run the docs site (http://localhost:4000)
-	cd $(DOCS_SERVICE_DIR) && \
-	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(CURDIR)/$(UVICORN) app.main:app --reload --host 0.0.0.0 --port $(DOCS_SERVICE_PORT)
+	devdocs -p 4000
 
 dashboard.install: ## Install dashboard npm dependencies (npm ci)
 	cd $(DASHBOARD_DIR) && npm ci

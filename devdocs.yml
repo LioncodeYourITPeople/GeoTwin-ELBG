@@ -1,0 +1,17 @@
+# devdocs configuration
+# Place this file in the project root (alongside app/).
+
+title: "GeoTwin"
+tagline: "ELBG Pilot"
+version: "0.1.0"
+author: "Lioncode"
+
+# docs_dir: "docs"  # default: docs/
+
+github_repo: "LioncodeYourITPeople/GeoTwin-ELBG"
+github_branch: "main"
+
+# Directories and file patterns to exclude from doc discovery.
+# Supports fnmatch-style glob patterns.
+ignore:
+  - "user-manuals"

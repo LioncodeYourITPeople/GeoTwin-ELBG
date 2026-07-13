@@ -12,4 +12,3 @@
 -r cron/requirements.txt
 -r catalog/requirements.txt
 -r ml/requirements.txt
--r docs/service/requirements.txt

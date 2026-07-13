@@ -45,3 +45,8 @@
 ## Legal & Regulation
 
 - [EU AI Act](https://artificialintelligenceact.eu/the-act/)
+
+## Tools
+
+- [todo](https://github.com/KDesp73/todo)
+- [devdocs](https://github.com/KDesp73/devdocs)

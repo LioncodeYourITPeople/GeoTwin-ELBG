@@ -31,7 +31,6 @@ MODULE_REQS=(
   rest/requirements.txt
   cron/requirements.txt
   catalog/requirements.txt
-  docs/service/requirements.txt
   ml/requirements.txt
 )
 
