@@ -112,8 +112,67 @@ function isIgnorableMapError(message: string): boolean {
     message.includes("could not be decoded") ||
     message.includes("AJAXError") ||
     message.includes("this.style is undefined") ||
-    message.includes("Style is not done loading")
+    message.includes("Style is not done loading") ||
+    message.includes("already exists on this map")
   );
+}
+
+function isDuplicateMapResourceError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("already exists on this map");
+}
+
+function addLayerIfMissing(
+  map: maplibregl.Map,
+  layer: maplibregl.AddLayerObject,
+  beforeId?: string,
+): void {
+  if (map.getLayer(layer.id)) {
+    return;
+  }
+
+  try {
+    if (beforeId) {
+      map.addLayer(layer, beforeId);
+    } else {
+      map.addLayer(layer);
+    }
+  } catch (error) {
+    if (!map.getLayer(layer.id) && !isDuplicateMapResourceError(error)) {
+      throw error;
+    }
+  }
+}
+
+function ensureGeoJsonSource(
+  map: maplibregl.Map,
+  sourceId: string,
+  data: GeoJSON.FeatureCollection,
+): maplibregl.GeoJSONSource {
+  const existingSource = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
+  if (existingSource) {
+    existingSource.setData(data);
+    return existingSource;
+  }
+
+  try {
+    map.addSource(sourceId, {
+      type: "geojson",
+      data,
+    });
+  } catch (error) {
+    if (!map.getSource(sourceId) && !isDuplicateMapResourceError(error)) {
+      throw error;
+    }
+  }
+
+  const source = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
+  if (!source) {
+    throw new Error(`Failed to create GeoJSON source "${sourceId}"`);
+  }
+
+  source.setData(data);
+  return source;
 }
 
 function formatDate(value: string) {
@@ -323,12 +382,8 @@ function ensureVectorLayers(
   sourceId: string,
 ) {
   if (geometry === "point") {
-    const circleId = `${VECTOR_CIRCLE_PREFIX}${layerId}`;
-    if (hasLayer(map, circleId)) {
-      return;
-    }
-    map.addLayer({
-      id: circleId,
+    addLayerIfMissing(map, {
+      id: `${VECTOR_CIRCLE_PREFIX}${layerId}`,
       type: "circle",
       source: sourceId,
       paint: {
@@ -354,55 +409,49 @@ function ensureVectorLayers(
 
   const beforeId = insertBeforeFootprints(map);
   if (geometry === "polygon") {
-    const fillId = `${VECTOR_FILL_PREFIX}${layerId}`;
-    const lineId = `${VECTOR_LINE_PREFIX}${layerId}`;
-    if (!hasLayer(map, fillId)) {
-      map.addLayer(
-        {
-          id: fillId,
-          type: "fill",
-          source: sourceId,
-          paint: {
-            "fill-color": "#74c0fc",
-            "fill-opacity": 0.25,
-          },
-        },
-        beforeId,
-      );
-    }
-    if (!hasLayer(map, lineId)) {
-      map.addLayer(
-        {
-          id: lineId,
-          type: "line",
-          source: sourceId,
-          paint: {
-            "line-color": "#1864ab",
-            "line-width": 1.2,
-          },
-        },
-        beforeId,
-      );
-    }
-    return;
-  }
-
-  const lineId = `${VECTOR_LINE_PREFIX}${layerId}`;
-  if (!hasLayer(map, lineId)) {
-    map.addLayer(
+    addLayerIfMissing(
+      map,
       {
-        id: lineId,
-        type: "line",
+        id: `${VECTOR_FILL_PREFIX}${layerId}`,
+        type: "fill",
         source: sourceId,
         paint: {
-          "line-color": "#4c6ef5",
-          "line-width": 1.5,
-          "line-opacity": 0.85,
+          "fill-color": "#74c0fc",
+          "fill-opacity": 0.25,
         },
       },
       beforeId,
     );
+    addLayerIfMissing(
+      map,
+      {
+        id: `${VECTOR_LINE_PREFIX}${layerId}`,
+        type: "line",
+        source: sourceId,
+        paint: {
+          "line-color": "#1864ab",
+          "line-width": 1.2,
+        },
+      },
+      beforeId,
+    );
+    return;
   }
+
+  addLayerIfMissing(
+    map,
+    {
+      id: `${VECTOR_LINE_PREFIX}${layerId}`,
+      type: "line",
+      source: sourceId,
+      paint: {
+        "line-color": "#4c6ef5",
+        "line-width": 1.5,
+        "line-opacity": 0.85,
+      },
+    },
+    beforeId,
+  );
 }
 
 function removeRasterTileOverlay(map: maplibregl.Map) {
@@ -451,15 +500,7 @@ function applyVectorOverlayData(
     }
 
     const sourceId = `${VECTOR_SOURCE_PREFIX}${overlay.layerId}`;
-    const existingSource = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
-    if (existingSource) {
-      existingSource.setData(data);
-    } else {
-      map.addSource(sourceId, {
-        type: "geojson",
-        data,
-      });
-    }
+    ensureGeoJsonSource(map, sourceId, data);
     ensureVectorLayers(map, overlay.layerId, overlay.geometry, sourceId);
   }
 }
@@ -657,6 +698,8 @@ export function LayersMap({
     }
 
     void (async () => {
+      const fetched: Record<string, GeoJSON.FeatureCollection> = {};
+
       for (const overlay of activeOverlays) {
         if (controller.signal.aborted) {
           return;
@@ -673,10 +716,7 @@ export function LayersMap({
           if (controller.signal.aborted) {
             return;
           }
-          setVectorOverlayData((current) => ({
-            ...current,
-            [overlay.layerId]: data,
-          }));
+          fetched[overlay.layerId] = data;
         } catch (error) {
           if (
             controller.signal.aborted ||
@@ -686,6 +726,15 @@ export function LayersMap({
           }
         }
       }
+
+      if (controller.signal.aborted || Object.keys(fetched).length === 0) {
+        return;
+      }
+
+      setVectorOverlayData((current) => ({
+        ...current,
+        ...fetched,
+      }));
     })();
 
     return () => {
@@ -1035,7 +1084,14 @@ export function LayersMap({
       return;
     }
 
-    applyVectorOverlayData(map, vectorOverlays, vectorOverlayData);
+    try {
+      applyVectorOverlayData(map, vectorOverlays, vectorOverlayData);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!isIgnorableMapError(message)) {
+        setMapError(message);
+      }
+    }
   }, [mapReady, vectorOverlays, vectorOverlayData]);
 
   useEffect(() => {
