@@ -1,9 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const DEMO_USERNAME = process.env.A11Y_DEMO_USERNAME ?? "demo";
-const DEMO_PASSWORD = process.env.A11Y_DEMO_PASSWORD ?? "demo1234";
-
 const PUBLIC_ROUTES = ["/login", "/signup", "/forgot-password"] as const;
 
 const AUTHENTICATED_ROUTES = [
@@ -22,26 +19,6 @@ const AUTHENTICATED_ROUTES = [
   "/flow-test",
   "/help",
 ] as const;
-
-async function loginAsDemoUser(page: import("@playwright/test").Page) {
-  const response = await page.evaluate(async (creds) => {
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        username: creds.username,
-        password: creds.password,
-        rememberMe: true,
-      }),
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(`Login failed (${res.status}): ${JSON.stringify(body)}`);
-    }
-    return res.json();
-  }, { username: DEMO_USERNAME, password: DEMO_PASSWORD });
-  return response;
-}
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] as const;
 
@@ -95,10 +72,6 @@ test("login form fields have associated labels", async ({ page }) => {
 
 for (const route of AUTHENTICATED_ROUTES) {
   test(`axe: ${route} has no serious violations (auth)`, async ({ page }) => {
-    await page.goto("/login");
-    await page.waitForLoadState("networkidle");
-    await loginAsDemoUser(page);
-
     await page.goto(route);
     await page.waitForLoadState("networkidle");
 

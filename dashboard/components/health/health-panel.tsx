@@ -94,7 +94,7 @@ function ServiceRow({ service }: { service: ServiceCheck }) {
           className={cn(
             "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
             service.status === "ok" &&
-              "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+              "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
             service.status === "unavailable" &&
               "border-destructive/30 bg-destructive/10 text-destructive",
             service.status === "not_configured" &&

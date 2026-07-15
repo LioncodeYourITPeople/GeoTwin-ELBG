@@ -18,6 +18,7 @@ import type {
   CatalogDatasetItem,
   CatalogDatasetListResponse,
 } from "@/lib/catalog-types";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { cn } from "@/lib/utils";
 import { LINK_HIGHLIGHT, SELECTED_LIST_ITEM } from "@/lib/theme-highlights";
 
@@ -222,7 +223,8 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              <select
+              <FilterSelect
+                label={t("filter_theme")}
                 value={themeFilter}
                 onChange={(event) => setThemeFilter(event.target.value)}
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
@@ -233,8 +235,9 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                     {theme}
                   </option>
                 ))}
-              </select>
-              <select
+              </FilterSelect>
+              <FilterSelect
+                label={t("filter_format")}
                 value={formatFilter}
                 onChange={(event) => setFormatFilter(event.target.value)}
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
@@ -245,8 +248,9 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                     {format}
                   </option>
                 ))}
-              </select>
-              <select
+              </FilterSelect>
+              <FilterSelect
+                label={t("filter_pilot")}
                 value={pilotFilter}
                 onChange={(event) => setPilotFilter(event.target.value)}
                 className="rounded-md border border-input bg-background px-2 py-1 text-xs"
@@ -257,7 +261,7 @@ export function CatalogPanel({ initialDatasets }: CatalogPanelProps) {
                     {pilot}
                   </option>
                 ))}
-              </select>
+              </FilterSelect>
             </div>
 
             <div className="max-h-[520px] space-y-2 overflow-y-auto pr-1">

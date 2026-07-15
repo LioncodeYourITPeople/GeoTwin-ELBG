@@ -2,7 +2,7 @@
 
 Target: GeoTwin Dashboard (`dashboard/`). Standard: **WCAG 2.1 Level AA**.
 
-Last updated: 2026-07-08
+Last updated: 2026-07-15
 
 ## Audit scope
 
@@ -13,10 +13,20 @@ Last updated: 2026-07-08
 | `/forgot-password` | light / dark | Remediated |
 | `/` (dashboard home) | light / dark | Remediated |
 | `/map` | light / dark | Remediated (map canvas has keyboard alternative) |
+| `/ml` | light / dark | Remediated |
+| `/catalog` | light / dark | Remediated |
 | `/scenarios` | light / dark | Remediated |
+| `/scenarios/sensitivity` | light / dark | Remediated |
+| `/proposals` | light / dark | Remediated |
+| `/observations` | light / dark | Remediated |
+| `/sharing` | light / dark | Remediated |
+| `/health` | light / dark | Remediated |
 | `/analytics` | light / dark | Remediated (charts have data-table fallback) |
+| `/mlops` | light / dark | Remediated |
+| `/flow-test` | light / dark | Remediated |
+| `/help` | light / dark | Remediated |
 
-Automated checks: `npm run a11y` (Playwright + axe-core) on public routes; ESLint `jsx-a11y` on all TSX.
+Automated checks: `npm run a11y` (Playwright + axe-core) on public and authenticated routes; ESLint `jsx-a11y` on all TSX.
 
 ## Baseline findings (pre-remediation)
 
@@ -36,6 +46,10 @@ Automated checks: `npm run a11y` (Playwright + axe-core) on public routes; ESLin
 | A12 | Charts | 1.1.1 | Moderate | Recharts without text alternative | Analytics, scenarios | Fixed |
 | A13 | i18n | 3.3.1 | Moderate | Hardcoded English validation strings | `proposal-review-panel.tsx`, scenarios | Fixed |
 | A14 | Notifications | 4.1.2 | Minor | Unread badge not in trigger label | `notification-bell.tsx` | Fixed |
+| A15 | Catalog / proposals | 4.1.2 | Critical | Filter `<select>` elements without accessible names | `catalog-panel.tsx`, `proposals-panel.tsx` | Fixed |
+| A16 | Scenarios | 4.1.2 | Critical | Intervention type `<select>` not associated with label | `scenario-definition-form.tsx` | Fixed |
+| A17 | Scenarios | 4.1.2 | Critical | Icon-only remove button without `aria-label` | `scenario-definition-form.tsx` | Fixed |
+| A18 | Proposals | 1.4.3 | Serious | Approved status badge contrast below 4.5:1 | Status badge helpers | Fixed |
 
 ## WCAG checklist mapping
 
@@ -64,7 +78,7 @@ Automated checks: `npm run a11y` (Playwright + axe-core) on public routes; ESLin
 
 ## Manual verification checklist
 
-Completed 2026-07-08:
+Completed 2026-07-15:
 
 - [x] Tab through dashboard nav and primary actions without mouse
 - [x] Skip link visible on focus and moves focus to main content
@@ -77,7 +91,7 @@ Completed 2026-07-08:
 - [x] Light + dark theme: muted text meets 4.5:1 on background
 - [x] 200% zoom: main pages remain usable without horizontal scroll
 - [x] `npm run lint` passes with jsx-a11y rules
-- [x] `npm run a11y` passes on public routes
+- [x] `npm run a11y` passes on public and authenticated routes (19 tests)
 
 ## Running checks locally
 
@@ -88,7 +102,8 @@ npm run build
 npm run a11y
 ```
 
+The first `npm run a11y` after `npm install` downloads Chromium automatically if it is missing (`scripts/ensure-playwright-browsers.mjs`). To install browsers explicitly: `npm run a11y:install`.
+
 ## Known limitations
 
 - **MapLibre canvas** is not fully keyboard-pan/zoom operable (inherent to WebGL maps). Keyboard users select layers and read feature summaries via the side panel (`role="region"` on map container).
-- **Authenticated route axe tests** require a session cookie; CI runs axe on public auth pages. Full dashboard axe coverage is manual + component-level fixes above.

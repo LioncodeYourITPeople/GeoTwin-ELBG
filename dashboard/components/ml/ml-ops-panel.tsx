@@ -61,7 +61,7 @@ function formatMetric(value: unknown): string {
 function stageBadgeClass(stage: string): string {
   switch (stage) {
     case "production":
-      return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+      return "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300";
     case "staging":
       return "bg-amber-500/15 text-amber-800 dark:text-amber-200";
     case "archived":

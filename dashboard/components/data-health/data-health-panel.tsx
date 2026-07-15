@@ -66,7 +66,7 @@ const statusMeta: Record<
 
 const overallMeta: Record<DataHealthOverall, { className: string; labelKey: string }> = {
   healthy: {
-    className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
     labelKey: "overall_healthy",
   },
   degraded: {
@@ -127,7 +127,7 @@ function CheckRow({
           className={cn(
             "shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium capitalize",
             check.status === "ok" &&
-              "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+              "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
             check.status === "warning" &&
               "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200",
             check.status === "critical" &&

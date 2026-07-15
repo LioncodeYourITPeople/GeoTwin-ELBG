@@ -24,6 +24,7 @@ import {
 } from "@/lib/proposal-types";
 import { userHasMinRole } from "@/lib/api-test-roles";
 import { cn } from "@/lib/utils";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { LINK_HIGHLIGHT, SELECTED_LIST_ITEM } from "@/lib/theme-highlights";
 
 type ProposalsPanelProps = {
@@ -34,7 +35,7 @@ type ProposalsPanelProps = {
 function statusBadgeClass(status: string): string {
   switch (status) {
     case "approved":
-      return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+      return "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300";
     case "adapted":
       return "bg-sky-500/15 text-sky-700 dark:text-sky-300";
     case "rejected":
@@ -207,7 +208,8 @@ export function ProposalsPanel({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-2">
-            <select
+            <FilterSelect
+              label={t("filter_status")}
               className="rounded-md border border-border bg-background px-2 py-1 text-sm"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -218,8 +220,9 @@ export function ProposalsPanel({
                   {label}
                 </option>
               ))}
-            </select>
-            <select
+            </FilterSelect>
+            <FilterSelect
+              label={t("filter_source")}
               className="rounded-md border border-border bg-background px-2 py-1 text-sm"
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value)}
@@ -230,8 +233,9 @@ export function ProposalsPanel({
                   {label}
                 </option>
               ))}
-            </select>
-            <select
+            </FilterSelect>
+            <FilterSelect
+              label={t("filter_pilot")}
               className="rounded-md border border-border bg-background px-2 py-1 text-sm"
               value={pilotFilter}
               onChange={(e) => setPilotFilter(e.target.value)}
@@ -240,7 +244,7 @@ export function ProposalsPanel({
               <option value="nestos">{t('pilot_nestos')}</option>
               <option value="sandanski">{t('pilot_sandanski')}</option>
               <option value="cross-border">{t('pilot_cross_border')}</option>
-            </select>
+            </FilterSelect>
             <Button type="button" size="sm" variant="secondary" onClick={() => void refresh()}>
               {t('apply_filters')}
             </Button>

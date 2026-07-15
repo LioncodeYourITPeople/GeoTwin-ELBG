@@ -533,8 +533,9 @@ export function ScenarioDefinitionForm({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 space-y-2">
-                  <Label>{t('type')}</Label>
+                  <Label htmlFor={`intervention-type-${index}`}>{t('type')}</Label>
                   <select
+                    id={`intervention-type-${index}`}
                     className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
                     value={item.type}
                     onChange={(event) => {
@@ -569,6 +570,7 @@ export function ScenarioDefinitionForm({
                   variant="ghost"
                   size="icon-sm"
                   disabled={draft.interventions.length === 1}
+                  aria-label={t("remove_intervention")}
                   onClick={() =>
                     updateDraft({
                       interventions: draft.interventions.filter((_, draftIndex) => draftIndex !== index),

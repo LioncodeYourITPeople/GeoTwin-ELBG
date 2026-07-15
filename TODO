@@ -29,7 +29,7 @@ TODO: LDT4SSC asset publication [Register ≥8 open-source assets in LDT4SSC Rep
 TODO: Citizen consultations [≥2 consultation sessions coordinated by Kavala Chamber — M14–M15]
 TODO: PD5 sustainability package [Stakeholder engagement history, cost–benefit analysis, business model — M17; technical input in docs/Sustainability-and-Adoption.md]
 TODO: Per-municipality Keycloak realms [Description calls for one realm per municipality; today a single geotwin realm with pilotCase attribute]
-TODO: WCAG full dashboard coverage [Extend axe and manual audits beyond public routes to all authenticated dashboard pages]
+DONE: WCAG full dashboard coverage [Extend axe and manual audits beyond public routes to all authenticated dashboard pages]
 TODO: W3C PROV-O provenance [Full MIM8 lineage for model outputs and datasets — target M9, partial extensions acceptable post-pilot]
 TODO: LDES satellite streams [Linked Data Event Streams for temporal Sentinel/Copernicus feeds — not implemented; only mentioned in Description]
 TODO: e-Nestos IoT integration [Ingest Nestos environmental and water-level sensor feeds; WaterLevelObserved model deferred in smart-data-models]

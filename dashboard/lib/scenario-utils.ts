@@ -50,7 +50,7 @@ export function isNegligibleSensitivityImpact(
 export function trendClass(trend: string): string {
   switch (trend) {
     case "improved":
-      return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+      return "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300";
     case "worsened":
       return "bg-red-500/15 text-red-700 dark:text-red-300";
     default:
@@ -61,7 +61,7 @@ export function trendClass(trend: string): string {
 export function statusClass(status: string): string {
   switch (status) {
     case "success":
-      return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+      return "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300";
     case "partial":
       return "bg-amber-500/15 text-amber-800 dark:text-amber-200";
     case "failed":

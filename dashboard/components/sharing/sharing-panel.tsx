@@ -35,7 +35,7 @@ type SharingPanelProps = {
 function statusBadgeClass(status: string): string {
   switch (status) {
     case "approved":
-      return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+      return "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300";
     case "rejected":
       return "bg-rose-500/15 text-rose-700 dark:text-rose-300";
     case "revoked":
