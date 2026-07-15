@@ -40,6 +40,31 @@ export function resolveUserManualPath(
   return path.join(manualsDirForLocale(locale), `${normalized}.md`);
 }
 
+async function findUserManualFilePath(
+  slug: string,
+  locale: UserManualLocale,
+): Promise<string> {
+  const normalized = slug.trim().toLowerCase();
+  if (!normalized || normalized.includes("..") || normalized.includes("/")) {
+    throw new Error("Invalid manual slug");
+  }
+
+  const dir = manualsDirForLocale(locale);
+  const entries = await readdir(dir, { withFileTypes: true });
+  const match = entries.find(
+    (entry) =>
+      entry.isFile() &&
+      entry.name.toLowerCase().endsWith(".md") &&
+      slugFromFilename(entry.name) === normalized,
+  );
+
+  if (!match) {
+    throw new Error("Manual not found");
+  }
+
+  return path.join(dir, match.name);
+}
+
 async function localeDirExists(locale: UserManualLocale): Promise<boolean> {
   try {
     await access(manualsDirForLocale(locale));
@@ -88,14 +113,22 @@ export async function listUserManuals(locale: string): Promise<UserManualEntry[]
     }
   }
 
-  return listUserManualsForLocale("en");
+  if (await localeDirExists("en")) {
+    try {
+      return await listUserManualsForLocale("en");
+    } catch {
+      return [];
+    }
+  }
+
+  return [];
 }
 
 async function readUserManualForLocale(
   slug: string,
   locale: UserManualLocale,
 ): Promise<{ content: string; title: string; slug: string }> {
-  const filePath = resolveUserManualPath(slug, locale);
+  const filePath = await findUserManualFilePath(slug, locale);
   const content = await readFile(filePath, "utf8");
   return {
     content,

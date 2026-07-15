@@ -6,12 +6,19 @@ import { listUserManuals, readUserManual, stripLeadingHeading } from "@/lib/user
 export default async function HelpPage() {
   const locale = await getLocale();
   const manuals = await listUserManuals(locale);
-  const overview = await readUserManual("readme", locale);
+  let overviewContent = "";
+
+  try {
+    const overview = await readUserManual("readme", locale);
+    overviewContent = stripLeadingHeading(overview.content);
+  } catch {
+    overviewContent = "";
+  }
 
   return (
     <UserManualsIndex
       manuals={manuals}
-      overviewContent={stripLeadingHeading(overview.content)}
+      overviewContent={overviewContent}
     />
   );
 }
