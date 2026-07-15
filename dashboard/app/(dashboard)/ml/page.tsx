@@ -35,10 +35,12 @@ async function loadArtifactStatus(
 
 export default async function MlPage() {
   const user = await getCurrentUser();
-  const [jobsResponse, ...statuses] = await Promise.all([
-    backendJson<MlJobListResponse>("/api/ml/jobs"),
-    ...ML_STATUS_ENDPOINTS.map((endpoint) => loadArtifactStatus(endpoint)),
-  ]);
+  const jobsResponse = await backendJson<MlJobListResponse>("/api/ml/jobs").catch(
+    () => ({ jobs: [] }),
+  );
+  const statuses = await Promise.all(
+    ML_STATUS_ENDPOINTS.map((endpoint) => loadArtifactStatus(endpoint)),
+  );
 
   return (
     <MlPanel

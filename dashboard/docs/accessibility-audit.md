@@ -104,6 +104,8 @@ npm run a11y
 
 The first `npm run a11y` after `npm install` downloads Chromium automatically if it is missing (`scripts/ensure-playwright-browsers.mjs`). To install browsers explicitly: `npm run a11y:install`.
 
+**CI** sets `PLAYWRIGHT_MOCK_AUTH=1` so authenticated axe tests use a synthetic session cookie (no Keycloak). Locally, with Keycloak running (`make keycloak.up`), tests log in as the demo user; if Keycloak is down, global setup falls back to the same synthetic session.
+
 ## Known limitations
 
 - **MapLibre canvas** is not fully keyboard-pan/zoom operable (inherent to WebGL maps). Keyboard users select layers and read feature summaries via the side panel (`role="region"` on map container).
