@@ -120,6 +120,23 @@ class ScenarioReadinessResponse(BaseModel):
     message: str | None = None
 
 
+class LeverCovariateStatusResponse(BaseModel):
+    lever_id: str
+    label: str
+    ready: bool
+    columns_present: list[str] = Field(default_factory=list)
+    columns_missing: list[str] = Field(default_factory=list)
+    remediation: str
+
+
+class SensitivityCovariateReadinessResponse(BaseModel):
+    levers: list[LeverCovariateStatusResponse]
+    all_ready: bool
+    message: str | None = None
+    dataset_dir: str
+    source: str
+
+
 class SensitivityParameterSpec(BaseModel):
     intervention_type: str
     param_key: str

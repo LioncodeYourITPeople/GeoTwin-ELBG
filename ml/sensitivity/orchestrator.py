@@ -11,6 +11,7 @@ from ml.ops.tracking import start_run
 from ml.whatif.config import WhatIfConfig
 from ml.whatif.interventions import ScenarioDefinition
 
+from ml.sensitivity.covariates import filter_sensitivity_problem
 from ml.sensitivity.evaluator import ScenarioEvaluator
 from ml.sensitivity.narrative import SensitivitySummary, build_summary
 from ml.sensitivity.oat import OATResult, run_oat
@@ -76,6 +77,15 @@ def run_sensitivity_study(
 
             evaluator = ScenarioEvaluator(config, problem)
             result.warnings.extend(evaluator.warnings)
+            filtered_problem, filter_warnings = filter_sensitivity_problem(
+                problem,
+                evaluator._baseline_frame,  # noqa: SLF001
+            )
+            result.warnings.extend(filter_warnings)
+            if filtered_problem.parameters != problem.parameters:
+                evaluator.set_problem(filtered_problem)
+            problem = filtered_problem
+            study.problem = problem.to_dict()
 
             oat_result: OATResult | None = None
             sobol_result: SobolResult | None = None

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   ExternalLink,
@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  fetchSensitivityCovariateReadiness,
   fetchSensitivityStudies,
   fetchSensitivityStudy,
   FORECAST_HORIZONS,
@@ -35,6 +36,7 @@ import type {
   InterventionType,
   OATCurve,
   QuantifiedImpact,
+  SensitivityCovariateReadiness,
   SensitivityStudyRequest,
   SensitivityStudyResponse,
   SensitivityStudySummary,
@@ -242,6 +244,31 @@ function QuantifiedImpactGrid({ impacts }: { impacts: QuantifiedImpact[] }) {
   );
 }
 
+function leverReadyForParam(
+  readiness: SensitivityCovariateReadiness | null,
+  interventionType: string,
+): boolean {
+  if (!readiness) {
+    return true;
+  }
+  const lever = readiness.levers.find((item) => item.lever_id === interventionType);
+  return lever?.ready ?? true;
+}
+
+function leverRemediation(
+  readiness: SensitivityCovariateReadiness | null,
+  interventionType: string,
+): string | null {
+  if (!readiness) {
+    return null;
+  }
+  const lever = readiness.levers.find((item) => item.lever_id === interventionType);
+  if (!lever || lever.ready) {
+    return null;
+  }
+  return lever.remediation;
+}
+
 export function SensitivityPanel({
   interventionTypes,
   initialStudies = [],
@@ -273,6 +300,21 @@ export function SensitivityPanel({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SensitivityStudyResponse | null>(null);
   const [studies, setStudies] = useState<SensitivityStudySummary[]>(initialStudies);
+  const [covariateReadiness, setCovariateReadiness] =
+    useState<SensitivityCovariateReadiness | null>(null);
+
+  const refreshCovariateReadiness = useCallback(async () => {
+    try {
+      const payload = await fetchSensitivityCovariateReadiness();
+      setCovariateReadiness(payload);
+    } catch {
+      // optional pre-flight check
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCovariateReadiness();
+  }, [refreshCovariateReadiness]);
 
   const toggleParam = (id: string) => {
     setSelectedParams((current) => {
@@ -340,6 +382,7 @@ export function SensitivityPanel({
         setError(response.errors.join("; "));
       }
       await refreshStudies();
+      await refreshCovariateReadiness();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sensitivity study failed");
     } finally {
@@ -352,6 +395,7 @@ export function SensitivityPanel({
     paramOptions,
     referencePercent,
     refreshStudies,
+    refreshCovariateReadiness,
     selectedParams,
     studyName,
   ]);
@@ -401,6 +445,15 @@ export function SensitivityPanel({
           {t('model_based_estimates_desc')}
         </AlertDescription>
       </Alert>
+
+      {covariateReadiness && !covariateReadiness.all_ready ? (
+        <Alert variant="destructive">
+          <AlertTitle>{t('covariate_readiness_title')}</AlertTitle>
+          <AlertDescription>
+            {covariateReadiness.message ?? t('covariate_readiness_desc')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {error ? (
         <Alert variant="destructive">
@@ -472,16 +525,42 @@ export function SensitivityPanel({
           <div className="space-y-2">
             <Label>{t('policy_params')}</Label>
               <div className="max-h-48 space-y-2 overflow-y-auto rounded-md border p-3">
-                {paramOptions.map((item) => (
-                  <label key={item.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selectedParams.has(item.id)}
-                      onChange={() => toggleParam(item.id)}
-                    />
-                    {item.label}
-                  </label>
-                ))}
+                {paramOptions.map((item) => {
+                  const ready = leverReadyForParam(
+                    covariateReadiness,
+                    item.intervention_type,
+                  );
+                  const remediation = leverRemediation(
+                    covariateReadiness,
+                    item.intervention_type,
+                  );
+                  return (
+                    <div key={item.id} className="space-y-1">
+                      <label
+                        className={cn(
+                          "flex items-center gap-2 text-sm",
+                          !ready && "text-muted-foreground",
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedParams.has(item.id)}
+                          disabled={!ready}
+                          onChange={() => toggleParam(item.id)}
+                        />
+                        {item.label}
+                        {!ready ? (
+                          <span className="text-xs text-amber-700 dark:text-amber-300">
+                            ({t('covariate_unavailable')})
+                          </span>
+                        ) : null}
+                      </label>
+                      {!ready && remediation ? (
+                        <p className="pl-6 text-xs text-muted-foreground">{remediation}</p>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <Button onClick={() => void handleRun()} disabled={loading} className="w-full">

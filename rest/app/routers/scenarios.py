@@ -13,6 +13,7 @@ from auth.models import User
 from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
 from ml.fastapi import ml_http_exception
 from ml.sensitivity.orchestrator import run_sensitivity_study, sensitivity_config
+from ml.sensitivity.covariates import check_sensitivity_covariate_readiness
 from ml.sensitivity.problem import problem_from_specs
 from ml.sensitivity.runs import get_sensitivity_study, list_sensitivity_studies
 from ml.whatif.compare import compare_scenario_runs
@@ -42,6 +43,8 @@ from app.schemas.scenarios import (
     ScenarioRunRequest,
     ScenarioRunResponse,
     ScenarioReadinessResponse,
+    SensitivityCovariateReadinessResponse,
+    LeverCovariateStatusResponse,
     SensitivityStudyRequest,
     SensitivityStudyResponse,
     SensitivityStudyListResponse,
@@ -353,6 +356,25 @@ def _execute_sensitivity(request: SensitivityStudyRequest) -> SensitivityStudyRe
         ranking_method=request.ranking_method,
     )
     return _study_to_response(result)
+
+
+@router.get(
+    "/sensitivity/readiness",
+    response_model=SensitivityCovariateReadinessResponse,
+)
+async def get_sensitivity_covariate_readiness(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> SensitivityCovariateReadinessResponse:
+    readiness = await _run_in_thread(check_sensitivity_covariate_readiness)
+    return SensitivityCovariateReadinessResponse(
+        levers=[
+            LeverCovariateStatusResponse(**lever.to_dict()) for lever in readiness.levers
+        ],
+        all_ready=readiness.all_ready,
+        message=readiness.message,
+        dataset_dir=readiness.dataset_dir,
+        source=readiness.source,
+    )
 
 
 @router.post("/sensitivity", response_model=SensitivityStudyResponse)

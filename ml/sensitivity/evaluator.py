@@ -17,6 +17,7 @@ from ml.whatif.impacts import ImpactSummary, compute_impacts
 from ml.whatif.perturb import apply_interventions
 from ml.whatif.simulate import SimulationResult, _lookback_steps
 
+from ml.sensitivity.covariates import covariate_warnings, assess_frame_covariates
 from ml.sensitivity.problem import SensitivityProblem, interventions_from_values
 from ml.sensitivity.types import SensitivityOutput
 
@@ -53,19 +54,7 @@ def _aggregate_impacts(impacts: list[ImpactSummary]) -> SensitivityOutput:
 
 def _warn_missing_covariates(frame: pd.DataFrame, warnings: list[str]) -> None:
     """Surface which policy levers cannot perturb the loaded feature frame."""
-    missing: list[str] = []
-    if not any(col.startswith("osm_") for col in frame.columns):
-        missing.append("traffic_reduction (osm_* columns)")
-    if "sat_ndvi_mean" not in frame.columns:
-        missing.append("greening (sat_ndvi_mean)")
-    if "sat_no2_mean" not in frame.columns and "sat_aerosol_mean" not in frame.columns:
-        missing.append("industrial_reduction (sat_no2_mean / sat_aerosol_mean)")
-    if missing:
-        warnings.append(
-            "Sensitivity covariates missing for: "
-            + "; ".join(missing)
-            + ". Re-run OSM / sentinel-openeo pipelines and rebuild the training dataset."
-        )
+    warnings.extend(covariate_warnings(assess_frame_covariates(frame)))
 
 
 class ScenarioEvaluator:
@@ -79,6 +68,10 @@ class ScenarioEvaluator:
         self._baseline_risk: RiskScoreResult | None = None
         self._warnings: list[str] = []
         self._initialize_baseline()
+
+    def set_problem(self, problem: SensitivityProblem) -> None:
+        """Replace the parameter space without reloading baseline inference."""
+        self.problem = problem
 
     @property
     def warnings(self) -> list[str]:

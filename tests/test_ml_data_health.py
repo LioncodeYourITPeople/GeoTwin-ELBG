@@ -6,7 +6,46 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from ml.data_health import build_data_health_report
+from ml.sensitivity.covariates import (
+    LeverCovariateStatus,
+    SensitivityCovariateReadiness,
+)
 from ml.whatif.readiness import ScenarioReadiness
+
+
+def _ready_covariate_readiness() -> SensitivityCovariateReadiness:
+    return SensitivityCovariateReadiness(
+        levers=(
+            LeverCovariateStatus(
+                lever_id="traffic_reduction",
+                label="Traffic reduction",
+                ready=True,
+                columns_present=("osm_road_count",),
+                columns_missing=(),
+                remediation="make pipelines.osm",
+            ),
+            LeverCovariateStatus(
+                lever_id="greening",
+                label="Greening / tree planting",
+                ready=True,
+                columns_present=("sat_ndvi_mean",),
+                columns_missing=(),
+                remediation="make pipelines.sentinel-openeo",
+            ),
+            LeverCovariateStatus(
+                lever_id="industrial_reduction",
+                label="Industrial activity reduction",
+                ready=True,
+                columns_present=("sat_no2_mean",),
+                columns_missing=(),
+                remediation="make pipelines.sentinel-openeo",
+            ),
+        ),
+        all_ready=True,
+        message=None,
+        dataset_dir="/data",
+        source="manifest",
+    )
 
 
 def _ready_readiness(**overrides) -> ScenarioReadiness:
@@ -28,7 +67,9 @@ def _ready_readiness(**overrides) -> ScenarioReadiness:
     return replace(base, **overrides)
 
 
-def test_build_data_health_report_healthy() -> None:
+@patch("ml.sensitivity.covariates.check_sensitivity_covariate_readiness")
+def test_build_data_health_report_healthy(mock_covariates) -> None:
+    mock_covariates.return_value = _ready_covariate_readiness()
     report = build_data_health_report(
         readiness=_ready_readiness(),
         aq_counts_by_pilot={"nestos": 200, "sandanski": 180},
@@ -69,7 +110,9 @@ def test_build_data_health_report_live_fallback_warning() -> None:
     assert report.overall == "degraded"
 
 
-def test_build_data_health_report_quick_check_ok_when_dataset_sufficient() -> None:
+@patch("ml.sensitivity.covariates.check_sensitivity_covariate_readiness")
+def test_build_data_health_report_quick_check_ok_when_dataset_sufficient(mock_covariates) -> None:
+    mock_covariates.return_value = _ready_covariate_readiness()
     report = build_data_health_report(
         readiness=_ready_readiness(
             live_rows_per_pilot={},
@@ -84,9 +127,11 @@ def test_build_data_health_report_quick_check_ok_when_dataset_sufficient() -> No
     assert report.overall == "healthy"
 
 
+@patch("ml.sensitivity.covariates.check_sensitivity_covariate_readiness")
 @patch("ml.data_health.check_scenario_readiness")
-def test_build_data_health_report_defaults(mock_readiness) -> None:
+def test_build_data_health_report_defaults(mock_readiness, mock_covariates) -> None:
     mock_readiness.return_value = _ready_readiness()
+    mock_covariates.return_value = _ready_covariate_readiness()
     report = build_data_health_report(aq_counts_by_pilot={"nestos": 100})
     assert report.pilot_cases
     mock_readiness.assert_called_once()

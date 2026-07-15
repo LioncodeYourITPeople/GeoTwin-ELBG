@@ -7,6 +7,7 @@ import pandas as pd
 from ml.data.config import DatasetBuildConfig, QualityGates
 from ml.data.schema import WEATHER_COLUMNS
 from ml.data.split import SplitFrames
+from ml.sensitivity.covariates import assess_frame_covariates
 
 
 class QualityGateError(RuntimeError):
@@ -19,6 +20,31 @@ def weather_coverage(frame: pd.DataFrame) -> float:
     if not columns or frame.empty:
         return 0.0
     return float(frame[columns].notna().all(axis=1).mean())
+
+
+def validate_covariate_completeness(
+    frame: pd.DataFrame,
+    gates: QualityGates,
+) -> list[str]:
+    """Validate OSM / Sentinel columns required for sensitivity policy levers."""
+    statuses = assess_frame_covariates(frame)
+    missing = [status for status in statuses if not status.ready]
+    if not missing:
+        return []
+
+    labels = ", ".join(status.label for status in missing)
+    if gates.require_sensitivity_covariates:
+        remediation = missing[0].remediation if missing else "Re-run ingestion pipelines."
+        raise QualityGateError(
+            f"Sensitivity covariates incomplete ({labels}). {remediation}",
+        )
+
+    return [
+        f"Sensitivity covariates incomplete for {status.label} "
+        f"(missing: {', '.join(status.columns_missing) or 'columns'}). "
+        f"{status.remediation}"
+        for status in missing
+    ]
 
 
 def validate_quality(
@@ -59,7 +85,14 @@ def validate_quality(
     if coverage > 0 and coverage < 1.0:
         warnings.append(f"Weather coverage is {coverage:.1%}")
 
+    warnings.extend(validate_covariate_completeness(frame, gates))
+
     return warnings
 
 
-__all__ = ["QualityGateError", "validate_quality", "weather_coverage"]
+__all__ = [
+    "QualityGateError",
+    "validate_covariate_completeness",
+    "validate_quality",
+    "weather_coverage",
+]

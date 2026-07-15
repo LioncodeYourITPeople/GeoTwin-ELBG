@@ -2,6 +2,7 @@
 
 import type {
   InterventionParamSchema,
+  SensitivityCovariateReadiness,
   SensitivityStudyListResponse,
   SensitivityStudyRequest,
   SensitivityStudyResponse,
@@ -456,6 +457,16 @@ async function parseApiError(response: Response, fallback: string): Promise<stri
   } catch {
     return raw || fallback;
   }
+}
+
+export async function fetchSensitivityCovariateReadiness(): Promise<SensitivityCovariateReadiness> {
+  const response = await fetch("/api/backend/api/ml/scenarios/sensitivity/readiness", {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Covariate readiness check failed (${response.status})`);
+  }
+  return (await response.json()) as SensitivityCovariateReadiness;
 }
 
 export async function runSensitivityStudy(

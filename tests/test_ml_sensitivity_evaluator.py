@@ -39,16 +39,16 @@ def test_warn_missing_covariates_lists_all_levers() -> None:
     warnings: list[str] = []
     _warn_missing_covariates(frame, warnings)
     assert len(warnings) == 1
-    assert "traffic_reduction" in warnings[0]
-    assert "greening" in warnings[0]
-    assert "industrial_reduction" in warnings[0]
+    assert "Traffic reduction" in warnings[0]
+    assert "Greening" in warnings[0]
+    assert "Industrial activity reduction" in warnings[0]
 
 
 def test_warn_missing_covariates_silent_when_covariates_present() -> None:
     frame = pd.DataFrame(
         {
             "pm25": [1.0],
-            "osm_roads_length": [10.0],
+            "osm_road_count": [10.0],
             "sat_ndvi_mean": [0.4],
             "sat_no2_mean": [0.02],
         },
@@ -73,7 +73,7 @@ def test_scenario_evaluator_uses_dataset_history_frame(
         {
             "pm25": [10.0, 11.0],
             "no2": [20.0, 21.0],
-            "osm_roads_length": [100.0, 100.0],
+            "osm_road_count": [100.0, 100.0],
         },
     )
     mock_build_frame.return_value = (frame, ["Using training dataset history."])

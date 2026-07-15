@@ -133,6 +133,50 @@ def test_sensitivity_study_get_not_found() -> None:
         app.dependency_overrides.clear()
 
 
+def test_sensitivity_covariate_readiness_requires_authentication() -> None:
+    client = TestClient(app)
+    response = client.get("/api/ml/scenarios/sensitivity/readiness")
+    assert response.status_code == 401
+
+
+def test_sensitivity_covariate_readiness_for_authenticated_user() -> None:
+    from ml.sensitivity.covariates import (
+        LeverCovariateStatus,
+        SensitivityCovariateReadiness,
+    )
+
+    readiness = SensitivityCovariateReadiness(
+        levers=(
+            LeverCovariateStatus(
+                lever_id="traffic_reduction",
+                label="Traffic reduction",
+                ready=True,
+                columns_present=("osm_road_count",),
+                columns_missing=(),
+                remediation="make pipelines.osm",
+            ),
+        ),
+        all_ready=True,
+        message=None,
+        dataset_dir="/tmp/training",
+        source="manifest",
+    )
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    try:
+        with patch(
+            "app.routers.scenarios.check_sensitivity_covariate_readiness",
+            return_value=readiness,
+        ):
+            client = TestClient(app)
+            response = client.get("/api/ml/scenarios/sensitivity/readiness")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["all_ready"] is True
+        assert payload["levers"][0]["lever_id"] == "traffic_reduction"
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_sensitivity_study_list_for_authenticated_user() -> None:
     sample = _sample_study_result().study
     app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")

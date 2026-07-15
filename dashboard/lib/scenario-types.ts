@@ -189,3 +189,20 @@ export type SensitivityStudySummary = {
 export type SensitivityStudyListResponse = {
   studies: SensitivityStudySummary[];
 };
+
+export type LeverCovariateStatus = {
+  lever_id: string;
+  label: string;
+  ready: boolean;
+  columns_present: string[];
+  columns_missing: string[];
+  remediation: string;
+};
+
+export type SensitivityCovariateReadiness = {
+  levers: LeverCovariateStatus[];
+  all_ready: boolean;
+  message: string | null;
+  dataset_dir: string;
+  source: string;
+};

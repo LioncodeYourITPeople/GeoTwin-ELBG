@@ -82,6 +82,26 @@ _BUILD_DATASET = DataHealthAction(
     min_role="admin",
 )
 
+_RUN_OSM = DataHealthAction(
+    id="run-osm",
+    label="Run OSM road network pipeline",
+    description="Ingest OSM road counts used by traffic-reduction sensitivity levers.",
+    kind="cli",
+    command="make pipelines.osm",
+    href="/ml",
+    min_role="admin",
+)
+
+_RUN_SENTINEL = DataHealthAction(
+    id="run-sentinel-openeo",
+    label="Run Sentinel openEO composites",
+    description="Ingest NDVI, NO₂, and aerosol rasters for greening and industrial levers.",
+    kind="cli",
+    command="make pipelines.sentinel-openeo",
+    href="/ml",
+    min_role="admin",
+)
+
 _TRAIN_LSTM = DataHealthAction(
     id="train-lstm",
     label="Train LSTM forecaster",
@@ -339,6 +359,34 @@ def _lstm_lookback_check(
     )
 
 
+def _sensitivity_covariate_check() -> DataHealthCheck:
+    from ml.sensitivity.covariates import check_sensitivity_covariate_readiness
+
+    readiness = check_sensitivity_covariate_readiness()
+    missing = [lever.label for lever in readiness.levers if not lever.ready]
+    if readiness.all_ready:
+        return DataHealthCheck(
+            id="sensitivity_covariates",
+            category="dataset",
+            label="Sensitivity policy covariates",
+            status="ok",
+            detail="OSM and Sentinel covariates are present for all default policy levers.",
+            current="All levers ready",
+            required="traffic_reduction, greening, industrial_reduction",
+        )
+
+    return DataHealthCheck(
+        id="sensitivity_covariates",
+        category="dataset",
+        label="Sensitivity policy covariates",
+        status="warning",
+        detail=readiness.message or f"Missing covariates for: {', '.join(missing)}.",
+        current=f"{len(readiness.levers) - len(missing)}/{len(readiness.levers)} levers ready",
+        required="OSM road counts + Sentinel NDVI/NO₂/aerosol in training dataset",
+        actions=(_RUN_OSM, _RUN_SENTINEL, _BUILD_DATASET),
+    )
+
+
 def _scenario_engine_check(readiness: ScenarioReadiness) -> DataHealthCheck:
     if readiness.ready:
         return DataHealthCheck(
@@ -410,6 +458,7 @@ def build_data_health_report(
             train_action=_TRAIN_RF,
         ),
         _lstm_lookback_check(readiness=readiness, pilot_cases=pilot_cases),
+        _sensitivity_covariate_check(),
         _scenario_engine_check(readiness),
     ]
 

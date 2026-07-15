@@ -15,6 +15,7 @@ class QualityGates:
     min_val_rows: int = 0
     min_weather_coverage: float = 0.0
     require_weather_columns: bool = False
+    require_sensitivity_covariates: bool = False
 
     @classmethod
     def strict(cls) -> QualityGates:
@@ -23,6 +24,7 @@ class QualityGates:
             min_val_rows=10,
             min_weather_coverage=0.5,
             require_weather_columns=True,
+            require_sensitivity_covariates=True,
         )
 
 
