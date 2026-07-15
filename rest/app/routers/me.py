@@ -49,9 +49,10 @@ async def delete_my_data(
     )
 
 
-@router.get("/me/export", response_class=dict)
+@router.get("/me/export", response_model=DataExportResponse)
 async def download_my_data(
     user: Annotated[User, Depends(RequireAuthenticated)],
     session: AsyncSessionDep,
-) -> dict:
-    return await export_user_data(session, user.sub)
+) -> DataExportResponse:
+    data = await export_user_data(session, user.sub)
+    return DataExportResponse(**data)

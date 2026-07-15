@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Cookie } from "lucide-react";
 
@@ -26,13 +26,17 @@ export function getCookieConsent(): CookieConsentValue | null {
   return readConsent();
 }
 
+function resolveInitialConsent(): CookieConsentValue | null {
+  if (typeof window === "undefined") {
+    // Suppress the banner during SSR; client hydration re-reads localStorage.
+    return "accepted";
+  }
+  return readConsent();
+}
+
 export function CookieConsentBanner() {
   const t = useTranslations("cookie_consent");
-  const [consent, setConsent] = useState<CookieConsentValue | null>("accepted");
-
-  useEffect(() => {
-    setConsent(readConsent());
-  }, []);
+  const [consent, setConsent] = useState(resolveInitialConsent);
 
   const handleChoice = useCallback((value: CookieConsentValue) => {
     try {
