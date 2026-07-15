@@ -13,7 +13,7 @@ from cron.daemon import (
     start_scheduler,
     stop_scheduler,
 )
-from cron.schedules import INGESTION_JOBS, get_job, next_run, validate_schedules
+from cron.schedules import GDPR_JOBS, INGESTION_JOBS, get_gdpr_job, get_job, next_run, validate_schedules
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -54,6 +54,11 @@ def _cmd_list() -> int:
         print(
             f"{job.job_id:10} {job.schedule:16} {job.graph:18} next={nxt.isoformat()}  {job.description}",
         )
+    for job in GDPR_JOBS:
+        nxt = next_run(job.schedule, after=now)
+        print(
+            f"{job.job_id:10} {job.schedule:16} {'gdpr-retention':18} next={nxt.isoformat()}  {job.description}",
+        )
     return 0
 
 
@@ -65,13 +70,17 @@ def _cmd_status() -> int:
 
 def _cmd_run_now(target: str) -> int:
     job = get_job(target)
-    if job is None:
+    gdpr_job = get_gdpr_job(target)
+    if job is None and gdpr_job is None:
         print(f"Unknown job or graph: {target}", file=sys.stderr)
         print("Use `python -m cron list` to see options.", file=sys.stderr)
         return 1
 
     paths = resolve_runtime()
-    return IngestionScheduler(paths).run_once(job)
+    scheduler = IngestionScheduler(paths)
+    if gdpr_job is not None:
+        return scheduler.run_gdpr_once(gdpr_job)
+    return scheduler.run_once(job)  # type: ignore[arg-type]
 
 
 def main(argv: list[str] | None = None) -> int:

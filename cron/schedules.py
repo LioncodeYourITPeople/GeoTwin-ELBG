@@ -17,6 +17,22 @@ class IngestionJob:
     args: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class GdprJob:
+    job_id: str
+    schedule: str
+    description: str
+
+
+GDPR_JOBS: tuple[GdprJob, ...] = (
+    GdprJob(
+        job_id="gdpr-retention",
+        schedule="0 3 * * 0",
+        description="Weekly GDPR retention: purge expired grants and enforce data retention policies",
+    ),
+)
+
+
 # Ingestion job schedules (UTC). See cron/README.md.
 INGESTION_JOBS: tuple[IngestionJob, ...] = (
     IngestionJob(
@@ -125,6 +141,9 @@ def validate_schedules() -> None:
     for job in INGESTION_JOBS:
         if not croniter.is_valid(job.schedule):
             raise ValueError(f"Invalid cron schedule for {job.job_id}: {job.schedule}")
+    for job in GDPR_JOBS:
+        if not croniter.is_valid(job.schedule):
+            raise ValueError(f"Invalid cron schedule for {job.job_id}: {job.schedule}")
 
 
 def next_run(
@@ -145,6 +164,13 @@ def is_due(
     if last_run is None:
         return False
     return next_run(schedule, after=last_run) <= now
+
+
+def get_gdpr_job(job_id: str) -> GdprJob | None:
+    for job in GDPR_JOBS:
+        if job.job_id == job_id:
+            return job
+    return None
 
 
 def get_job(job_id: str) -> IngestionJob | None:

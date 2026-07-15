@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { AiAdvisoryNotice } from "@/components/compliance/ai-advisory-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -478,6 +479,8 @@ export function SensitivityPanel({
 
   return (
     <div className="space-y-6">
+      <AiAdvisoryNotice />
+
       {showPageHeader ? (
         <PageHeader
           icon={BarChart3}

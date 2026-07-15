@@ -16,7 +16,7 @@ from cron.config import (
     runtime_env,
     state_dir,
 )
-from cron.schedules import INGESTION_JOBS, IngestionJob, is_due, next_run
+from cron.schedules import GDPR_JOBS, GdprJob, INGESTION_JOBS, IngestionJob, is_due, next_run
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +82,7 @@ def daemonize(log_path: Path) -> None:
     os.umask(0o022)
 
 
-class IngestionScheduler:
+class GeoTwinScheduler:
     def __init__(self, paths: RuntimePaths) -> None:
         self.paths = paths
         self.env = runtime_env(paths.root)
@@ -95,6 +95,8 @@ class IngestionScheduler:
             return
         for job in INGESTION_JOBS:
             self.last_run[job.job_id] = now
+        for job in GDPR_JOBS:
+            self.last_run[job.job_id] = now
         self._initialized = True
         logger.info("Scheduler armed; next runs will follow cron expressions (UTC)")
 
@@ -106,9 +108,9 @@ class IngestionScheduler:
                 continue
             finished.append(job_id)
             if code == 0:
-                logger.info("Pipeline job %s finished successfully", job_id)
+                logger.info("Job %s finished successfully", job_id)
             else:
-                logger.error("Pipeline job %s failed with exit code %s", job_id, code)
+                logger.error("Job %s failed with exit code %s", job_id, code)
 
         for job_id in finished:
             self.running.pop(job_id, None)
@@ -120,22 +122,37 @@ class IngestionScheduler:
             return [str(self.paths.python), "-m", "reports", job.graph, *job.args]
         return [str(self.paths.python), "-m", "pipelines.run", job.graph]
 
-    def _start_job(self, job: IngestionJob) -> None:
-        if job.job_id in self.running:
-            logger.warning("Skipping %s — previous run still in progress", job.job_id)
+    def _gdpr_command(self, job: GdprJob) -> list[str]:
+        return [str(self.paths.python), str(self.paths.root / "cron" / "gdpr_retention.py")]
+
+    def _start_subprocess(
+        self,
+        job_id: str,
+        command: list[str],
+        *,
+        label: str,
+    ) -> None:
+        if job_id in self.running:
+            logger.warning("Skipping %s — previous run still in progress", job_id)
             return
 
-        logger.info("Starting job %s (%s)", job.job_id, job.graph)
+        logger.info("Starting job %s (%s)", job_id, label)
         log_handle = open(self.paths.log_path, "a", encoding="utf-8")
         process = subprocess.Popen(
-            self._job_command(job),
+            command,
             cwd=self.paths.root,
             env=self.env,
             stdout=log_handle,
             stderr=subprocess.STDOUT,
         )
-        self.running[job.job_id] = process
-        self.last_run[job.job_id] = datetime.now(UTC)
+        self.running[job_id] = process
+        self.last_run[job_id] = datetime.now(UTC)
+
+    def _start_ingestion_job(self, job: IngestionJob) -> None:
+        self._start_subprocess(job.job_id, self._job_command(job), label=job.graph)
+
+    def _start_gdpr_job(self, job: GdprJob) -> None:
+        self._start_subprocess(job.job_id, self._gdpr_command(job), label=job.description)
 
     def tick(self, now: datetime | None = None) -> None:
         current = now or datetime.now(UTC)
@@ -146,7 +163,13 @@ class IngestionScheduler:
             last = self.last_run.get(job.job_id)
             if last is None or not is_due(job.schedule, now=current, last_run=last):
                 continue
-            self._start_job(job)
+            self._start_ingestion_job(job)
+
+        for job in GDPR_JOBS:
+            last = self.last_run.get(job.job_id)
+            if last is None or not is_due(job.schedule, now=current, last_run=last):
+                continue
+            self._start_gdpr_job(job)
 
     def run_once(self, job: IngestionJob, *, wait: bool = True) -> int:
         logger.info("Running job once: %s (%s)", job.job_id, job.graph)
@@ -160,18 +183,38 @@ class IngestionScheduler:
             return completed.returncode
         return completed.returncode
 
+    def run_gdpr_once(self, job: GdprJob, *, wait: bool = True) -> int:
+        logger.info("Running GDPR job once: %s", job.job_id)
+        completed = subprocess.run(
+            self._gdpr_command(job),
+            cwd=self.paths.root,
+            env=self.env,
+            check=False,
+        )
+        if wait:
+            return completed.returncode
+        return completed.returncode
+
     def run_forever(self) -> None:
         logger.info(
-            "GeoTwin ingestion scheduler started (poll=%ss, jobs=%s)",
+            "GeoTwin scheduler started (poll=%ss, ingestion=%s, gdpr=%s)",
             poll_interval_seconds(),
             len(INGESTION_JOBS),
+            len(GDPR_JOBS),
         )
         for job in INGESTION_JOBS:
             logger.info(
-                "  %-9s %-18s %s — %s",
+                "  [ingest] %-9s %-18s %s — %s",
                 job.job_id,
                 job.schedule,
                 job.graph,
+                job.description,
+            )
+        for job in GDPR_JOBS:
+            logger.info(
+                "  [gdpr]   %-9s %-18s %s",
+                job.job_id,
+                job.schedule,
                 job.description,
             )
 
@@ -190,10 +233,13 @@ class IngestionScheduler:
             time.sleep(poll_interval_seconds())
 
         for job_id, process in list(self.running.items()):
-            logger.info("Terminating in-flight pipeline %s", job_id)
+            logger.info("Terminating in-flight job %s", job_id)
             process.terminate()
 
         logger.info("Scheduler stopped")
+
+
+IngestionScheduler = GeoTwinScheduler
 
 
 def start_scheduler(*, foreground: bool, python: str | None = None) -> None:
@@ -253,16 +299,27 @@ def scheduler_status() -> dict[str, object]:
 
     jobs = []
     for job in INGESTION_JOBS:
-        last = None
         jobs.append(
             {
                 "job_id": job.job_id,
+                "kind": "ingestion",
                 "graph": job.graph,
                 "schedule": job.schedule,
                 "source": job.source,
                 "description": job.description,
                 "next_run": next_run(job.schedule, after=now).isoformat(),
-                "last_run": last,
+                "last_run": None,
+            },
+        )
+    for job in GDPR_JOBS:
+        jobs.append(
+            {
+                "job_id": job.job_id,
+                "kind": "gdpr",
+                "schedule": job.schedule,
+                "description": job.description,
+                "next_run": next_run(job.schedule, after=now).isoformat(),
+                "last_run": None,
             },
         )
 

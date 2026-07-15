@@ -14,6 +14,7 @@ import {
   Map as MapIcon,
   Satellite,
   Share2,
+  ShieldCheck,
 } from "lucide-react";
 
 export type DashboardNavMatch = "exact" | "prefix";
@@ -175,6 +176,22 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         icon: Satellite,
         tKey: "ngsi_ld_flow",
         tShortKey: "flow",
+      },
+    ],
+  },
+  {
+    id: "account",
+    label: "Account",
+    tKey: "account",
+    items: [
+      {
+        href: "/my-data",
+        label: "My data",
+        shortLabel: "My data",
+        icon: ShieldCheck,
+        match: "exact",
+        tKey: "my_data",
+        tShortKey: "my_data",
       },
     ],
   },

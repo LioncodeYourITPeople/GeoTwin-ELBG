@@ -33,7 +33,9 @@
     "flow": "Flow",
     "help": "Help",
     "user_guides": "User guides",
-    "guides": "Guides"
+    "guides": "Guides",
+    "account": "Account",
+    "my_data": "My data"
   },
   "help": {
     "title": "User guides",
@@ -953,5 +955,54 @@
     "page_of": "Page {page} of {pages}",
     "about_title": "About this data",
     "about_desc": "Rows are historized NGSI-LD entities written by CAMS, EEA, and reference geodata pipelines into TimescaleDB. Values are shown in human-readable units where available."
+  },
+  "my_data": {
+    "page_title": "My data",
+    "page_desc": "View, export, or request deletion of personal data held about you in GeoTwin.",
+    "profile_title": "Your account",
+    "profile_desc": "Identity information from your login session.",
+    "field_name": "Name",
+    "field_email": "Email",
+    "field_username": "Username",
+    "field_roles": "Roles",
+    "keycloak_note": "Profile updates and password changes are managed in Keycloak (Manage account in the sidebar).",
+    "your_data": "Your personal data in GeoTwin",
+    "your_data_desc": "Proposals, comments, sharing activity, and audit events linked to your account.",
+    "exported_at": "Last loaded: {time}",
+    "total_records": "{count, plural, =0 {No records found} one {# record total} other {# records total}}",
+    "section_proposals_created": "Proposals created",
+    "section_proposals_decided": "Proposals decided",
+    "section_proposals_assigned": "Proposals assigned",
+    "section_comments": "Comments",
+    "section_audit_events": "Audit events",
+    "section_data_share_requests": "Data share requests",
+    "section_data_share_grants": "Data share grants",
+    "section_data_share_audit_events": "Sharing audit events",
+    "no_data": "No personal data records are currently linked to your account.",
+    "refresh": "Refresh",
+    "download_json": "Download JSON",
+    "download_failed": "Could not download your data",
+    "delete_title": "Delete my data",
+    "delete_desc": "Anonymizes your personal data in GeoTwin (proposals, comments, audit trails). Your Keycloak login account is not deleted — contact your coordinator to remove it.",
+    "delete_button": "Delete my data",
+    "delete_confirm": "This will anonymize your personal data in GeoTwin. Your Keycloak account will remain active. Continue?",
+    "delete_success_title": "Data anonymized",
+    "load_failed": "Could not load your data",
+    "delete_failed": "Could not delete your data",
+    "error_title": "Something went wrong",
+    "privacy_guide": "For more about your rights, see",
+    "privacy_guide_link": "Data and privacy"
+  },
+  "ai_disclosure": {
+    "title": "AI-Generated Content",
+    "body": "Some results in this system are produced by artificial intelligence models and are provided for advisory purposes only. They require human review before any action is taken.",
+    "learn_more": "Learn more about the EU AI Act.",
+    "dismiss": "Got it"
+  },
+  "cookie_consent": {
+    "title": "Cookie consent",
+    "body": "This site uses only strictly necessary session cookies for authentication. No tracking or analytics cookies are used. Your consent is stored locally in your browser.",
+    "accept": "Accept",
+    "reject": "Reject"
   }
 }

@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import { AiAdvisoryNotice } from "@/components/compliance/ai-advisory-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { DataHealthPanel } from "@/components/data-health/data-health-panel";
 import { Button } from "@/components/ui/button";
@@ -310,6 +311,8 @@ export function ScenariosPanel({
         description={t('page_desc')}
         meta={t('access', { role: roleLabel("authenticated") })}
       />
+
+      <AiAdvisoryNotice />
 
       <DataHealthPanel userRoles={user?.roles ?? []} compact className="mb-2" />
 

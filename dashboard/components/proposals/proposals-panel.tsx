@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { AiAdvisoryNotice } from "@/components/compliance/ai-advisory-notice";
 import { ClipboardCheck, LoaderCircle, RefreshCw } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -141,6 +142,8 @@ export function ProposalsPanel({
         description={t('page_desc')}
         icon={ClipboardCheck}
       />
+
+      <AiAdvisoryNotice />
 
       {error ? (
         <Alert variant="destructive">

@@ -64,8 +64,9 @@ All times are **UTC** (standard 5-field cron syntax).
 | `ml-forecast` | `run-inference` | `30 6 * * *` | LSTM forecast + RF scoring, publish to Scorpio |
 | `ml-score` | `run-inference` | `0 7 * * 1` | RF risk scoring after weekly retrain (Mondays) |
 | `municipal-reports` | `generate-all` | `0 8 * * 1` | Weekly municipal analytics CSV reports (Mondays) |
+| `gdpr-retention` | — | `0 3 * * 0` | Weekly GDPR retention: purge expired grants, anonymize stale audit PII |
 
-Schedules are defined in `cron/schedules.py`. Jobs with `runner: ml` invoke `python -m ml …`; `runner: report` invokes `python -m reports …`; all others use `python -m pipelines.run …`.
+Schedules are defined in `cron/schedules.py`. Jobs with `runner: ml` invoke `python -m ml …`; `runner: report` invokes `python -m reports …`; GDPR jobs run `cron/gdpr_retention.py`; all others use `python -m pipelines.run …`.
 
 ## Runtime files
 
@@ -85,6 +86,7 @@ All paths under `.geotwin/` are gitignored. Remove stale pid/log files manually 
 | `GEOTWIN_CRON_POLL_SECONDS` | `30` | How often the daemon checks for due jobs (minimum 5) |
 | `GEOTWIN_CRON_TZ` | `UTC` | Documented timezone label (schedules are evaluated in UTC) |
 | `GEOTWIN_PYTHON` | `.venv/bin/python` | Interpreter for pipeline subprocesses |
+| `GDPR_RETENTION_MONTHS` | `12` | Months before audit PII is pseudonymized by the weekly GDPR job |
 
 The daemon loads `.env` from the repo root and sets `PYTHONPATH` to `.:storage`, with the same Docker Compose hostname rewrites as `scripts/sourceme` (`postgres` → `localhost`, etc.).
 

@@ -39,12 +39,24 @@ Do not copy sensitive exports to personal email or USB drives unless your organi
 
 Depending on applicable law (including GDPR in the EU), you may have the right to:
 
-- Access personal data held about you
-- Request correction of inaccurate information
-- Ask for deletion where there is no lawful reason to keep the data
+- **Access** personal data held about you — use **My data** (`/my-data`) in the dashboard
+- **Export** your data in a portable format (JSON) — available on the same page
+- **Request correction** of inaccurate information via your coordinator
+- **Ask for deletion** where there is no lawful reason to keep the data — use **Delete my data** on `/my-data`
 - Object to certain processing
 
 Contact your municipality’s data protection officer or GeoTwin coordinator to exercise these rights. The project team can support municipalities but cannot override local legal responsibility.
+
+## AI transparency
+
+Some results in GeoTwin are produced by artificial intelligence models (LSTM forecasting, Random Forest risk scoring). These are provided for advisory purposes only and are clearly marked:
+
+- An **AI disclosure banner** appears when you first use the dashboard (dismissible after acknowledgement)
+- **Persistent AI notices** appear on ML jobs, scenarios, sensitivity analysis, analytics, and proposals pages
+- Each AI proposal includes transparency metadata: model versions, confidence levels, and explainability information
+- All AI outputs require human review before any municipal action is taken
+
+For details, see the [Data Management Plan](../../Data-Management-Plan.md) and [Ethics Impact Assessment](../../Ethics-Impact-Assessment.md).
 
 ## Security habits
 
