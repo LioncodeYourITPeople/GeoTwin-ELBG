@@ -121,6 +121,17 @@ def _demo_specs() -> list[DemoProposalSpec]:
                         "impact_pm25_pct": -14.2,
                         "direction": "reduces",
                         "confidence": "medium",
+                        "impact_intervals": [
+                            {
+                                "metric": "delta_pm25_pct",
+                                "point": -14.2,
+                                "lower": -17.8,
+                                "upper": -11.0,
+                                "level": 0.95,
+                                "n_samples": 4,
+                                "method": "percentile",
+                            },
+                        ],
                     },
                     {
                         "rank": 2,
@@ -129,6 +140,17 @@ def _demo_specs() -> list[DemoProposalSpec]:
                         "impact_pm25_pct": -9.1,
                         "direction": "reduces",
                         "confidence": "medium",
+                        "impact_intervals": [
+                            {
+                                "metric": "delta_pm25_pct",
+                                "point": -9.1,
+                                "lower": -12.5,
+                                "upper": -6.3,
+                                "level": 0.95,
+                                "n_samples": 4,
+                                "method": "percentile",
+                            },
+                        ],
                     },
                 ],
                 "quantified_impacts": [],
@@ -139,7 +161,20 @@ def _demo_specs() -> list[DemoProposalSpec]:
                 "status": "success",
                 "demo": True,
             },
-            transparency=build_transparency(),
+            transparency=build_transparency(
+                confidence_level="medium",
+                confidence_intervals=[
+                    {
+                        "metric": "delta_pm25_pct",
+                        "factor_id": "traffic_reduction",
+                        "label": "Peak traffic reduction",
+                        "point": -14.2,
+                        "lower": -17.8,
+                        "upper": -11.0,
+                        "level": 0.95,
+                    },
+                ],
+            ),
         ),
     ]
 

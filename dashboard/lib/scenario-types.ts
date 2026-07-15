@@ -118,6 +118,16 @@ export type SensitivityStudyRequest = {
   history_days?: number;
 };
 
+export type ImpactInterval = {
+  metric: string;
+  point: number;
+  lower: number;
+  upper: number;
+  level: number;
+  n_samples: number | null;
+  method: string;
+};
+
 export type QuantifiedImpact = {
   parameter: string;
   label: string;
@@ -129,6 +139,7 @@ export type QuantifiedImpact = {
   relative_delta_no2_pct: number | null;
   elasticity: number | null;
   importance_share_pct: number | null;
+  impact_intervals: ImpactInterval[];
 };
 
 export type FactorRanking = {
@@ -141,6 +152,7 @@ export type FactorRanking = {
   confidence: string;
   score: number;
   importance_share_pct: number | null;
+  impact_intervals: ImpactInterval[];
 };
 
 export type OATCurve = {

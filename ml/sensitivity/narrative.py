@@ -21,6 +21,10 @@ COVARIATE_HINT = (
     "Rebuild the dataset after running the data pipelines."
 )
 
+WIDE_INTERVAL_HINT = (
+    "Wide intervals reflect disagreement across pilot sites and forecast horizons."
+)
+
 
 @dataclass(frozen=True, slots=True)
 class SensitivitySummary:
@@ -66,6 +70,39 @@ def _format_pct(value: float | None) -> str:
     return f"{sign}{value:.1f}%"
 
 
+def _find_ci(rank: FactorRanking, metric: str = "delta_pm25_pct") -> dict[str, Any] | None:
+    """Find the confidence interval for a given metric from a ranking's intervals."""
+    for iv in rank.impact_intervals:
+        if iv.get("metric") == metric:
+            return iv
+    return None
+
+
+def _format_pct_with_ci(
+    value: float | None,
+    ci: dict[str, Any] | None,
+) -> str:
+    """Format a percentage value with optional CI suffix."""
+    base = _format_pct(value)
+    if ci is None or value is None:
+        return base
+    level_pct = int(ci.get("level", 0.95) * 100)
+    lower = ci.get("lower", 0.0)
+    upper = ci.get("upper", 0.0)
+    return f"{base} ({level_pct}% CI: {_format_pct(lower)} to {_format_pct(upper)})"
+
+
+def _is_wide_interval(ci: dict[str, Any] | None) -> bool:
+    """Return True when the CI width exceeds 30% of the point estimate magnitude."""
+    if ci is None:
+        return False
+    point = abs(ci.get("point", 0.0))
+    if point < NEGLIGIBLE_PM25_PCT:
+        return False
+    width = abs(ci.get("upper", 0.0) - ci.get("lower", 0.0))
+    return width / point > 0.6
+
+
 def _headline_all_negligible(problem: SensitivityProblem) -> str:
     ref = problem.reference_value
     return (
@@ -83,7 +120,8 @@ def _headline(top: FactorRanking, problem: SensitivityProblem) -> str:
         "increases": "increases",
         "neutral": "has little effect on",
     }[top.direction]
-    pct = _format_pct(top.impact_pm25_pct)
+    ci = _find_ci(top, "delta_pm25_pct")
+    pct = _format_pct_with_ci(top.impact_pm25_pct, ci)
     ref = problem.reference_value
     return (
         f"{top.label} is the strongest policy lever: it {direction_word} "
@@ -106,7 +144,8 @@ def _bullet(
             )
         return " — ".join(parts)
 
-    pct = _format_pct(rank.impact_pm25_pct)
+    ci = _find_ci(rank, "delta_pm25_pct")
+    pct = _format_pct_with_ci(rank.impact_pm25_pct, ci)
     parts = [f"{rank.label}: {pct} PM2.5 change at {ref:.0f}% intervention"]
     if rank.importance_share_pct is not None and not _is_negligible(rank):
         parts.append(f"contributes ~{rank.importance_share_pct:.0f}% of outcome variation")
@@ -123,6 +162,14 @@ def _warning_bullets(warnings: tuple[str, ...]) -> tuple[str, ...]:
         seen.add(normalized)
         unique.append(normalized)
     return tuple(unique[:2])
+
+
+def _any_wide_interval(rankings: list[FactorRanking]) -> bool:
+    for rank in rankings:
+        ci = _find_ci(rank, "delta_pm25_pct")
+        if _is_wide_interval(ci):
+            return True
+    return False
 
 
 def build_summary(
@@ -153,6 +200,8 @@ def build_summary(
     ]
     if all_negligible:
         bullets.append(COVARIATE_HINT)
+    if _any_wide_interval(rankings[:top_n]):
+        bullets.append(WIDE_INTERVAL_HINT)
     bullets.extend(_warning_bullets(warnings))
 
     return SensitivitySummary(

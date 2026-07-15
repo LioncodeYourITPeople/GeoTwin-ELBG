@@ -624,10 +624,45 @@ async def create_proposal_from_sensitivity_study(
         "rankings": study.rankings[:5],
         "quantified_impacts": study.quantified_impacts,
         "summary": study.summary,
-        "problem": study.problem,
+        "problem": study.study.problem if hasattr(study, "study") else study.problem,
         "status": study.status,
     }
-    transparency = build_transparency()
+
+    confidence_intervals: list[dict[str, Any]] = []
+    top_intervals = top.get("impact_intervals", []) if isinstance(top, dict) else []
+    for iv in top_intervals:
+        if isinstance(iv, dict):
+            confidence_intervals.append({
+                "metric": iv.get("metric"),
+                "factor_id": top.get("factor_id"),
+                "label": top.get("label"),
+                "point": iv.get("point"),
+                "lower": iv.get("lower"),
+                "upper": iv.get("upper"),
+                "level": iv.get("level", 0.95),
+            })
+
+    if confidence_intervals:
+        rel_widths = []
+        for ci in confidence_intervals:
+            point = abs(ci.get("point") or 0.0)
+            if point > 0:
+                width = abs((ci.get("upper") or 0.0) - (ci.get("lower") or 0.0))
+                rel_widths.append(width / point)
+        avg_width = sum(rel_widths) / len(rel_widths) if rel_widths else 1.0
+        if avg_width < 0.3:
+            ci_level = "high"
+        elif avg_width < 0.6:
+            ci_level = "medium"
+        else:
+            ci_level = "low"
+    else:
+        ci_level = "medium"
+
+    transparency = build_transparency(
+        confidence_level=ci_level,
+        confidence_intervals=confidence_intervals,
+    )
     return await create_proposal(
         session,
         source_type="sensitivity_study",

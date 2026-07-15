@@ -20,6 +20,8 @@ class OATCurve:
     values: list[float]
     outputs: list[float]
     impact_outputs: list[dict[str, Any]]
+    pm25_pct_samples: list[tuple[float, ...] | None] | None = None
+    pm25_abs_samples: list[tuple[float, ...] | None] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -67,6 +69,8 @@ def run_oat(
         values = np.linspace(param.bounds[0], param.bounds[1], steps)
         outputs: list[float] = []
         impact_outputs: list[dict[str, Any]] = []
+        pct_samples_per_value: list[tuple[float, ...] | None] = []
+        abs_samples_per_value: list[tuple[float, ...] | None] = []
 
         for value in values:
             param_values = dict(baseline_values)
@@ -74,6 +78,8 @@ def run_oat(
             impact = evaluator.evaluate(param_values)
             impact_outputs.append(_impact_to_dict(impact))
             outputs.append(impact.metric_value(problem.output_metric))
+            pct_samples_per_value.append(impact.pm25_pct_samples)
+            abs_samples_per_value.append(impact.pm25_abs_samples)
 
         curves.append(
             OATCurve(
@@ -82,6 +88,8 @@ def run_oat(
                 values=[float(value) for value in values],
                 outputs=outputs,
                 impact_outputs=impact_outputs,
+                pm25_pct_samples=pct_samples_per_value,
+                pm25_abs_samples=abs_samples_per_value,
             ),
         )
 

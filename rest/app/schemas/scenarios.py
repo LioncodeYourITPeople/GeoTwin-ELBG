@@ -160,6 +160,16 @@ class SensitivityStudyRequest(BaseModel):
     history_days: int = 90
 
 
+class ImpactIntervalResponse(BaseModel):
+    metric: str
+    point: float
+    lower: float
+    upper: float
+    level: float = 0.95
+    n_samples: int | None = None
+    method: str = "percentile"
+
+
 class QuantifiedImpactResponse(BaseModel):
     parameter: str
     label: str
@@ -171,6 +181,7 @@ class QuantifiedImpactResponse(BaseModel):
     relative_delta_no2_pct: float | None = None
     elasticity: float | None = None
     importance_share_pct: float | None = None
+    impact_intervals: list[ImpactIntervalResponse] = Field(default_factory=list)
 
 
 class FactorRankingResponse(BaseModel):
@@ -183,6 +194,7 @@ class FactorRankingResponse(BaseModel):
     confidence: str
     score: float
     importance_share_pct: float | None = None
+    impact_intervals: list[ImpactIntervalResponse] = Field(default_factory=list)
 
 
 class OATCurveResponse(BaseModel):

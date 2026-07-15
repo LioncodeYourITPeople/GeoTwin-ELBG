@@ -33,6 +33,7 @@ import {
 } from "@/lib/scenarios";
 import type {
   FactorRanking,
+  ImpactInterval,
   InterventionType,
   OATCurve,
   QuantifiedImpact,
@@ -69,6 +70,29 @@ function sensitivityParamOptions(types: InterventionType[]) {
 
 function formatPct(value: number | null | undefined): string {
   return formatSensitivityPct(value);
+}
+
+function findCI(
+  intervals: ImpactInterval[] | undefined,
+  metric: string,
+): ImpactInterval | undefined {
+  return intervals?.find((iv) => iv.metric === metric);
+}
+
+function formatCILabel(ci: ImpactInterval | undefined): string {
+  if (!ci) return "";
+  const levelPct = Math.round(ci.level * 100);
+  return `${levelPct}% CI: ${formatPct(ci.lower)} to ${formatPct(ci.upper)}`;
+}
+
+function formatPctWithCI(
+  value: number | null | undefined,
+  intervals: ImpactInterval[] | undefined,
+): string {
+  const base = formatPct(value);
+  const ci = findCI(intervals, "delta_pm25_pct");
+  if (!ci) return base;
+  return `${base} [${formatPct(ci.lower)}, ${formatPct(ci.upper)}]`;
 }
 
 function formatTimestamp(value: string | null | undefined): string {
@@ -145,12 +169,14 @@ function TornadoChart({ rankings }: { rankings: FactorRanking[] }) {
           ? 0
           : Math.max((magnitude / scaleMax) * 100, 4);
         const isReduction = item.direction === "reduces";
+        const ci = findCI(item.impact_intervals, "delta_pm25_pct");
+        const hasCI = ci !== undefined && ci.n_samples !== null && ci.n_samples >= 2;
         return (
           <div key={item.factor_id} className="space-y-1">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium">{item.label}</span>
               <span className="text-muted-foreground">
-                {formatPct(item.impact_pm25_pct)}
+                {formatPctWithCI(item.impact_pm25_pct, item.impact_intervals)}
               </span>
             </div>
             <div className="h-3 rounded-full bg-muted">
@@ -161,6 +187,26 @@ function TornadoChart({ rankings }: { rankings: FactorRanking[] }) {
                 )}
                 style={{ width: `${width}%` }}
               />
+              {hasCI && ci ? (
+                <svg
+                  className="relative -mt-3 ml-0 h-3"
+                  style={{ width: `${width}%` }}
+                  viewBox="0 0 100 12"
+                  preserveAspectRatio="none"
+                >
+                  <line
+                    x1="0"
+                    y1="6"
+                    x2="100"
+                    y2="6"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    className="text-muted-foreground"
+                  />
+                  <line x1="0" y1="2" x2="0" y2="10" stroke="currentColor" strokeWidth="1.5" className="text-muted-foreground" />
+                  <line x1="100" y1="2" x2="100" y2="10" stroke="currentColor" strokeWidth="1.5" className="text-muted-foreground" />
+                </svg>
+              ) : null}
             </div>
           </div>
         );
@@ -225,21 +271,29 @@ function QuantifiedImpactGrid({ impacts }: { impacts: QuantifiedImpact[] }) {
   const t = useTranslations("scenarios");
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {impacts.map((impact) => (
-        <div
-          key={impact.parameter}
-          className="rounded-lg border border-border/60 bg-muted/30 p-3"
-        >
-          <p className="text-sm font-medium">{impact.label}</p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight">
-            {formatPct(impact.relative_delta_pm25_pct)}
-          </p>
-          <p className="text-xs text-muted-foreground">{t('pm25_at_percent', { value: impact.at_value })}</p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {t('absolute_deltas', { pm25: impact.absolute_delta_pm25.toFixed(2), no2: impact.absolute_delta_no2.toFixed(2) })}
-          </p>
-        </div>
-      ))}
+      {impacts.map((impact) => {
+        const ci = findCI(impact.impact_intervals, "delta_pm25_pct");
+        return (
+          <div
+            key={impact.parameter}
+            className="rounded-lg border border-border/60 bg-muted/30 p-3"
+          >
+            <p className="text-sm font-medium">{impact.label}</p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight">
+              {formatPct(impact.relative_delta_pm25_pct)}
+            </p>
+            {ci ? (
+              <p className="text-xs text-muted-foreground">{formatCILabel(ci)}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">—</p>
+            )}
+            <p className="text-xs text-muted-foreground">{t('pm25_at_percent', { value: impact.at_value })}</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t('absolute_deltas', { pm25: impact.absolute_delta_pm25.toFixed(2), no2: impact.absolute_delta_no2.toFixed(2) })}
+            </p>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -687,36 +741,44 @@ export function SensitivityPanel({
                   <th className="pb-2 pr-4">{t('rank_hash')}</th>
                   <th className="pb-2 pr-4">{t('factor')}</th>
                   <th className="pb-2 pr-4">{t('pm25_change')}</th>
+                  <th className="pb-2 pr-4">{t('ci_column')}</th>
                   <th className="pb-2 pr-4">{t('direction')}</th>
                   <th className="pb-2 pr-4">{t('variation_share')}</th>
                   <th className="pb-2">{t('confidence')}</th>
                 </tr>
               </thead>
               <tbody>
-                {result.rankings.map((row) => (
-                  <tr key={row.factor_id} className="border-b border-border/50">
-                    <td className="py-2 pr-4">{row.rank}</td>
-                    <td className="py-2 pr-4 font-medium">{row.label}</td>
-                    <td className="py-2 pr-4">{formatPct(row.impact_pm25_pct)}</td>
-                    <td className="py-2 pr-4">
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-xs font-medium",
-                          directionClass(row.direction),
-                        )}
-                      >
-                        {row.direction}
-                      </span>
-                    </td>
-                    <td className="py-2 pr-4">
-                      {row.importance_share_pct !== null &&
-                      row.importance_share_pct !== undefined
-                        ? `${row.importance_share_pct.toFixed(0)}%`
-                        : "—"}
-                    </td>
-                    <td className="py-2 capitalize">{row.confidence}</td>
-                  </tr>
-                ))}
+                {result.rankings.map((row) => {
+                  const ci = findCI(row.impact_intervals, "delta_pm25_pct");
+                  const hasCI = ci !== undefined && ci.n_samples !== null && ci.n_samples >= 2;
+                  return (
+                    <tr key={row.factor_id} className="border-b border-border/50">
+                      <td className="py-2 pr-4">{row.rank}</td>
+                      <td className="py-2 pr-4 font-medium">{row.label}</td>
+                      <td className="py-2 pr-4">{formatPct(row.impact_pm25_pct)}</td>
+                      <td className="py-2 pr-4 text-xs text-muted-foreground">
+                        {hasCI ? formatCILabel(ci) : t('ci_unavailable')}
+                      </td>
+                      <td className="py-2 pr-4">
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-xs font-medium",
+                            directionClass(row.direction),
+                          )}
+                        >
+                          {row.direction}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-4">
+                        {row.importance_share_pct !== null &&
+                        row.importance_share_pct !== undefined
+                          ? `${row.importance_share_pct.toFixed(0)}%`
+                          : "—"}
+                      </td>
+                      <td className="py-2 capitalize">{row.confidence}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </CardContent>

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from ml.sensitivity.intervals import ImpactInterval, compute_impact_intervals
 from ml.sensitivity.oat import OATCurve, OATResult
 from ml.sensitivity.problem import SensitivityParameter, SensitivityProblem
 from ml.sensitivity.types import SobolResult
@@ -26,6 +27,7 @@ class QuantifiedImpact:
     relative_delta_no2_pct: float | None
     elasticity: float | None
     importance_share_pct: float | None = None
+    impact_intervals: tuple[ImpactInterval, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -111,6 +113,27 @@ def _elasticity(curve: OATCurve, at_value: float, metric_key: str) -> float | No
     return (delta_y / metric_before) / (delta_x / at_value) if at_value else None
 
 
+def _samples_at_value(
+    curve: OATCurve,
+    at_value: float,
+    sample_attr: str,
+) -> tuple[float, ...] | None:
+    """Extract the sample array from the OAT curve at the given parameter value."""
+    sample_lists = getattr(curve, sample_attr, None)
+    if not sample_lists:
+        return None
+    values = np.array(curve.values, dtype=float)
+    if at_value <= values[0]:
+        samples = sample_lists[0]
+    elif at_value >= values[-1]:
+        samples = sample_lists[-1]
+    else:
+        idx = int(np.searchsorted(values, at_value))
+        idx = max(0, min(idx, len(sample_lists) - 1))
+        samples = sample_lists[idx]
+    return samples if samples else None
+
+
 def quantify_oat_impact(
     curve: OATCurve,
     param: SensitivityParameter,
@@ -124,6 +147,16 @@ def quantify_oat_impact(
     metric_key = "delta_pm25_pct"
     elasticity = _elasticity(curve, reference, metric_key)
 
+    pct_samples = _samples_at_value(curve, reference, "pm25_pct_samples")
+    abs_samples = _samples_at_value(curve, reference, "pm25_abs_samples")
+
+    intervals = compute_impact_intervals(
+        pm25_pct_samples=pct_samples,
+        pm25_abs_samples=abs_samples,
+        point_pm25_pct=impact["delta_pm25_pct"],
+        point_pm25_abs=float(impact["delta_pm25"]),
+    )
+
     return QuantifiedImpact(
         parameter=curve.parameter,
         label=param.label,
@@ -135,6 +168,7 @@ def quantify_oat_impact(
         relative_delta_no2_pct=impact["delta_no2_pct"],
         elasticity=elasticity,
         importance_share_pct=importance_share_pct,
+        impact_intervals=tuple(intervals),
     )
 
 

@@ -118,6 +118,8 @@ def test_sensitivity_study_run_for_authenticated_user() -> None:
         assert payload["status"] == "success"
         assert payload["summary"]["headline"]
         assert len(payload["rankings"]) == 1
+        assert "impact_intervals" in payload["rankings"][0]
+        assert "impact_intervals" in payload["quantified_impacts"][0]
     finally:
         app.dependency_overrides.clear()
 

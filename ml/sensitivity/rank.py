@@ -29,6 +29,7 @@ class FactorRanking:
     confidence: Confidence
     score: float
     importance_share_pct: float | None = None
+    impact_intervals: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -105,6 +106,11 @@ def rank_factors(
         quant = quantified_by_param.get(factor_id)
         impact_pm25_pct = quant.relative_delta_pm25_pct if quant else None
         impact_pm25_abs = quant.absolute_delta_pm25 if quant else 0.0
+        intervals = (
+            tuple(iv.to_dict() for iv in quant.impact_intervals)
+            if quant
+            else ()
+        )
         rankings.append(
             FactorRanking(
                 rank=rank_index,
@@ -116,6 +122,7 @@ def rank_factors(
                 confidence=_confidence_from_sobol(sobol_result, factor_id),
                 score=score,
                 importance_share_pct=quant.importance_share_pct if quant else None,
+                impact_intervals=intervals,
             ),
         )
     return rankings

@@ -351,6 +351,25 @@ export function ProposalReviewPanel({
               label={t('confidence')}
               value={transparency.confidence?.level ?? "—"}
             />
+            {transparency.confidence?.intervals &&
+            Array.isArray(transparency.confidence.intervals) &&
+            transparency.confidence.intervals.length > 0 ? (
+              <div className="sm:col-span-2">
+                <p className="mb-1 text-muted-foreground">{t('confidence')} intervals</p>
+                <ul className="text-sm">
+                  {(transparency.confidence.intervals as Record<string, unknown>[]).map(
+                    (iv, index) => (
+                      <li key={index}>
+                        {String(iv.label ?? iv.factor_id ?? "")}{" "}
+                        {String(iv.metric ?? "")}: {String(iv.point ?? "—")}{" "}
+                        ({Math.round(((iv.level as number) ?? 0.95) * 100)}% CI:{" "}
+                        {String(iv.lower ?? "—")} to {String(iv.upper ?? "—")})
+                      </li>
+                    ),
+                  )}
+                </ul>
+              </div>
+            ) : null}
             <MetadataRow
               label={t('explainability')}
               value={

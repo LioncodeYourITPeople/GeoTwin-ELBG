@@ -44,11 +44,16 @@ def _aggregate_impacts(impacts: list[ImpactSummary]) -> SensitivityOutput:
     pm25_pct = [item.delta_pm25_pct for item in impacts if item.delta_pm25_pct is not None]
     no2_pct = [item.delta_no2_pct for item in impacts if item.delta_no2_pct is not None]
 
+    pm25_pct_samples = tuple(pm25_pct) if len(pm25_pct) >= 2 else None
+    pm25_abs_samples = tuple(pm25_values) if len(pm25_values) >= 2 else None
+
     return SensitivityOutput(
         delta_pm25=float(sum(pm25_values) / len(pm25_values)),
         delta_no2=float(sum(no2_values) / len(no2_values)),
         delta_pm25_pct=float(sum(pm25_pct) / len(pm25_pct)) if pm25_pct else None,
         delta_no2_pct=float(sum(no2_pct) / len(no2_pct)) if no2_pct else None,
+        pm25_pct_samples=pm25_pct_samples,
+        pm25_abs_samples=pm25_abs_samples,
     )
 
 

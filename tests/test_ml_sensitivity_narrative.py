@@ -80,3 +80,122 @@ def test_build_summary_keeps_strongest_headline_for_meaningful_impacts() -> None
 
     assert "strongest policy lever" in summary.headline
     assert "-4.5%" in summary.bullets[0]
+
+
+def test_build_summary_includes_ci_in_headline_when_present() -> None:
+    problem = default_sensitivity_problem(reference_value=20.0)
+    rankings = [
+        FactorRanking(
+            rank=1,
+            factor_id="traffic_reduction.percent",
+            label="Traffic reduction (percent)",
+            impact_pm25_pct=-4.5,
+            impact_pm25_abs=-1.2,
+            direction="reduces",
+            confidence="high",
+            score=4.5,
+            importance_share_pct=70.0,
+            impact_intervals=(
+                {
+                    "metric": "delta_pm25_pct",
+                    "point": -4.5,
+                    "lower": -6.1,
+                    "upper": -2.9,
+                    "level": 0.95,
+                    "n_samples": 4,
+                    "method": "percentile",
+                },
+            ),
+        ),
+    ]
+    summary = build_summary(rankings, [], problem)
+
+    assert "95% CI" in summary.headline
+    assert "-6.1%" in summary.headline
+    assert "-2.9%" in summary.headline
+
+
+def test_build_summary_includes_ci_in_bullets_when_present() -> None:
+    problem = default_sensitivity_problem(reference_value=20.0)
+    rankings = [
+        FactorRanking(
+            rank=1,
+            factor_id="traffic_reduction.percent",
+            label="Traffic reduction (percent)",
+            impact_pm25_pct=-4.5,
+            impact_pm25_abs=-1.2,
+            direction="reduces",
+            confidence="high",
+            score=4.5,
+            importance_share_pct=70.0,
+            impact_intervals=(
+                {
+                    "metric": "delta_pm25_pct",
+                    "point": -4.5,
+                    "lower": -6.1,
+                    "upper": -2.9,
+                    "level": 0.95,
+                    "n_samples": 4,
+                    "method": "percentile",
+                },
+            ),
+        ),
+    ]
+    summary = build_summary(rankings, [], problem)
+
+    assert "95% CI" in summary.bullets[0]
+    assert "-6.1%" in summary.bullets[0]
+    assert "-2.9%" in summary.bullets[0]
+
+
+def test_build_summary_graceful_fallback_when_no_intervals() -> None:
+    problem = default_sensitivity_problem(reference_value=20.0)
+    rankings = [
+        FactorRanking(
+            rank=1,
+            factor_id="traffic_reduction.percent",
+            label="Traffic reduction (percent)",
+            impact_pm25_pct=-4.5,
+            impact_pm25_abs=-1.2,
+            direction="reduces",
+            confidence="high",
+            score=4.5,
+            importance_share_pct=70.0,
+            impact_intervals=(),
+        ),
+    ]
+    summary = build_summary(rankings, [], problem)
+
+    assert "95% CI" not in summary.headline
+    assert "-4.5%" in summary.headline
+
+
+def test_build_summary_wide_interval_caveat() -> None:
+    problem = default_sensitivity_problem(reference_value=20.0)
+    rankings = [
+        FactorRanking(
+            rank=1,
+            factor_id="traffic_reduction.percent",
+            label="Traffic reduction (percent)",
+            impact_pm25_pct=-4.5,
+            impact_pm25_abs=-1.2,
+            direction="reduces",
+            confidence="high",
+            score=4.5,
+            importance_share_pct=70.0,
+            impact_intervals=(
+                {
+                    "metric": "delta_pm25_pct",
+                    "point": -4.5,
+                    "lower": -15.0,
+                    "upper": 6.0,
+                    "level": 0.95,
+                    "n_samples": 4,
+                    "method": "percentile",
+                },
+            ),
+        ),
+    ]
+    summary = build_summary(rankings, [], problem)
+
+    assert any("Wide intervals" in b for b in summary.bullets)

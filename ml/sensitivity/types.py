@@ -21,6 +21,8 @@ class SensitivityOutput:
     delta_no2: float
     delta_pm25_pct: float | None
     delta_no2_pct: float | None
+    pm25_pct_samples: tuple[float, ...] | None = None
+    pm25_abs_samples: tuple[float, ...] | None = None
 
     def metric_value(self, metric: OutputMetric) -> float:
         value = getattr(self, metric)
