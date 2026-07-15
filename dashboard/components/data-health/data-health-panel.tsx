@@ -33,6 +33,7 @@ import type {
   DataHealthReport,
   DataHealthStatus,
 } from "@/lib/data-health-types";
+import { STATUS_BADGE_DESTRUCTIVE } from "@/lib/theme-highlights";
 import { cn } from "@/lib/utils";
 
 type DataHealthPanelProps = {
@@ -74,7 +75,7 @@ const overallMeta: Record<DataHealthOverall, { className: string; labelKey: stri
     labelKey: "overall_degraded",
   },
   unhealthy: {
-    className: "border-destructive/30 bg-destructive/10 text-destructive",
+    className: STATUS_BADGE_DESTRUCTIVE,
     labelKey: "overall_unhealthy",
   },
 };
@@ -130,8 +131,7 @@ function CheckRow({
               "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
             check.status === "warning" &&
               "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200",
-            check.status === "critical" &&
-              "border-destructive/30 bg-destructive/10 text-destructive",
+            check.status === "critical" && STATUS_BADGE_DESTRUCTIVE,
             check.status === "unknown" && "border-border bg-muted text-muted-foreground",
           )}
         >

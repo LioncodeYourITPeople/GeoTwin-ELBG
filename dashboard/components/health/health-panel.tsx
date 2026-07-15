@@ -24,6 +24,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { PlatformHealth, ServiceCheck, ServiceStatus } from "@/lib/health-types";
+import { STATUS_BADGE_DESTRUCTIVE } from "@/lib/theme-highlights";
 import { cn } from "@/lib/utils";
 
 type HealthPanelProps = {
@@ -95,8 +96,7 @@ function ServiceRow({ service }: { service: ServiceCheck }) {
             "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
             service.status === "ok" &&
               "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
-            service.status === "unavailable" &&
-              "border-destructive/30 bg-destructive/10 text-destructive",
+            service.status === "unavailable" && STATUS_BADGE_DESTRUCTIVE,
             service.status === "not_configured" &&
               "border-border bg-muted text-muted-foreground",
           )}

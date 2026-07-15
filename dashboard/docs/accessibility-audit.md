@@ -50,6 +50,7 @@ Automated checks: `npm run a11y` (Playwright + axe-core) on public and authentic
 | A16 | Scenarios | 4.1.2 | Critical | Intervention type `<select>` not associated with label | `scenario-definition-form.tsx` | Fixed |
 | A17 | Scenarios | 4.1.2 | Critical | Icon-only remove button without `aria-label` | `scenario-definition-form.tsx` | Fixed |
 | A18 | Proposals | 1.4.3 | Serious | Approved status badge contrast below 4.5:1 | Status badge helpers | Fixed |
+| A19 | Health / data health | 1.4.3 | Serious | `text-destructive` on `bg-destructive/10` badges (~3.5:1) | `health-panel.tsx`, `data-health-panel.tsx` | Fixed |
 
 ## WCAG checklist mapping
 

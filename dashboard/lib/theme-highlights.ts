@@ -13,3 +13,7 @@ export const LINK_HIGHLIGHT =
   "font-medium text-primary underline-offset-4 hover:underline";
 
 export const HIGHLIGHT_CALLOUT = "border-border/70 bg-muted/25";
+
+/** WCAG AA text on `bg-destructive/10` (default `text-destructive` is ~3.5:1). */
+export const STATUS_BADGE_DESTRUCTIVE =
+  "border-destructive/30 bg-destructive/10 text-red-900 dark:text-destructive";
