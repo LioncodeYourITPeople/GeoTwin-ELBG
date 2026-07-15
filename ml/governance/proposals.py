@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE
 from auth.models import User
+from db.gdpr import pseudonymize_name
 from db.models.proposal import Proposal, ProposalAuditEvent, ProposalComment, UserNotification
 
 logger = logging.getLogger(__name__)
@@ -71,7 +72,8 @@ def build_transparency(
 def _display_name(user: User | None) -> str:
     if user is None:
         return "system"
-    return user.name or user.username or user.sub
+    raw = user.name or user.username or user.sub
+    return pseudonymize_name(raw)
 
 
 async def _append_audit(

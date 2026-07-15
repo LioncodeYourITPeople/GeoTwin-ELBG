@@ -16,6 +16,7 @@ from catalog.map_layers import load_map_registry
 
 from app.core.config import get_settings
 from app.infra_portal import render_infra_portal_html
+from app.middleware.access_log import AccessLogMiddleware
 from app.platform_health import check_platform_dependencies
 from app.routers.broker import router as broker_router
 from app.routers.files import router as files_router
@@ -55,6 +56,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(AccessLogMiddleware)
 
 app.include_router(me_router, prefix="/api", tags=["user"])
 app.include_router(ngsi_ld_router, prefix="/api")

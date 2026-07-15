@@ -1,4 +1,4 @@
-PROG: Ensure valid training and inference [Test model training and validate predictions against EEA reference stations and pilot conditions]
+TEST: Ensure valid training and inference [Test model training and validate predictions against EEA reference stations and pilot conditions]
 DONE: Municipal vulnerability ingestion [Replace demo vulnerable_facilities POIs with real Nestos and Sandanski GIS for schools, hospitals, and care homes]
 PROG: Sensitivity analysis [Ranked policy levers, confidence labels, narrative, and dashboard panel — orchestrator and UI in flight]
 DONE: Sensitivity covariate completeness [Ensure OSM road density, Sentinel NDVI/NO₂/aerosol features are present so all policy levers are evaluable]

@@ -13,6 +13,7 @@ from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE, ROLE_RESEAR
 from auth.models import User
 from auth.pilot_scope import extract_pilot_case
 from catalog.dcat import AccessLevel, get_dataset
+from db.gdpr import pseudonymize_name
 from db.models.data_share import DataShareAuditEvent, DataShareGrant, DataShareRequest
 from sharing.models import ShareRequestStatus
 from sharing.odrl import build_odrl_offer, summarize_policy
@@ -33,7 +34,8 @@ class ShareWorkflowError(ValueError):
 def _display_name(user: User | None) -> str:
     if user is None:
         return "system"
-    return user.name or user.username or user.sub
+    raw = user.name or user.username or user.sub
+    return pseudonymize_name(raw)
 
 
 async def _append_audit(
