@@ -26,15 +26,21 @@ flowchart LR
   LSTM[train-lstm]
   RF[train-rf]
   SCORE[score-rf]
+  INFER[run-inference]
+  PUB[Scorpio + TimescaleDB]
   ING --> DB --> BUILD --> DS
   DS --> LSTM
   DS --> RF --> SCORE
+  LSTM --> INFER
+  RF --> INFER
+  INFER --> PUB
 ```
 
 1. **Ingest** environmental observations and sidecars.
 2. **Build** the unified dataset (parquet splits + manifest).
 3. **Train** one or both models.
 4. **Evaluate / score** and inspect artifacts (CLI, REST API, or dashboard).
+5. **Run inference** and optionally **publish** LSTM forecasts and RF risk scores as NGSI-LD entities (CLI, REST API, or cron).
 
 ## Prerequisites
 
@@ -220,7 +226,32 @@ python -m ml evaluate-lstm \
 
 Or `POST /api/ml/models/lstm/evaluate` / `POST /api/ml/models/lstm/backtest`.
 
-**Production serving** (publishing forecasts as NGSI-LD `AirQualityObserved` with `isForecast=true`) is planned but **not yet implemented** (`ml/api`, scheduled publish). See [Prediction.md](Prediction.md) and [AirQualityObserved](../smart-data-models/AirQualityObserved.md).
+### Production inference and publish
+
+After a trained LSTM bundle exists (`model_scripted.pt` in the model directory), run the inference pipeline to generate 48h/72h forecasts and publish them as NGSI-LD `AirQualityObserved` entities with `isForecast=true` and `forecastHorizonHours` set. Publishing is implemented in `ml/inference/publish.py` and orchestrated by `ml/inference/orchestrator.py`.
+
+**CLI**
+
+```bash
+python -m ml run-inference --mode full --publish
+```
+
+Modes: `full` (LSTM + RF), `lstm` (forecasts only), `rf` (risk scores only). Omit `--publish` for a dry run that writes an inference run record without upserting to Scorpio.
+
+**REST API** — `POST /api/ml/inference/run` (admin, full pipeline)
+
+```json
+{
+  "publish": true,
+  "check_alerts": true
+}
+```
+
+Forecast-only: `POST /api/ml/inference/forecast`. RF-only: `POST /api/ml/inference/score`.
+
+**Status** — `GET /api/ml/inference/status` (model availability, latest run, next cron slot) or `GET /api/ml/inference/runs`.
+
+Each published forecast becomes an `AirQualityObserved` entity with `dataSource=forecast`, local id `forecast-{pilot_case}-{horizon}h`, and `dateObserved` at the forecast valid time. Entities are upserted to Scorpio (when configured) and historized in TimescaleDB with source `ml-inference`. See [Prediction.md](Prediction.md#production-inference-and-publish) and [AirQualityObserved](../smart-data-models/AirQualityObserved.md).
 
 ### Random Forest — scoring and red zones
 
@@ -284,6 +315,12 @@ Admin role is required for **build dataset** and **train** actions. Researchers 
 | `POST` | `/api/ml/models/random-forest/evaluate` | admin | Evaluate classifier |
 | `POST` | `/api/ml/models/random-forest/score` | admin | Score + `red_zones.geojson` |
 | `GET` | `/api/ml/models/random-forest/status` | authenticated | RF metrics status |
+| `POST` | `/api/ml/inference/run` | admin | Run full inference pipeline |
+| `POST` | `/api/ml/inference/forecast` | admin | LSTM forecast inference |
+| `POST` | `/api/ml/inference/score` | admin | RF risk scoring inference |
+| `GET` | `/api/ml/inference/status` | authenticated | Model availability and latest run |
+| `GET` | `/api/ml/inference/runs` | authenticated | List inference run history |
+| `GET` | `/api/ml/inference/runs/{run_id}` | authenticated | Inference run detail |
 | `GET` | `/api/ml/ops/runs` | authenticated | List MLOps experiment runs |
 | `GET` | `/api/ml/ops/models/{name}/versions` | authenticated | List registered model versions |
 | `POST` | `/api/ml/ops/models/{name}/versions/{version}/promote` | admin | Promote model version |
@@ -356,6 +393,7 @@ All runtime artifacts live under `.geotwin/` (gitignored):
 | LSTM model | `.geotwin/data/processed/models/lstm/` |
 | Random Forest model | `.geotwin/data/processed/models/random_forest/` |
 | MLOps registry | `.geotwin/ml/` |
+| Inference run records | `.geotwin/ml/inference-runs/` |
 
 ## Scheduling
 
@@ -365,14 +403,18 @@ Cron jobs in `cron/schedules.py`:
 | --- | --- | --- |
 | `ml-dataset` | Daily 06:00 | `python -m ml build-dataset --strict` |
 | `ml-train` | Mondays 06:30 | `python -m ml train-rf` |
+| `ml-forecast` | Daily 06:30 | `python -m ml run-inference --mode full --publish` |
+| `ml-score` | Mondays 07:00 | `python -m ml run-inference --mode rf --publish` |
 
 ```bash
 make cron.start
 make cron.run-now JOB=ml-dataset
 make cron.run-now JOB=ml-train
+make cron.run-now JOB=ml-forecast
+make cron.run-now JOB=ml-score
 ```
 
-LSTM training is not on the default cron schedule; run it manually or add a job after dataset builds stabilize.
+LSTM training is not on the default cron schedule; run it manually or add a job after dataset builds stabilize. Daily `ml-forecast` publishes LSTM forecasts and RF risk scores; weekly `ml-score` re-publishes RF scores after Monday retraining.
 
 ## Troubleshooting
 

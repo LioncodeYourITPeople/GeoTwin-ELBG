@@ -286,13 +286,34 @@ flowchart LR
   TRAIN["train-lstm / tune-lstm"]
   EVAL["evaluate-lstm"]
   BT["backtest-lstm"]
-  PUB["ml/api + NGSI-LD publish"]
+  INFER["run-inference"]
+  PUB["NGSI-LD publish"]
   BUILD --> TRAIN --> EVAL
   TRAIN --> BT
-  TRAIN -.->|future| PUB
+  TRAIN --> INFER --> PUB
 ```
 
-Forecast outputs are intended to be published as `AirQualityObserved` entities with `isForecast=true` and `forecastHorizonHours` of 48 or 72 (see `docs/smart-data-models/AirQualityObserved.md`). That serving layer (`ml/api`, `ml/scheduling`, Scorpio publish) is not yet implemented.
+## Production inference and publish
+
+Forecast outputs are published as `AirQualityObserved` entities with `isForecast=true` and `forecastHorizonHours` of 48 or 72 (see [AirQualityObserved](../smart-data-models/AirQualityObserved.md)). Implementation lives in `ml/inference/`:
+
+| Module | Role |
+| --- | --- |
+| `ml/inference/lstm.py` | Load TorchScript bundle, build `ForecastPoint` rows at 48h/72h |
+| `ml/inference/publish.py` | Map points to NGSI-LD entities, upsert to Scorpio, historize in TimescaleDB |
+| `ml/inference/orchestrator.py` | Coordinate feature build, LSTM/RF inference, publish, and optional alerts |
+
+**CLI**
+
+```bash
+python -m ml run-inference --mode lstm --publish
+```
+
+**REST** — `POST /api/ml/inference/forecast` with `{ "publish": true }` (admin).
+
+**Cron** — `ml-forecast` runs daily at 06:30 UTC with `--mode full --publish` (LSTM + RF). See [README.md](README.md#scheduling).
+
+Published entities use local ids `forecast-{pilot_case}-{horizon}h`, `dataSource=forecast`, and source tag `ml-inference` in TimescaleDB historization. Run records are stored under `.geotwin/ml/inference-runs/`.
 
 ## Tests
 
