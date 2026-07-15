@@ -13,6 +13,15 @@ from broker.smart_models import (
 from broker.subscriptions import build_entity_subscription, geotwin_subscription_payloads
 
 
+@pytest.fixture(autouse=True)
+def _inline_broker_context(monkeypatch: pytest.MonkeyPatch):
+    """Default tests to inline @context; local .env may enable remote FIWARE URLs."""
+    monkeypatch.setenv("SCORPIO_USE_REMOTE_CONTEXT", "false")
+    get_broker_settings.cache_clear()
+    yield
+    get_broker_settings.cache_clear()
+
+
 def test_build_air_quality_observed_matches_smart_data_model() -> None:
     entity = build_air_quality_observed(
         "nestos-aq-001",

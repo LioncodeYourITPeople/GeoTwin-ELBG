@@ -2,7 +2,7 @@ PROG: Ensure valid training and inference [Test model training and validate pred
 DONE: Municipal vulnerability ingestion [Replace demo vulnerable_facilities POIs with real Nestos and Sandanski GIS for schools, hospitals, and care homes]
 PROG: Sensitivity analysis [Ranked policy levers, confidence labels, narrative, and dashboard panel — orchestrator and UI in flight]
 DONE: Sensitivity covariate completeness [Ensure OSM road density, Sentinel NDVI/NO₂/aerosol features are present so all policy levers are evaluable]
-TODO: Sensitivity confidence intervals [Expose statistical confidence intervals on prescriptive recommendations in API and dashboard narrative]
+DONE: Sensitivity confidence intervals [Expose statistical confidence intervals on prescriptive recommendations in API and dashboard narrative]
 TODO: Statistical downscaling pipeline [Neighbourhood-scale AQ from CAMS + Sentinel-5P/2 + OSM + topography; validate with LabGeo/ΑΠΘ against EEA stations]
 TODO: LabGeo validation reporting [Automated reports comparing downscaled/forecast outputs to EEA reference measurements where available]
 TODO: Vulnerability alert overlay [Automated risk alerts overlaid on vulnerable-facility POIs with cross-pilot visibility for municipal operators]
