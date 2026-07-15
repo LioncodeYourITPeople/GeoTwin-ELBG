@@ -313,6 +313,8 @@ export function SensitivityPanel({
   }, []);
 
   useEffect(() => {
+    // Intentional data fetch on mount; refreshCovariateReadiness is optional pre-flight.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshCovariateReadiness();
   }, [refreshCovariateReadiness]);
 

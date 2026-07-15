@@ -681,16 +681,6 @@ export function LayersMap({
     const activeOverlays = vectorOverlays.filter((overlay) => overlay.visible);
     const activeIds = new Set(activeOverlays.map((overlay) => overlay.layerId));
 
-    setVectorOverlayData((current) => {
-      const next: Record<string, GeoJSON.FeatureCollection> = {};
-      for (const [layerId, data] of Object.entries(current)) {
-        if (activeIds.has(layerId)) {
-          next[layerId] = data;
-        }
-      }
-      return next;
-    });
-
     if (activeOverlays.length === 0) {
       return () => {
         controller.abort();
@@ -731,10 +721,15 @@ export function LayersMap({
         return;
       }
 
-      setVectorOverlayData((current) => ({
-        ...current,
-        ...fetched,
-      }));
+      setVectorOverlayData((current) => {
+        const next: Record<string, GeoJSON.FeatureCollection> = {};
+        for (const [layerId, data] of Object.entries(current)) {
+          if (activeIds.has(layerId)) {
+            next[layerId] = data;
+          }
+        }
+        return { ...next, ...fetched };
+      });
     })();
 
     return () => {
@@ -1089,7 +1084,9 @@ export function LayersMap({
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (!isIgnorableMapError(message)) {
-        setMapError(message);
+        queueMicrotask(() => {
+          setMapError(message);
+        });
       }
     }
   }, [mapReady, vectorOverlays, vectorOverlayData]);
