@@ -143,3 +143,46 @@ def test_quantify_oat_impact_no_intervals_when_no_samples() -> None:
     impact = quantify_oat_impact(curve, param, at_value=20.0)
 
     assert len(impact.impact_intervals) == 0
+
+
+def test_quantify_oat_impact_combines_bracketing_samples_off_grid() -> None:
+    problem = default_sensitivity_problem()
+    curve = OATCurve(
+        parameter="traffic_reduction.percent",
+        label="Traffic reduction (percent)",
+        values=[0.0, 100.0],
+        outputs=[0.0, -20.0],
+        impact_outputs=[
+            {
+                "delta_pm25": 0.0,
+                "delta_no2": 0.0,
+                "delta_pm25_pct": 0.0,
+                "delta_no2_pct": 0.0,
+            },
+            {
+                "delta_pm25": -8.0,
+                "delta_no2": -4.0,
+                "delta_pm25_pct": -20.0,
+                "delta_no2_pct": -10.0,
+            },
+        ],
+        pm25_pct_samples=[
+            (-1.0, 1.0),
+            (-18.0, -22.0),
+        ],
+        pm25_abs_samples=[
+            (-0.5, 0.5),
+            (-7.0, -9.0),
+        ],
+    )
+    param = next(
+        item for item in problem.parameters if item.name == "traffic_reduction.percent"
+    )
+
+    impact = quantify_oat_impact(curve, param, at_value=20.0)
+
+    assert len(impact.impact_intervals) == 2
+    pct_ci = next(iv for iv in impact.impact_intervals if iv.metric == "delta_pm25_pct")
+    assert pct_ci.n_samples == 4
+    assert pct_ci.lower <= -4.0
+    assert pct_ci.upper >= -4.0

@@ -139,6 +139,22 @@ function numericParamOptions(types: InterventionType[]) {
   );
 }
 
+function ciWhiskerStyle(
+  ci: ImpactInterval,
+  scaleMax: number,
+): { left: string; width: string } {
+  const lowerMag = Math.abs(ci.lower);
+  const upperMag = Math.abs(ci.upper);
+  const minMag = Math.min(lowerMag, upperMag);
+  const maxMag = Math.max(lowerMag, upperMag);
+  const left = (minMag / scaleMax) * 100;
+  const width = Math.max(((maxMag - minMag) / scaleMax) * 100, 1);
+  return {
+    left: `${left}%`,
+    width: `${width}%`,
+  };
+}
+
 function TornadoChart({ rankings }: { rankings: FactorRanking[] }) {
   const t = useTranslations("scenarios");
   const maxImpact = useMemo(() => {
@@ -169,44 +185,32 @@ function TornadoChart({ rankings }: { rankings: FactorRanking[] }) {
           ? 0
           : Math.max((magnitude / scaleMax) * 100, 4);
         const isReduction = item.direction === "reduces";
-        const ci = findCI(item.impact_intervals, "delta_pm25_pct");
-        const hasCI = ci !== undefined && ci.n_samples !== null && ci.n_samples >= 2;
+        const ci = findCI(item.impact_intervals ?? [], "delta_pm25_pct");
+        const hasCI = ci !== undefined && (ci.n_samples ?? 0) >= 2;
+        const whisker = hasCI && ci ? ciWhiskerStyle(ci, scaleMax) : null;
         return (
           <div key={item.factor_id} className="space-y-1">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium">{item.label}</span>
               <span className="text-muted-foreground">
-                {formatPctWithCI(item.impact_pm25_pct, item.impact_intervals)}
+                {formatPctWithCI(item.impact_pm25_pct, item.impact_intervals ?? [])}
               </span>
             </div>
-            <div className="h-3 rounded-full bg-muted">
+            <div className="relative h-3 rounded-full bg-muted">
+              {whisker ? (
+                <div
+                  className="absolute inset-y-0 rounded-full border-x-2 border-muted-foreground/80"
+                  style={whisker}
+                  aria-hidden="true"
+                />
+              ) : null}
               <div
                 className={cn(
-                  "h-3 rounded-full transition-all",
+                  "relative h-3 rounded-full transition-all",
                   isReduction ? "bg-emerald-500" : "bg-red-500",
                 )}
                 style={{ width: `${width}%` }}
               />
-              {hasCI && ci ? (
-                <svg
-                  className="relative -mt-3 ml-0 h-3"
-                  style={{ width: `${width}%` }}
-                  viewBox="0 0 100 12"
-                  preserveAspectRatio="none"
-                >
-                  <line
-                    x1="0"
-                    y1="6"
-                    x2="100"
-                    y2="6"
-                    stroke="currentColor"
-                    strokeWidth="1"
-                    className="text-muted-foreground"
-                  />
-                  <line x1="0" y1="2" x2="0" y2="10" stroke="currentColor" strokeWidth="1.5" className="text-muted-foreground" />
-                  <line x1="100" y1="2" x2="100" y2="10" stroke="currentColor" strokeWidth="1.5" className="text-muted-foreground" />
-                </svg>
-              ) : null}
             </div>
           </div>
         );
@@ -272,7 +276,7 @@ function QuantifiedImpactGrid({ impacts }: { impacts: QuantifiedImpact[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {impacts.map((impact) => {
-        const ci = findCI(impact.impact_intervals, "delta_pm25_pct");
+        const ci = findCI(impact.impact_intervals ?? [], "delta_pm25_pct");
         return (
           <div
             key={impact.parameter}
@@ -749,8 +753,8 @@ export function SensitivityPanel({
               </thead>
               <tbody>
                 {result.rankings.map((row) => {
-                  const ci = findCI(row.impact_intervals, "delta_pm25_pct");
-                  const hasCI = ci !== undefined && ci.n_samples !== null && ci.n_samples >= 2;
+                  const ci = findCI(row.impact_intervals ?? [], "delta_pm25_pct");
+                  const hasCI = ci !== undefined && (ci.n_samples ?? 0) >= 2;
                   return (
                     <tr key={row.factor_id} className="border-b border-border/50">
                       <td className="py-2 pr-4">{row.rank}</td>

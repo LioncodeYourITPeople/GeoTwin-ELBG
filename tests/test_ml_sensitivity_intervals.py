@@ -44,6 +44,8 @@ def test_compute_interval_percentile_for_five_samples() -> None:
     assert result.level == 0.95
     assert result.lower <= -10.0
     assert result.upper >= -10.0
+    assert result.lower >= -15.0
+    assert result.upper <= -5.0
 
 
 def test_compute_interval_percentile_for_ten_samples() -> None:

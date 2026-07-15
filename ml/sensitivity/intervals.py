@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, Sequence
+
+import numpy as np
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,7 +25,7 @@ class ImpactInterval:
 
 
 def compute_interval(
-    samples: tuple[float, ...] | None,
+    samples: Sequence[float] | None,
     metric: str,
     point: float,
     *,
@@ -42,14 +44,12 @@ def compute_interval(
         return None
 
     n = len(samples)
-    sorted_vals = sorted(samples)
+    sorted_vals = sorted(float(value) for value in samples)
 
     if n >= 4:
-        tail = (1.0 - level) / 2.0
-        lower_index = max(0, int(tail * n))
-        upper_index = min(n - 1, n - 1 - int(tail * n))
-        lower = sorted_vals[lower_index]
-        upper = sorted_vals[upper_index]
+        tail_pct = ((1.0 - level) / 2.0) * 100.0
+        lower = float(np.percentile(sorted_vals, tail_pct))
+        upper = float(np.percentile(sorted_vals, 100.0 - tail_pct))
         method = "percentile"
     else:
         lower = sorted_vals[0]

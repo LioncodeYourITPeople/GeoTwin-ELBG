@@ -93,7 +93,7 @@ def _format_pct_with_ci(
 
 
 def _is_wide_interval(ci: dict[str, Any] | None) -> bool:
-    """Return True when the CI width exceeds 30% of the point estimate magnitude."""
+    """Return True when the CI width exceeds 60% of the point estimate magnitude."""
     if ci is None:
         return False
     point = abs(ci.get("point", 0.0))

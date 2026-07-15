@@ -139,7 +139,7 @@ export type QuantifiedImpact = {
   relative_delta_no2_pct: number | null;
   elasticity: number | null;
   importance_share_pct: number | null;
-  impact_intervals: ImpactInterval[];
+  impact_intervals?: ImpactInterval[];
 };
 
 export type FactorRanking = {
@@ -152,7 +152,7 @@ export type FactorRanking = {
   confidence: string;
   score: number;
   importance_share_pct: number | null;
-  impact_intervals: ImpactInterval[];
+  impact_intervals?: ImpactInterval[];
 };
 
 export type OATCurve = {

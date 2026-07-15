@@ -113,25 +113,38 @@ def _elasticity(curve: OATCurve, at_value: float, metric_key: str) -> float | No
     return (delta_y / metric_before) / (delta_x / at_value) if at_value else None
 
 
+def _coerce_samples(samples: tuple[float, ...] | list[float] | None) -> tuple[float, ...]:
+    if not samples:
+        return ()
+    return tuple(float(value) for value in samples)
+
+
 def _samples_at_value(
     curve: OATCurve,
     at_value: float,
     sample_attr: str,
 ) -> tuple[float, ...] | None:
-    """Extract the sample array from the OAT curve at the given parameter value."""
+    """Extract cross-unit samples for the reference parameter value."""
     sample_lists = getattr(curve, sample_attr, None)
     if not sample_lists:
         return None
+
     values = np.array(curve.values, dtype=float)
     if at_value <= values[0]:
-        samples = sample_lists[0]
-    elif at_value >= values[-1]:
-        samples = sample_lists[-1]
-    else:
-        idx = int(np.searchsorted(values, at_value))
-        idx = max(0, min(idx, len(sample_lists) - 1))
-        samples = sample_lists[idx]
-    return samples if samples else None
+        return _coerce_samples(sample_lists[0]) or None
+    if at_value >= values[-1]:
+        return _coerce_samples(sample_lists[-1]) or None
+
+    exact_matches = np.flatnonzero(np.isclose(values, at_value))
+    if exact_matches.size > 0:
+        return _coerce_samples(sample_lists[int(exact_matches[0])]) or None
+
+    upper_idx = int(np.searchsorted(values, at_value))
+    lower_idx = upper_idx - 1
+    combined = _coerce_samples(sample_lists[lower_idx]) + _coerce_samples(
+        sample_lists[upper_idx],
+    )
+    return combined if len(combined) >= 2 else None
 
 
 def quantify_oat_impact(

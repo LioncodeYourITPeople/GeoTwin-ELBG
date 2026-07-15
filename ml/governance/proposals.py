@@ -624,7 +624,7 @@ async def create_proposal_from_sensitivity_study(
         "rankings": study.rankings[:5],
         "quantified_impacts": study.quantified_impacts,
         "summary": study.summary,
-        "problem": study.study.problem if hasattr(study, "study") else study.problem,
+        "problem": study.problem or {},
         "status": study.status,
     }
 
