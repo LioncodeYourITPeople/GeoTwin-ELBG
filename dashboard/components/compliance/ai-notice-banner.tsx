@@ -4,6 +4,7 @@ import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
+import Link from "next/link";
 
 export type AiNoticeFeature =
   | "default"
@@ -47,12 +48,12 @@ export function AiNoticeBanner({
       <p className={variant === "inline" ? undefined : "text-foreground"}>
         <span className="font-semibold">{title}</span>{" "}
         {body}{" "}
-        <a
+        <Link
           href="/help/ai-transparency"
           className="underline underline-offset-2 hover:text-foreground"
         >
           {t("learn_more")}
-        </a>
+        </Link>
       </p>
     </div>
   );
