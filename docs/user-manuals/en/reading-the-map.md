@@ -21,6 +21,7 @@ When a layer is active:
 1. Look at the **legend** (usually a colour bar or key) to see what the colours mean.
 2. Greener or cooler colours often mean better conditions; warmer or darker colours may mean higher pollution or risk — always check the legend for the exact scale.
 3. Some layers show points (sensor locations); others show areas or grids.
+4. **Air quality stations** can show a **PM2.5 heatmap** under the station markers. Marker colour and size scale with PM2.5; click a station or vulnerable facility for details.
 
 > **Tip:** Turn on only one or two layers at a time when you are learning. Too many layers at once can be hard to read.
 

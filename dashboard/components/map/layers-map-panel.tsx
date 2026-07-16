@@ -252,6 +252,7 @@ export function LayersMapPanel({
   const [showRasterOverlay, setShowRasterOverlay] = useState(true);
   const [showVulnerabilityWfs, setShowVulnerabilityWfs] = useState(true);
   const [showAqWfs, setShowAqWfs] = useState(false);
+  const [showAqHeatmap, setShowAqHeatmap] = useState(true);
   const [rasterOpacity, setRasterOpacity] = useState(0.8);
   const [selectedId, setSelectedId] = useState<number | null>(
     initialLayers[0]?.id ?? null,
@@ -333,11 +334,12 @@ export function LayersMapPanel({
         layerId: "aq_observations",
         geometry: "point",
         visible: true,
+        heatmap: showAqHeatmap,
       });
     }
 
     return overlays;
-  }, [selectedLayer, showAqWfs, showReferenceOverlays, showVulnerabilityWfs]);
+  }, [selectedLayer, showAqHeatmap, showAqWfs, showReferenceOverlays, showVulnerabilityWfs]);
 
   const rasterTileOverlay = useMemo((): RasterTileOverlayState | null => {
     if (!showRasterOverlay || !selectedLayer) {
@@ -567,6 +569,15 @@ export function LayersMapPanel({
                   onChange={(event) => setShowAqWfs(event.target.checked)}
                 />
                 {t("show_stations")}
+              </label>
+              <label className="flex items-center gap-2 text-sm pl-6">
+                <input
+                  type="checkbox"
+                  checked={showAqHeatmap}
+                  disabled={!showAqWfs}
+                  onChange={(event) => setShowAqHeatmap(event.target.checked)}
+                />
+                {t("show_aq_heatmap")}
               </label>
               <label className="block space-y-1 text-xs">
                 <span className="text-muted-foreground">{t("raster_opacity")}</span>

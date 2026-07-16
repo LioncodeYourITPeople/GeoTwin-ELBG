@@ -28,11 +28,11 @@ At login, enter username and password only — the dashboard tries each pilot re
 | `/forgot-password` | Password reset |
 | `/` | Home dashboard (protected) — quick links to operations and data views |
 | `/analytics` | Municipal analytics & reports — role-based charts, regional comparison, CSV export |
-| `/map` | MapLibre map — raster layers + GeoServer WMS/WFS overlays |
+| `/map` | MapLibre map — raster tiles, reference vectors, AQ heatmap / station symbology, vulnerability POIs |
 | `/catalog` | Open data catalog (DCAT-AP datasets) |
 | `/ml` | ML jobs — dataset build, LSTM training, RF training, inference runs |
 | `/mlops` | MLOps — experiment runs, model registry, promote to staging/production |
-| `/scenarios` | What-if policy scenarios — define interventions, run simulations, charts/map, compare, export |
+| `/scenarios` | What-if policy scenarios — define interventions, run simulations, charts/map (model sites + facility overlay), compare, export |
 | `/scenarios/runs/[id]/brief` | Printable decision brief for a scenario run (browser print → PDF) |
 | `/scenarios/sensitivity` | Redirects to Sensitivity tab on `/scenarios` (same panel) |
 | `/proposals` | Human-in-the-loop AI proposal review queue |

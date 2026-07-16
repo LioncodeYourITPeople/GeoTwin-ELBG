@@ -29,6 +29,8 @@ class ImpactSummary:
     scenario_risk_level: str | None
     risk_level_change: str | None
     trend: Trend
+    longitude: float | None = None
+    latitude: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -122,6 +124,8 @@ def _risk_only_impacts(
                 scenario_risk_level=scen_risk.predicted_risk_level,
                 risk_level_change=risk_change,
                 trend=_trend(delta_pm25, delta_no2, risk_change),
+                longitude=float(scen_risk.longitude),
+                latitude=float(scen_risk.latitude),
             ),
         )
 
@@ -177,6 +181,8 @@ def compute_impacts(
                     scenario_risk_level=scen_risk.predicted_risk_level if scen_risk else None,
                     risk_level_change=risk_change,
                     trend=_trend(delta_pm25, delta_no2, risk_change),
+                    longitude=float(scen_point.longitude),
+                    latitude=float(scen_point.latitude),
                 ),
             )
 

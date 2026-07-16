@@ -35,6 +35,8 @@ export type ImpactSummary = {
   scenario_risk_level: string | null;
   risk_level_change: string | null;
   trend: string;
+  longitude?: number | null;
+  latitude?: number | null;
 };
 
 export type ScenarioRun = {

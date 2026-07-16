@@ -95,6 +95,8 @@ def test_compute_impacts_delta_and_trend() -> None:
     assert impact_48.delta_no2 == -5.0
     assert impact_48.risk_level_change == "decreased"
     assert impact_48.trend == "improved"
+    assert impact_48.longitude == 24.0
+    assert impact_48.latitude == 41.0
 
 
 def test_compute_impacts_worsened_trend() -> None:
@@ -121,5 +123,7 @@ def test_compute_impacts_risk_only_fallback() -> None:
     assert len(impacts) == 2
     assert all(impact.horizon_hours == 0 for impact in impacts)
     nestos = next(item for item in impacts if item.pilot_case == "nestos")
+    assert nestos.longitude == 24.0
+    assert nestos.latitude == 41.0
     assert nestos.risk_level_change == "decreased"
     assert nestos.trend == "improved"

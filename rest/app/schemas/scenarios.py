@@ -45,6 +45,8 @@ class ImpactSummaryResponse(BaseModel):
     scenario_risk_level: str | None = None
     risk_level_change: str | None = None
     trend: str
+    longitude: float | None = None
+    latitude: float | None = None
 
 
 class ScenarioRunResponse(BaseModel):

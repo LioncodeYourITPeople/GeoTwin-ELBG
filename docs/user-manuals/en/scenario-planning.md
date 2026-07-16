@@ -41,6 +41,7 @@ Focus on three things:
 | **Direction of change** | Did the indicator improve or worsen compared to the baseline? |
 | **Size of change** | Is the difference large enough to matter for your decision? |
 | **Uncertainty** | Some views show a range — wider ranges mean less confidence |
+| **Map markers** | Large circles are model site locations; smaller markers are vulnerable facilities showing the same pilot-level change (not facility-specific modelling yet) |
 
 Discuss surprising results with your coordinator before presenting them publicly.
 

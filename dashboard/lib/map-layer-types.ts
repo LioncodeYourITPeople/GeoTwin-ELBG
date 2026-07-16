@@ -25,6 +25,8 @@ export type VectorOverlayConfig = {
   layerId: string;
   geometry: MapGeometryKind;
   visible: boolean;
+  /** When true and the layer supports it, render a MapLibre heatmap under point circles. */
+  heatmap?: boolean;
 };
 
 export type RasterTileOverlayConfig = {
