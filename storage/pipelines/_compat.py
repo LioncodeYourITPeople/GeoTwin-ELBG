@@ -42,3 +42,29 @@ def _patch_mondrian_logging_style() -> None:
 
 
 _patch_mondrian_logging_style()
+
+
+def _patch_bonobo_lifecycle_stop() -> None:
+    """Make node stop() idempotent when threadpool nodes never entered their loop.
+
+    Bonobo's default threadpool strategy can call ``stop()`` on downstream nodes
+    (via graph shutdown or input finalization) before their worker thread has
+    called ``start()``. Upstream extract/transform nodes on fast dry-run graphs
+    can finish while the load node is still queued on the executor.
+    """
+    try:
+        from bonobo.execution.contexts.base import Lifecycle
+    except ImportError:
+        return
+
+    _orig_stop = Lifecycle.stop
+
+    def stop(self) -> None:
+        if not self.started:
+            return
+        _orig_stop(self)
+
+    Lifecycle.stop = stop  # type: ignore[method-assign]
+
+
+_patch_bonobo_lifecycle_stop()
