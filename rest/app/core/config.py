@@ -16,6 +16,11 @@ class Settings(BaseSettings):
         validation_alias="CORS_ORIGINS",
     )
     backend_port: int = Field(default=8000, validation_alias="BACKEND_PORT")
+    audit_pepper: str = Field(
+        default="geotwin-gdpr-pseudonym-v1",
+        validation_alias="AUDIT_PEPPER",
+        description="Secret pepper for pseudonymizing user identifiers in audit logs (rotate in production).",
+    )
 
     @computed_field
     @property

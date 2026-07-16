@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AiNoticeBanner } from "@/components/compliance/ai-notice-banner";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { PageHeader } from "@/components/page-header";
@@ -312,6 +313,8 @@ export function ProposalReviewPanel({
       </div>
 
       <PageHeader title={proposal.title} description={proposal.summary} icon={ClipboardCheck} />
+
+      <AiNoticeBanner feature="proposals" variant="inline" className="px-1" />
 
       {error ? (
         <Alert variant="destructive">

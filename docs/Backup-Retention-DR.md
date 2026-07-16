@@ -221,16 +221,32 @@ make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dum
 
 ## 11. Παραγωγή (στόχος — Docker Compose / IONOS)
 
-- **Postgres:** managed service με automated backups + PITR όπου διαθέσιμο.
-- **Garage / S3:** cross-region replication ή sync σε 2ο bucket.
+### Υποδομή & διαθεσιμότητα
+
+- **Postgres:** managed service με automated backups + PITR όπου διαθέσιμο· **encryption at rest** στο volume / managed disk (IONOS).
+- **Garage / S3:** cross-region replication ή sync σε 2ο bucket· HTTPS για όλα τα object APIs.
 - **Keycloak:** production mode με persistent DB (όχι μόνο dev H2)· scheduled realm export.
-- **Secrets:** vault ή managed secrets· όχι σε images.
+- **Secrets:** vault ή managed secrets (`AUDIT_PEPPER`, DB URL, Garage keys)· όχι σε images ή Git.
 - **Monitoring:** alerts on backup job failure, disk full, replication lag.
+
+### Encryption & GDPR Art. 32 checklist (PD1)
+
+| Έλεγχος | Στόχος παραγωγής |
+| --- | --- |
+| TLS termination | Reverse proxy / ingress με έγκυρο πιστοποιητικό· HTTP→HTTPS redirect |
+| DB TLS | `DATABASE_URL` με TLS params όπου υποστηρίζεται από τον πάροχο |
+| Encryption at rest | IONOS disk encryption για Postgres, Scorpio, Garage volumes |
+| Audit pepper | `AUDIT_PEPPER` ορισμένο· όχι default salt σε παραγωγή |
+| Access audit | `security_audit_events` ενεργό· admin query διαθέσιμο |
+| Retention cron | Προγραμματισμένο `gdpr-retention` / `rest.app.jobs.retention` |
+
+Βλ. επίσης [PD1](./PD1-Data-Management-Plan.md) §7 και `rest/app/core/config.py`.
 
 ---
 
 ## 12. Σχετικά έγγραφα
 
+- [PD1-Data-Management-Plan.md](./PD1-Data-Management-Plan.md) — επίσημο PD1
 - [Description.md](./Description.md) — αρχιτεκτονική & πακέτα εργασίας
 - [References.md](./References.md) — εξωτερικές πηγές δεδομένων
 - `storage/backup/README.md` — backup scripts & restore helpers

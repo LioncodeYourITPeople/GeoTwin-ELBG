@@ -34,7 +34,7 @@ import {
 } from "recharts";
 
 import { ChartWithTable } from "@/components/ui/chart-with-table";
-import { AiAdvisoryNotice } from "@/components/compliance/ai-advisory-notice";
+import { AiNoticeBanner } from "@/components/compliance/ai-notice-banner";
 import { IngestionSchedulesPanel } from "@/components/analytics/ingestion-schedules-panel";
 import { MlArtifactReadiness } from "@/components/analytics/ml-artifact-readiness";
 import { DataHealthPanel } from "@/components/data-health/data-health-panel";
@@ -396,7 +396,7 @@ export function AnalyticsDashboard({
         }
       />
 
-      <AiAdvisoryNotice />
+      <AiNoticeBanner feature="analytics" />
 
       {loadError ? (
         <Alert variant="destructive" className="mb-8">

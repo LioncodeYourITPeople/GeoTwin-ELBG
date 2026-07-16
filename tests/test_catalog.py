@@ -11,9 +11,9 @@ from catalog.dcat import (
 )
 
 
-def test_manifest_loads_nine_datasets():
+def test_manifest_loads_eleven_datasets():
     manifest = load_manifest()
-    assert len(manifest.datasets) == 9
+    assert len(manifest.datasets) == 11
     assert manifest.publisher.name == "GeoTwin-ELBG"
 
 
@@ -21,6 +21,21 @@ def test_manifest_schedules_match_cron():
     manifest = load_manifest()
     errors = validate_manifest_schedules(manifest)
     assert errors == []
+
+
+def test_legal_metadata_present_on_all_datasets():
+    from catalog.validate_legal_metadata import validate_legal_metadata
+
+    assert validate_legal_metadata() == []
+
+
+def test_model_cards_catalogued():
+    lstm = get_dataset("geotwin-model-card-lstm")
+    rf = get_dataset("geotwin-model-card-rf-risk")
+    assert lstm is not None and lstm.ai_generated and lstm.model_card
+    assert rf is not None and rf.ai_generated and rf.model_card
+    assert lstm.model_card.get("shap_available") is False
+    assert rf.model_card.get("shap_available") is False
 
 
 def test_cams_dataset_has_accrual_periodicity():
@@ -36,7 +51,7 @@ def test_to_dcat_catalog_has_open_datasets():
     catalog = to_dcat_catalog(manifest)
     assert catalog["@type"] == "dcat:Catalog"
     assert catalog["dct:conformsTo"]
-    assert len(catalog["dcat:dataset"]) == 7
+    assert len(catalog["dcat:dataset"]) == 9
 
 
 def test_to_dcat_dataset_has_distributions():

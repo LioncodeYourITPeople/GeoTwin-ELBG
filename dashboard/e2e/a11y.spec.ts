@@ -82,3 +82,9 @@ for (const route of AUTHENTICATED_ROUTES) {
     assertNoSeriousViolations(results.violations);
   });
 }
+
+test("ml page shows AI notice for EU AI Act transparency", async ({ page }) => {
+  await page.goto("/ml");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("note")).toBeVisible();
+});

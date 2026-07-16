@@ -16,9 +16,12 @@ from catalog.map_layers import load_map_registry
 
 from app.core.config import get_settings
 from app.infra_portal import render_infra_portal_html
+from app.middleware.access_audit import AccessAuditMiddleware
 from app.middleware.access_log import AccessLogMiddleware
 from app.platform_health import check_platform_dependencies
+from app.routers.admin_audit import router as admin_audit_router
 from app.routers.broker import router as broker_router
+from app.routers.compliance import router as compliance_router
 from app.routers.files import router as files_router
 from app.routers.layers import router as layers_router
 from app.routers.me import router as me_router
@@ -31,6 +34,7 @@ from app.routers.catalog import catalog_jsonld, check_catalog_health, router as 
 from app.routers.open_data import router as open_data_router
 from app.routers.map import router as map_router
 from app.routers.platform import router as platform_router
+from app.routers.privacy import router as privacy_router
 from app.routers.proposals import router as proposals_router
 from app.routers.sharing import router as sharing_router
 
@@ -58,8 +62,12 @@ app.add_middleware(
 )
 
 app.add_middleware(AccessLogMiddleware)
+app.add_middleware(AccessAuditMiddleware)
 
 app.include_router(me_router, prefix="/api", tags=["user"])
+app.include_router(privacy_router, prefix="/api")
+app.include_router(compliance_router, prefix="/api")
+app.include_router(admin_audit_router, prefix="/api")
 app.include_router(ngsi_ld_router, prefix="/api")
 app.include_router(broker_router, prefix="/api")
 app.include_router(files_router, prefix="/api")

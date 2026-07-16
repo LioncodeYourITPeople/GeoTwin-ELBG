@@ -13,7 +13,7 @@ from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE, ROLE_RESEAR
 from auth.models import User
 from auth.pilot_scope import extract_pilot_case
 from catalog.dcat import AccessLevel, get_dataset
-from db.gdpr import pseudonymize_name
+from db.gdpr import pseudonymize_name, pseudonymize_sub
 from db.models.data_share import DataShareAuditEvent, DataShareGrant, DataShareRequest
 from sharing.models import ShareRequestStatus
 from sharing.odrl import build_odrl_offer, summarize_policy
@@ -52,7 +52,8 @@ async def _append_audit(
         request_id=request_id,
         grant_id=grant_id,
         event_type=event_type,
-        actor_sub=actor.sub if actor else None,
+        actor_sub=pseudonymize_sub(actor.sub) if actor else None,
+        actor_sub_hash=pseudonymize_sub(actor.sub) if actor else None,
         actor_name=_display_name(actor) if actor else "system",
         payload=payload or {},
     )

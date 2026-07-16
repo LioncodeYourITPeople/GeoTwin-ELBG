@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-import { AiAdvisoryNotice } from "@/components/compliance/ai-advisory-notice";
+import { AiNoticeBanner } from "@/components/compliance/ai-notice-banner";
 import { MlActionForm } from "@/components/ml/ml-action-form";
 import { MlResultView } from "@/components/ml/ml-result-view";
 import { MlStatusCard } from "@/components/ml/ml-status-card";
@@ -266,7 +266,7 @@ export function MlPanel({
         }
       />
 
-      <AiAdvisoryNotice />
+      <AiNoticeBanner feature="ml" />
 
       {error ? (
         <Alert variant="destructive">

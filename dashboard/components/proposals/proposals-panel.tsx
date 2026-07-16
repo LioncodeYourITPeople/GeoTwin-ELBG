@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AiAdvisoryNotice } from "@/components/compliance/ai-advisory-notice";
+import { AiNoticeBanner } from "@/components/compliance/ai-notice-banner";
 import { ClipboardCheck, LoaderCircle, RefreshCw } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -143,7 +143,7 @@ export function ProposalsPanel({
         icon={ClipboardCheck}
       />
 
-      <AiAdvisoryNotice />
+      <AiNoticeBanner feature="proposals" />
 
       {error ? (
         <Alert variant="destructive">

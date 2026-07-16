@@ -88,6 +88,13 @@ class DatasetManifest(BaseModel):
     pilot_cases: list[str] = Field(default_factory=list)
     ngsi_entity_type: str | None = None
     storage_prefix: str | None = None
+    # PD1 / GDPR legal metadata (required for compliance validation).
+    legal_basis: str = "Art. 6(1)(e) public task"
+    contains_pii: bool = False
+    retention_days: int | None = None
+    cross_border: bool = False
+    ai_generated: bool = False
+    model_card: dict[str, Any] | None = None
     distributions: list[Distribution] = Field(default_factory=list)
 
     @property
@@ -249,7 +256,15 @@ def to_dcat_dataset(dataset: DatasetManifest) -> dict[str, Any]:
         "dcat:distribution": distributions,
         "geotwin:accessLevel": dataset.access_level.value,
         "geotwin:upstreamSource": dataset.upstream_source,
+        "geotwin:legalBasis": dataset.legal_basis,
+        "geotwin:containsPii": dataset.contains_pii,
+        "geotwin:crossBorder": dataset.cross_border,
+        "geotwin:aiGenerated": dataset.ai_generated,
     }
+    if dataset.retention_days is not None:
+        payload["geotwin:retentionDays"] = dataset.retention_days
+    if dataset.model_card:
+        payload["geotwin:modelCard"] = dataset.model_card
     if dataset.accrual_periodicity:
         payload["dct:accrualPeriodicity"] = dataset.accrual_periodicity
     if dataset.pipeline_graph:

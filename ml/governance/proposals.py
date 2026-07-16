@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE
 from auth.models import User
-from db.gdpr import pseudonymize_name
+from db.gdpr import pseudonymize_name, pseudonymize_sub
 from db.models.proposal import Proposal, ProposalAuditEvent, ProposalComment, UserNotification
 
 logger = logging.getLogger(__name__)
@@ -49,12 +49,17 @@ def build_transparency(
     model_versions: dict[str, Any] | None = None,
     confidence_level: str = "medium",
     confidence_intervals: list[dict[str, Any]] | None = None,
-    shap_available: bool = True,
+    shap_available: bool = False,
 ) -> dict[str, Any]:
     return {
         "ai_system_role": "advisory",
         "risk_classification": "limited_risk",
         "regulation_refs": ["eu-ai-act"],
+        "processing_purpose": (
+            "Environmental health risk forecasting and policy scenario support "
+            "for municipal operators (advisory only)."
+        ),
+        "human_oversight_url": "/help/ai-transparency",
         "model_versions": model_versions or {},
         "confidence": {
             "level": confidence_level,
@@ -62,7 +67,7 @@ def build_transparency(
         },
         "explainability": {
             "shap_available": shap_available,
-            "method": "SHAP feature attribution",
+            "method": "SHAP feature attribution (planned)" if not shap_available else "SHAP feature attribution",
         },
         "disclaimer": DISCLAIMER_EN,
         "disclaimer_el": DISCLAIMER_EL,
@@ -88,7 +93,8 @@ async def _append_audit(
         event_id=str(uuid.uuid4()),
         proposal_id=proposal_id,
         event_type=event_type,
-        actor_sub=actor.sub if actor else None,
+        actor_sub=pseudonymize_sub(actor.sub) if actor else None,
+        actor_sub_hash=pseudonymize_sub(actor.sub) if actor else None,
         actor_name=_display_name(actor) if actor else "system",
         payload=payload or {},
     )

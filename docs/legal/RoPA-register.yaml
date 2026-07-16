@@ -1,0 +1,165 @@
+# Records of Processing Activities (RoPA) — GDPR Art. 30
+# Synced manually with catalog/datasets.yaml legal metadata and PD1.
+# Controllers fill organisation fields at adoption.
+
+version: "1.1"
+project: GeoTwin-ELBG
+last_reviewed: "2026-07-16"
+controller:
+  name: "{{CONTROLLER_LEGAL_NAME}}"
+  contact: "{{CONTROLLER_DPO_EMAIL}}"
+  pilots:
+    - nestos
+    - sandanski
+
+processing_activities:
+  - id: auth-rbac
+    name: User authentication and access control
+    purpose: Platform access, role-based authorization, pilot scoping
+    legal_basis: "Art. 6(1)(e) public task"
+    data_categories:
+      - account identifiers
+      - username
+      - email
+      - name
+      - roles
+    data_subjects:
+      - municipal staff
+      - researchers
+      - administrators
+    recipients:
+      - Keycloak (identity)
+      - GeoTwin REST API
+    retention: "Account lifetime; session tokens short-lived"
+    contains_pii: true
+    cross_border: false
+    systems:
+      - keycloak
+      - rest
+
+  - id: proposal-governance
+    name: AI proposal human oversight workflow
+    purpose: Record advisory AI suggestions and human decisions
+    legal_basis: "Art. 6(1)(e) public task"
+    data_categories:
+      - user sub (hashed in audit)
+      - display name (pseudonymized)
+      - decision rationale
+    data_subjects:
+      - municipal operators
+    recipients:
+      - GeoTwin Postgres
+    retention_days: 365
+    contains_pii: true
+    cross_border: false
+    systems:
+      - rest
+      - ml
+
+  - id: data-sharing
+    name: Cross-pilot ODRL data sharing
+    purpose: Time-boxed access to restricted municipal observations
+    legal_basis: "Art. 6(1)(e) public task"
+    data_categories:
+      - requester identity
+      - grant metadata
+      - audit events
+    data_subjects:
+      - municipal staff
+    recipients:
+      - peer pilot under DSA
+    retention_days: 90
+    contains_pii: true
+    cross_border: true
+    systems:
+      - rest
+      - sharing
+
+  - id: security-access-audit
+    name: HTTP access audit trail
+    purpose: Security monitoring and accountability (Art. 32)
+    legal_basis: "Art. 6(1)(e) / Art. 6(1)(c)"
+    data_categories:
+      - hashed user sub
+      - hashed client IP
+      - request path
+      - status code
+      - pilot scope
+    data_subjects:
+      - authenticated users
+    recipients:
+      - platform administrators
+    retention_days: 365
+    contains_pii: true
+    cross_border: false
+    systems:
+      - rest
+
+  - id: environmental-open-data
+    name: Open environmental and reference datasets
+    purpose: Publish non-personal environmental observations and geodata
+    legal_basis: "Art. 6(1)(e) public task (non-personal; transparency)"
+    data_categories:
+      - air quality
+      - satellite indicators
+      - reference geodata
+    data_subjects: []
+    recipients:
+      - public via DCAT-AP catalog
+    retention_days: null
+    contains_pii: false
+    cross_border: false
+    catalog_dataset_ids:
+      - geotwin-cams-air-quality
+      - geotwin-eea-stations
+      - geotwin-sentinel-stac
+      - geotwin-sentinel-indicators
+      - geotwin-osm-roads
+      - geotwin-reference-geodata
+      - geotwin-eurostat-demographics
+    systems:
+      - scorpio
+      - garage
+      - catalog
+
+  - id: municipal-restricted-observations
+    name: Restricted municipal air-quality history
+    purpose: Pilot-local operational monitoring; cross-pilot via DSA/ODRL
+    legal_basis: "Art. 6(1)(e) public task"
+    data_categories:
+      - historized air-quality observations
+    data_subjects: []
+    recipients:
+      - owning pilot staff
+      - peer pilot under grant
+    retention_days: 1825
+    contains_pii: false
+    cross_border: true
+    catalog_dataset_ids:
+      - nestos-municipal-observations
+      - sandanski-municipal-observations
+    systems:
+      - rest
+      - scorpio
+
+  - id: ml-model-cards
+    name: ML model card publication
+    purpose: EU AI Act / grant transparency for advisory models
+    legal_basis: "Art. 6(1)(e) public task (non-personal metadata)"
+    data_categories:
+      - model metrics
+      - training metadata
+      - limitations
+    data_subjects: []
+    recipients:
+      - consortium
+      - public catalog (if access_level open)
+    retention_days: null
+    contains_pii: false
+    cross_border: false
+    catalog_dataset_ids:
+      - geotwin-model-card-lstm
+      - geotwin-model-card-rf-risk
+    systems:
+      - catalog
+      - ml

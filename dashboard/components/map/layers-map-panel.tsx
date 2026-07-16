@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { AiNoticeBanner } from "@/components/compliance/ai-notice-banner";
 import { PageHeader } from "@/components/page-header";
 import {
   Card,
@@ -440,6 +441,8 @@ export function LayersMapPanel({
         title={pageTitle ?? t("page_title_environmental")}
         description={pageDescription ?? t("page_desc_environmental")}
       />
+
+      <AiNoticeBanner feature="map" />
 
       {error ? (
         <Alert variant="destructive">

@@ -19,6 +19,7 @@ GeoTwin helps municipalities monitor air quality, explore future scenarios, and 
 | [Reading the map](reading-the-map.md) | Layers, legends, and how to interpret what you see |
 | [Scenario planning](scenario-planning.md) | Running and comparing what-if scenarios |
 | [Data and privacy](data-and-privacy.md) | What data is collected, who can see it, and your rights |
+| [AI transparency](ai-transparency.md) | How AI is used, limitations, and human review |
 
 ## Need more help?
 

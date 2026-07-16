@@ -2,14 +2,18 @@
 
 **Project:** GeoTwin — Local Digital Twin (LDT4SSC, 101226211)  
 **Deliverable:** PD1  
-**Version:** 1.0  
-**Status:** Initial (pilot operation)
+**Version:** 1.1  
+**Status:** Pilot operation  
+
+> **Canonical PD1 document:** [PD1-Data-Management-Plan.md](PD1-Data-Management-Plan.md)  
+> **Legal templates:** [legal/](legal/) (DPA, DSA, DGB ToR, RoPA, incident playbook)  
+> **Evidence:** [compliance/evidence/](compliance/evidence/)
 
 ---
 
 ## 1. Purpose
 
-This Data Management Plan (DMP) describes how the GeoTwin platform collects, processes, stores, shares, and retains data. It ensures compliance with:
+This Data Management Plan (DMP) summarizes how the GeoTwin platform collects, processes, stores, shares, and retains data. The formal PD1 package (classification, DSA/DPA, DGB) lives in the documents linked above. It ensures compliance with:
 
 - **GDPR** (Regulation 2016/679) — personal data protection
 - **EU AI Act** (Regulation 2024/1689) — transparency for AI-generated content

@@ -8,15 +8,16 @@ import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models.proposal import Proposal, ProposalAuditEvent, ProposalComment
 from db.models.data_share import DataShareAuditEvent, DataShareGrant, DataShareRequest
+from db.models.security_audit import SecurityAuditEvent
 
 logger = logging.getLogger(__name__)
 
-_HASH_SALT = "geotwin-gdpr-pseudonym-v1"
+_HASH_SALT = os.environ.get("AUDIT_PEPPER", "geotwin-gdpr-pseudonym-v1")
 _DEFAULT_RETENTION_MONTHS = 12
 
 
@@ -68,34 +69,43 @@ async def export_user_data(
     user_sub: str,
 ) -> dict[str, Any]:
     """Aggregate all personal data linked to a user (GDPR Art. 20 portability)."""
+    sub_hash = pseudonymize_sub(user_sub)
+    sub_match = (user_sub, sub_hash)
 
     proposals_created = await session.execute(
-        select(Proposal).where(Proposal.created_by == user_sub),
+        select(Proposal).where(Proposal.created_by.in_(sub_match)),
     )
     proposals_decided = await session.execute(
-        select(Proposal).where(Proposal.decided_by == user_sub),
+        select(Proposal).where(Proposal.decided_by.in_(sub_match)),
     )
     proposals_assigned = await session.execute(
-        select(Proposal).where(Proposal.assigned_to == user_sub),
+        select(Proposal).where(Proposal.assigned_to.in_(sub_match)),
     )
     comments = await session.execute(
-        select(ProposalComment).where(ProposalComment.author_sub == user_sub),
+        select(ProposalComment).where(ProposalComment.author_sub.in_(sub_match)),
     )
     audit_events = await session.execute(
-        select(ProposalAuditEvent).where(ProposalAuditEvent.actor_sub == user_sub),
+        select(ProposalAuditEvent).where(
+            (ProposalAuditEvent.actor_sub.in_(sub_match))
+            | (ProposalAuditEvent.actor_sub_hash == sub_hash),
+        ),
     )
     share_requests = await session.execute(
-        select(DataShareRequest).where(DataShareRequest.requested_by == user_sub),
+        select(DataShareRequest).where(DataShareRequest.requested_by.in_(sub_match)),
     )
     share_grants = await session.execute(
-        select(DataShareGrant).where(DataShareGrant.granted_to_sub == user_sub),
+        select(DataShareGrant).where(DataShareGrant.granted_to_sub.in_(sub_match)),
     )
     share_audit = await session.execute(
-        select(DataShareAuditEvent).where(DataShareAuditEvent.actor_sub == user_sub),
+        select(DataShareAuditEvent).where(
+            (DataShareAuditEvent.actor_sub.in_(sub_match))
+            | (DataShareAuditEvent.actor_sub_hash == sub_hash),
+        ),
     )
 
     def _row_to_dict(row: Any) -> dict[str, Any]:
-        return {c.name: getattr(row, c.name) for c in row.__table__.columns}
+        data = {c.name: getattr(row, c.name) for c in row.__table__.columns}
+        return _redact_export_row(data)
 
     return {
         "user_sub": user_sub,
@@ -109,6 +119,28 @@ async def export_user_data(
         "data_share_grants": [_row_to_dict(r) for r in share_grants.scalars().all()],
         "data_share_audit_events": [_row_to_dict(r) for r in share_audit.scalars().all()],
     }
+
+
+_REDACTED_NAME_FIELDS = frozenset(
+    {
+        "requested_by_name",
+        "decided_by_name",
+        "author_name",
+        "actor_name",
+        "granted_to_sub",
+    },
+)
+
+
+def _redact_export_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Remove third-party display identifiers from portable exports."""
+    redacted = dict(row)
+    for field in _REDACTED_NAME_FIELDS:
+        if field in redacted and redacted[field]:
+            value = str(redacted[field])
+            if not is_pseudonymized_identifier(value):
+                redacted[field] = pseudonymize_name(value)
+    return redacted
 
 
 async def anonymize_user(
@@ -264,6 +296,7 @@ async def anonymize_stale_audit_personal_data(
         if not event.actor_sub or is_pseudonymized_identifier(event.actor_sub):
             continue
         event.actor_sub = pseudonymize_sub(event.actor_sub)
+        event.actor_sub_hash = event.actor_sub
         event.actor_name = pseudonymize_name(event.actor_name or event.actor_sub)
         proposal_updated += 1
     counts["proposal_audit_events"] = proposal_updated
@@ -276,6 +309,7 @@ async def anonymize_stale_audit_personal_data(
         if not event.actor_sub or is_pseudonymized_identifier(event.actor_sub):
             continue
         event.actor_sub = pseudonymize_sub(event.actor_sub)
+        event.actor_sub_hash = event.actor_sub
         event.actor_name = pseudonymize_name(event.actor_name or event.actor_sub)
         share_updated += 1
     counts["data_share_audit_events"] = share_updated
@@ -302,20 +336,60 @@ async def anonymize_stale_audit_personal_data(
     return counts
 
 
+async def purge_old_security_audit_events(
+    session: AsyncSession,
+    *,
+    retention_days: int = 365,
+    dry_run: bool = False,
+) -> int:
+    """Delete security access audit rows older than retention_days."""
+    cutoff = datetime.now(UTC) - timedelta(days=retention_days)
+    result = await session.execute(
+        select(func.count())
+        .select_from(SecurityAuditEvent)
+        .where(SecurityAuditEvent.created_at < cutoff),
+    )
+    count = result.scalar_one()
+    if count and not dry_run:
+        await session.execute(
+            delete(SecurityAuditEvent).where(SecurityAuditEvent.created_at < cutoff),
+        )
+        logger.info("Purged %d security audit events older than %s", count, cutoff.isoformat())
+    elif count:
+        logger.info(
+            "[dry-run] Would purge %d security audit events older than %s",
+            count,
+            cutoff.isoformat(),
+        )
+    return count
+
+
 async def enforce_retention_policies(
     session: AsyncSession,
     *,
     retention_months: int | None = None,
+    dry_run: bool = False,
 ) -> dict[str, int]:
     """Run all automated GDPR retention tasks."""
     months = retention_months if retention_months is not None else get_retention_months()
-    expired_grants = await purge_expired_grants(session)
-    stale_audit = await anonymize_stale_audit_personal_data(
+    if dry_run:
+        stale_audit = {"proposal_audit_events": 0, "data_share_audit_events": 0, "proposal_comments": 0}
+        expired_grants = 0
+    else:
+        expired_grants = await purge_expired_grants(session)
+        stale_audit = await anonymize_stale_audit_personal_data(
+            session,
+            retention_months=months,
+        )
+    security_purged = await purge_old_security_audit_events(
         session,
-        retention_months=months,
+        retention_days=months * 30,
+        dry_run=dry_run,
     )
-    await session.commit()
+    if not dry_run:
+        await session.commit()
     return {
         "expired_grants_revoked": expired_grants,
+        "security_audit_events_purged": security_purged,
         **stale_audit,
     }

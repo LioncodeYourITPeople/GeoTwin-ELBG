@@ -23,10 +23,15 @@ async def run() -> None:
     from db.gdpr import enforce_retention_policies, get_retention_months
     from db.session import AsyncSessionLocal
 
+    dry_run = os.environ.get("RETENTION_DRY_RUN", "").lower() in {"1", "true", "yes"}
     months = get_retention_months()
-    logger.info("Starting GDPR retention job (retention=%d months)", months)
+    logger.info("Starting GDPR retention job (retention=%d months, dry_run=%s)", months, dry_run)
     async with AsyncSessionLocal() as session:
-        summary = await enforce_retention_policies(session, retention_months=months)
+        summary = await enforce_retention_policies(
+            session,
+            retention_months=months,
+            dry_run=dry_run,
+        )
     logger.info("GDPR retention job complete: %s", summary)
 
 

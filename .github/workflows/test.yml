@@ -73,4 +73,6 @@ jobs:
       - name: Run tests
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/storage:${{ github.workspace }}/rest
-        run: pytest tests/ -v
+        run: |
+          python catalog/validate_legal_metadata.py
+          pytest tests/ -v

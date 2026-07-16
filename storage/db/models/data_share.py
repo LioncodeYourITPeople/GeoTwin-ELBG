@@ -81,6 +81,7 @@ class DataShareAuditEvent(Base):
     grant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     event_type: Mapped[str] = mapped_column(String(32), index=True)
     actor_sub: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    actor_sub_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     actor_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(
