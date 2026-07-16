@@ -17,7 +17,7 @@ If signup/login time out or mention a missing realm, run `make keycloak.reimport
 
 On first run, `make dev.dashboard` copies `dashboard/.env.example` to `dashboard/.env.local`.
 
-At login, choose **Nestos** or **Sandanski** — each pilot is a separate Keycloak realm. The sidebar shows account type (Administrator / Municipal employee / Researcher) and pilot scope.
+At login, enter username and password only — the dashboard tries each pilot realm until credentials match. Admins see all pilots. On **Create account**, choose Nestos or Sandanski (your home pilot). The sidebar shows account type and pilot scope.
 
 ## Pages
 
@@ -51,12 +51,12 @@ At login, choose **Nestos** or **Sandanski** — each pilot is a separate Keyclo
 
 ### Demo logins
 
-After `make keycloak.reimport`, choose the pilot (Nestos or Sandanski) on the login form:
+After `make keycloak.reimport`, sign in with username/password (no pilot picker). Choose a pilot only when creating an account:
 
 | User | Password | Role | Analytics scope |
 | --- | --- | --- | --- |
-| `demo` | `demo1234` | `municipal-employee` | Selected pilot only |
-| `researcher` | `researcher1234` | `researcher` | Selected pilot only |
+| `demo` | `demo1234` | `municipal-employee` | Home pilot of the account's realm |
+| `researcher` | `researcher1234` | `researcher` | Home pilot of the account's realm |
 | `admin` | `admin1234` | `admin` | All pilots |
 
 ## Keycloak requirements

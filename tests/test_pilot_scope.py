@@ -69,3 +69,20 @@ def test_admin_sees_platform_operations() -> None:
     assert show_platform_operations(user) is True
     assert set(allowed_pilot_cases(user)) == {"nestos", "sandanski"}
     assert audit_pilot_scope(user) == "all"
+
+
+def test_intersect_clamps_default_both_pilots_to_home() -> None:
+    from auth.pilot_scope import intersect_pilot_cases
+
+    assert intersect_pilot_cases(
+        ["nestos", "sandanski"],
+        ("nestos",),
+    ) == ("nestos",)
+
+
+def test_intersect_rejects_when_none_allowed() -> None:
+    from auth.pilot_scope import intersect_pilot_cases
+    import pytest
+
+    with pytest.raises(ValueError, match="not in your scope"):
+        intersect_pilot_cases(["sandanski"], ("nestos",))

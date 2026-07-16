@@ -355,14 +355,14 @@ export async function requestPasswordReset(
   identifier: string,
   redirectUri: string,
   realm: string,
-): Promise<void> {
+): Promise<boolean> {
   const config = getKeycloakConfig(realm);
   await ensureRealmReady(realm);
   const adminToken = await getAdminToken(config);
   const user = await findUserByIdentifier(config, adminToken, identifier.trim());
 
   if (!user) {
-    return;
+    return false;
   }
 
   const params = new URLSearchParams({
@@ -389,4 +389,35 @@ export async function requestPasswordReset(
         "Could not send password reset email. Check Keycloak email settings.",
     );
   }
+  return true;
+}
+
+/** Try each pilot realm until the user is found (or all realms have been checked). */
+export async function requestPasswordResetAcrossRealms(
+  identifier: string,
+  redirectUri: string,
+): Promise<void> {
+  const realms = getKeycloakPublicConfig().realms;
+  let lastError: Error | null = null;
+
+  for (const realm of realms) {
+    try {
+      const sent = await requestPasswordReset(identifier, redirectUri, realm);
+      if (sent) {
+        return;
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (isKeycloakConnectivityError(message)) {
+        lastError = error instanceof Error ? error : new Error(message);
+        continue;
+      }
+      throw error instanceof Error ? error : new Error(message);
+    }
+  }
+
+  if (lastError) {
+    throw lastError;
+  }
+  // No matching user in any realm — still return silently (no account enumeration).
 }

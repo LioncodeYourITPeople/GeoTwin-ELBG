@@ -205,12 +205,12 @@ make keycloak.down
 
 On first start, Keycloak imports the `nestos` and `sandanski` realms from `docker/keycloak/import/` (dashboard + API clients, realm roles). `make keycloak.setup` also creates groups (`admin`, `municipal-employees`, `researchers`) and maps them to roles in **both** realms. JWT `realm_access.roles` uses slugs: `admin`, `municipal-employee`, `researcher`. The issuing realm is the home pilot for municipal employees and researchers; admins see all pilots. Cross-pilot access is expanded only via ODRL grants.
 
-Demo users (after `make keycloak.reimport`) — pick the matching pilot on the login form:
+Demo users (after `make keycloak.reimport`) — login with username/password only (realm is resolved automatically); pick a pilot when **creating** an account:
 
 | User | Password | Role | Realm / pilot |
 | --- | --- | --- | --- |
-| `demo` | `demo1234` | `municipal-employee` | `nestos` or `sandanski` |
-| `researcher` | `researcher1234` | `researcher` | `nestos` or `sandanski` (home pilot only) |
+| `demo` | `demo1234` | `municipal-employee` | home pilot of the realm where the account lives |
+| `researcher` | `researcher1234` | `researcher` | home pilot of that realm |
 | `admin` | `admin1234` | `admin` | either realm (sees all pilots) |
 
 If the container stays up but port 8080 never responds, check `make keycloak.logs` for `Killed` — that usually means the Docker VM ran out of memory. Stop Scorpio (`make scorpio.down`) or increase Colima/Docker memory, then run `make keycloak.up` again.

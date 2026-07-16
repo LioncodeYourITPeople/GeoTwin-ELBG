@@ -67,7 +67,6 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  const [loginRealm, setLoginRealm] = useState<PilotRealm>("nestos");
   const [signupRealm, setSignupRealm] = useState<PilotRealm>("nestos");
 
   async function handleLogin(formData: FormData) {
@@ -82,7 +81,6 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
         username: formData.get("username"),
         password: formData.get("password"),
         rememberMe: formData.get("rememberMe") === "on",
-        realm: formData.get("realm") ?? loginRealm,
       }),
     });
 
@@ -151,12 +149,6 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
 
           <TabsContent value="login" className="mt-6">
             <form action={handleLogin} className="space-y-4">
-              <PilotSelect
-                id="login-realm"
-                disabled={loading}
-                value={loginRealm}
-                onChange={setLoginRealm}
-              />
               <FormField id="login-username" label={t("email_or_username")} required>
                 {(fieldProps) => (
                   <Input
@@ -314,7 +306,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
             command: "make keycloak.reimport",
           })}
         </p>
-        <p>{t("dev_login_hint")}</p>
+        <p>{t("dev_signup_hint")}</p>
       </CardFooter>
     </Card>
   );

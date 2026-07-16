@@ -452,6 +452,7 @@ export function SensitivityPanel({
       setLoading(false);
     }
   }, [
+    allowedPilots,
     methodOat,
     methodSobol,
     oatSteps,

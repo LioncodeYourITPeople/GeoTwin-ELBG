@@ -125,10 +125,11 @@ def intersect_pilot_cases(
     requested: Sequence[str] | None,
     allowed: Sequence[str],
 ) -> tuple[str, ...]:
-    """Return requested pilots that fall within ``allowed``.
+    """Return the intersection of ``requested`` pilots with ``allowed``.
 
     Empty/missing ``requested`` means "use the full allowed set".
-    Raises ``ValueError`` when any requested pilot is outside scope.
+    Default client payloads often list every pilot; those are clamped to scope.
+    Raises ``ValueError`` only when none of the requested pilots are allowed.
     """
     allowed_tuple = tuple(str(p).strip().lower() for p in allowed if str(p).strip())
     allowed_set = set(allowed_tuple)
@@ -143,12 +144,12 @@ def intersect_pilot_cases(
     if not normalized:
         return allowed_tuple
 
-    disallowed = [pilot for pilot in normalized if pilot not in allowed_set]
-    if disallowed:
+    scoped = tuple(pilot for pilot in normalized if pilot in allowed_set)
+    if not scoped:
         raise ValueError(
-            f"Pilot case(s) not in your scope: {', '.join(disallowed)}",
+            f"Pilot case(s) not in your scope: {', '.join(normalized)}",
         )
-    return normalized
+    return scoped
 
 
 def pilot_in_scope(pilot_case: str | None, allowed: Sequence[str]) -> bool:

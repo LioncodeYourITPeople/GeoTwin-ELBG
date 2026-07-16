@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Database, LoaderCircle, RefreshCw, Table2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -218,7 +218,7 @@ function ObservationTable({
 
 export function ObservationsPanel({ user }: { user: AuthUser | null }) {
   const t = useTranslations("observations");
-  const scopedPilots = clientAllowedPilots(user);
+  const scopedPilots = useMemo(() => clientAllowedPilots(user), [user]);
   const defaultPilot = scopedPilots.length === 1 ? scopedPilots[0] : "all";
   const [entityType, setEntityType] = useState<ObservationEntityType>("AirQualityObserved");
   const [pilotCase, setPilotCase] = useState<string>(defaultPilot);
@@ -231,56 +231,54 @@ export function ObservationsPanel({ user }: { user: AuthUser | null }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(
-    async (isRefresh = false) => {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      setError(null);
+  async function load(isRefresh = false) {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+    setError(null);
 
-      try {
-        const pilotFilter = pilotCase === "all" ? undefined : pilotCase;
-        const [summaryPayload, listPayload] = await Promise.all([
-          fetchObservationSummary(pilotFilter),
-          fetchObservations({
-            entityType,
-            pilotCase: pilotFilter,
-            limit: PAGE_SIZE,
-            offset,
-          }),
-        ]);
-        setSummary(summaryPayload);
-        // Keep the filter options within the user's allowed pilot scope.
-        const fromSummary = summaryPayload.pilot_cases.filter((pilot) =>
-          scopedPilots.includes(pilot as (typeof scopedPilots)[number]),
-        );
-        if (!pilotFilter && fromSummary.length > 0) {
-          setAvailablePilots(fromSummary);
-        } else if (scopedPilots.length > 0) {
-          setAvailablePilots([...scopedPilots]);
-        }
-        setItems(listPayload.items);
-        setTotal(listPayload.total);
-      } catch (loadError) {
-        setError(
-          loadError instanceof Error ? loadError.message : t("load_failed"),
-        );
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
+    try {
+      const pilotFilter = pilotCase === "all" ? undefined : pilotCase;
+      const [summaryPayload, listPayload] = await Promise.all([
+        fetchObservationSummary(pilotFilter),
+        fetchObservations({
+          entityType,
+          pilotCase: pilotFilter,
+          limit: PAGE_SIZE,
+          offset,
+        }),
+      ]);
+      setSummary(summaryPayload);
+      // Keep the filter options within the user's allowed pilot scope.
+      const fromSummary = summaryPayload.pilot_cases.filter((pilot) =>
+        scopedPilots.includes(pilot as (typeof scopedPilots)[number]),
+      );
+      if (!pilotFilter && fromSummary.length > 0) {
+        setAvailablePilots(fromSummary);
+      } else if (scopedPilots.length > 0) {
+        setAvailablePilots([...scopedPilots]);
       }
-    },
-    [entityType, offset, pilotCase, scopedPilots, t],
-  );
+      setItems(listPayload.items);
+      setTotal(listPayload.total);
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error ? loadError.message : t("load_failed"),
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }
 
   useEffect(() => {
     // Intentional data fetch on mount / dependency change; load() manages its
     // own loading state.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-  }, [load]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when filters change
+  }, [entityType, offset, pilotCase, scopedPilots, t]);
 
   const page = Math.floor(offset / PAGE_SIZE) + 1;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));

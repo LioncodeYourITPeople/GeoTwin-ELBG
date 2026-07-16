@@ -101,7 +101,8 @@
     "unable_to_reset": "Unable to request password reset",
     "reset_sent": "If an account exists for that email or username, password reset instructions have been sent.",
     "dev_login": "Dev login: {credentials} (after {command})",
-    "dev_login_hint": "Choose Nestos or Sandanski first — each pilot has its own Keycloak realm."
+    "dev_login_hint": "Choose Nestos or Sandanski first — each pilot has its own Keycloak realm.",
+    "dev_signup_hint": "On create account, pick your pilot municipality (Nestos or Sandanski)."
   },
   "not_found": {
     "error": "Error 404",
