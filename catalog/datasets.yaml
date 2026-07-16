@@ -2,353 +2,495 @@ publisher:
   name: GeoTwin-ELBG
   uri: https://geotwin.local
   contact_email: contact@lioncode.gr
-
 datasets:
-  - id: geotwin-cams-air-quality
-    name: geotwin-cams-air-quality
-    title: "CAMS air-quality forecasts (Nestos / Sandanski)"
-    title_el: "Προβλέψεις ποιότητας αέρα CAMS (Νέστος / Σαντάνσκι)"
-    description: >
-      Copernicus Atmosphere Monitoring Service (CAMS) global atmospheric composition
-      forecasts downscaled to pilot municipalities. Published as FIWARE AirQualityObserved
-      NGSI-LD entities (PM2.5, PM10, NO2, O3, SO2).
-    upstream_source: Copernicus CAMS
-    upstream_url: https://atmosphere.copernicus.eu
-    license_id: cc-by-4.0
-    license_uri: https://creativecommons.org/licenses/by/4.0/
-    access_level: open
-    pipeline_graph: cams_demo
-    pipeline_job_id: cams
-    themes:
-      - ENV
-      - HEAL
-    formats:
-      - NGSI-LD
-      - JSON
-    pilot_cases:
-      - nestos
-      - sandanski
-    ngsi_entity_type: AirQualityObserved
+- id: geotwin-cams-air-quality
+  name: geotwin-cams-air-quality
+  title: CAMS air-quality forecasts (Nestos / Sandanski)
+  title_el: Προβλέψεις ποιότητας αέρα CAMS (Νέστος / Σαντάνσκι)
+  description: 'Copernicus Atmosphere Monitoring Service (CAMS) global atmospheric composition forecasts
+    downscaled to pilot municipalities. Published as FIWARE AirQualityObserved NGSI-LD entities (PM2.5,
+    PM10, NO2, O3, SO2).
+
+    '
+  upstream_source: Copernicus CAMS
+  upstream_url: https://atmosphere.copernicus.eu
+  license_id: cc-by-4.0
+  license_uri: https://creativecommons.org/licenses/by/4.0/
+  access_level: open
+  pipeline_graph: cams_demo
+  pipeline_job_id: cams
+  themes:
+  - ENV
+  - HEAL
+  formats:
+  - NGSI-LD
+  - JSON
+  pilot_cases:
+  - nestos
+  - sandanski
+  ngsi_entity_type: AirQualityObserved
+  storage_prefix: pipelines/cams
+  distributions:
+  - id: cams-ngsi-ld
+    title: NGSI-LD entities (Scorpio)
+    format: NGSI-LD
+    media_type: application/ld+json
+    kind: scorpio_entities
+    entity_type: AirQualityObserved
+  - id: cams-api-history
+    title: REST API — observation history
+    format: API
+    media_type: application/json
+    kind: api
+    path: /api/ngsi-ld/history
+  - id: cams-garage-sidecars
+    title: Garage JSON sidecars
+    format: JSON
+    media_type: application/json
+    kind: garage_prefix
     storage_prefix: pipelines/cams
-    distributions:
-      - id: cams-ngsi-ld
-        title: NGSI-LD entities (Scorpio)
-        format: NGSI-LD
-        media_type: application/ld+json
-        kind: scorpio_entities
-        entity_type: AirQualityObserved
-      - id: cams-api-history
-        title: REST API — observation history
-        format: API
-        media_type: application/json
-        kind: api
-        path: /api/ngsi-ld/history
-      - id: cams-garage-sidecars
-        title: Garage JSON sidecars
-        format: JSON
-        media_type: application/json
-        kind: garage_prefix
-        storage_prefix: pipelines/cams
-      - id: cams-map-vectors
-        title: Map API — air quality observation points
-        format: API
-        media_type: application/geo+json
-        kind: api
-        path: open/map/vectors/aq_observations
+  - id: cams-map-vectors
+    title: Map API — air quality observation points
+    format: API
+    media_type: application/geo+json
+    kind: api
+    path: open/map/vectors/aq_observations
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: null
+  cross_border: false
+  ai_generated: true
+- id: geotwin-eea-stations
+  name: geotwin-eea-stations
+  title: EEA reference air-quality monitoring stations
+  title_el: Σταθμοί αναφοράς ποιότητας αέρα EEA
+  description: 'European Environment Agency reference monitoring station metadata within the cross-border
+    pilot bbox, published as FIWARE PointOfInterest entities (facilityType monitoring_station).
 
-  - id: geotwin-eea-stations
-    name: geotwin-eea-stations
-    title: "EEA reference air-quality monitoring stations"
-    title_el: "Σταθμοί αναφοράς ποιότητας αέρα EEA"
-    description: >
-      European Environment Agency reference monitoring station metadata within the
-      cross-border pilot bbox, published as FIWARE PointOfInterest entities
-      (facilityType monitoring_station).
-    upstream_source: European Environment Agency
-    upstream_url: https://eea.europa.eu
-    license_id: other-open
-    license_uri: https://www.eea.europa.eu/en/legal-notice
-    access_level: open
-    pipeline_graph: eea_stations
-    pipeline_job_id: eea
-    themes:
-      - ENV
-      - HEAL
-    formats:
-      - NGSI-LD
-      - JSON
-    pilot_cases:
-      - nestos
-      - sandanski
-    ngsi_entity_type: PointOfInterest
+    '
+  upstream_source: European Environment Agency
+  upstream_url: https://eea.europa.eu
+  license_id: other-open
+  license_uri: https://www.eea.europa.eu/en/legal-notice
+  access_level: open
+  pipeline_graph: eea_stations
+  pipeline_job_id: eea
+  themes:
+  - ENV
+  - HEAL
+  formats:
+  - NGSI-LD
+  - JSON
+  pilot_cases:
+  - nestos
+  - sandanski
+  ngsi_entity_type: PointOfInterest
+  storage_prefix: pipelines/eea
+  distributions:
+  - id: eea-ngsi-ld
+    title: NGSI-LD entities (Scorpio)
+    format: NGSI-LD
+    media_type: application/ld+json
+    kind: scorpio_entities
+    entity_type: PointOfInterest
+  - id: eea-garage-sidecars
+    title: Garage JSON sidecars
+    format: JSON
+    media_type: application/json
+    kind: garage_prefix
     storage_prefix: pipelines/eea
-    distributions:
-      - id: eea-ngsi-ld
-        title: NGSI-LD entities (Scorpio)
-        format: NGSI-LD
-        media_type: application/ld+json
-        kind: scorpio_entities
-        entity_type: PointOfInterest
-      - id: eea-garage-sidecars
-        title: Garage JSON sidecars
-        format: JSON
-        media_type: application/json
-        kind: garage_prefix
-        storage_prefix: pipelines/eea
-      - id: eea-map-vectors
-        title: Map API — monitoring station points
-        format: API
-        media_type: application/geo+json
-        kind: api
-        path: open/map/vectors/poi_vulnerability
+  - id: eea-map-vectors
+    title: Map API — monitoring station points
+    format: API
+    media_type: application/geo+json
+    kind: api
+    path: open/map/vectors/poi_vulnerability
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: null
+  cross_border: false
+  ai_generated: false
+- id: geotwin-sentinel-stac
+  name: geotwin-sentinel-stac
+  title: Sentinel STAC catalog metadata
+  title_el: Μεταδεδομένα καταλόγου Sentinel STAC
+  description: 'Copernicus Data Space STAC catalog items for Sentinel-2 L2A and Sentinel-5P collections
+    over the pilot region. Stored as JSON sidecars in Garage.
 
-  - id: geotwin-sentinel-stac
-    name: geotwin-sentinel-stac
-    title: "Sentinel STAC catalog metadata"
-    title_el: "Μεταδεδομένα καταλόγου Sentinel STAC"
-    description: >
-      Copernicus Data Space STAC catalog items for Sentinel-2 L2A and Sentinel-5P
-      collections over the pilot region. Stored as JSON sidecars in Garage.
-    upstream_source: Copernicus Data Space
-    upstream_url: https://dataspace.copernicus.eu
-    license_id: other-open
-    license_uri: https://dataspace.copernicus.eu/terms-and-conditions
-    access_level: open
-    pipeline_graph: sentinel_catalog
-    pipeline_job_id: sentinel
-    themes:
-      - ENV
-    formats:
-      - JSON
-      - STAC
-    pilot_cases:
-      - nestos
-      - sandanski
+    '
+  upstream_source: Copernicus Data Space
+  upstream_url: https://dataspace.copernicus.eu
+  license_id: other-open
+  license_uri: https://dataspace.copernicus.eu/terms-and-conditions
+  access_level: open
+  pipeline_graph: sentinel_catalog
+  pipeline_job_id: sentinel
+  themes:
+  - ENV
+  formats:
+  - JSON
+  - STAC
+  pilot_cases:
+  - nestos
+  - sandanski
+  storage_prefix: pipelines/sentinel
+  distributions:
+  - id: sentinel-stac-garage
+    title: STAC item sidecars (Garage)
+    format: JSON
+    media_type: application/json
+    kind: garage_prefix
     storage_prefix: pipelines/sentinel
-    distributions:
-      - id: sentinel-stac-garage
-        title: STAC item sidecars (Garage)
-        format: JSON
-        media_type: application/json
-        kind: garage_prefix
-        storage_prefix: pipelines/sentinel
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: null
+  cross_border: false
+  ai_generated: false
+- id: geotwin-sentinel-indicators
+  name: geotwin-sentinel-indicators
+  title: Sentinel environmental indicator rasters
+  title_el: Δείκτες περιβάλλοντος Sentinel (openEO)
+  description: 'Weekly openEO composite rasters (NDVI, NO2, aerosol, LST) for Nestos and Sandanski pilot
+    regions. COG GeoTIFF in Garage; catalogued in PostGIS.
 
-  - id: geotwin-sentinel-indicators
-    name: geotwin-sentinel-indicators
-    title: "Sentinel environmental indicator rasters"
-    title_el: "Δείκτες περιβάλλοντος Sentinel (openEO)"
-    description: >
-      Weekly openEO composite rasters (NDVI, NO2, aerosol, LST) for Nestos and
-      Sandanski pilot regions. COG GeoTIFF in Garage; catalogued in PostGIS.
-    upstream_source: openEO / Copernicus Data Space
-    upstream_url: https://openeo.org
-    license_id: cc-by-4.0
-    license_uri: https://creativecommons.org/licenses/by/4.0/
-    access_level: open
-    pipeline_graph: sentinel_openeo
-    pipeline_job_id: sentinel-indicators
-    themes:
-      - ENV
-    formats:
-      - GeoTIFF
-      - COG
-      - JSON
-    pilot_cases:
-      - nestos
-      - sandanski
+    '
+  upstream_source: openEO / Copernicus Data Space
+  upstream_url: https://openeo.org
+  license_id: cc-by-4.0
+  license_uri: https://creativecommons.org/licenses/by/4.0/
+  access_level: open
+  pipeline_graph: sentinel_openeo
+  pipeline_job_id: sentinel-indicators
+  themes:
+  - ENV
+  formats:
+  - GeoTIFF
+  - COG
+  - JSON
+  pilot_cases:
+  - nestos
+  - sandanski
+  storage_prefix: pipelines/sentinel/cog
+  distributions:
+  - id: sentinel-layers-api
+    title: REST API — raster layer catalog
+    format: API
+    media_type: application/json
+    kind: api
+    path: /api/layers
+  - id: sentinel-cog-garage
+    title: COG GeoTIFF assets (Garage)
+    format: GeoTIFF
+    media_type: image/tiff
+    kind: garage_prefix
     storage_prefix: pipelines/sentinel/cog
-    distributions:
-      - id: sentinel-layers-api
-        title: REST API — raster layer catalog
-        format: API
-        media_type: application/json
-        kind: api
-        path: /api/layers
-      - id: sentinel-cog-garage
-        title: COG GeoTIFF assets (Garage)
-        format: GeoTIFF
-        media_type: image/tiff
-        kind: garage_prefix
-        storage_prefix: pipelines/sentinel/cog
-      - id: sentinel-map-layers
-        title: Map API — layer registry
-        format: API
-        media_type: application/json
-        kind: api
-        path: open/map/layers
-      - id: sentinel-map-tiles
-        title: Map API — raster PNG tiles (per catalog layer id)
-        format: API
-        media_type: image/png
-        kind: api
-        path: open/map/raster/{layer_id}/tiles/{z}/{x}/{y}.png
+  - id: sentinel-map-layers
+    title: Map API — layer registry
+    format: API
+    media_type: application/json
+    kind: api
+    path: open/map/layers
+  - id: sentinel-map-tiles
+    title: Map API — raster PNG tiles (per catalog layer id)
+    format: API
+    media_type: image/png
+    kind: api
+    path: open/map/raster/{layer_id}/tiles/{z}/{x}/{y}.png
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: null
+  cross_border: false
+  ai_generated: false
+- id: geotwin-osm-roads
+  name: geotwin-osm-roads
+  title: OpenStreetMap road network summary
+  title_el: Σύνοψη οδικού δικτύου OpenStreetMap
+  description: 'Aggregated highway-type counts and road network statistics from Overpass API queries over
+    pilot bboxes. Published as JSON sidecars in Garage.
 
-  - id: geotwin-osm-roads
-    name: geotwin-osm-roads
-    title: "OpenStreetMap road network summary"
-    title_el: "Σύνοψη οδικού δικτύου OpenStreetMap"
-    description: >
-      Aggregated highway-type counts and road network statistics from Overpass API
-      queries over pilot bboxes. Published as JSON sidecars in Garage.
-    upstream_source: OpenStreetMap
-    upstream_url: https://www.openstreetmap.org
-    license_id: odc-odbl
-    license_uri: https://opendatacommons.org/licenses/odbl/1-0/
-    access_level: open
-    pipeline_graph: osm_roads
-    pipeline_job_id: osm
-    themes:
-      - TRAN
-      - GOVE
-    formats:
-      - JSON
-    pilot_cases:
-      - nestos
-      - sandanski
+    '
+  upstream_source: OpenStreetMap
+  upstream_url: https://www.openstreetmap.org
+  license_id: odc-odbl
+  license_uri: https://opendatacommons.org/licenses/odbl/1-0/
+  access_level: open
+  pipeline_graph: osm_roads
+  pipeline_job_id: osm
+  themes:
+  - TRAN
+  - GOVE
+  formats:
+  - JSON
+  pilot_cases:
+  - nestos
+  - sandanski
+  storage_prefix: pipelines/osm
+  distributions:
+  - id: osm-garage-sidecars
+    title: Road network summary sidecars (Garage)
+    format: JSON
+    media_type: application/json
+    kind: garage_prefix
     storage_prefix: pipelines/osm
-    distributions:
-      - id: osm-garage-sidecars
-        title: Road network summary sidecars (Garage)
-        format: JSON
-        media_type: application/json
-        kind: garage_prefix
-        storage_prefix: pipelines/osm
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: null
+  cross_border: false
+  ai_generated: false
+- id: geotwin-reference-geodata
+  name: geotwin-reference-geodata
+  title: EU reference geodata (OSM, EEA land use, INSPIRE)
+  title_el: Γεωχωρικά δεδομένα αναφοράς ΕΕ (OSM, EEA, INSPIRE)
+  description: 'Standardized reference vector layers for the cross-border pilot: OpenStreetMap roads,
+    EEA CORINE land-use classes, and INSPIRE administrative boundaries. Published as GeoJSON vector layers
+    and PNG raster tiles via the GeoTwin map API on PostGIS.
 
-  - id: geotwin-reference-geodata
-    name: geotwin-reference-geodata
-    title: "EU reference geodata (OSM, EEA land use, INSPIRE)"
-    title_el: "Γεωχωρικά δεδομένα αναφοράς ΕΕ (OSM, EEA, INSPIRE)"
-    description: >
-      Standardized reference vector layers for the cross-border pilot: OpenStreetMap
-      roads, EEA CORINE land-use classes, and INSPIRE administrative boundaries.
-      Published as GeoJSON vector layers and PNG raster tiles via the GeoTwin map API on PostGIS.
-    upstream_source: OpenStreetMap / EEA / INSPIRE
-    upstream_url: https://inspire.ec.europa.eu
-    license_id: other-open
-    license_uri: https://www.eea.europa.eu/en/legal-notice
-    access_level: open
-    pipeline_graph: reference_geodata
-    pipeline_job_id: reference-geodata
-    themes:
-      - ENV
-      - GOVE
-    formats:
-      - GeoJSON
-      - API
-    pilot_cases:
-      - nestos
-      - sandanski
-    distributions:
-      - id: reference-map-nestos-landuse
-        title: Map API — Nestos land use (GeoJSON)
-        format: API
-        media_type: application/geo+json
-        kind: api
-        path: open/map/vectors/nestos_landuse
-      - id: reference-map-nestos-boundaries
-        title: Map API — Nestos administrative boundaries (GeoJSON)
-        format: API
-        media_type: application/geo+json
-        kind: api
-        path: open/map/vectors/nestos_admin_boundaries
-      - id: reference-map-sandanski-landuse
-        title: Map API — Sandanski land use (GeoJSON)
-        format: API
-        media_type: application/geo+json
-        kind: api
-        path: open/map/vectors/sandanski_landuse
+    '
+  upstream_source: OpenStreetMap / EEA / INSPIRE
+  upstream_url: https://inspire.ec.europa.eu
+  license_id: other-open
+  license_uri: https://www.eea.europa.eu/en/legal-notice
+  access_level: open
+  pipeline_graph: reference_geodata
+  pipeline_job_id: reference-geodata
+  themes:
+  - ENV
+  - GOVE
+  formats:
+  - GeoJSON
+  - API
+  pilot_cases:
+  - nestos
+  - sandanski
+  distributions:
+  - id: reference-map-nestos-landuse
+    title: Map API — Nestos land use (GeoJSON)
+    format: API
+    media_type: application/geo+json
+    kind: api
+    path: open/map/vectors/nestos_landuse
+  - id: reference-map-nestos-boundaries
+    title: Map API — Nestos administrative boundaries (GeoJSON)
+    format: API
+    media_type: application/geo+json
+    kind: api
+    path: open/map/vectors/nestos_admin_boundaries
+  - id: reference-map-sandanski-landuse
+    title: Map API — Sandanski land use (GeoJSON)
+    format: API
+    media_type: application/geo+json
+    kind: api
+    path: open/map/vectors/sandanski_landuse
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: null
+  cross_border: false
+  ai_generated: false
+- id: geotwin-eurostat-demographics
+  name: geotwin-eurostat-demographics
+  title: Eurostat demographic context
+  title_el: Δημογραφικό πλαίσιο Eurostat
+  description: 'Eurostat JSON-stat demographic dataset (demo_r_pjangrp3) filtered for Greece and Bulgaria,
+    stored as JSON sidecars for pilot context layers.
 
-  - id: geotwin-eurostat-demographics
-    name: geotwin-eurostat-demographics
-    title: "Eurostat demographic context"
-    title_el: "Δημογραφικό πλαίσιο Eurostat"
-    description: >
-      Eurostat JSON-stat demographic dataset (demo_r_pjangrp3) filtered for Greece
-      and Bulgaria, stored as JSON sidecars for pilot context layers.
-    upstream_source: Eurostat
-    upstream_url: https://ec.europa.eu/eurostat
-    license_id: other-open
-    license_uri: https://ec.europa.eu/eurostat/help/faq/reuse-policy
-    access_level: open
-    pipeline_graph: eurostat_context
-    pipeline_job_id: eurostat
-    themes:
-      - SOCI
-      - GOVE
-    formats:
-      - JSON
-    pilot_cases:
-      - nestos
-      - sandanski
+    '
+  upstream_source: Eurostat
+  upstream_url: https://ec.europa.eu/eurostat
+  license_id: other-open
+  license_uri: https://ec.europa.eu/eurostat/help/faq/reuse-policy
+  access_level: open
+  pipeline_graph: eurostat_context
+  pipeline_job_id: eurostat
+  themes:
+  - SOCI
+  - GOVE
+  formats:
+  - JSON
+  pilot_cases:
+  - nestos
+  - sandanski
+  storage_prefix: pipelines/eurostat
+  distributions:
+  - id: eurostat-garage-sidecars
+    title: Demographic context sidecars (Garage)
+    format: JSON
+    media_type: application/json
+    kind: garage_prefix
     storage_prefix: pipelines/eurostat
-    distributions:
-      - id: eurostat-garage-sidecars
-        title: Demographic context sidecars (Garage)
-        format: JSON
-        media_type: application/json
-        kind: garage_prefix
-        storage_prefix: pipelines/eurostat
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: null
+  cross_border: false
+  ai_generated: false
+- id: nestos-municipal-observations
+  name: nestos-municipal-observations
+  title: Nestos municipal air-quality observations (restricted)
+  title_el: Δημοτικές παρατηρήσεις ποιότητας αέρα Νέστου (περιορισμένα)
+  description: 'Historized air-quality observations attributed to the Nestos pilot municipality. Restricted
+    to consortium members; cross-pilot access requires an approved ODRL share grant.
 
-  - id: nestos-municipal-observations
-    name: nestos-municipal-observations
-    title: "Nestos municipal air-quality observations (restricted)"
-    title_el: "Δημοτικές παρατηρήσεις ποιότητας αέρα Νέστου (περιορισμένα)"
-    description: >
-      Historized air-quality observations attributed to the Nestos pilot municipality.
-      Restricted to consortium members; cross-pilot access requires an approved ODRL share grant.
-    upstream_source: GeoTwin municipal historization
-    upstream_url: https://geotwin.local
-    license_id: consortium-restricted
-    license_uri: https://geotwin.local/policies/cross-pilot-municipal
-    access_level: restricted
-    owner_pilot: nestos
-    policy_id: cross-pilot-municipal
-    themes:
-      - ENV
-      - HEAL
-    formats:
-      - JSON
-      - NGSI-LD
-    pilot_cases:
-      - nestos
-    ngsi_entity_type: AirQualityObserved
-    storage_prefix: reports/nestos
-    distributions:
-      - id: nestos-municipal-history
-        title: REST API — municipal observation history (protected)
-        format: API
-        media_type: application/json
-        kind: protected_api
-        path: history
+    '
+  upstream_source: GeoTwin municipal historization
+  upstream_url: https://geotwin.local
+  license_id: consortium-restricted
+  license_uri: https://geotwin.local/policies/cross-pilot-municipal
+  access_level: restricted
+  owner_pilot: nestos
+  policy_id: cross-pilot-municipal
+  themes:
+  - ENV
+  - HEAL
+  formats:
+  - JSON
+  - NGSI-LD
+  pilot_cases:
+  - nestos
+  ngsi_entity_type: AirQualityObserved
+  storage_prefix: reports/nestos
+  distributions:
+  - id: nestos-municipal-history
+    title: REST API — municipal observation history (protected)
+    format: API
+    media_type: application/json
+    kind: protected_api
+    path: history
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: 1825
+  cross_border: true
+  ai_generated: false
+- id: sandanski-municipal-observations
+  name: sandanski-municipal-observations
+  title: Sandanski municipal air-quality observations (restricted)
+  title_el: Δημοτικές παρατηρήσεις ποιότητας αέρα Σαντάνσκι (περιορισμένα)
+  description: 'Historized air-quality observations attributed to the Sandanski pilot municipality. Restricted
+    to consortium members; cross-pilot access requires an approved ODRL share grant.
 
-  - id: sandanski-municipal-observations
-    name: sandanski-municipal-observations
-    title: "Sandanski municipal air-quality observations (restricted)"
-    title_el: "Δημοτικές παρατηρήσεις ποιότητας αέρα Σαντάνσκι (περιορισμένα)"
-    description: >
-      Historized air-quality observations attributed to the Sandanski pilot municipality.
-      Restricted to consortium members; cross-pilot access requires an approved ODRL share grant.
-    upstream_source: GeoTwin municipal historization
-    upstream_url: https://geotwin.local
-    license_id: consortium-restricted
-    license_uri: https://geotwin.local/policies/cross-pilot-municipal
-    access_level: restricted
-    owner_pilot: sandanski
-    policy_id: cross-pilot-municipal
-    themes:
-      - ENV
-      - HEAL
-    formats:
-      - JSON
-      - NGSI-LD
-    pilot_cases:
-      - sandanski
-    ngsi_entity_type: AirQualityObserved
-    storage_prefix: reports/sandanski
-    distributions:
-      - id: sandanski-municipal-history
-        title: REST API — municipal observation history (protected)
-        format: API
-        media_type: application/json
-        kind: protected_api
-        path: history
+    '
+  upstream_source: GeoTwin municipal historization
+  upstream_url: https://geotwin.local
+  license_id: consortium-restricted
+  license_uri: https://geotwin.local/policies/cross-pilot-municipal
+  access_level: restricted
+  owner_pilot: sandanski
+  policy_id: cross-pilot-municipal
+  themes:
+  - ENV
+  - HEAL
+  formats:
+  - JSON
+  - NGSI-LD
+  pilot_cases:
+  - sandanski
+  ngsi_entity_type: AirQualityObserved
+  storage_prefix: reports/sandanski
+  distributions:
+  - id: sandanski-municipal-history
+    title: REST API — municipal observation history (protected)
+    format: API
+    media_type: application/json
+    kind: protected_api
+    path: history
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: 1825
+  cross_border: true
+  ai_generated: false
+- id: geotwin-model-card-lstm
+  name: geotwin-model-card-lstm
+  title: Model card — LSTM air-quality forecast
+  title_el: Κάρτα μοντέλου — πρόβλεψη ποιότητας αέρα LSTM
+  description: Model card for the GeoTwin LSTM pollution forecaster used for advisory short-term air-quality
+    outlooks. Documents algorithm, intended use, limitations, and metrics. SHAP attributions are not yet
+    computed.
+  upstream_source: GeoTwin MLOps registry (ml/ops)
+  upstream_url: https://geotwin.local/ml
+  license_id: consortium-restricted
+  license_uri: https://geotwin.local/policies/consortium-research
+  access_level: open
+  policy_id: consortium-research
+  themes:
+  - ENV
+  - HEAL
+  - TECH
+  formats:
+  - JSON
+  pilot_cases:
+  - nestos
+  - sandanski
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: null
+  cross_border: false
+  ai_generated: true
+  model_card:
+    model_name: lstm-forecast
+    algorithm: LSTM sequence model
+    intended_use: Advisory short-term pollution forecasts for municipal operators
+    out_of_scope: Automated enforcement, individual health diagnosis
+    training_data: Historized AirQualityObserved + contextual covariates
+    metrics:
+      note: See MLOps registry run metrics for latest MAE/RMSE
+    limitations:
+    - Neighbourhood-scale accuracy depends on downscaling availability
+    - Performance degrades with sparse local observations
+    - SHAP feature attributions not yet available
+    bias_note: Geographic/demographic fairness assessment scheduled (LabGeo M4)
+    human_oversight: Proposal workflow requires human approve/adapt/reject
+    shap_available: false
+  distributions:
+  - id: lstm-model-card-json
+    title: Model card JSON (catalog API)
+    format: JSON
+    media_type: application/json
+    kind: api
+    path: /api/catalog/datasets/geotwin-model-card-lstm
+- id: geotwin-model-card-rf-risk
+  name: geotwin-model-card-rf-risk
+  title: Model card — Random Forest health risk
+  title_el: Κάρτα μοντέλου — κίνδυνος υγείας Random Forest
+  description: Model card for the GeoTwin Random Forest health-risk classifier used for advisory risk
+    scoring and red-zone hints. Documents algorithm, intended use, limitations, and metrics. SHAP attributions
+    are not yet computed.
+  upstream_source: GeoTwin MLOps registry (ml/ops)
+  upstream_url: https://geotwin.local/ml
+  license_id: consortium-restricted
+  license_uri: https://geotwin.local/policies/consortium-research
+  access_level: open
+  policy_id: consortium-research
+  themes:
+  - ENV
+  - HEAL
+  - TECH
+  formats:
+  - JSON
+  pilot_cases:
+  - nestos
+  - sandanski
+  legal_basis: Art. 6(1)(e) public task
+  contains_pii: false
+  retention_days: null
+  cross_border: false
+  ai_generated: true
+  model_card:
+    model_name: random-forest-risk
+    algorithm: Random Forest classifier
+    intended_use: Advisory health-risk classification for municipal operators
+    out_of_scope: Automated clinical or legal decisions about individuals
+    training_data: Environmental covariates and pilot vulnerability context
+    metrics:
+      note: See MLOps registry run metrics for latest classification scores
+    limitations:
+    - Risk labels are environmental proxies, not medical diagnoses
+    - Coverage depends on vulnerable-facility and AQ feature completeness
+    - SHAP feature attributions not yet available
+    bias_note: Geographic/demographic fairness assessment scheduled (LabGeo M4)
+    human_oversight: Proposal workflow requires human approve/adapt/reject
+    shap_available: false
+  distributions:
+  - id: rf-model-card-json
+    title: Model card JSON (catalog API)
+    format: JSON
+    media_type: application/json
+    kind: api
+    path: /api/catalog/datasets/geotwin-model-card-rf-risk

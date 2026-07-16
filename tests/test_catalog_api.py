@@ -21,8 +21,8 @@ def test_catalog_datasets_public_list():
     response = client.get("/api/catalog/datasets")
     assert response.status_code == 200
     payload = response.json()
-    assert payload["total"] == 7
-    assert len(payload["items"]) == 7
+    assert payload["total"] == 9
+    assert len(payload["items"]) == 9
     first = payload["items"][0]
     assert first["id"]
     assert first["title"]
@@ -67,7 +67,7 @@ def test_catalog_jsonld_export():
     payload = response.json()
     assert payload["@type"] == "dcat:Catalog"
     assert payload["dct:conformsTo"]
-    assert len(payload["dcat:dataset"]) == 7
+    assert len(payload["dcat:dataset"]) == 9
 
 
 def test_catalog_rdf_export():
@@ -90,7 +90,7 @@ def test_catalog_all_for_authenticated_user():
         response = client.get("/api/catalog/datasets/all")
         assert response.status_code == 200
         payload = response.json()
-        assert payload["total"] == 7
+        assert payload["total"] == 9
     finally:
         app.dependency_overrides.clear()
 
