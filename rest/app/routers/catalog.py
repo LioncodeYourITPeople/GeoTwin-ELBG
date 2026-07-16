@@ -21,6 +21,7 @@ from catalog.dcat import (
     spatial_coverage_wkt,
     to_dcat_catalog,
 )
+from catalog.model_cards import enrich_model_card
 from files.exceptions import FileStorageNotConfiguredError, FileStorageOperationError
 from files.service import garage_is_configured, list_objects_by_prefix
 from sharing.access import can_access_dataset
@@ -64,6 +65,8 @@ class DatasetItem(BaseModel):
     ngsi_entity_type: str | None = None
     storage_prefix: str | None = None
     spatial_coverage: str
+    ai_generated: bool = False
+    model_card: dict[str, Any] | None = None
     distributions: list[DistributionItem] = Field(default_factory=list)
 
 
@@ -124,6 +127,8 @@ def _serialize_dataset(dataset: DatasetManifest) -> DatasetItem:
         ngsi_entity_type=dataset.ngsi_entity_type,
         storage_prefix=dataset.storage_prefix,
         spatial_coverage=spatial_coverage_wkt(),
+        ai_generated=dataset.ai_generated,
+        model_card=enrich_model_card(dataset.id, dataset.model_card),
         distributions=[_serialize_distribution(d, dataset) for d in dataset.distributions],
     )
 

@@ -20,11 +20,12 @@ from app.municipal_reports import (
     list_municipal_reports,
 )
 from app.data_health import build_platform_data_health
+from app.kpi_evidence import KpiEvidenceResponse, build_kpi_evidence
 from app.schemas.data_health import DataHealthResponse
 from ml.data_health import DataHealthAction, DataHealthCheck, DataHealthReport, PilotDataCoverage
 
 from app.dependencies.database import get_async_session
-from app.dependencies.roles import RequireAuthenticated
+from app.dependencies.roles import RequireAdmin, RequireAuthenticated
 
 router = APIRouter(prefix="/platform", tags=["platform"])
 
@@ -63,6 +64,14 @@ async def read_platform_analytics(
     session: AsyncSession = Depends(get_async_session),
 ) -> PlatformAnalyticsResponse:
     return await build_platform_analytics(session, user)
+
+
+@router.get("/kpi-evidence", response_model=KpiEvidenceResponse)
+async def read_kpi_evidence(
+    user: Annotated[User, Depends(RequireAdmin)],
+    session: AsyncSession = Depends(get_async_session),
+) -> KpiEvidenceResponse:
+    return await build_kpi_evidence(session, user)
 
 
 def _action_response(action: DataHealthAction):
