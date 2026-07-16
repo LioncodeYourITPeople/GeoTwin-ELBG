@@ -196,6 +196,8 @@ type LayersMapProps = {
   selectedId: number | null;
   onSelectLayer: (id: number | null) => void;
   vectorOverlays: VectorOverlayState[];
+  /** Explicit AQ heatmap toggle — preferred over reading overlay.heatmap alone. */
+  aqHeatmapEnabled?: boolean;
   rasterTileOverlay: RasterTileOverlayState | null;
   indicatorMeta?: IndicatorMeta | null;
   showRasterLegend?: boolean;
@@ -462,6 +464,77 @@ function insertBeforeFootprints(map: maplibregl.Map): string | undefined {
   return hasLayer(map, FILL_LAYER_ID) ? FILL_LAYER_ID : undefined;
 }
 
+/**
+ * Add/remove the AQ heatmap layer. Avoid re-setting paint on an existing
+ * heatmap — MapLibre can throw on heatmap-color updates and that previously
+ * aborted before visibility could change (checkbox appeared broken).
+ */
+function syncAqHeatmapLayer(
+  map: maplibregl.Map,
+  {
+    heatmapId,
+    circleId,
+    sourceId,
+    visible,
+  }: {
+    heatmapId: string;
+    circleId: string;
+    sourceId: string;
+    visible: boolean;
+  },
+) {
+  const layerExists = () => {
+    try {
+      return map.getLayer(heatmapId) != null;
+    } catch {
+      return false;
+    }
+  };
+
+  if (!visible) {
+    if (layerExists()) {
+      try {
+        map.setLayoutProperty(heatmapId, "visibility", "none");
+      } catch {
+        // best-effort before remove
+      }
+      try {
+        map.removeLayer(heatmapId);
+      } catch {
+        // already gone
+      }
+    }
+    return;
+  }
+
+  if (layerExists()) {
+    try {
+      map.setLayoutProperty(heatmapId, "visibility", "visible");
+    } catch {
+      // ignore
+    }
+    return;
+  }
+
+  addLayerIfMissing(
+    map,
+    {
+      id: heatmapId,
+      type: "heatmap",
+      source: sourceId,
+      layout: { visibility: "visible" },
+      paint: aqHeatmapPaint(),
+    } as maplibregl.AddLayerObject,
+    (() => {
+      try {
+        return map.getLayer(circleId) ? circleId : undefined;
+      } catch {
+        return undefined;
+      }
+    })(),
+  );
+}
+
 function ensureVectorLayers(
   map: maplibregl.Map,
   layerId: string,
@@ -473,35 +546,41 @@ function ensureVectorLayers(
   if (geometry === "point") {
     const heatmapId = `${VECTOR_HEATMAP_PREFIX}${layerId}`;
     const circleId = `${VECTOR_CIRCLE_PREFIX}${layerId}`;
+    const wantsHeatmap = heatmap && supportsAqHeatmap(layerId);
+    const circlePaint = pointCirclePaint(layerId, {
+      heatSymbology: wantsHeatmap,
+    });
+
+    if (supportsAqHeatmap(layerId)) {
+      syncAqHeatmapLayer(map, {
+        heatmapId,
+        circleId,
+        sourceId,
+        visible: wantsHeatmap,
+      });
+    } else if (hasLayer(map, heatmapId)) {
+      map.removeLayer(heatmapId);
+    }
 
     if (!hasLayer(map, circleId)) {
       addLayerIfMissing(map, {
         id: circleId,
         type: "circle",
         source: sourceId,
-        paint: pointCirclePaint(layerId),
+        paint: circlePaint,
       } as maplibregl.AddLayerObject);
     } else {
-      const paint = pointCirclePaint(layerId);
-      for (const [key, value] of Object.entries(paint)) {
+      for (const [key, value] of Object.entries(circlePaint)) {
         map.setPaintProperty(circleId, key, value);
       }
     }
 
-    if (heatmap && supportsAqHeatmap(layerId)) {
-      addLayerIfMissing(
-        map,
-        {
-          id: heatmapId,
-          type: "heatmap",
-          source: sourceId,
-          maxzoom: 15,
-          paint: aqHeatmapPaint(),
-        } as maplibregl.AddLayerObject,
-        circleId,
-      );
-    } else if (hasLayer(map, heatmapId)) {
-      map.removeLayer(heatmapId);
+    if (hasLayer(map, heatmapId) && hasLayer(map, circleId)) {
+      try {
+        map.moveLayer(heatmapId, circleId);
+      } catch {
+        // ignore if style briefly unavailable
+      }
     }
     return;
   }
@@ -715,6 +794,7 @@ export function LayersMap({
   selectedId,
   onSelectLayer,
   vectorOverlays,
+  aqHeatmapEnabled = false,
   rasterTileOverlay,
   indicatorMeta = null,
   showRasterLegend = false,
@@ -836,7 +916,15 @@ export function LayersMap({
     return () => {
       controller.abort();
     };
-  }, [vectorOverlays]);
+    // Re-fetch only when the visible layer set changes — not on heatmap toggle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by layer ids
+  }, [
+    vectorOverlays
+      .filter((overlay) => overlay.visible)
+      .map((overlay) => overlay.layerId)
+      .sort()
+      .join(","),
+  ]);
 
   const syncFootprintsAndRaster = useCallback((map: maplibregl.Map) => {
     if (!canUseMapStyle(map)) {
@@ -1244,6 +1332,55 @@ export function LayersMap({
       }
     }
   }, [mapReady, vectorOverlays, vectorOverlayData]);
+
+  // Dedicated heatmap sync keyed on the explicit checkbox prop.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!canUseMapStyle(map) || !mapReady) {
+      return;
+    }
+
+    const sourceId = `${VECTOR_SOURCE_PREFIX}aq_observations`;
+    const heatmapId = `${VECTOR_HEATMAP_PREFIX}aq_observations`;
+    const circleId = `${VECTOR_CIRCLE_PREFIX}aq_observations`;
+    const aqVisible = vectorOverlays.some(
+      (overlay) => overlay.layerId === "aq_observations" && overlay.visible,
+    );
+    const showHeat = aqVisible && aqHeatmapEnabled;
+
+    if (!map.getSource(sourceId)) {
+      return;
+    }
+
+    try {
+      syncAqHeatmapLayer(map, {
+        heatmapId,
+        circleId,
+        sourceId,
+        visible: showHeat,
+      });
+
+      if (hasLayer(map, circleId)) {
+        const circlePaint = pointCirclePaint("aq_observations", {
+          heatSymbology: showHeat,
+        });
+        for (const [key, value] of Object.entries(circlePaint)) {
+          map.setPaintProperty(circleId, key, value);
+        }
+      }
+
+      if (hasLayer(map, heatmapId) && hasLayer(map, circleId)) {
+        map.moveLayer(heatmapId, circleId);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!isIgnorableMapError(message)) {
+        queueMicrotask(() => {
+          setMapError(message);
+        });
+      }
+    }
+  }, [aqHeatmapEnabled, mapReady, vectorOverlayData, vectorOverlays]);
 
   useEffect(() => {
     const map = mapRef.current;

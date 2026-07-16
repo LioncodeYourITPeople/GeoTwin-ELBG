@@ -492,7 +492,7 @@
     "show_reference": "Regional reference (roads, land use, boundaries)",
     "show_vulnerability": "Vulnerability facilities (GeoJSON)",
     "show_stations": "Air quality stations (GeoJSON)",
-    "show_aq_heatmap": "PM2.5 heatmap",
+    "show_aq_heatmap": "PM2.5 heatmap (color scale + density)",
     "raster_opacity": "Raster opacity",
     "map_layers_registered": "Map layers registered",
     "no_layers_match": "No layers match the current filters. Run the NGSI-LD flow test to seed AirQualityObserved entities, then refresh layers.",

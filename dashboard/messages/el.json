@@ -492,7 +492,7 @@
     "show_reference": "Περιφερειακή αναφορά (δρόμοι, χρήση γης, όρια)",
     "show_vulnerability": "Εγκαταστάσεις τρωτότητας (GeoJSON)",
     "show_stations": "Σταθμοί ποιότητας αέρα (GeoJSON)",
-    "show_aq_heatmap": "Θερμικός χάρτης PM2.5",
+    "show_aq_heatmap": "Θερμικός χάρτης PM2.5 (χρώμα + πυκνότητα)",
     "raster_opacity": "Αδιαφάνεια raster",
     "map_layers_registered": "Καταχωρημένα επίπεδα χάρτη",
     "no_layers_match": "Κανένα επίπεδο δεν ταιριάζει με τα τρέχοντα φίλτρα. Εκτελέστε τη δοκιμή ροής NGSI-LD για να εισαγάγετε οντότητες AirQualityObserved και στη συνέχεια ανανεώστε τα επίπεδα.",

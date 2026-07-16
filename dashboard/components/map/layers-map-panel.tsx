@@ -252,7 +252,7 @@ export function LayersMapPanel({
   const [showRasterOverlay, setShowRasterOverlay] = useState(true);
   const [showVulnerabilityWfs, setShowVulnerabilityWfs] = useState(true);
   const [showAqWfs, setShowAqWfs] = useState(false);
-  const [showAqHeatmap, setShowAqHeatmap] = useState(true);
+  const [showAqHeatmap, setShowAqHeatmap] = useState(false);
   const [rasterOpacity, setRasterOpacity] = useState(0.8);
   const [selectedId, setSelectedId] = useState<number | null>(
     initialLayers[0]?.id ?? null,
@@ -566,7 +566,13 @@ export function LayersMapPanel({
                 <input
                   type="checkbox"
                   checked={showAqWfs}
-                  onChange={(event) => setShowAqWfs(event.target.checked)}
+                  onChange={(event) => {
+                    const on = event.target.checked;
+                    setShowAqWfs(on);
+                    if (!on) {
+                      setShowAqHeatmap(false);
+                    }
+                  }}
                 />
                 {t("show_stations")}
               </label>
@@ -634,6 +640,7 @@ export function LayersMapPanel({
             selectedId={effectiveSelectedId}
             onSelectLayer={setSelectedId}
             vectorOverlays={vectorOverlays}
+            aqHeatmapEnabled={showAqWfs && showAqHeatmap}
             rasterTileOverlay={rasterTileOverlay}
             showRasterLegend={showRasterOverlay}
             indicatorMeta={selectedIndicatorMeta}

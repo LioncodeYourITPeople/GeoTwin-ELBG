@@ -62,27 +62,93 @@ export function pointLayerColor(layerId: string): string {
 
 /** MapLibre expression: coerce a GeoJSON property to number (null → fallback). */
 function propNumber(property: string, fallback = 0): unknown[] {
-  return ["coalesce", ["to-number", ["get", property]], fallback];
+  return [
+    "coalesce",
+    ["to-number", ["get", property]],
+    fallback,
+  ];
+}
+
+/**
+ * PM2.5 → heatmap weight. Floor keeps sparse/low readings visible;
+ * typical municipal values (~5–40) map into a readable density range.
+ */
+function pm25HeatmapWeight(): unknown[] {
+  return [
+    "interpolate",
+    ["linear"],
+    propNumber("pm25"),
+    0,
+    0.2,
+    10,
+    0.45,
+    20,
+    0.7,
+    35,
+    0.9,
+    55,
+    1,
+  ];
 }
 
 /** Data-driven circle paint for AQ stations (PM2.5) or vulnerability POIs. */
 export function pointCirclePaint(
   layerId: string,
+  options: { heatSymbology?: boolean } = {},
 ): Record<string, unknown> {
   if (layerId === "aq_observations") {
+    // Flat station markers when heatmap mode is off — otherwise the PM2.5
+    // color ramp looks like a heatmap and the checkbox appears broken.
+    if (!options.heatSymbology) {
+      return {
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          6,
+          5,
+          10,
+          8,
+          14,
+          12,
+        ],
+        "circle-color": "#1971c2",
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 2,
+        "circle-opacity": 0.95,
+        "circle-stroke-opacity": 1,
+      };
+    }
+
     return {
       "circle-radius": [
         "interpolate",
         ["linear"],
-        propNumber("pm25"),
-        0,
-        6,
-        15,
-        9,
-        35,
+        ["zoom"],
+        8,
+        [
+          "interpolate",
+          ["linear"],
+          propNumber("pm25"),
+          0,
+          5,
+          25,
+          8,
+          55,
+          11,
+        ],
         14,
-        55,
-        18,
+        [
+          "interpolate",
+          ["linear"],
+          propNumber("pm25"),
+          0,
+          8,
+          25,
+          14,
+          55,
+          20,
+        ],
       ],
       "circle-color": [
         "interpolate",
@@ -103,7 +169,8 @@ export function pointCirclePaint(
       ],
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": 1.5,
-      "circle-opacity": 0.92,
+      "circle-opacity": 0.85,
+      "circle-stroke-opacity": 1,
     };
   }
 
@@ -158,32 +225,23 @@ export function pointCirclePaint(
   };
 }
 
-/** Heatmap paint weighted by PM2.5 for air-quality observation points. */
+/**
+ * Heatmap underlay for AQ points. Kept visible across municipal zooms so the
+ * overlay checkbox has a clear on/off effect (stations stay as circles).
+ */
 export function aqHeatmapPaint(): Record<string, unknown> {
   return {
-    "heatmap-weight": [
-      "interpolate",
-      ["linear"],
-      propNumber("pm25"),
-      0,
-      0,
-      15,
-      0.35,
-      35,
-      0.75,
-      60,
-      1,
-    ],
+    "heatmap-weight": pm25HeatmapWeight(),
     "heatmap-intensity": [
       "interpolate",
       ["linear"],
       ["zoom"],
-      6,
-      0.4,
+      7,
+      1.1,
       10,
-      0.9,
-      14,
-      1.4,
+      1.8,
+      13,
+      2.4,
     ],
     "heatmap-color": [
       "interpolate",
@@ -191,13 +249,13 @@ export function aqHeatmapPaint(): Record<string, unknown> {
       ["heatmap-density"],
       0,
       "rgba(33,102,172,0)",
-      0.2,
-      "rgb(103,169,207)",
-      0.4,
+      0.15,
+      "rgba(103,169,207,0.85)",
+      0.35,
       "rgb(209,229,240)",
-      0.6,
+      0.55,
       "rgb(253,219,199)",
-      0.8,
+      0.75,
       "rgb(239,138,98)",
       1,
       "rgb(178,24,43)",
@@ -206,24 +264,14 @@ export function aqHeatmapPaint(): Record<string, unknown> {
       "interpolate",
       ["linear"],
       ["zoom"],
-      6,
-      12,
-      10,
-      22,
-      14,
-      36,
-    ],
-    "heatmap-opacity": [
-      "interpolate",
-      ["linear"],
-      ["zoom"],
       7,
-      0.75,
-      12,
-      0.55,
-      15,
-      0.25,
+      26,
+      10,
+      40,
+      13,
+      58,
     ],
+    "heatmap-opacity": 0.7,
   };
 }
 
