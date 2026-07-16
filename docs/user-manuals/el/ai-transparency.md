@@ -37,4 +37,3 @@
 
 - Τεχνικά: **Κατάσταση συστήματος** ή ο συντονιστής GeoTwin  
 - Ιδιωτικότητα: [Δεδομένα και ιδιωτικότητα](data-and-privacy.md) ή ο DPO του δήμου  
-- Δεοντολογία έργου: [Ethics Impact Assessment](../../Ethics-Impact-Assessment.md) και [PD1](../../PD1-Data-Management-Plan.md)
