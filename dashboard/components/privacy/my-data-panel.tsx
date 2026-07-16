@@ -16,6 +16,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { LINK_HIGHLIGHT } from "@/lib/theme-highlights";
+import { municipalityLabel } from "@/lib/pilots";
+import { getDashboardProfile } from "@/lib/roles";
 import type { AuthUser } from "@/lib/session";
 import {
   summarizeExport,
@@ -177,6 +179,22 @@ export function MyDataPanel({ user, initialExport }: MyDataPanelProps) {
           <p>
             <span className="font-medium">{t("field_roles")}:</span>{" "}
             {user.roles.length > 0 ? user.roles.join(", ") : "—"}
+          </p>
+          <p>
+            <span className="font-medium">{t("field_account_type")}:</span>{" "}
+            {t(
+              getDashboardProfile(user.roles) === "admin"
+                ? "account_admin"
+                : getDashboardProfile(user.roles) === "municipal"
+                  ? "account_municipal"
+                  : "account_research",
+            )}
+          </p>
+          <p>
+            <span className="font-medium">{t("field_pilot")}:</span>{" "}
+            {getDashboardProfile(user.roles) === "admin"
+              ? t("pilot_all")
+              : municipalityLabel(user.pilotCase ?? user.realm)}
           </p>
           <p className="text-xs text-muted-foreground">{t("keycloak_note")}</p>
         </CardContent>

@@ -234,12 +234,25 @@ def set_user_attributes(
         raise RuntimeError(f"Failed to update user {user_id}: {detail}")
 
 
+def configured_realms() -> list[str]:
+    """Pilot Keycloak realms from KEYCLOAK_REALMS or legacy KEYCLOAK_REALM."""
+    raw = _env("KEYCLOAK_REALMS", "").strip()
+    if raw:
+        return [part.strip() for part in raw.split(",") if part.strip()]
+    legacy = _env("KEYCLOAK_REALM", "").strip()
+    if legacy:
+        return [legacy]
+    return ["nestos", "sandanski"]
+
+
 def bootstrap_geotwin_roles_and_groups(
     token: str | None = None,
     realm: str | None = None,
     demo_username: str = "demo",
+    pilot_case: str | None = None,
 ) -> None:
-    realm_name = realm or _env("KEYCLOAK_REALM", "geotwin")
+    realm_name = realm or configured_realms()[0]
+    home_pilot = pilot_case or realm_name
     admin_token = token or fetch_admin_token()
 
     for role in GEOTWIN_REALM_ROLES:
@@ -249,7 +262,7 @@ def bootstrap_geotwin_roles_and_groups(
             role["name"],
             role["description"],
         )
-        print(f"[keycloak_roles] Realm role: {role['name']}")
+        print(f"[keycloak_roles] [{realm_name}] Realm role: {role['name']}")
 
     for group in GEOTWIN_GROUPS:
         created = upsert_group(admin_token, realm_name, group["name"])
@@ -263,7 +276,7 @@ def bootstrap_geotwin_roles_and_groups(
             group["roles"],
         )
         print(
-            f"[keycloak_roles] Group: {group['name']} "
+            f"[keycloak_roles] [{realm_name}] Group: {group['name']} "
             f"(roles: {', '.join(group['roles'])})",
         )
 
@@ -279,11 +292,11 @@ def bootstrap_geotwin_roles_and_groups(
             admin_token,
             realm_name,
             str(demo_user["id"]),
-            {"pilotCase": ["nestos"]},
+            {"pilotCase": [home_pilot]},
         )
         print(
-            f"[keycloak_roles] Demo user '{demo_username}' "
-            f"roles: {', '.join(DEMO_USER_REALM_ROLES)}; pilotCase=nestos",
+            f"[keycloak_roles] [{realm_name}] Demo user '{demo_username}' "
+            f"roles: {', '.join(DEMO_USER_REALM_ROLES)}; pilotCase={home_pilot}",
         )
 
 
@@ -291,7 +304,12 @@ def main() -> int:
     try:
         wait_for_keycloak()
         token = fetch_admin_token()
-        bootstrap_geotwin_roles_and_groups(token=token)
+        for realm_name in configured_realms():
+            bootstrap_geotwin_roles_and_groups(
+                token=token,
+                realm=realm_name,
+                pilot_case=realm_name,
+            )
         print("[keycloak_roles] Done.")
         return 0
     except Exception as exc:

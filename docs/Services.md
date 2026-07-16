@@ -85,7 +85,7 @@ flowchart TB
 | **garage** | `geotwin-garage` | S3 `:3900`, web `:3902` (vhost), admin `:3903` | S3-compatible object storage (sidecars, COGs, uploads). Public objects are served at `http://{bucket}.web.garage.localhost:3902/` after `make garage.setup` — not at `http://localhost:3902/`. |
 | **scorpio-db** | `geotwin-scorpio-db` | `localhost:5434` | PostGIS backing store for Scorpio |
 | **scorpio** | `geotwin-scorpio` | `http://localhost:9090` | FIWARE NGSI-LD context broker |
-| **keycloak** | `geotwin-keycloak` | `http://localhost:8080` | OAuth2/OIDC identity provider (`geotwin` realm) |
+| **keycloak** | `geotwin-keycloak` | `http://localhost:8080` | OAuth2/OIDC identity provider (`nestos` + `sandanski` realms) |
 
 Optional Kafka overlay (`docker/scorpio/compose.kafka.yml`, started via `make scorpio.up.kafka`):
 

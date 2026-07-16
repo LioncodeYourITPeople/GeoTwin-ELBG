@@ -3,6 +3,18 @@ from functools import lru_cache
 from pydantic import Field, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_KEYCLOAK_REALMS = ("nestos", "sandanski")
+
+
+def _parse_realms(raw: str | None, legacy: str | None) -> tuple[str, ...]:
+    if raw and raw.strip():
+        realms = tuple(part.strip() for part in raw.split(",") if part.strip())
+        if realms:
+            return realms
+    if legacy and legacy.strip():
+        return (legacy.strip(),)
+    return DEFAULT_KEYCLOAK_REALMS
+
 
 class AuthSettings(BaseSettings):
     """Keycloak OIDC settings loaded from environment / .env."""
@@ -26,9 +38,15 @@ class AuthSettings(BaseSettings):
         validation_alias="KEYCLOAK_URL",
         description="Keycloak base URL (no trailing slash).",
     )
-    keycloak_realm: str = Field(
-        default="geotwin",
+    keycloak_realms: str = Field(
+        default="nestos,sandanski",
+        validation_alias="KEYCLOAK_REALMS",
+        description="Comma-separated pilot Keycloak realm names.",
+    )
+    keycloak_realm: str | None = Field(
+        default=None,
         validation_alias="KEYCLOAK_REALM",
+        description="Legacy single realm; used only when KEYCLOAK_REALMS is empty.",
     )
     keycloak_client_id: str = Field(
         default="geotwin-api",
@@ -63,19 +81,34 @@ class AuthSettings(BaseSettings):
 
     @computed_field
     @property
+    def realms(self) -> tuple[str, ...]:
+        return _parse_realms(self.keycloak_realms, self.keycloak_realm)
+
+    @computed_field
+    @property
+    def primary_realm(self) -> str:
+        return self.realms[0]
+
+    @computed_field
+    @property
     def issuer(self) -> str:
-        assert self.keycloak_url is not None
-        return f"{self.keycloak_url.rstrip('/')}/realms/{self.keycloak_realm}"
+        """Primary realm issuer (back-compat for callers expecting a single issuer)."""
+        return self.issuer_for_realm(self.primary_realm)
 
     @computed_field
     @property
     def jwks_url(self) -> str:
-        return f"{self.issuer}/protocol/openid-connect/certs"
+        return self.jwks_url_for_realm(self.primary_realm)
 
     @computed_field
     @property
     def openid_configuration_url(self) -> str:
         return f"{self.issuer}/.well-known/openid-configuration"
+
+    @computed_field
+    @property
+    def allowed_issuers(self) -> frozenset[str]:
+        return frozenset(self.issuer_for_realm(realm) for realm in self.realms)
 
     @computed_field
     @property
@@ -86,6 +119,20 @@ class AuthSettings(BaseSettings):
                 self.keycloak_dashboard_client_id,
             },
         )
+
+    def issuer_for_realm(self, realm: str) -> str:
+        assert self.keycloak_url is not None
+        return f"{self.keycloak_url.rstrip('/')}/realms/{realm}"
+
+    def jwks_url_for_realm(self, realm: str) -> str:
+        return f"{self.issuer_for_realm(realm)}/protocol/openid-connect/certs"
+
+    def realm_from_issuer(self, issuer: str) -> str | None:
+        prefix = f"{self.keycloak_url.rstrip('/')}/realms/"
+        if not issuer.startswith(prefix):
+            return None
+        realm = issuer[len(prefix) :].strip("/")
+        return realm if realm in self.realms else None
 
 
 @lru_cache

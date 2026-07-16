@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bootstrap the geotwin Keycloak realm and dashboard client for local development.
+# Bootstrap Nestos and Sandanski Keycloak realms and clients for local development.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,7 +12,14 @@ fi
 
 KEYCLOAK_URL="${KEYCLOAK_URL:-http://127.0.0.1:${KEYCLOAK_PORT:-8080}}"
 KEYCLOAK_URL="${KEYCLOAK_URL%/}"
-REALM="${KEYCLOAK_REALM:-geotwin}"
+# Prefer KEYCLOAK_REALMS; fall back to legacy KEYCLOAK_REALM or nestos,sandanski.
+if [[ -n "${KEYCLOAK_REALMS:-}" ]]; then
+  IFS=',' read -r -a REALMS <<< "${KEYCLOAK_REALMS}"
+elif [[ -n "${KEYCLOAK_REALM:-}" ]]; then
+  REALMS=("${KEYCLOAK_REALM}")
+else
+  REALMS=("nestos" "sandanski")
+fi
 ADMIN_USER="${KEYCLOAK_ADMIN_USERNAME:-admin}"
 ADMIN_PASS="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
 DASHBOARD_CLIENT_ID="${NEXT_PUBLIC_KEYCLOAK_CLIENT_ID:-geotwin-dashboard}"
@@ -53,20 +60,22 @@ fi
 auth_header=(-H "Authorization: Bearer ${TOKEN}" -H "Content-Type: application/json")
 
 realm_exists() {
+  local realm="$1"
   local code
   code="$(
     curl -sS -o /dev/null -w "%{http_code}" \
-      "${KEYCLOAK_URL}/admin/realms/${REALM}" \
+      "${KEYCLOAK_URL}/admin/realms/${realm}" \
       "${auth_header[@]}"
   )"
   [[ "${code}" == "200" ]]
 }
 
 create_realm() {
+  local realm="$1"
   for _ in $(seq 1 30); do
     if curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms" \
       "${auth_header[@]}" \
-      -d "{\"realm\":\"${REALM}\",\"enabled\":true,\"registrationAllowed\":false}" >/dev/null 2>&1; then
+      -d "{\"realm\":\"${realm}\",\"enabled\":true,\"registrationAllowed\":false}" >/dev/null 2>&1; then
       return 0
     fi
     sleep 2
@@ -74,19 +83,10 @@ create_realm() {
   return 1
 }
 
-if ! realm_exists; then
-  echo "[keycloak_setup] Creating realm ${REALM}"
-  if ! create_realm; then
-    echo "[keycloak_setup] Failed to create realm. Keycloak may be out of memory — stop Scorpio and retry." >&2
-    exit 1
-  fi
-else
-  echo "[keycloak_setup] Realm ${REALM} already exists"
-fi
-
 configure_realm_sessions() {
-  echo "[keycloak_setup] Configuring realm login options and session lifespans"
-  curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${REALM}" \
+  local realm="$1"
+  echo "[keycloak_setup] Configuring realm ${realm} login options and session lifespans"
+  curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${realm}" \
     "${auth_header[@]}" \
     -d '{
       "accessTokenLifespan": 1800,
@@ -101,20 +101,20 @@ configure_realm_sessions() {
     >/dev/null
 }
 
-configure_realm_sessions
-
 client_id_for() {
-  local client_id="$1"
-  curl -fsS "${KEYCLOAK_URL}/admin/realms/${REALM}/clients?clientId=${client_id}" \
+  local realm="$1"
+  local client_id="$2"
+  curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/clients?clientId=${client_id}" \
     "${auth_header[@]}" \
   | python3 -c 'import json,sys; data=json.load(sys.stdin); print(data[0]["id"] if data else "")'
 }
 
 upsert_public_client() {
-  local client_id="$1"
-  local direct_access="$2"
+  local realm="$1"
+  local client_id="$2"
+  local direct_access="$3"
   local existing
-  existing="$(client_id_for "${client_id}")"
+  existing="$(client_id_for "${realm}" "${client_id}")"
 
   local payload
   payload="$(python3 - <<PY
@@ -134,22 +134,23 @@ PY
 )"
 
   if [[ -n "${existing}" ]]; then
-    echo "[keycloak_setup] Updating client ${client_id}"
-    curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${REALM}/clients/${existing}" \
+    echo "[keycloak_setup] Updating client ${client_id} in ${realm}"
+    curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${existing}" \
       "${auth_header[@]}" \
       -d "${payload}" >/dev/null
   else
-    echo "[keycloak_setup] Creating client ${client_id}"
-    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${REALM}/clients" \
+    echo "[keycloak_setup] Creating client ${client_id} in ${realm}"
+    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/clients" \
       "${auth_header[@]}" \
       -d "${payload}" >/dev/null
   fi
 }
 
 upsert_bearer_client() {
-  local client_id="$1"
+  local realm="$1"
+  local client_id="$2"
   local existing
-  existing="$(client_id_for "${client_id}")"
+  existing="$(client_id_for "${realm}" "${client_id}")"
 
   local payload
   payload="$(python3 - <<PY
@@ -168,58 +169,36 @@ PY
 )"
 
   if [[ -n "${existing}" ]]; then
-    echo "[keycloak_setup] Updating client ${client_id}"
-    curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${REALM}/clients/${existing}" \
+    echo "[keycloak_setup] Updating client ${client_id} in ${realm}"
+    curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${existing}" \
       "${auth_header[@]}" \
       -d "${payload}" >/dev/null
   else
-    echo "[keycloak_setup] Creating client ${client_id}"
-    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${REALM}/clients" \
+    echo "[keycloak_setup] Creating client ${client_id} in ${realm}"
+    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/clients" \
       "${auth_header[@]}" \
       -d "${payload}" >/dev/null
   fi
 }
 
-upsert_confidential_oidc_client() {
-  local client_id="$1"
-  local secret="$2"
-  local redirect_uri="$3"
-  local existing
-  existing="$(client_id_for "${client_id}")"
+for REALM in "${REALMS[@]}"; do
+  REALM="$(echo "${REALM}" | xargs)"
+  [[ -z "${REALM}" ]] && continue
 
-  local payload
-  payload="$(python3 - <<PY
-import json
-print(json.dumps({
-  "clientId": "${client_id}",
-  "name": "${client_id}",
-  "enabled": True,
-  "publicClient": False,
-  "secret": "${secret}",
-  "standardFlowEnabled": True,
-  "directAccessGrantsEnabled": False,
-  "redirectUris": ["${redirect_uri}"],
-  "webOrigins": ["+", "http://localhost:5000", "http://127.0.0.1:5000"],
-  "protocol": "openid-connect",
-}))
-PY
-)"
-
-  if [[ -n "${existing}" ]]; then
-    echo "[keycloak_setup] Updating client ${client_id}"
-    curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${REALM}/clients/${existing}" \
-      "${auth_header[@]}" \
-      -d "${payload}" >/dev/null
+  if ! realm_exists "${REALM}"; then
+    echo "[keycloak_setup] Creating realm ${REALM}"
+    if ! create_realm "${REALM}"; then
+      echo "[keycloak_setup] Failed to create realm ${REALM}. Keycloak may be out of memory — stop Scorpio and retry." >&2
+      exit 1
+    fi
   else
-    echo "[keycloak_setup] Creating client ${client_id}"
-    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${REALM}/clients" \
-      "${auth_header[@]}" \
-      -d "${payload}" >/dev/null
+    echo "[keycloak_setup] Realm ${REALM} already exists"
   fi
-}
 
-upsert_public_client "${DASHBOARD_CLIENT_ID}" "true"
-upsert_bearer_client "${API_CLIENT_ID}"
+  configure_realm_sessions "${REALM}"
+  upsert_public_client "${REALM}" "${DASHBOARD_CLIENT_ID}" "true"
+  upsert_bearer_client "${REALM}" "${API_CLIENT_ID}"
+done
 
 echo "[keycloak_setup] Syncing realm roles and groups"
 PYTHON_BIN="${ROOT_DIR}/.venv/bin/python"
@@ -229,6 +208,6 @@ fi
 PYTHONPATH="${ROOT_DIR}" "${PYTHON_BIN}" "${ROOT_DIR}/scripts/keycloak_roles_setup.py"
 
 echo "[keycloak_setup] Done."
-echo "  Realm           : ${REALM}"
+echo "  Realms          : ${REALMS[*]}"
 echo "  Dashboard client: ${DASHBOARD_CLIENT_ID} (direct access grants enabled)"
 echo "  API client      : ${API_CLIENT_ID} (bearer only)"

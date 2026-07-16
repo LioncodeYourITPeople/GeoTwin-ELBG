@@ -10,27 +10,53 @@ from auth.models import user_from_token
 
 
 class KeycloakVerifier:
-    """Validate Keycloak-issued JWT access tokens."""
+    """Validate Keycloak-issued JWT access tokens from any configured pilot realm."""
 
     def __init__(self, settings: AuthSettings | None = None):
         self.settings = settings or get_auth_settings()
-        self._jwks_client = PyJWKClient(
-            self.settings.jwks_url,
-            cache_keys=True,
-            lifespan=300,
-        )
+        self._jwks_clients: dict[str, PyJWKClient] = {
+            realm: PyJWKClient(
+                self.settings.jwks_url_for_realm(realm),
+                cache_keys=True,
+                lifespan=300,
+            )
+            for realm in self.settings.realms
+        }
 
     def verify_token(self, token: str) -> dict[str, Any]:
         if not token or not token.strip():
             raise AuthenticationError("Missing access token")
 
         try:
-            signing_key = self._jwks_client.get_signing_key_from_jwt(token)
+            unverified = jwt.decode(
+                token,
+                options={
+                    "verify_signature": False,
+                    "verify_exp": False,
+                    "verify_aud": False,
+                    "verify_iss": False,
+                },
+            )
+        except jwt.InvalidTokenError as exc:
+            raise AuthenticationError("Invalid access token") from exc
+
+        issuer = unverified.get("iss")
+        if not isinstance(issuer, str) or not issuer:
+            raise AuthenticationError("Access token missing issuer")
+
+        realm = self.settings.realm_from_issuer(issuer)
+        if realm is None:
+            raise AuthenticationError("Access token issuer is not an allowed realm")
+
+        jwks_client = self._jwks_clients[realm]
+
+        try:
+            signing_key = jwks_client.get_signing_key_from_jwt(token)
             payload = jwt.decode(
                 token,
                 signing_key.key,
                 algorithms=["RS256", "RS384", "RS512", "ES256", "ES384", "ES512"],
-                issuer=self.settings.issuer,
+                issuer=self.settings.issuer_for_realm(realm),
                 audience=self._audience(),
                 options={
                     "verify_signature": True,
@@ -48,8 +74,6 @@ class KeycloakVerifier:
         return payload
 
     def authenticate(self, token: str):
-        from auth.models import User
-
         payload = self.verify_token(token)
         return user_from_token(payload, client_id=self.settings.keycloak_client_id)
 

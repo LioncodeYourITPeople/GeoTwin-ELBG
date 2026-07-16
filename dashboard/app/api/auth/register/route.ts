@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { loginWithPassword, registerUser, isKeycloakConnectivityError } from "@/lib/keycloak";
+import { isPilotRealm, normalizePilotRealm } from "@/lib/pilots";
 import { buildSession, sessionCookieOptions, SESSION_COOKIE } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -10,11 +11,13 @@ export async function POST(request: Request) {
     password?: string;
     firstName?: string;
     lastName?: string;
+    realm?: string;
   };
 
   const email = body.email?.trim().toLowerCase();
   const username = (body.username?.trim() || email)?.toLowerCase();
   const password = body.password;
+  const realmRaw = body.realm?.trim();
 
   if (!email || !username || !password) {
     return NextResponse.json(
@@ -22,6 +25,15 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  if (!isPilotRealm(realmRaw)) {
+    return NextResponse.json(
+      { error: "Select a pilot municipality (Nestos or Sandanski)" },
+      { status: 400 },
+    );
+  }
+
+  const realm = normalizePilotRealm(realmRaw);
 
   if (password.length < 8) {
     return NextResponse.json(
@@ -37,10 +49,11 @@ export async function POST(request: Request) {
       password,
       firstName: body.firstName?.trim(),
       lastName: body.lastName?.trim(),
+      realm,
     });
 
-    const tokens = await loginWithPassword(username, password);
-    const session = buildSession(tokens);
+    const tokens = await loginWithPassword(username, password, realm);
+    const session = buildSession(tokens, { realm });
     const response = NextResponse.json({ ok: true });
     response.cookies.set(
       SESSION_COOKIE,

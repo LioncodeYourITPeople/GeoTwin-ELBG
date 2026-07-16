@@ -1,6 +1,15 @@
+import {
+  isPilotRealm,
+  normalizePilotRealm,
+  parsePilotRealms,
+  type PilotRealm,
+} from "@/lib/pilots";
+
 export type KeycloakPublicConfig = {
   url: string;
+  /** Default / primary realm (first in the configured list). */
   realm: string;
+  realms: PilotRealm[];
   clientId: string;
 };
 
@@ -10,11 +19,32 @@ export function getKeycloakPublicConfig(): KeycloakPublicConfig {
     process.env.NEXT_PUBLIC_KEYCLOAK_URL ??
     "http://127.0.0.1:8080";
 
+  const realms = parsePilotRealms(
+    process.env.NEXT_PUBLIC_KEYCLOAK_REALMS ??
+      process.env.KEYCLOAK_REALMS ??
+      process.env.NEXT_PUBLIC_KEYCLOAK_REALM ??
+      process.env.KEYCLOAK_REALM,
+  );
+
+  const legacyRealm = process.env.NEXT_PUBLIC_KEYCLOAK_REALM;
+  const realm = isPilotRealm(legacyRealm)
+    ? normalizePilotRealm(legacyRealm)
+    : realms[0];
+
   return {
     url: url.replace(/\/$/, ""),
-    realm: process.env.NEXT_PUBLIC_KEYCLOAK_REALM ?? "geotwin",
+    realm,
+    realms,
     clientId:
       process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID ?? "geotwin-dashboard",
+  };
+}
+
+export function keycloakConfigForRealm(realm: string): KeycloakPublicConfig {
+  const base = getKeycloakPublicConfig();
+  return {
+    ...base,
+    realm: normalizePilotRealm(realm, base.realm as PilotRealm),
   };
 }
 

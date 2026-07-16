@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { isKeycloakConnectivityError, loginWithPassword } from "@/lib/keycloak";
+import {
+  isKeycloakConnectivityError,
+  loginWithPasswordAcrossRealms,
+} from "@/lib/keycloak";
 import { buildSession, sessionCookieOptions, SESSION_COOKIE } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -22,8 +25,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const tokens = await loginWithPassword(username, password);
-    const session = buildSession(tokens, { rememberMe });
+    const { tokens, realm } = await loginWithPasswordAcrossRealms(
+      username,
+      password,
+    );
+    const session = buildSession(tokens, { rememberMe, realm });
     const response = NextResponse.json({ ok: true });
     response.cookies.set(
       SESSION_COOKIE,

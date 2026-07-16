@@ -196,23 +196,22 @@ OAuth2 / OpenID Connect identity provider for local development.
 ```bash
 make keycloak.up
 make keycloak.wait      # wait until http://localhost:8080 responds
-make keycloak.reimport  # if geotwin realm is missing (recreates container + imports realm)
-make keycloak.setup     # clients + roles + groups via Admin API
+make keycloak.reimport  # if nestos/sandanski realms are missing (recreates container + imports realms)
+make keycloak.setup     # clients + roles + groups via Admin API (both realms)
 make keycloak.roles     # roles/groups only (admin, municipal-employee, researcher)
 make keycloak.logs
 make keycloak.down
 ```
 
-On first start, Keycloak imports the `geotwin` realm from `docker/keycloak/import/geotwin-realm.json` (dashboard + API clients, realm roles). `make keycloak.setup` also creates groups (`admin`, `municipal-employees`, `researchers`) and maps them to roles. JWT `realm_access.roles` uses slugs: `admin`, `municipal-employee`, `researcher`. Municipal employees carry a `pilotCase` user attribute (`nestos` or `sandanski`) for scoped analytics.
+On first start, Keycloak imports the `nestos` and `sandanski` realms from `docker/keycloak/import/` (dashboard + API clients, realm roles). `make keycloak.setup` also creates groups (`admin`, `municipal-employees`, `researchers`) and maps them to roles in **both** realms. JWT `realm_access.roles` uses slugs: `admin`, `municipal-employee`, `researcher`. The issuing realm is the home pilot for municipal employees and researchers; admins see all pilots. Cross-pilot access is expanded only via ODRL grants.
 
-Demo users (after `make keycloak.reimport`):
+Demo users (after `make keycloak.reimport`) — pick the matching pilot on the login form:
 
-| User | Password | Role | Pilot |
+| User | Password | Role | Realm / pilot |
 | --- | --- | --- | --- |
-| `demo` | `demo1234` | `municipal-employee` | `nestos` |
-| `sandanski` | `sandanski1234` | `municipal-employee` | `sandanski` |
-| `researcher` | `researcher1234` | `researcher` | — |
-| `admin` | `admin1234` | `admin` | — |
+| `demo` | `demo1234` | `municipal-employee` | `nestos` or `sandanski` |
+| `researcher` | `researcher1234` | `researcher` | `nestos` or `sandanski` (home pilot only) |
+| `admin` | `admin1234` | `admin` | either realm (sees all pilots) |
 
 If the container stays up but port 8080 never responds, check `make keycloak.logs` for `Killed` — that usually means the Docker VM ran out of memory. Stop Scorpio (`make scorpio.down`) or increase Colima/Docker memory, then run `make keycloak.up` again.
 

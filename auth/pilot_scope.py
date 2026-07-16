@@ -1,7 +1,8 @@
-"""Resolve dashboard scope from Keycloak roles and pilot attributes."""
+"""Resolve dashboard scope from Keycloak roles, realm issuer, and pilot attributes."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from enum import StrEnum
 
 from auth.keycloak_roles import (
@@ -21,6 +22,10 @@ class DashboardProfile(StrEnum):
     RESEARCH = "research"
 
 
+def _all_pilot_cases() -> tuple[str, ...]:
+    return tuple(region.region_id for region in PILOT_REGIONS)
+
+
 def _claim_pilot_case(user: User) -> str | None:
     for key in ("pilotCase", "pilot_case"):
         value = user.claims.get(key)
@@ -33,6 +38,18 @@ def _claim_pilot_case(user: User) -> str | None:
     return None
 
 
+def _realm_from_issuer(user: User) -> str | None:
+    iss = user.claims.get("iss")
+    if not isinstance(iss, str) or not iss:
+        return None
+    marker = "/realms/"
+    idx = iss.rfind(marker)
+    if idx < 0:
+        return None
+    realm = iss[idx + len(marker) :].strip("/").lower()
+    return realm or None
+
+
 def _username_pilot_hint(user: User) -> str | None:
     username = (user.username or user.email or "").lower()
     for region in PILOT_REGIONS:
@@ -41,9 +58,21 @@ def _username_pilot_hint(user: User) -> str | None:
     return None
 
 
+def extract_home_realm(user: User) -> str | None:
+    """Keycloak realm that issued the access token, when it matches a pilot id."""
+    realm = _realm_from_issuer(user)
+    if realm and realm in _all_pilot_cases():
+        return realm
+    return None
+
+
 def extract_pilot_case(user: User) -> str | None:
-    """Primary pilot municipality for municipal employees."""
-    return _claim_pilot_case(user) or _username_pilot_hint(user)
+    """Primary / home pilot municipality for the authenticated user."""
+    return (
+        extract_home_realm(user)
+        or _claim_pilot_case(user)
+        or _username_pilot_hint(user)
+    )
 
 
 def dashboard_profile(user: User) -> DashboardProfile:
@@ -58,11 +87,9 @@ def dashboard_profile(user: User) -> DashboardProfile:
 
 def allowed_pilot_cases(user: User) -> tuple[str, ...]:
     profile = dashboard_profile(user)
-    all_cases = tuple(region.region_id for region in PILOT_REGIONS)
+    all_cases = _all_pilot_cases()
 
     if profile == DashboardProfile.ADMIN:
-        return all_cases
-    if profile == DashboardProfile.RESEARCH:
         return all_cases
 
     pilot = extract_pilot_case(user) or DEFAULT_MUNICIPAL_PILOT
@@ -84,3 +111,47 @@ def show_platform_operations(user: User) -> bool:
 
 def can_export_reports(user: User) -> bool:
     return user.has_any_role(ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE, ROLE_RESEARCHER)
+
+
+def audit_pilot_scope(user: User) -> str:
+    """Value recorded on security audit events for this user."""
+    if dashboard_profile(user) == DashboardProfile.ADMIN:
+        return "all"
+    pilot = extract_pilot_case(user)
+    return pilot or DEFAULT_MUNICIPAL_PILOT
+
+
+def intersect_pilot_cases(
+    requested: Sequence[str] | None,
+    allowed: Sequence[str],
+) -> tuple[str, ...]:
+    """Return requested pilots that fall within ``allowed``.
+
+    Empty/missing ``requested`` means "use the full allowed set".
+    Raises ``ValueError`` when any requested pilot is outside scope.
+    """
+    allowed_tuple = tuple(str(p).strip().lower() for p in allowed if str(p).strip())
+    allowed_set = set(allowed_tuple)
+    if not requested:
+        return allowed_tuple
+
+    normalized = tuple(
+        part.strip().lower()
+        for part in requested
+        if isinstance(part, str) and part.strip()
+    )
+    if not normalized:
+        return allowed_tuple
+
+    disallowed = [pilot for pilot in normalized if pilot not in allowed_set]
+    if disallowed:
+        raise ValueError(
+            f"Pilot case(s) not in your scope: {', '.join(disallowed)}",
+        )
+    return normalized
+
+
+def pilot_in_scope(pilot_case: str | None, allowed: Sequence[str]) -> bool:
+    if not pilot_case:
+        return False
+    return pilot_case.strip().lower() in {str(p).strip().lower() for p in allowed}

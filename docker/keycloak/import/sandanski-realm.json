@@ -1,0 +1,141 @@
+{
+  "realm": "sandanski",
+  "enabled": true,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 1800,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "ssoSessionIdleTimeoutRememberMe": 604800,
+  "ssoSessionMaxLifespanRememberMe": 604800,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Admin — πλήρης διαχείριση πλατφόρμας"
+      },
+      {
+        "name": "municipal-employee",
+        "description": "Δημοτικός υπάλληλος — λειτουργίες πιλοτικού δήμου"
+      },
+      {
+        "name": "researcher",
+        "description": "Ερευνητής — ανάλυση δεδομένων και επιστημονική επικύρωση"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "geotwin-dashboard",
+      "name": "geotwin-dashboard",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "+"
+      ],
+      "protocol": "openid-connect",
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "pilotCase",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "pilotCase",
+            "claim.name": "pilotCase",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "geotwin-api",
+      "name": "geotwin-api",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": true
+    }
+  ],
+  "users": [
+    {
+      "username": "demo",
+      "enabled": true,
+      "email": "demo@sandanski.geotwin.local",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Sandanski",
+      "realmRoles": ["municipal-employee"],
+      "attributes": {
+        "pilotCase": ["sandanski"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo1234",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "researcher",
+      "enabled": true,
+      "email": "researcher@sandanski.geotwin.local",
+      "emailVerified": true,
+      "firstName": "Research",
+      "lastName": "Sandanski",
+      "realmRoles": ["researcher"],
+      "attributes": {
+        "pilotCase": ["sandanski"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "researcher1234",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@sandanski.geotwin.local",
+      "emailVerified": true,
+      "firstName": "Platform",
+      "lastName": "Admin",
+      "realmRoles": ["admin"],
+      "attributes": {
+        "pilotCase": ["sandanski"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin1234",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

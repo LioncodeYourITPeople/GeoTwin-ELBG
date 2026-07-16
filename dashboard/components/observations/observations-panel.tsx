@@ -19,13 +19,14 @@ import {
   fetchObservationSummary,
   fetchObservations,
   OBSERVATION_ENTITY_TYPES,
-  PILOT_CASES,
 } from "@/lib/observations";
 import type {
   FlatObservation,
   ObservationEntityType,
   ObservationSummaryResponse,
 } from "@/lib/observations-types";
+import { clientAllowedPilots } from "@/lib/client-pilot-scope";
+import type { AuthUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
@@ -215,13 +216,15 @@ function ObservationTable({
   );
 }
 
-export function ObservationsPanel() {
+export function ObservationsPanel({ user }: { user: AuthUser | null }) {
   const t = useTranslations("observations");
+  const scopedPilots = clientAllowedPilots(user);
+  const defaultPilot = scopedPilots.length === 1 ? scopedPilots[0] : "all";
   const [entityType, setEntityType] = useState<ObservationEntityType>("AirQualityObserved");
-  const [pilotCase, setPilotCase] = useState<string>("all");
+  const [pilotCase, setPilotCase] = useState<string>(defaultPilot);
   const [offset, setOffset] = useState(0);
   const [summary, setSummary] = useState<ObservationSummaryResponse | null>(null);
-  const [availablePilots, setAvailablePilots] = useState<string[]>([...PILOT_CASES]);
+  const [availablePilots, setAvailablePilots] = useState<string[]>([...scopedPilots]);
   const [items, setItems] = useState<FlatObservation[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -249,10 +252,14 @@ export function ObservationsPanel() {
           }),
         ]);
         setSummary(summaryPayload);
-        // Only the unfiltered summary lists every pilot; a pilot-scoped summary
-        // returns just the selected one, so avoid narrowing the filter options.
-        if (!pilotFilter && summaryPayload.pilot_cases.length > 0) {
-          setAvailablePilots(summaryPayload.pilot_cases);
+        // Keep the filter options within the user's allowed pilot scope.
+        const fromSummary = summaryPayload.pilot_cases.filter((pilot) =>
+          scopedPilots.includes(pilot as (typeof scopedPilots)[number]),
+        );
+        if (!pilotFilter && fromSummary.length > 0) {
+          setAvailablePilots(fromSummary);
+        } else if (scopedPilots.length > 0) {
+          setAvailablePilots([...scopedPilots]);
         }
         setItems(listPayload.items);
         setTotal(listPayload.total);
@@ -265,7 +272,7 @@ export function ObservationsPanel() {
         setRefreshing(false);
       }
     },
-    [entityType, offset, pilotCase, t],
+    [entityType, offset, pilotCase, scopedPilots, t],
   );
 
   useEffect(() => {

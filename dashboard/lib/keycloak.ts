@@ -1,7 +1,11 @@
 import "server-only";
 
-import { getKeycloakPublicConfig } from "@/lib/keycloak-config";
+import {
+  getKeycloakPublicConfig,
+  keycloakConfigForRealm,
+} from "@/lib/keycloak-config";
 import { refreshAccessToken as refreshTokens } from "@/lib/keycloak-token";
+import { normalizePilotRealm, type PilotRealm } from "@/lib/pilots";
 
 export type KeycloakConfig = ReturnType<typeof getKeycloakPublicConfig> & {
   adminUsername: string;
@@ -22,9 +26,12 @@ export type KeycloakUserInfo = {
   preferred_username?: string;
 };
 
-export function getKeycloakConfig(): KeycloakConfig {
+export function getKeycloakConfig(realm?: string): KeycloakConfig {
+  const publicConfig = realm
+    ? keycloakConfigForRealm(realm)
+    : getKeycloakPublicConfig();
   return {
-    ...getKeycloakPublicConfig(),
+    ...publicConfig,
     adminUsername: process.env.KEYCLOAK_ADMIN_USERNAME ?? "admin",
     adminPassword: process.env.KEYCLOAK_ADMIN_PASSWORD ?? "admin",
   };
@@ -75,24 +82,25 @@ async function realmExists(config: KeycloakConfig): Promise<boolean> {
   return response.ok;
 }
 
-export async function ensureRealmReady(): Promise<void> {
-  const config = getKeycloakConfig();
+export async function ensureRealmReady(realm?: string): Promise<void> {
+  const config = getKeycloakConfig(realm);
   if (await realmExists(config)) {
     return;
   }
 
   throw new Error(
     `Keycloak realm "${config.realm}" is not configured. ` +
-      "Recreate Keycloak to import it: make keycloak.down && make keycloak.up && make keycloak.wait",
+      "Recreate Keycloak to import it: make keycloak.reimport && make keycloak.wait",
   );
 }
 
 export async function loginWithPassword(
   username: string,
   password: string,
+  realm: string,
 ): Promise<KeycloakTokens> {
-  const config = getKeycloakConfig();
-  await ensureRealmReady();
+  const config = getKeycloakConfig(realm);
+  await ensureRealmReady(realm);
   const body = new URLSearchParams({
     grant_type: "password",
     client_id: config.clientId,
@@ -119,16 +127,56 @@ export async function loginWithPassword(
   return (await response.json()) as KeycloakTokens;
 }
 
+export type LoginResult = {
+  tokens: KeycloakTokens;
+  realm: PilotRealm;
+};
+
+/**
+ * Authenticate against configured pilot realms until one accepts the credentials.
+ * Used at login so users (and admins) do not pick a municipality.
+ */
+export async function loginWithPasswordAcrossRealms(
+  username: string,
+  password: string,
+): Promise<LoginResult> {
+  const realms = getKeycloakPublicConfig().realms;
+  let lastError: Error | null = null;
+  let sawConnectivityError = false;
+
+  for (const realm of realms) {
+    try {
+      const tokens = await loginWithPassword(username, password, realm);
+      return { tokens, realm };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (isKeycloakConnectivityError(message)) {
+        sawConnectivityError = true;
+        lastError = error instanceof Error ? error : new Error(message);
+        continue;
+      }
+      lastError = error instanceof Error ? error : new Error(message);
+    }
+  }
+
+  if (sawConnectivityError && lastError) {
+    throw lastError;
+  }
+  throw lastError ?? new Error("Invalid email or password");
+}
+
 export async function refreshAccessToken(
   refreshToken: string,
+  realm?: string,
 ): Promise<KeycloakTokens> {
-  return refreshTokens(refreshToken, getKeycloakConfig());
+  return refreshTokens(refreshToken, getKeycloakConfig(realm));
 }
 
 export async function fetchUserInfo(
   accessToken: string,
+  realm?: string,
 ): Promise<KeycloakUserInfo> {
-  const config = getKeycloakConfig();
+  const config = getKeycloakConfig(realm);
   const response = await keycloakFetch(
     `${realmBase(config)}/protocol/openid-connect/userinfo`,
     {
@@ -150,9 +198,11 @@ export async function registerUser(input: {
   password: string;
   firstName?: string;
   lastName?: string;
+  realm: string;
 }): Promise<void> {
-  const config = getKeycloakConfig();
-  await ensureRealmReady();
+  const pilot = normalizePilotRealm(input.realm) as PilotRealm;
+  const config = getKeycloakConfig(pilot);
+  await ensureRealmReady(pilot);
   const adminToken = await getAdminToken(config);
 
   const createResponse = await keycloakFetch(
@@ -170,6 +220,9 @@ export async function registerUser(input: {
         lastName: input.lastName ?? "",
         enabled: true,
         emailVerified: true,
+        attributes: {
+          pilotCase: [pilot],
+        },
       }),
       cache: "no-store",
     },
@@ -301,9 +354,10 @@ async function findUserByIdentifier(
 export async function requestPasswordReset(
   identifier: string,
   redirectUri: string,
+  realm: string,
 ): Promise<void> {
-  const config = getKeycloakConfig();
-  await ensureRealmReady();
+  const config = getKeycloakConfig(realm);
+  await ensureRealmReady(realm);
   const adminToken = await getAdminToken(config);
   const user = await findUserByIdentifier(config, adminToken, identifier.trim());
 

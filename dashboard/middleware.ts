@@ -4,6 +4,10 @@ import type { NextRequest } from "next/server";
 import type { Locale } from "@/i18n/routing";
 import { refreshAccessToken } from "@/lib/keycloak-token";
 import {
+  getKeycloakPublicConfig,
+  keycloakConfigForRealm,
+} from "@/lib/keycloak-config";
+import {
   LOCALE_COOKIE,
   LOCALE_COOKIE_OPTIONS,
   LOCALE_HEADER,
@@ -119,9 +123,15 @@ export async function middleware(request: NextRequest) {
 
   if (shouldRefreshSession(session)) {
     try {
-      const tokens = await refreshAccessToken(session.refreshToken!);
+      const tokens = await refreshAccessToken(
+        session.refreshToken!,
+        keycloakConfigForRealm(
+          session.realm ?? getKeycloakPublicConfig().realm,
+        ),
+      );
       const refreshed = buildSession(tokens, {
         rememberMe: session.rememberMe ?? true,
+        realm: session.realm,
       });
       const requestHeaders = new Headers(request.headers);
       requestHeaders.set(LOCALE_HEADER, locale);

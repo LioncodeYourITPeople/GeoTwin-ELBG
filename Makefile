@@ -328,9 +328,9 @@ keycloak.setup: env keycloak.wait ## Update realm/clients via Admin API (optiona
 keycloak.roles: env keycloak.wait ## Create GeoTwin realm roles and groups (Admin API)
 	PYTHONPATH=$(CURDIR) $(PYTHON) $(CURDIR)/scripts/keycloak_roles_setup.py
 
-keycloak.reimport: ## Recreate Keycloak container and import geotwin realm from docker/keycloak/import
+keycloak.reimport: ## Recreate Keycloak container and import nestos+sandanski realms from docker/keycloak/import
 	$(COMPOSE) up -d --force-recreate keycloak
-	@echo "Recreating Keycloak with realm import. Run: make keycloak.wait"
+	@echo "Recreating Keycloak with nestos/sandanski realm import. Run: make keycloak.wait"
 
 infra.up: env ## Start Postgres, Garage, and Scorpio
 	$(COMPOSE) up -d postgres garage scorpio-db scorpio

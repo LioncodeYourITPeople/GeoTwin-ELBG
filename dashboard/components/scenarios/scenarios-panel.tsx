@@ -32,6 +32,7 @@ import { ScenarioImpactCharts } from "@/components/scenarios/scenario-impact-cha
 import { ScenarioResultsMap } from "@/components/scenarios/scenario-results-map";
 import { SensitivityPanel } from "@/components/scenarios/sensitivity-panel";
 import { roleLabel } from "@/lib/api-test-roles";
+import { clientAllowedPilots } from "@/lib/client-pilot-scope";
 import type { AuthUser } from "@/lib/session";
 import type { ImpactSummary, InterventionType, ScenarioRun, ScenarioRunDetail } from "@/lib/scenario-types";
 import {
@@ -353,6 +354,7 @@ export function ScenariosPanel({
                   onRun={(request) => void handleRun(request)}
                   validationError={validationError}
                   onClearValidationError={() => setValidationError(null)}
+                  allowedPilots={clientAllowedPilots(user)}
                 />
               </CardContent>
             </Card>
@@ -483,7 +485,10 @@ export function ScenariosPanel({
         </TabsContent>
 
         <TabsContent value="sensitivity" className="space-y-4">
-          <SensitivityPanel interventionTypes={initialInterventions} />
+          <SensitivityPanel
+            interventionTypes={initialInterventions}
+            allowedPilots={clientAllowedPilots(user)}
+          />
         </TabsContent>
       </Tabs>
     </div>

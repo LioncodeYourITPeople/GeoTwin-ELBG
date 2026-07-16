@@ -43,17 +43,20 @@ type ScenarioDefinitionFormProps = {
   onRun: (request: ReturnType<typeof buildScenarioRunRequest>) => void;
   validationError: string | null;
   onClearValidationError: () => void;
+  allowedPilots?: readonly string[];
 };
 
 function createDraft(
   interventionTypes: InterventionType[],
   type: string,
+  allowedPilots: readonly string[] = PILOT_CASES,
 ): InterventionDraft {
   const meta = interventionTypes.find((item) => item.type === type);
+  const pilots = [...allowedPilots];
   return {
     type,
-    allPilots: true,
-    pilot_cases: [...PILOT_CASES],
+    allPilots: pilots.length === PILOT_CASES.length,
+    pilot_cases: pilots,
     params: meta ? defaultParamValues(meta.params) : {},
   };
 }
@@ -61,18 +64,30 @@ function createDraft(
 function initialDraft(
   interventionTypes: InterventionType[],
   defaultType: string,
+  allowedPilots: readonly string[] = PILOT_CASES,
 ): ScenarioFormDraft {
   const saved = loadScenarioDraft();
   if (saved) {
-    return saved;
+    return {
+      ...saved,
+      selectedPilots: saved.selectedPilots.filter((pilot) =>
+        allowedPilots.includes(pilot),
+      ),
+      interventions: saved.interventions.map((item) => ({
+        ...item,
+        pilot_cases: (item.pilot_cases ?? []).filter((pilot) =>
+          allowedPilots.includes(pilot),
+        ),
+      })),
+    };
   }
   return {
     scenarioName: DEFAULT_SCENARIO_NAME,
     scenarioDescription: DEFAULT_SCENARIO_DESCRIPTION,
-    selectedPilots: [...PILOT_CASES],
+    selectedPilots: [...allowedPilots],
     forecastHorizons: [48, 72],
     historyDays: DEFAULT_HISTORY_DAYS,
-    interventions: [createDraft(interventionTypes, defaultType)],
+    interventions: [createDraft(interventionTypes, defaultType, allowedPilots)],
   };
 }
 
@@ -187,8 +202,10 @@ export function ScenarioDefinitionForm({
   onRun,
   validationError,
   onClearValidationError,
+  allowedPilots = PILOT_CASES,
 }: ScenarioDefinitionFormProps) {
   const t = useTranslations("scenarios");
+  const pilotOptions = allowedPilots.length > 0 ? allowedPilots : PILOT_CASES;
   const visibleTypes = useMemo(
     () =>
       interventionTypes.filter(
@@ -199,7 +216,7 @@ export function ScenarioDefinitionForm({
   const defaultType = visibleTypes[0]?.type ?? DEFAULT_INTERVENTION.type;
 
   const [draft, setDraft] = useState<ScenarioFormDraft>(() =>
-    initialDraft(visibleTypes, defaultType),
+    initialDraft(visibleTypes, defaultType, pilotOptions),
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -255,7 +272,7 @@ export function ScenarioDefinitionForm({
       interventions: template.interventions.map((item) => ({
         type: item.type,
         allPilots: item.pilot_cases === null,
-        pilot_cases: item.pilot_cases ? [...item.pilot_cases] : [...PILOT_CASES],
+        pilot_cases: item.pilot_cases ? [...item.pilot_cases] : [...pilotOptions],
         params: paramsFromObject(
           interventionByType.get(item.type)?.params ?? {},
           item.params,
@@ -286,7 +303,7 @@ export function ScenarioDefinitionForm({
           definition.interventions?.map((item) => ({
             type: item.type,
             allPilots: !item.pilot_cases || item.pilot_cases.length === 0,
-            pilot_cases: item.pilot_cases?.length ? [...item.pilot_cases] : [...PILOT_CASES],
+            pilot_cases: item.pilot_cases?.length ? [...item.pilot_cases] : [...pilotOptions],
             params: paramsFromObject(
               interventionByType.get(item.type)?.params ?? {},
               item.params ?? {},
@@ -425,7 +442,7 @@ export function ScenarioDefinitionForm({
       <div className="space-y-2">
         <Label>{t('pilot_cases')}</Label>
         <div className="flex flex-wrap gap-3">
-          {PILOT_CASES.map((pilot) => (
+          {pilotOptions.map((pilot) => (
             <label key={pilot} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -514,7 +531,7 @@ export function ScenarioDefinitionForm({
               updateDraft({
                 interventions: [
                   ...draft.interventions,
-                  createDraft(visibleTypes, defaultType),
+                  createDraft(visibleTypes, defaultType, pilotOptions),
                 ],
               })
             }
@@ -599,7 +616,7 @@ export function ScenarioDefinitionForm({
 
               {!item.allPilots ? (
                 <div className="flex flex-wrap gap-3">
-                  {PILOT_CASES.map((pilot) => (
+                  {pilotOptions.map((pilot) => (
                     <label key={pilot} className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"

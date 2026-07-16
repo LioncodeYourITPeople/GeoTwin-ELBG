@@ -14,12 +14,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PILOT_LABELS, PILOT_REALMS, type PilotRealm } from "@/lib/pilots";
 
 export function ForgotPasswordForm() {
   const t = useTranslations("auth");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [realm, setRealm] = useState<PilotRealm>("nestos");
 
   async function handleSubmit(formData: FormData) {
     setLoading(true);
@@ -31,6 +33,7 @@ export function ForgotPasswordForm() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         identifier: formData.get("identifier"),
+        realm: formData.get("realm") ?? realm,
       }),
     });
 
@@ -52,12 +55,28 @@ export function ForgotPasswordForm() {
     <Card className="w-full max-w-md border-border/60 shadow-lg">
       <CardHeader className="space-y-2 text-center">
         <CardTitle className="text-xl">{t("reset_password")}</CardTitle>
-        <CardDescription>
-          {t("reset_instructions")}
-        </CardDescription>
+        <CardDescription>{t("reset_instructions")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form action={handleSubmit} className="space-y-4">
+          <FormField id="forgot-realm" label={t("pilot_municipality")} required>
+            {(fieldProps) => (
+              <select
+                {...fieldProps}
+                name="realm"
+                value={realm}
+                disabled={loading || Boolean(success)}
+                onChange={(event) => setRealm(event.target.value as PilotRealm)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {PILOT_REALMS.map((pilot) => (
+                  <option key={pilot} value={pilot}>
+                    {PILOT_LABELS[pilot]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
           <FormField id="forgot-identifier" label={t("email_or_username")} required>
             {(fieldProps) => (
               <Input

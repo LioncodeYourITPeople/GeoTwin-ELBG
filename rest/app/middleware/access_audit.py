@@ -6,13 +6,13 @@ import logging
 import re
 import time
 import uuid
-from typing import Any
 
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
 
 from auth.exceptions import AuthenticationError
+from auth.pilot_scope import audit_pilot_scope
 from auth.verifier import get_verifier
 from db.gdpr import pseudonymize_ip, pseudonymize_sub
 from db.models.security_audit import SecurityAuditEvent
@@ -42,10 +42,6 @@ def _extract_resource_id(path: str) -> str | None:
         if match:
             return match.group("id")
     return None
-
-
-def _extract_pilot_scope(claims: dict[str, Any]) -> str | None:
-    return claims.get("pilotCase")
 
 
 async def _persist_event(
@@ -102,7 +98,7 @@ class AccessAuditMiddleware(BaseHTTPMiddleware):
             try:
                 user = get_verifier().authenticate(token)
                 actor_sub_hash = pseudonymize_sub(user.sub)
-                pilot_scope = _extract_pilot_scope(user.claims)
+                pilot_scope = audit_pilot_scope(user)
             except AuthenticationError:
                 pass
 

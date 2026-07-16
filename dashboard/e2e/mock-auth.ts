@@ -7,6 +7,7 @@ type MockSession = {
   accessToken: string;
   expiresAt: number;
   rememberMe: boolean;
+  realm?: string;
 };
 
 function encodeBase64Url(value: string): string {
@@ -22,6 +23,7 @@ export function buildMockAccessToken(): string {
       preferred_username: "demo",
       email: "demo@example.com",
       name: "Demo User",
+      iss: "http://127.0.0.1:8080/realms/nestos",
       pilotCase: "nestos",
       realm_access: {
         roles: ["admin", "researcher", "operator", "offline_access"],
@@ -36,6 +38,7 @@ export function buildMockSession(): MockSession {
     accessToken: buildMockAccessToken(),
     expiresAt: Date.now() + 60 * 60 * 1000,
     rememberMe: true,
+    realm: "nestos",
   };
 }
 

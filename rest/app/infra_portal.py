@@ -125,10 +125,13 @@ def build_infra_link_groups() -> tuple[InfraLinkGroup, ...]:
                     description="OAuth2 / OIDC realm and user management",
                     href=f"{keycloak_base}/admin",
                 ),
-                InfraLink(
-                    label=f"Keycloak realm ({auth.keycloak_realm})",
-                    description="Account console for the GeoTwin realm",
-                    href=f"{keycloak_base}/realms/{auth.keycloak_realm}/account",
+                *(
+                    InfraLink(
+                        label=f"Keycloak realm ({realm})",
+                        description=f"Account console for the {realm} pilot realm",
+                        href=f"{keycloak_base}/realms/{realm}/account",
+                    )
+                    for realm in auth.realms
                 ),
             ),
         ),

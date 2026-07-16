@@ -6,10 +6,11 @@ import asyncio
 from pathlib import Path
 from typing import Annotated, Any, Callable, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from fastapi.responses import HTMLResponse, Response
 
 from auth.models import User
+from auth.pilot_scope import allowed_pilot_cases, intersect_pilot_cases
 from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
 from ml.fastapi import ml_http_exception
 from ml.sensitivity.orchestrator import run_sensitivity_study, sensitivity_config
@@ -60,6 +61,16 @@ from app.schemas.scenarios import (
 router = APIRouter(prefix="/ml/scenarios", tags=["ml-scenarios"])
 
 
+def _scoped_pilot_cases(user: User, requested: list[str] | None) -> tuple[str, ...]:
+    try:
+        return intersect_pilot_cases(requested, allowed_pilot_cases(user))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+
+
 async def _run_in_thread(func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     try:
         return await asyncio.to_thread(func, *args, **kwargs)
@@ -83,10 +94,14 @@ def _scenario_from_request(request: ScenarioDefinitionRequest) -> ScenarioDefini
     )
 
 
-def _whatif_config_from_request(request: ScenarioRunRequest) -> WhatIfConfig:
+def _whatif_config_from_request(
+    request: ScenarioRunRequest,
+    *,
+    pilot_cases: tuple[str, ...],
+) -> WhatIfConfig:
     return WhatIfConfig(
         scenario=_scenario_from_request(request.scenario),
-        pilot_cases=tuple(request.pilot_cases),
+        pilot_cases=pilot_cases,
         forecast_horizons_hours=tuple(request.forecast_horizons_hours),
         lstm_model_dir=Path(request.lstm_model_dir or lstm_model_dir()),
         rf_model_dir=Path(request.rf_model_dir or random_forest_model_dir()),
@@ -113,8 +128,12 @@ def _run_to_response(run, *, warnings: list[str] | None = None) -> ScenarioRunRe
     )
 
 
-def _start_scenario_run(request: ScenarioRunRequest) -> tuple[WhatIfConfig, ScenarioRun]:
-    config = _whatif_config_from_request(request)
+def _start_scenario_run(
+    request: ScenarioRunRequest,
+    *,
+    pilot_cases: tuple[str, ...],
+) -> tuple[WhatIfConfig, ScenarioRun]:
+    config = _whatif_config_from_request(request, pilot_cases=pilot_cases)
     if not config.scenario.name:
         raise ValueError("scenario name is required")
     run = ScenarioRun.start(config.scenario.name, config.scenario.to_dict())
@@ -126,8 +145,12 @@ def _execute_scenario_pipeline(config: WhatIfConfig, run: ScenarioRun) -> Scenar
     return run_scenario_pipeline(config, existing_run=run)
 
 
-def _execute_scenario(request: ScenarioRunRequest) -> ScenarioRunResponse:
-    config, run = _start_scenario_run(request)
+def _execute_scenario(
+    request: ScenarioRunRequest,
+    *,
+    pilot_cases: tuple[str, ...],
+) -> ScenarioRunResponse:
+    config, run = _start_scenario_run(request, pilot_cases=pilot_cases)
     result = _execute_scenario_pipeline(config, run)
     return _run_to_response(result.run, warnings=result.warnings)
 
@@ -173,8 +196,13 @@ async def run_scenario(
         description="Block until the simulation finishes (for tests/CLI). Default: start async.",
     ),
 ) -> ScenarioRunResponse:
+    pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
     try:
-        config, run = await _run_in_thread(_start_scenario_run, request)
+        config, run = await _run_in_thread(
+            _start_scenario_run,
+            request,
+            pilot_cases=pilot_cases,
+        )
     except Exception as exc:
         raise ml_http_exception(exc) from exc
 
@@ -329,7 +357,11 @@ def _study_to_response(study, *, warnings: list[str] | None = None) -> Sensitivi
     )
 
 
-def _execute_sensitivity(request: SensitivityStudyRequest) -> SensitivityStudyResponse:
+def _execute_sensitivity(
+    request: SensitivityStudyRequest,
+    *,
+    pilot_cases: tuple[str, ...],
+) -> SensitivityStudyResponse:
     specs = [item.model_dump() for item in request.parameters]
     problem = problem_from_specs(
         specs,
@@ -338,7 +370,7 @@ def _execute_sensitivity(request: SensitivityStudyRequest) -> SensitivityStudyRe
     )
     config = sensitivity_config(
         problem,
-        pilot_cases=tuple(request.pilot_cases),
+        pilot_cases=pilot_cases,
         forecast_horizons_hours=tuple(request.forecast_horizons_hours),
         lstm_model_dir=Path(request.lstm_model_dir or lstm_model_dir()),
         rf_model_dir=Path(request.rf_model_dir or random_forest_model_dir()),
@@ -382,7 +414,12 @@ async def run_sensitivity_study_endpoint(
     request: SensitivityStudyRequest,
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> SensitivityStudyResponse:
-    return await _run_in_thread(_execute_sensitivity, request)
+    pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
+    return await _run_in_thread(
+        _execute_sensitivity,
+        request,
+        pilot_cases=pilot_cases,
+    )
 
 
 @router.get("/sensitivity/studies", response_model=SensitivityStudyListResponse)

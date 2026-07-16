@@ -102,7 +102,7 @@ AI transparency metadata attached to governance proposals (`ml/governance/propos
 | Makefile orchestration | `Makefile` | `infra.up`, `migrate`, `pipelines.*`, `backup.*`, `dev.*`, `cron.*` |
 | Ingestion scheduler | `cron/` | UTC cron daemon for pipelines, ML, municipal reports |
 | Database migrations | `storage/db/alembic/versions/` | Revisions `001`–`007` (history, rasters, GeoServer, ML, proposals, sharing) |
-| Keycloak realm import | `docker/keycloak/import/geotwin-realm.json` | Baseline realm, clients, roles |
+| Keycloak realm import | `docker/keycloak/import/nestos-realm.json`, `sandanski-realm.json` | Baseline per-pilot realms, clients, roles |
 | Keycloak setup scripts | `make keycloak.setup`, `make keycloak.reimport` | Groups, role mappings, demo users |
 | Backup scripts | `storage/backup/` | `postgres_dump.sh`, `postgres_restore.sh`, `garage_archive.sh` |
 | CI workflows | `.github/workflows/test.yml`, `frontend.yml` | Python tests (Postgres service) + dashboard lint/build |
@@ -220,7 +220,7 @@ To add or replace a pilot municipality, a replicating team must update **at leas
 2. **`storage/broker/extensions.py`** — extend `PilotCase` / `CountryCode` enums if new slugs or countries are needed.
 3. **`catalog/datasets.yaml`** — `pilot_cases`, restricted dataset entries, `owner_pilot`, distributions.
 4. **`catalog/map_layers.yaml`** — vector/raster layers per `pilot_region`.
-5. **Keycloak** — users/groups with `pilotCase` user attribute (`auth/pilot_scope.py` reads `pilotCase` or `pilot_case`); realm baseline in `docker/keycloak/import/geotwin-realm.json`, setup via `make keycloak.setup`.
+5. **Keycloak** — per-pilot realms (`nestos`, `sandanski`); home pilot from token issuer (`auth/pilot_scope.py`); realm baselines in `docker/keycloak/import/`, setup via `make keycloak.setup`.
 6. **Ingestion mocks** (optional for dry runs) — `PIPELINES_*_USE_MOCK` flags in `storage/pipelines/README.md`.
 
 There is no single configuration file that defines a new pilot end-to-end; replication is a **code + manifest + identity** change set, then re-run migrations, pipelines, and ML dataset build.

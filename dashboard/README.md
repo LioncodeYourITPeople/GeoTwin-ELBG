@@ -8,7 +8,7 @@ Next.js frontend for the GeoTwin Local Digital Twin platform. Uses [shadcn/ui](h
 # From repo root
 make keycloak.up
 make keycloak.wait           # wait until Keycloak is actually listening
-make keycloak.reimport       # if geotwin realm is missing (recreates container + imports realm)
+make keycloak.reimport       # if nestos/sandanski realms are missing (recreates container + imports realms)
 make keycloak.setup          # optional: update clients via Admin API
 make dev.dashboard           # http://localhost:3000
 ```
@@ -16,6 +16,8 @@ make dev.dashboard           # http://localhost:3000
 If signup/login time out or mention a missing realm, run `make keycloak.reimport` then retry.
 
 On first run, `make dev.dashboard` copies `dashboard/.env.example` to `dashboard/.env.local`.
+
+At login, choose **Nestos** or **Sandanski** — each pilot is a separate Keycloak realm. The sidebar shows account type (Administrator / Municipal employee / Researcher) and pilot scope.
 
 ## Pages
 
@@ -49,23 +51,22 @@ On first run, `make dev.dashboard` copies `dashboard/.env.example` to `dashboard
 
 ### Demo logins
 
-After `make keycloak.reimport`:
+After `make keycloak.reimport`, choose the pilot (Nestos or Sandanski) on the login form:
 
 | User | Password | Role | Analytics scope |
 | --- | --- | --- | --- |
-| `demo` | `demo1234` | `municipal-employee` | Nestos municipality |
-| `sandanski` | `sandanski1234` | `municipal-employee` | Sandanski municipality |
-| `researcher` | `researcher1234` | `researcher` | Cross-border regional comparison |
-| `admin` | `admin1234` | `admin` | Platform-wide |
+| `demo` | `demo1234` | `municipal-employee` | Selected pilot only |
+| `researcher` | `researcher1234` | `researcher` | Selected pilot only |
+| `admin` | `admin1234` | `admin` | All pilots |
 
 ## Keycloak requirements
 
-Run `make keycloak.setup` after starting Keycloak. It configures:
+Run `make keycloak.setup` after starting Keycloak. It configures **both** pilot realms:
 
-- Realm: `geotwin`
+- Realms: `nestos`, `sandanski`
 - Client `geotwin-dashboard` — public client with direct access grants (dev login form)
 - Client `geotwin-api` — bearer-only (REST API JWT validation)
-- `pilotCase` user attribute mapped into JWT claims for municipal employees
+- `pilotCase` user attribute mapped into JWT claims (matches the realm)
 
 For production, prefer the authorization code flow with PKCE instead of direct access grants.
 

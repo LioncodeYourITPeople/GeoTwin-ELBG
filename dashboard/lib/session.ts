@@ -28,6 +28,7 @@ export type AuthUser = {
   username: string | null;
   roles: string[];
   pilotCase: string | null;
+  realm: string | null;
 };
 
 function sessionFromRefreshedHeader(raw: string | null): SessionData | null {
@@ -69,12 +70,20 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 
   const fromToken = userFromAccessToken(session.accessToken);
   if (fromToken) {
-    return fromToken;
+    return {
+      ...fromToken,
+      realm: fromToken.realm ?? session.realm ?? null,
+      pilotCase: fromToken.pilotCase ?? session.realm ?? null,
+    };
   }
 
   try {
-    const userInfo = await fetchUserInfo(session.accessToken);
-    return mapUserInfo(userInfo);
+    const userInfo = await fetchUserInfo(session.accessToken, session.realm);
+    return {
+      ...mapUserInfo(userInfo),
+      realm: session.realm ?? null,
+      pilotCase: session.realm ?? null,
+    };
   } catch {
     return null;
   }
@@ -88,6 +97,7 @@ export function mapUserInfo(userInfo: KeycloakUserInfo): AuthUser {
     username: userInfo.preferred_username ?? null,
     roles: [],
     pilotCase: null,
+    realm: null,
   };
 }
 

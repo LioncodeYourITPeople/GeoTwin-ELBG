@@ -14,6 +14,8 @@ export type SessionData = {
   refreshToken?: string;
   expiresAt: number;
   rememberMe?: boolean;
+  /** Keycloak realm that issued the tokens (nestos | sandanski). */
+  realm?: string;
 };
 
 export function sessionCookieOptions(rememberMe = true) {
@@ -41,7 +43,7 @@ export function buildSession(
     refresh_token?: string;
     expires_in: number;
   },
-  options?: { rememberMe?: boolean },
+  options?: { rememberMe?: boolean; realm?: string },
 ): SessionData {
   const rememberMe = options?.rememberMe ?? true;
   const expiresAt = Date.now() + tokens.expires_in * 1000 - 30_000;
@@ -53,6 +55,7 @@ export function buildSession(
     refreshToken: tokens.refresh_token,
     expiresAt,
     rememberMe,
+    realm: options?.realm,
   };
 }
 

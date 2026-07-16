@@ -8,9 +8,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from auth.models import User
+from auth.pilot_scope import allowed_pilot_cases, intersect_pilot_cases
 from geotwin_paths import (
     lstm_model_dir,
     random_forest_model_dir,
@@ -199,7 +200,28 @@ def _artifact_status(path: Path) -> ArtifactStatusResponse:
     )
 
 
-def _run_build_dataset(request: BuildDatasetRequest) -> BuildDatasetResponse:
+async def _run_in_thread(func, *args, **kwargs):
+    try:
+        return await asyncio.to_thread(func, *args, **kwargs)
+    except Exception as exc:
+        raise ml_http_exception(exc) from exc
+
+
+def _scoped_pilot_cases(user: User, requested: list[str] | None) -> tuple[str, ...]:
+    try:
+        return intersect_pilot_cases(requested, allowed_pilot_cases(user))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+
+
+def _run_build_dataset(
+    request: BuildDatasetRequest,
+    *,
+    pilot_cases: tuple[str, ...],
+) -> BuildDatasetResponse:
     start, end = default_date_range()
     if request.start is not None:
         start = _ensure_utc(request.start)
@@ -211,7 +233,7 @@ def _run_build_dataset(request: BuildDatasetRequest) -> BuildDatasetResponse:
         start=start,
         end=end,
         output_dir=output_dir,
-        pilot_cases=tuple(request.pilot_cases),
+        pilot_cases=pilot_cases,
         freq=request.freq,
         cache_dir=Path(request.cache_dir),
         drop_rows_without_weather=request.drop_rows_without_weather,
@@ -365,13 +387,6 @@ def _run_score_random_forest(
     )
 
 
-async def _run_in_thread(func, *args, **kwargs):
-    try:
-        return await asyncio.to_thread(func, *args, **kwargs)
-    except Exception as exc:
-        raise ml_http_exception(exc) from exc
-
-
 @router.get("/jobs", response_model=MlJobListResponse)
 async def list_ml_jobs(
     _user: Annotated[User, Depends(RequireAuthenticated)],
@@ -384,7 +399,8 @@ async def build_dataset(
     request: BuildDatasetRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
 ) -> BuildDatasetResponse:
-    return await _run_in_thread(_run_build_dataset, request)
+    pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
+    return await _run_in_thread(_run_build_dataset, request, pilot_cases=pilot_cases)
 
 
 @router.get("/datasets/status", response_model=ArtifactStatusResponse)
@@ -551,12 +567,16 @@ async def promote_model_registry_version(
     return await _run_in_thread(_promote)
 
 
-def _inference_config_from_request(request: InferenceRunRequest) -> InferenceConfig:
+def _inference_config_from_request(
+    request: InferenceRunRequest,
+    *,
+    pilot_cases: tuple[str, ...],
+) -> InferenceConfig:
     return InferenceConfig(
         mode=request.mode,  # type: ignore[arg-type]
         publish=request.publish,
         check_alerts=request.check_alerts,
-        pilot_cases=tuple(request.pilot_cases),
+        pilot_cases=pilot_cases,
         lstm_model_dir=Path(request.lstm_model_dir or lstm_model_dir()),
         rf_model_dir=Path(request.rf_model_dir or random_forest_model_dir()),
         dataset_dir=Path(request.dataset_dir or training_dataset_dir()),
@@ -619,8 +639,12 @@ def _inference_run_to_response(run) -> InferenceRunResponse:
     )
 
 
-def _run_inference(request: InferenceRunRequest) -> InferenceRunResponse:
-    config = _inference_config_from_request(request)
+def _run_inference(
+    request: InferenceRunRequest,
+    *,
+    pilot_cases: tuple[str, ...],
+) -> InferenceRunResponse:
+    config = _inference_config_from_request(request, pilot_cases=pilot_cases)
     result = run_inference_pipeline(config)
     return _pipeline_to_response(result)
 
@@ -631,7 +655,8 @@ async def run_inference(
     _user: Annotated[User, Depends(RequireAdmin)],
 ) -> InferenceRunResponse:
     request = InferenceRunRequest(**{**request.model_dump(), "mode": "full"})
-    return await _run_in_thread(_run_inference, request)
+    pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
+    return await _run_in_thread(_run_inference, request, pilot_cases=pilot_cases)
 
 
 @router.post("/inference/forecast", response_model=InferenceRunResponse)
@@ -640,7 +665,8 @@ async def run_inference_forecast(
     _user: Annotated[User, Depends(RequireAdmin)],
 ) -> InferenceRunResponse:
     request = InferenceRunRequest(**{**request.model_dump(), "mode": "lstm"})
-    return await _run_in_thread(_run_inference, request)
+    pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
+    return await _run_in_thread(_run_inference, request, pilot_cases=pilot_cases)
 
 
 @router.post("/inference/score", response_model=InferenceRunResponse)
@@ -649,7 +675,8 @@ async def run_inference_score(
     _user: Annotated[User, Depends(RequireAdmin)],
 ) -> InferenceRunResponse:
     request = InferenceRunRequest(**{**request.model_dump(), "mode": "rf"})
-    return await _run_in_thread(_run_inference, request)
+    pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
+    return await _run_in_thread(_run_inference, request, pilot_cases=pilot_cases)
 
 
 @router.get("/inference/runs", response_model=InferenceRunListResponse)

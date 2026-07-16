@@ -35,7 +35,18 @@ export function profileDescription(profile: DashboardProfile): string {
     case "municipal":
       return "Environmental indicators, trends, and KPIs for your pilot municipality.";
     case "research":
-      return "Cross-border comparison of Nestos and Sandanski pilot regions.";
+      return "Analytics and scientific validation for your home pilot municipality.";
+  }
+}
+
+export function accountTypeLabel(profile: DashboardProfile): string {
+  switch (profile) {
+    case "admin":
+      return "Administrator";
+    case "municipal":
+      return "Municipal employee";
+    case "research":
+      return "Researcher";
   }
 }
 
@@ -55,4 +66,10 @@ export const PROFILE_DESC_TKEYS: Record<DashboardProfile, string> = {
   admin: "admin_desc",
   municipal: "municipal_desc",
   research: "research_desc",
+};
+
+export const ACCOUNT_TYPE_TKEYS: Record<DashboardProfile, string> = {
+  admin: "account_admin",
+  municipal: "account_municipal",
+  research: "account_research",
 };

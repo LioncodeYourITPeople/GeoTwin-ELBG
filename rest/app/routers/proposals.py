@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
-from auth.pilot_scope import allowed_pilot_cases
+from auth.pilot_scope import allowed_pilot_cases, pilot_in_scope
 from ml.governance.proposals import (
     ProposalWorkflowError,
     add_comment,
@@ -71,6 +71,14 @@ def _proposal_response(proposal) -> ProposalResponse:
     )
 
 
+def _ensure_proposal_in_scope(user: User, proposal) -> None:
+    if not pilot_in_scope(proposal.pilot_case, allowed_pilot_cases(user)):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Proposal not found",
+        )
+
+
 def _workflow_http_error(exc: ProposalWorkflowError) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
@@ -108,6 +116,7 @@ async def get_proposal_route(
     proposal, comments = await get_proposal_detail(session, proposal_id)
     if proposal is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proposal not found")
+    _ensure_proposal_in_scope(_user, proposal)
     return ProposalDetailResponse(
         **_proposal_response(proposal).model_dump(),
         comments=[
@@ -130,6 +139,11 @@ async def create_proposal_route(
     session: Annotated[AsyncSession, Depends(get_async_session)],
     user: Annotated[User, Depends(RequireOperator)],
 ) -> ProposalResponse:
+    if not pilot_in_scope(request.pilot_case, allowed_pilot_cases(user)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Pilot case '{request.pilot_case}' is not in your scope",
+        )
     proposal = await create_proposal(
         session,
         source_type=request.source_type,
@@ -175,6 +189,10 @@ async def add_comment_route(
     session: Annotated[AsyncSession, Depends(get_async_session)],
     user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> ProposalCommentResponse:
+    proposal, _comments = await get_proposal_detail(session, proposal_id)
+    if proposal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proposal not found")
+    _ensure_proposal_in_scope(user, proposal)
     try:
         comment = await add_comment(session, proposal_id, user, request.body)
     except ProposalWorkflowError as exc:
@@ -196,6 +214,10 @@ async def assign_proposal_route(
     session: Annotated[AsyncSession, Depends(get_async_session)],
     user: Annotated[User, Depends(RequireOperator)],
 ) -> ProposalResponse:
+    proposal, _comments = await get_proposal_detail(session, proposal_id)
+    if proposal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proposal not found")
+    _ensure_proposal_in_scope(user, proposal)
     try:
         proposal = await assign_proposal(session, proposal_id, user, request.assignee_sub)
     except ProposalWorkflowError as exc:
@@ -210,6 +232,10 @@ async def decide_proposal_route(
     session: Annotated[AsyncSession, Depends(get_async_session)],
     user: Annotated[User, Depends(RequireOperator)],
 ) -> ProposalResponse:
+    proposal, _comments = await get_proposal_detail(session, proposal_id)
+    if proposal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proposal not found")
+    _ensure_proposal_in_scope(user, proposal)
     try:
         proposal = await decide_proposal(
             session,
@@ -230,6 +256,10 @@ async def get_audit_trail_route(
     session: Annotated[AsyncSession, Depends(get_async_session)],
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> AuditTrailResponse:
+    proposal, _comments = await get_proposal_detail(session, proposal_id)
+    if proposal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proposal not found")
+    _ensure_proposal_in_scope(_user, proposal)
     events = await list_audit_events(session, proposal_id)
     return AuditTrailResponse(
         events=[

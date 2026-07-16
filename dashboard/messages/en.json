@@ -62,6 +62,10 @@
     "geotwin_user": "GeoTwin user",
     "manage_account": "Manage account ({email})",
     "open_keycloak": "Open Keycloak account settings",
+    "account_admin": "Administrator",
+    "account_municipal": "Municipal employee",
+    "account_research": "Researcher",
+    "all_pilots": "All pilots",
     "sign_out": "Sign out",
     "signing_out": "Signing out\u2026",
     "platform_overview": "Platform overview",
@@ -84,6 +88,7 @@
     "email": "Email",
     "username": "Username",
     "confirm_password": "Confirm password",
+    "pilot_municipality": "Pilot municipality",
     "back_to_sign_in": "Back to sign in",
     "unable_to_sign_in": "Unable to sign in",
     "unable_to_create_account": "Unable to create account",
@@ -95,7 +100,8 @@
     "sending": "Sending\u2026",
     "unable_to_reset": "Unable to request password reset",
     "reset_sent": "If an account exists for that email or username, password reset instructions have been sent.",
-    "dev_login": "Dev login: {credentials} (after {command})"
+    "dev_login": "Dev login: {credentials} (after {command})",
+    "dev_login_hint": "Choose Nestos or Sandanski first — each pilot has its own Keycloak realm."
   },
   "not_found": {
     "error": "Error 404",
@@ -693,7 +699,7 @@
     "municipal_title": "Municipal dashboard",
     "municipal_desc": "Environmental indicators, trends, and KPIs for your pilot municipality.",
     "research_title": "Regional analytics",
-    "research_desc": "Cross-border comparison of Nestos and Sandanski pilot regions."
+    "research_desc": "Analytics and scientific validation for your home pilot municipality."
   },
   "scenarios": {
     "page_title": "Policy scenario explorer",
@@ -965,6 +971,12 @@
     "field_email": "Email",
     "field_username": "Username",
     "field_roles": "Roles",
+    "field_account_type": "Account type",
+    "field_pilot": "Pilot",
+    "account_admin": "Administrator",
+    "account_municipal": "Municipal employee",
+    "account_research": "Researcher",
+    "pilot_all": "All pilots",
     "keycloak_note": "Profile updates and password changes are managed in Keycloak (Manage account in the sidebar).",
     "your_data": "Your personal data in GeoTwin",
     "your_data_desc": "Proposals, comments, sharing activity, and audit events linked to your account.",

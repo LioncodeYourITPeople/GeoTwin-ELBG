@@ -18,7 +18,10 @@ import { trapFocus } from "@/lib/focus-trap";
 import {
   getKeycloakPublicConfig,
   keycloakAccountUrl,
+  keycloakConfigForRealm,
 } from "@/lib/keycloak-config";
+import { municipalityLabel } from "@/lib/pilots";
+import { ACCOUNT_TYPE_TKEYS, getDashboardProfile } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import type { AuthUser } from "@/lib/session";
 
@@ -115,7 +118,17 @@ function SidebarContent({
   const displayName =
     user.name ?? user.username ?? user.email ?? tDash("geotwin_user");
   const initials = getUserInitials(displayName);
-  const accountUrl = keycloakAccountUrl(getKeycloakPublicConfig());
+  const profile = getDashboardProfile(user.roles);
+  const accountTypeKey = ACCOUNT_TYPE_TKEYS[profile];
+  const pilotLabel =
+    profile === "admin"
+      ? tDash("all_pilots")
+      : municipalityLabel(user.pilotCase ?? user.realm);
+  const accountUrl = keycloakAccountUrl(
+    user.realm
+      ? keycloakConfigForRealm(user.realm)
+      : getKeycloakPublicConfig(),
+  );
 
   return (
     <div className="flex h-full flex-col">
@@ -168,8 +181,13 @@ function SidebarContent({
             <p className="truncate text-sm font-medium leading-tight">
               {displayName}
             </p>
+            <p className="truncate text-xs text-muted-foreground">
+              {tDash(accountTypeKey)}
+              {" · "}
+              {pilotLabel}
+            </p>
             {user.email ? (
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate text-[0.7rem] text-muted-foreground/80">
                 {user.email}
               </p>
             ) : null}

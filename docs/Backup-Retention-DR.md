@@ -87,7 +87,7 @@
 | Στοιχείο | Περιγραφή |
 | --- | --- |
 | **Τι** | Χρήστες, ρόλοι, clients |
-| **Μέθοδος** | (1) `docker/keycloak/import/geotwin-realm.json` στο Git — baseline· (2) περιοδικό realm export μέσω Admin API / `kc.sh export` σε παραγωγή |
+| **Μέθοδος** | (1) `docker/keycloak/import/nestos-realm.json` + `sandanski-realm.json` στο Git — baseline· (2) περιοδικό realm export μέσω Admin API / `kc.sh export` σε παραγωγή |
 | **Συχνότητα** | Config: κάθε αλλαγή (Git)· Users: ημερήσια export σε παραγωγή |
 | **Retention** | 30 ημέρες exports· Git history για config |
 | **Dev** | `make keycloak.reimport` για καθαρή επαναφορά realm |

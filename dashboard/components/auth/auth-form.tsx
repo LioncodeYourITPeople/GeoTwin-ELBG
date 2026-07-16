@@ -19,10 +19,45 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PILOT_LABELS, PILOT_REALMS, type PilotRealm } from "@/lib/pilots";
 
 type AuthFormProps = {
   initialTab?: "login" | "signup";
 };
+
+function PilotSelect({
+  id,
+  disabled,
+  value,
+  onChange,
+}: {
+  id: string;
+  disabled?: boolean;
+  value: PilotRealm;
+  onChange: (value: PilotRealm) => void;
+}) {
+  const t = useTranslations("auth");
+  return (
+    <FormField id={id} label={t("pilot_municipality")} required>
+      {(fieldProps) => (
+        <select
+          {...fieldProps}
+          name="realm"
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value as PilotRealm)}
+          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {PILOT_REALMS.map((realm) => (
+            <option key={realm} value={realm}>
+              {PILOT_LABELS[realm]}
+            </option>
+          ))}
+        </select>
+      )}
+    </FormField>
+  );
+}
 
 export function AuthForm({ initialTab = "login" }: AuthFormProps) {
   const t = useTranslations("auth");
@@ -32,6 +67,8 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [loginRealm, setLoginRealm] = useState<PilotRealm>("nestos");
+  const [signupRealm, setSignupRealm] = useState<PilotRealm>("nestos");
 
   async function handleLogin(formData: FormData) {
     setLoading(true);
@@ -45,6 +82,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
         username: formData.get("username"),
         password: formData.get("password"),
         rememberMe: formData.get("rememberMe") === "on",
+        realm: formData.get("realm") ?? loginRealm,
       }),
     });
 
@@ -83,6 +121,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
         firstName: formData.get("firstName"),
         lastName: formData.get("lastName"),
         password,
+        realm: formData.get("realm") ?? signupRealm,
       }),
     });
 
@@ -112,6 +151,12 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
 
           <TabsContent value="login" className="mt-6">
             <form action={handleLogin} className="space-y-4">
+              <PilotSelect
+                id="login-realm"
+                disabled={loading}
+                value={loginRealm}
+                onChange={setLoginRealm}
+              />
               <FormField id="login-username" label={t("email_or_username")} required>
                 {(fieldProps) => (
                   <Input
@@ -169,6 +214,12 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
 
           <TabsContent value="signup" className="mt-6">
             <form action={handleSignup} className="space-y-4">
+              <PilotSelect
+                id="signup-realm"
+                disabled={loading}
+                value={signupRealm}
+                onChange={setSignupRealm}
+              />
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField id="signup-first-name" label={t("first_name")}>
                   {(fieldProps) => (
@@ -263,6 +314,7 @@ export function AuthForm({ initialTab = "login" }: AuthFormProps) {
             command: "make keycloak.reimport",
           })}
         </p>
+        <p>{t("dev_login_hint")}</p>
       </CardFooter>
     </Card>
   );

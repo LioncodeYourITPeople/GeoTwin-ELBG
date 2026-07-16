@@ -53,6 +53,7 @@ type SensitivityPanelProps = {
   interventionTypes: InterventionType[];
   initialStudies?: SensitivityStudySummary[];
   showPageHeader?: boolean;
+  allowedPilots?: readonly string[];
 };
 
 const DEFAULT_SENSITIVITY_PARAMS = [
@@ -332,6 +333,7 @@ export function SensitivityPanel({
   interventionTypes,
   initialStudies = [],
   showPageHeader = false,
+  allowedPilots = PILOT_CASES,
 }: SensitivityPanelProps) {
   const t = useTranslations("scenarios");
   const paramOptions = useMemo(
@@ -433,7 +435,7 @@ export function SensitivityPanel({
         reference_percent: Number.parseFloat(referencePercent) || 20,
         output_metric: "delta_pm25_pct",
         ranking_method: "combined",
-        pilot_cases: [...PILOT_CASES],
+        pilot_cases: [...(allowedPilots.length > 0 ? allowedPilots : PILOT_CASES)],
         forecast_horizons_hours: [...FORECAST_HORIZONS],
       };
 
