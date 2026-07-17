@@ -7,3 +7,8 @@ pydantic>=2,<3
 torch>=2.2
 scikit-learn>=1.5
 pyarrow>=17.0
+# SHAP pulls numba/llvmlite; without lower bounds uv can backtrack to
+# llvmlite==0.36 (Python <3.10 only) when resolving the full dependency set.
+shap>=0.46
+numba>=0.59
+llvmlite>=0.42
