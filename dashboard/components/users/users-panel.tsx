@@ -142,6 +142,9 @@ export function UsersPanel({ currentUser, initialRealm }: UsersPanelProps) {
   }, [realm, search, t]);
 
   useEffect(() => {
+    // Intentional data fetch on mount / realm or search change; loadUsers()
+    // manages its own loading state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadUsers();
   }, [loadUsers]);
 
