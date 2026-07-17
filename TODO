@@ -6,7 +6,7 @@ DONE: Sensitivity confidence intervals [Expose statistical confidence intervals 
 DONE: Statistical downscaling pipeline [Neighbourhood grid + residual Ridge downscaler; synthetic DEM/OSM/Sentinel covariates; CLI build-downscaling / make ml.downscaling — live rasters & EEA ingest still upgrade path]
 DONE: LabGeo validation reporting [Nearest-cell pairing vs EEA reference; RMSE/MAE/bias vs CAMS; CLI validate-eea / make ml.validate-eea — synthetic refs until live EEA measurements]
 DONE: Vulnerability alert overlay [Active alerts joined onto poi_vulnerability GeoJSON by pilot; map stroke/popup; GET /api/alerts/active with ODRL-expanded pilot scope]
-TODO: Cross-border alert federation [Real-time propagation of pollution/risk events across Nestos and Sandanski deployments or shared broker]
+DONE: Cross-border alert federation [Real-time propagation of pollution/risk events across Nestos and Sandanski deployments or shared broker]
 DONE: Split pilots [Shared stack with nestos+sandanski Keycloak realms; home-pilot scope for municipal/researcher; admins see all; ODRL grants expand access]
 DONE: Per-municipality Keycloak realms [nestos and sandanski realms replace single geotwin realm; login selects pilot]
 DONE: Better map interactivity and visualization [AQ PM2.5 heatmap + data-driven station/POI symbology and popups on Layers map; scenario map uses model site coords + facility overlay with attributed pilot deltas]

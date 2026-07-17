@@ -896,7 +896,10 @@
     "mark_read": "Σήμανση ως αναγνωσμένο",
     "no_notifications": "Καμία ειδοποίηση",
     "unread_count": "{count} μη αναγνωσμένες",
-    "view_proposal": "Προβολή πρότασης"
+    "view_proposal": "Προβολή πρότασης",
+    "cross_border_alert": "Συνοριακή ειδοποίηση",
+    "federated_from": "Από {origin}",
+    "federated_badge": "Ομοσπονδιακή"
   },
   "indicators": {
     "ndvi_label": "Δείκτης βλάστησης (NDVI)",

@@ -21,6 +21,8 @@ router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 class ActiveAlertItem(BaseModel):
     pilot_case: str
+    origin_pilot: str
+    federation_kind: str
     entity_id: str
     pollutant: str
     risk_level: str

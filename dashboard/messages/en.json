@@ -896,7 +896,10 @@
     "mark_read": "Mark as read",
     "no_notifications": "No notifications",
     "unread_count": "{count} unread",
-    "view_proposal": "View proposal"
+    "view_proposal": "View proposal",
+    "cross_border_alert": "Cross-border alert",
+    "federated_from": "From {origin}",
+    "federated_badge": "Federated"
   },
   "indicators": {
     "ndvi_label": "Vegetation index (NDVI)",

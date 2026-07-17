@@ -11,8 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from broker.ngsi_attrs import infer_pilot_case, ngsi_property_value
 from db.models.ngsi_history import NgsiObservationHistory
 from ml.inference.alerts import ALERT_SOURCE
+from sharing.federation import FEDERATED_SOURCE
 
 DEFAULT_ALERT_MAX_AGE_HOURS = 6
+
+_FEDERATION_KIND_LOCAL = "local"
+_FEDERATION_KIND_FEDERATED = "federated"
 
 
 def _payload_float(payload: dict[str, Any], key: str) -> float | None:
@@ -43,8 +47,26 @@ def alert_record_from_history_row(row: NgsiObservationHistory) -> dict[str, Any]
         value = _payload_float(payload, "no2")
     threshold = _payload_float(payload, "thresholdValue")
 
-    return {
-        "pilot_case": str(pilot).strip().lower(),
+    # Federation metadata
+    is_federated = row.source == FEDERATED_SOURCE
+    origin_pilot = ngsi_property_value(payload, "originPilot")
+    federation_kind = ngsi_property_value(payload, "federationKind")
+
+    if is_federated and not federation_kind:
+        federation_kind = _FEDERATION_KIND_FEDERATED
+
+    if not is_federated and not federation_kind:
+        federation_kind = _FEDERATION_KIND_LOCAL
+
+    # For federated alerts, pilot_case is the *peer* pilot (where the alert
+    # is visible), while origin_pilot records where the breach occurred.
+    if is_federated and origin_pilot:
+        visible_pilot = origin_pilot.strip().lower()
+    else:
+        visible_pilot = str(pilot).strip().lower()
+
+    result: dict[str, Any] = {
+        "pilot_case": visible_pilot,
         "entity_id": row.entity_id,
         "pollutant": str(pollutant),
         "risk_level": str(level),
@@ -52,7 +74,10 @@ def alert_record_from_history_row(row: NgsiObservationHistory) -> dict[str, Any]
         "threshold": threshold,
         "source": str(source),
         "observed_at": row.observed_at.isoformat() if row.observed_at else None,
+        "origin_pilot": str(origin_pilot).strip().lower() if origin_pilot else visible_pilot,
+        "federation_kind": federation_kind or _FEDERATION_KIND_LOCAL,
     }
+    return result
 
 
 async def fetch_active_alerts(
@@ -61,12 +86,16 @@ async def fetch_active_alerts(
     max_age_hours: int = DEFAULT_ALERT_MAX_AGE_HOURS,
     allowed_pilots: tuple[str, ...] | None = None,
 ) -> list[dict[str, Any]]:
-    """Return the latest alert per pilot within the dedup window."""
+    """Return the latest alert per pilot within the dedup window.
+
+    Includes both local alerts (``ml-inference-alert``) and cross-border
+    federated alerts (``ml-inference-alert-federated``).
+    """
     cutoff = datetime.now(UTC) - timedelta(hours=max_age_hours)
     query = (
         select(NgsiObservationHistory)
         .where(
-            NgsiObservationHistory.source == ALERT_SOURCE,
+            NgsiObservationHistory.source.in_([ALERT_SOURCE, FEDERATED_SOURCE]),
             NgsiObservationHistory.observed_at >= cutoff,
             NgsiObservationHistory.entity_id.like("%:alert-%"),
         )
@@ -93,7 +122,12 @@ def enrich_facility_features_with_alerts(
     feature_collection: dict[str, Any],
     alerts: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Attach same-pilot alert properties onto PointOfInterest features."""
+    """Attach same-pilot alert properties onto PointOfInterest features.
+
+    Federated alerts are matched by ``pilot_case`` (the peer pilot where
+    they are visible) and carry provenance metadata so the UI can label
+    them distinctly from local alerts.
+    """
     by_pilot = {str(item["pilot_case"]).lower(): item for item in alerts}
     features = feature_collection.get("features") or []
     enriched: list[dict[str, Any]] = []
@@ -113,6 +147,8 @@ def enrich_facility_features_with_alerts(
             props["alert_source"] = alert.get("source")
             props["alert_observed_at"] = alert.get("observed_at")
             props["alert_entity_id"] = alert.get("entity_id")
+            props["alert_federation_kind"] = alert.get("federation_kind", "local")
+            props["alert_origin_pilot"] = alert.get("origin_pilot", pilot_key)
         else:
             props["alert_active"] = False
         enriched.append(

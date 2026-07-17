@@ -109,3 +109,60 @@ pytest tests/test_data_sharing.py -v
 ```
 
 Covers Nestos↔Sandanski isolation, request/approve/revoke, expiry, and public-route safety.
+
+## Cross-border alert federation
+
+High/critical pollution or risk alerts are automatically propagated across pilot municipalities. When a threshold breach fires in Nestos, Sandanski operators (and vice versa) are notified in near-real time.
+
+### How it works
+
+1. ML inference evaluates risk thresholds and publishes a local alert entity (source `ml-inference-alert`).
+2. After successful local publish, `sharing.federation.federate_alert` publishes a **federated copy** to the peer pilot with source `ml-inference-alert-federated`.
+3. In-app notifications are created for peer-pilot `admin` and `municipal-employee` roles.
+4. `GET /api/alerts/active` returns both local and federated alerts with provenance metadata.
+
+### Entity conventions
+
+| Kind | Entity ID | Source | pilotCase |
+|------|-----------|--------|-----------|
+| Local | `urn:ngsi-ld:AirQualityObserved:GeoTwin:local:alert-{pilot}` | `ml-inference-alert` | Origin pilot |
+| Federated | `urn:ngsi-ld:AirQualityObserved:GeoTwin:local:alert-federated-{origin}-to-{peer}` | `ml-inference-alert-federated` | Origin pilot |
+
+Federated entities carry additional properties: `originPilot`, `federatedFrom`, `federationKind=federated`.
+
+### API response fields
+
+Every item in `GET /api/alerts/active` now includes:
+
+```json
+{
+  "pilot_case": "sandanski",
+  "origin_pilot": "nestos",
+  "federation_kind": "federated",
+  "entity_id": "urn:ngsi-ld:AirQualityObserved:GeoTwin:local:alert-federated-nestos-to-sandanski",
+  "pollutant": "pm25",
+  "risk_level": "high",
+  "value": 48.0,
+  "threshold": 35.0,
+  "source": "ml-inference-alert-federated",
+  "observed_at": "2026-07-17T06:00:00+00:00"
+}
+```
+
+### Auth rules
+
+- **Listing federated alerts:** Authenticated users whose `pilotCase`/realm is the peer pilot (or admin).
+- **Publishing federation:** System/ML path only (existing inference credentials). Not a public client endpoint.
+- **Notifications:** Created for `admin` and `municipal-employee` roles in the peer pilot realm.
+
+### What is NOT federated
+
+- Full municipal time-series data (alerts are summary events only).
+- Auto-approved cross-pilot data access (grants remain on the sharing workflow).
+- Proposals from federated copies (only the origin pilot creates governance proposals to avoid double oversight).
+
+### Tests
+
+```bash
+pytest tests/test_alert_federation.py -v
+```

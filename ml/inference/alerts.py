@@ -270,6 +270,17 @@ def check_risk_thresholds(
             from ml.governance.proposals import create_proposal_from_alert_sync
 
             create_proposal_from_alert_sync(breach)
+
+            # Cross-border federation: publish a federated copy to the peer pilot
+            try:
+                from sharing.federation import federate_alert, notify_peer_pilot_users, peer_pilot
+
+                peer = peer_pilot(breach.pilot_case)
+                federated = run_async(federate_alert(breach))
+                if federated:
+                    run_async(notify_peer_pilot_users(breach, breach.pilot_case, peer))
+            except Exception as federation_exc:
+                logger.warning("Federation skipped for %s: %s", breach.pilot_case, federation_exc)
         except Exception as exc:
             result.errors.append(f"{breach.pilot_case}: {exc}")
 
