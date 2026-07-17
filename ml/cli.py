@@ -553,6 +553,33 @@ def _build_downscaling_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _assess_fairness_command(args: argparse.Namespace) -> int:
+    from ml.fairness.config import FairnessConfig
+    from ml.fairness.orchestrator import run_fairness_assessment
+
+    config = FairnessConfig(
+        dataset_dir=Path(args.dataset_dir),
+        model_dir=Path(args.model_dir),
+        output_dir=Path(args.output),
+        pilot_cases=tuple(args.pilot_case),
+        fixtures=args.fixtures,
+        fail_on_flags=args.fail_on_flags,
+    )
+    try:
+        result = run_fairness_assessment(config)
+    except Exception as exc:
+        logging.error("Fairness assessment failed: %s", exc)
+        return 1
+    flags = result.report.get("flags", [])
+    print(
+        f"Fairness report: flags={result.n_flags} "
+        f"-> {result.report_path}",
+    )
+    for flag in flags:
+        print(f"  FLAG: {flag}")
+    return 0
+
+
 def _validate_eea_command(args: argparse.Namespace) -> int:
     config = ValidationConfig(
         downscaling_dir=Path(args.downscaling_dir),
@@ -1036,6 +1063,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="Rebuild downscaling artifacts before validating",
     )
     validate_eea.set_defaults(handler=_validate_eea_command)
+
+    assess_fairness = subparsers.add_parser(
+        "assess-fairness",
+        help="Bias and fairness assessment (geographic, demographic-context, vulnerability coverage)",
+    )
+    assess_fairness.add_argument(
+        "--dataset-dir",
+        default=_DEFAULT_TRAINING_DIR,
+        help="Directory with train/val/test parquet and manifest",
+    )
+    assess_fairness.add_argument(
+        "--model-dir",
+        default=_DEFAULT_RF_MODEL_DIR,
+        help="Directory with trained RF model.joblib",
+    )
+    assess_fairness.add_argument(
+        "--output",
+        default=".geotwin/ml/fairness-reports",
+        help="Output directory for fairness report artifacts",
+    )
+    assess_fairness.add_argument(
+        "--pilot-case",
+        action="append",
+        default=["nestos", "sandanski"],
+        help="Pilot case to include (repeatable)",
+    )
+    assess_fairness.add_argument(
+        "--fixtures",
+        action="store_true",
+        help="Generate synthetic fixtures when dataset/model not available",
+    )
+    assess_fairness.add_argument(
+        "--fail-on-flags",
+        action="store_true",
+        help="Exit non-zero if any disparity flags are raised (CI gating)",
+    )
+    assess_fairness.set_defaults(handler=_assess_fairness_command)
 
     return parser
 

@@ -68,6 +68,27 @@ def _registry_metrics(model_name: str) -> dict[str, Any]:
     return payload
 
 
+def _fairness_summary() -> dict[str, Any]:
+    """Load latest fairness report summary if available."""
+    from geotwin_paths import relative_path
+
+    fairness_path = relative_path(".geotwin/ml/fairness-reports/fairness_report_latest.json")
+    if not fairness_path.is_file():
+        return {}
+    try:
+        report = json.loads(fairness_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+    flags = report.get("flags", [])
+    vuln = report.get("vulnerability_coverage", {})
+    return {
+        "fairness_report": str(fairness_path),
+        "fairness_flags": len(flags),
+        "fairness_scope": report.get("scope", []),
+        "vulnerability_facilities_total": vuln.get("total_facilities", 0),
+    }
+
+
 def enrich_model_card(dataset_id: str, base: dict[str, Any] | None) -> dict[str, Any] | None:
     """Merge static manifest model-card fields with registry and on-disk metrics."""
     if base is None:
@@ -88,6 +109,10 @@ def enrich_model_card(dataset_id: str, base: dict[str, Any] | None) -> dict[str,
 
     if not live_metrics:
         return card
+
+    fairness = _fairness_summary()
+    if fairness:
+        live_metrics["fairness"] = fairness
 
     static_metrics = card.get("metrics")
     if isinstance(static_metrics, dict):

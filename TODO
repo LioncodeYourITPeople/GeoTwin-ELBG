@@ -11,7 +11,7 @@ DONE: Split pilots [Shared stack with nestos+sandanski Keycloak realms; home-pil
 DONE: Per-municipality Keycloak realms [nestos and sandanski realms replace single geotwin realm; login selects pilot]
 DONE: Better map interactivity and visualization [AQ PM2.5 heatmap + data-driven station/POI symbology and popups on Layers map; scenario map uses model site coords + facility overlay with attributed pilot deltas]
 DONE: Scenario spatial detail [Impact summaries carry model site lon/lat; scenario results map plots sites and attributes pilot deltas onto vulnerable-facility POIs — true neighbourhood AQ awaits statistical downscaling]
-TODO: Bias and fairness assessment [Evaluate vulnerability coverage and model performance across demographic and geographic sub-groups — LabGeo M4 deliverable]
+DONE: Bias and fairness assessment [Evaluate vulnerability coverage and model performance across demographic and geographic sub-groups — LabGeo M4 deliverable; ml/fairness/, CLI assess-fairness, tests/test_ml_fairness.py]
 TODO: PD3 pilot scope document [Formal architecture, stakeholder map, NGSI-LD models, open-source roadmap — M6]
 TODO: PD2 interoperability assessment [LDT4SSC self-assessment tool submissions at M2 and M15 with target score ≥ 3]
 DONE: SHAP explainability [SHAP TreeExplainer for RF and GradientExplainer for LSTM; attributions on risk-alert proposals and dashboard; model cards shap_available=true]

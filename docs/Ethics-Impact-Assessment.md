@@ -66,7 +66,7 @@ This Ethics Impact Assessment evaluates the ethical implications of the GeoTwin 
 | **Technical robustness** | LSTM + Random Forest models with validation metrics | Compliant |
 | **Privacy & data governance** | GDPR compliance, pseudonymization, minimal data | Compliant |
 | **Transparency** | AI disclosure, disclaimers, explainability (SHAP) | Compliant |
-| **Diversity & non-discrimination** | Open data sources, cross-border validation | Compliant |
+| **Diversity & non-discrimination** | Open data sources, cross-border validation; automated fairness assessment | Compliant |
 | **Social & environmental well-being** | Environmental health monitoring for public good | Compliant |
 | **Accountability** | Audit trails, human oversight, DMP | Compliant |
 
@@ -102,10 +102,14 @@ Each AI proposal includes:
 
 | Bias Type | Monitoring Approach |
 |---|---|
-| **Geographic bias** | Cross-pilot validation (Nestos, Sandanski) |
+| **Geographic bias** | Cross-pilot validation (Nestos, Sandanski); automated fairness report (`ml assess-fairness`) with per-pilot F1 disparity flags |
 | **Temporal bias** | Seasonal model retraining (weekly) |
 | **Feature bias** | SHAP explainability, sensitivity analysis |
 | **Data bias** | Open data sources (Copernicus, EEA, OSM) |
+| **Demographic-context bias** | Aggregate Eurostat elderly/children share bins; risk-label rate comparison across bins (no individual profiling) |
+| **Vulnerability coverage** | Facility-type and pilot-level coverage rates for alerts and high-risk zones |
+
+Fairness assessment report: `artifacts/fairness/fairness_report.json`; method documentation: `docs/ml/Fairness.md`.
 
 ---
 

@@ -39,5 +39,8 @@ python cron/gdpr_retention.py
 ## Follow-ups (out of scope)
 
 - Real SHAP attributions (TreeExplainer / GradientExplainer on risk-alert proposals)
-- Full bias/fairness assessment (TODO #21, LabGeo M4)
 - Municipal legal sign-off on DPA/DSA templates
+
+## Completed
+
+- [x] Full bias/fairness assessment (LabGeo M4) — `python -m ml assess-fairness` / `make ml.assess-fairness`; report at `artifacts/fairness/fairness_report.json`; tests in `tests/test_ml_fairness.py`

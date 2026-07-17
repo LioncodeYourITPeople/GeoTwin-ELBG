@@ -56,7 +56,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
 	pipelines.reference-geodata pipelines.scorpio-sync backfill backfill.training \
-	ml.build-dataset ml.train ml.downscaling ml.validate-eea governance.seed-proposals \
+	ml.build-dataset ml.train ml.downscaling ml.validate-eea ml.assess-fairness governance.seed-proposals \
 	infra.up infra.down infra.logs dev.docs
 
 help: ## Show this help message
@@ -246,6 +246,10 @@ ml.downscaling: env install ## Build neighbourhood AQ downscaling artifacts (gri
 ml.validate-eea: env install ## LabGeo validation report (downscaled/CAMS vs EEA reference)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml validate-eea --downscaling-dir .geotwin/data/processed/downscaling --output .geotwin/ml/validation-reports
+
+ml.assess-fairness: env install ## Bias and fairness assessment (geographic, demographic, vulnerability coverage)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml assess-fairness --dataset-dir .geotwin/data/processed/training --model-dir .geotwin/data/processed/models/random_forest --output .geotwin/ml/fairness-reports
 
 governance.seed-proposals: env install ## Seed demo proposals for human-oversight review (all 3 AI source types)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
