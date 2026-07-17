@@ -1,6 +1,10 @@
 import "server-only";
 
 import {
+  filterManageableRoles,
+  type GeotwinManageableRole,
+} from "@/lib/geotwin-roles";
+import {
   getKeycloakPublicConfig,
   keycloakConfigForRealm,
 } from "@/lib/keycloak-config";
@@ -192,41 +196,298 @@ export async function fetchUserInfo(
   return (await response.json()) as KeycloakUserInfo;
 }
 
-export async function registerUser(input: {
+export type ManagedKeycloakUser = {
+  id: string;
+  username: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  enabled: boolean;
+  emailVerified: boolean;
+  pilotCase: string | null;
+  roles: GeotwinManageableRole[];
+  createdTimestamp?: number;
+};
+
+type KeycloakAdminUser = {
+  id: string;
+  username?: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  enabled?: boolean;
+  emailVerified?: boolean;
+  attributes?: Record<string, string[]>;
+  createdTimestamp?: number;
+};
+
+type KeycloakRealmRole = {
+  id: string;
+  name: string;
+  description?: string;
+};
+
+function attributeValue(
+  attributes: Record<string, string[]> | undefined,
+  key: string,
+): string | null {
+  const values = attributes?.[key];
+  if (!values?.length) {
+    return null;
+  }
+  return values[0] ?? null;
+}
+
+function toManagedUser(
+  user: KeycloakAdminUser,
+  roles: GeotwinManageableRole[],
+): ManagedKeycloakUser {
+  return {
+    id: user.id,
+    username: user.username ?? "",
+    email: user.email ?? "",
+    firstName: user.firstName ?? "",
+    lastName: user.lastName ?? "",
+    enabled: user.enabled ?? false,
+    emailVerified: user.emailVerified ?? false,
+    pilotCase: attributeValue(user.attributes, "pilotCase"),
+    roles,
+    createdTimestamp: user.createdTimestamp,
+  };
+}
+
+async function adminContext(realm: string): Promise<{
+  config: KeycloakConfig;
+  adminToken: string;
+  pilot: PilotRealm;
+}> {
+  const pilot = normalizePilotRealm(realm) as PilotRealm;
+  const config = getKeycloakConfig(pilot);
+  await ensureRealmReady(pilot);
+  const adminToken = await getAdminToken(config);
+  return { config, adminToken, pilot };
+}
+
+function usersBase(config: KeycloakConfig): string {
+  return `${config.url}/admin/realms/${config.realm}/users`;
+}
+
+async function fetchUserRealmRoles(
+  config: KeycloakConfig,
+  adminToken: string,
+  userId: string,
+): Promise<GeotwinManageableRole[]> {
+  const response = await keycloakFetch(
+    `${usersBase(config)}/${userId}/role-mappings/realm`,
+    {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(
+      parseKeycloakError(detail) ?? "Could not load user roles",
+    );
+  }
+  const mapped = (await response.json()) as KeycloakRealmRole[];
+  return filterManageableRoles(mapped.map((role) => role.name));
+}
+
+async function getRealmRole(
+  config: KeycloakConfig,
+  adminToken: string,
+  roleName: string,
+): Promise<KeycloakRealmRole> {
+  const response = await keycloakFetch(
+    `${config.url}/admin/realms/${config.realm}/roles/${encodeURIComponent(roleName)}`,
+    {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(
+      parseKeycloakError(detail) ?? `Realm role "${roleName}" not found`,
+    );
+  }
+  return (await response.json()) as KeycloakRealmRole;
+}
+
+async function setUserPasswordInternal(
+  config: KeycloakConfig,
+  adminToken: string,
+  userId: string,
+  password: string,
+  temporary = false,
+): Promise<void> {
+  const response = await keycloakFetch(
+    `${usersBase(config)}/${userId}/reset-password`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        type: "password",
+        value: password,
+        temporary,
+      }),
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(
+      parseKeycloakError(detail) ?? "Could not set password",
+    );
+  }
+}
+
+export async function listManagedUsers(
+  realm: string,
+  options: { search?: string; first?: number; max?: number } = {},
+): Promise<ManagedKeycloakUser[]> {
+  const { config, adminToken } = await adminContext(realm);
+  const params = new URLSearchParams({
+    first: String(options.first ?? 0),
+    max: String(options.max ?? 50),
+  });
+  if (options.search?.trim()) {
+    params.set("search", options.search.trim());
+  }
+
+  const response = await keycloakFetch(`${usersBase(config)}?${params}`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(parseKeycloakError(detail) ?? "Could not list users");
+  }
+
+  const users = (await response.json()) as KeycloakAdminUser[];
+  return Promise.all(
+    users.map(async (user) => {
+      const roles = await fetchUserRealmRoles(config, adminToken, user.id);
+      return toManagedUser(user, roles);
+    }),
+  );
+}
+
+export async function getManagedUser(
+  realm: string,
+  userId: string,
+): Promise<ManagedKeycloakUser> {
+  const { config, adminToken } = await adminContext(realm);
+  const response = await keycloakFetch(`${usersBase(config)}/${userId}`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+    cache: "no-store",
+  });
+  if (response.status === 404) {
+    throw new Error("User not found");
+  }
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(parseKeycloakError(detail) ?? "Could not load user");
+  }
+  const user = (await response.json()) as KeycloakAdminUser;
+  const roles = await fetchUserRealmRoles(config, adminToken, user.id);
+  return toManagedUser(user, roles);
+}
+
+export async function setUserRealmRoles(
+  realm: string,
+  userId: string,
+  roleNames: string[],
+): Promise<void> {
+  const { config, adminToken } = await adminContext(realm);
+  const desired = filterManageableRoles(roleNames);
+  const current = await fetchUserRealmRoles(config, adminToken, userId);
+
+  const toRemove = current.filter((role) => !desired.includes(role));
+  const toAdd = desired.filter((role) => !current.includes(role));
+
+  if (toRemove.length > 0) {
+    const payload = await Promise.all(
+      toRemove.map((name) => getRealmRole(config, adminToken, name)),
+    );
+    const response = await keycloakFetch(
+      `${usersBase(config)}/${userId}/role-mappings/realm`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+      },
+    );
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(parseKeycloakError(detail) ?? "Could not remove roles");
+    }
+  }
+
+  if (toAdd.length > 0) {
+    const payload = await Promise.all(
+      toAdd.map((name) => getRealmRole(config, adminToken, name)),
+    );
+    const response = await keycloakFetch(
+      `${usersBase(config)}/${userId}/role-mappings/realm`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+      },
+    );
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(parseKeycloakError(detail) ?? "Could not assign roles");
+    }
+  }
+}
+
+export async function createManagedUser(input: {
   email: string;
   username: string;
   password: string;
   firstName?: string;
   lastName?: string;
   realm: string;
-}): Promise<void> {
-  const pilot = normalizePilotRealm(input.realm) as PilotRealm;
-  const config = getKeycloakConfig(pilot);
-  await ensureRealmReady(pilot);
-  const adminToken = await getAdminToken(config);
+  enabled?: boolean;
+  roles?: string[];
+  pilotCase?: string;
+}): Promise<ManagedKeycloakUser> {
+  const { config, adminToken, pilot } = await adminContext(input.realm);
+  const pilotCase = normalizePilotRealm(input.pilotCase ?? pilot);
 
-  const createResponse = await keycloakFetch(
-    `${config.url}/admin/realms/${config.realm}/users`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${adminToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        username: input.username,
-        email: input.email,
-        firstName: input.firstName ?? input.username,
-        lastName: input.lastName ?? "",
-        enabled: true,
-        emailVerified: true,
-        attributes: {
-          pilotCase: [pilot],
-        },
-      }),
-      cache: "no-store",
+  const createResponse = await keycloakFetch(usersBase(config), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${adminToken}`,
+      "Content-Type": "application/json",
     },
-  );
+    body: JSON.stringify({
+      username: input.username,
+      email: input.email,
+      firstName: input.firstName ?? input.username,
+      lastName: input.lastName ?? "",
+      enabled: input.enabled ?? true,
+      emailVerified: true,
+      attributes: {
+        pilotCase: [pilotCase],
+      },
+    }),
+    cache: "no-store",
+  });
 
   if (createResponse.status === 409) {
     throw new Error("An account with this email or username already exists");
@@ -235,7 +496,8 @@ export async function registerUser(input: {
   if (!createResponse.ok) {
     const detail = await createResponse.text();
     throw new Error(
-      parseKeycloakError(detail) ?? "Could not create account. Check Keycloak setup.",
+      parseKeycloakError(detail) ??
+        "Could not create account. Check Keycloak setup.",
     );
   }
 
@@ -245,29 +507,128 @@ export async function registerUser(input: {
     throw new Error("Account was created but Keycloak did not return a user id");
   }
 
-  const passwordResponse = await keycloakFetch(
-    `${config.url}/admin/realms/${config.realm}/users/${userId}/reset-password`,
-    {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${adminToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        type: "password",
-        value: input.password,
-        temporary: false,
-      }),
-      cache: "no-store",
-    },
+  await setUserPasswordInternal(
+    config,
+    adminToken,
+    userId,
+    input.password,
+    false,
   );
 
-  if (!passwordResponse.ok) {
-    const detail = await passwordResponse.text();
-    throw new Error(
-      parseKeycloakError(detail) ?? "Account created but password could not be set",
-    );
+  const roles = filterManageableRoles(input.roles ?? []);
+  if (roles.length > 0) {
+    await setUserRealmRoles(pilot, userId, roles);
   }
+
+  return getManagedUser(pilot, userId);
+}
+
+export async function updateManagedUser(
+  realm: string,
+  userId: string,
+  patch: {
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+    enabled?: boolean;
+    pilotCase?: string;
+    roles?: string[];
+  },
+): Promise<ManagedKeycloakUser> {
+  const { config, adminToken, pilot } = await adminContext(realm);
+  const existingResponse = await keycloakFetch(`${usersBase(config)}/${userId}`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+    cache: "no-store",
+  });
+  if (existingResponse.status === 404) {
+    throw new Error("User not found");
+  }
+  if (!existingResponse.ok) {
+    const detail = await existingResponse.text();
+    throw new Error(parseKeycloakError(detail) ?? "Could not load user");
+  }
+
+  const existing = (await existingResponse.json()) as KeycloakAdminUser;
+  const nextPilot =
+    patch.pilotCase !== undefined
+      ? normalizePilotRealm(patch.pilotCase)
+      : (attributeValue(existing.attributes, "pilotCase") ?? pilot);
+
+  const payload = {
+    username: existing.username,
+    email: patch.email ?? existing.email,
+    firstName: patch.firstName ?? existing.firstName,
+    lastName: patch.lastName ?? existing.lastName,
+    enabled: patch.enabled ?? existing.enabled,
+    emailVerified: existing.emailVerified ?? true,
+    attributes: {
+      ...(existing.attributes ?? {}),
+      pilotCase: [nextPilot],
+    },
+  };
+
+  const updateResponse = await keycloakFetch(`${usersBase(config)}/${userId}`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${adminToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+  if (!updateResponse.ok) {
+    const detail = await updateResponse.text();
+    throw new Error(parseKeycloakError(detail) ?? "Could not update user");
+  }
+
+  if (patch.roles !== undefined) {
+    await setUserRealmRoles(pilot, userId, patch.roles);
+  }
+
+  return getManagedUser(pilot, userId);
+}
+
+export async function setManagedUserPassword(
+  realm: string,
+  userId: string,
+  password: string,
+  temporary = false,
+): Promise<void> {
+  const { config, adminToken } = await adminContext(realm);
+  await setUserPasswordInternal(config, adminToken, userId, password, temporary);
+}
+
+export async function deleteManagedUser(
+  realm: string,
+  userId: string,
+): Promise<void> {
+  const { config, adminToken } = await adminContext(realm);
+  const response = await keycloakFetch(`${usersBase(config)}/${userId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${adminToken}` },
+    cache: "no-store",
+  });
+  if (response.status === 404) {
+    throw new Error("User not found");
+  }
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(parseKeycloakError(detail) ?? "Could not delete user");
+  }
+}
+
+export async function registerUser(input: {
+  email: string;
+  username: string;
+  password: string;
+  firstName?: string;
+  lastName?: string;
+  realm: string;
+}): Promise<void> {
+  await createManagedUser({
+    ...input,
+    roles: [],
+  });
 }
 
 async function getAdminToken(config: KeycloakConfig): Promise<string> {
