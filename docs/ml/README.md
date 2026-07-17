@@ -13,6 +13,7 @@ Deep dives:
 
 - [Dataset pipeline](Dataset.md) — sources, quality gates, parquet layout
 - [LSTM forecasting](Prediction.md) — architecture, hyperparameters, export bundle
+- [Statistical downscaling](Downscaling.md) — neighbourhood AQ + LabGeo/EEA validation
 - [Random Forest risk classification](RiskClassification.md) — labels, scoring, NGSI-LD mapping
 
 ## End-to-end workflow

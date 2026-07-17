@@ -111,3 +111,11 @@ def scenario_runs_dir(root: Path | None = None) -> Path:
 
 def sensitivity_studies_dir(root: Path | None = None) -> Path:
     return ml_dir(root) / "sensitivity-studies"
+
+
+def downscaling_dir(root: Path | None = None) -> Path:
+    return processed_dir(root) / "downscaling"
+
+
+def validation_reports_dir(root: Path | None = None) -> Path:
+    return ml_dir(root) / "validation-reports"

@@ -1,0 +1,23 @@
+"""Configuration for neighbourhood-scale statistical downscaling."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from geotwin_paths import downscaling_dir
+
+
+@dataclass(frozen=True, slots=True)
+class DownscaleConfig:
+    """Grid and model settings for CAMS → neighbourhood AQ downscaling."""
+
+    output_dir: Path = field(default_factory=downscaling_dir)
+    pilot_cases: tuple[str, ...] = ("nestos", "sandanski")
+    # ~1 km cells near 41°N (Description Service 1 neighbourhood scale).
+    grid_deg: float = 0.01
+    pollutants: tuple[str, ...] = ("pm25", "no2")
+    # Synthetic topography / land-use proxies until DEM + landuse rasters land.
+    use_synthetic_covariates: bool = True
+    random_seed: int = 42
+    min_training_rows: int = 20

@@ -9,10 +9,17 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
+from geotwin_paths import (
+    downscaling_dir,
+    lstm_model_dir,
+    random_forest_model_dir,
+    training_dataset_dir,
+    validation_reports_dir,
+)
 from ml.data.builder import DatasetBuildError, build_training_dataset
 from ml.data.config import DatasetBuildConfig, default_date_range
 from ml.data.synthetic import DummyDatasetConfig, build_dummy_dataset
+from ml.downscaling import DownscaleConfig, run_downscaling_pipeline
 from ml.forest.evaluate import evaluate_random_forest
 from ml.forest.score import ScoreConfig, score_random_forest
 from ml.forest.train import TrainConfig, TrainError
@@ -37,10 +44,13 @@ from ml.whatif.interventions import Intervention, ScenarioDefinition
 from ml.whatif.orchestrator import run_scenario_pipeline
 from ml.prediction.train import PredictionTrainError
 from ml.governance.seed import seed_demo_proposals_sync
+from ml.validation import ValidationConfig, run_eea_validation
 
 _DEFAULT_TRAINING_DIR = str(training_dataset_dir())
 _DEFAULT_LSTM_MODEL_DIR = str(lstm_model_dir())
 _DEFAULT_RF_MODEL_DIR = str(random_forest_model_dir())
+_DEFAULT_DOWNSCALING_DIR = str(downscaling_dir())
+_DEFAULT_VALIDATION_DIR = str(validation_reports_dir())
 
 
 def _parse_datetime(value: str) -> datetime:
@@ -518,6 +528,60 @@ def _seed_proposals_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _build_downscaling_command(args: argparse.Namespace) -> int:
+    config = DownscaleConfig(
+        output_dir=Path(args.output),
+        pilot_cases=tuple(args.pilot_case),
+        grid_deg=args.grid_deg,
+        random_seed=args.seed,
+    )
+    try:
+        result = run_downscaling_pipeline(config)
+    except Exception as exc:
+        logging.error("Downscaling failed: %s", exc)
+        return 1
+    print(
+        f"Downscaling: cells={result.n_cells} training_rows={result.n_training_rows} "
+        f"-> {result.output_dir}",
+    )
+    for pollutant, metrics in result.metrics.items():
+        print(
+            f"  {pollutant}: residual_rmse={metrics.get('residual_rmse'):.3f} "
+            f"n={metrics.get('n')}",
+        )
+    print(f"  geojson={result.geojson_path.name}")
+    return 0
+
+
+def _validate_eea_command(args: argparse.Namespace) -> int:
+    config = ValidationConfig(
+        downscaling_dir=Path(args.downscaling_dir),
+        output_dir=Path(args.output),
+        max_pair_distance_km=args.max_distance_km,
+    )
+    try:
+        result = run_eea_validation(config, rebuild_downscaling=args.rebuild)
+    except Exception as exc:
+        logging.error("EEA validation failed: %s", exc)
+        return 1
+    report = result.report.report
+    metrics = report.get("metrics", {}).get("overall", {})
+    down = metrics.get("downscaled") or {}
+    cams = metrics.get("cams_baseline") or {}
+    print(
+        f"EEA validation: pairs={result.report.n_pairs} "
+        f"downscaled_rmse={down.get('rmse')} cams_rmse={cams.get('rmse')} "
+        f"-> {result.report.report_path}",
+    )
+    improvement = report.get("metrics", {}).get("improvement_vs_cams") or {}
+    if improvement:
+        print(
+            f"  RMSE reduction vs CAMS: {improvement.get('rmse_reduction'):.3f} "
+            f"({improvement.get('rmse_reduction_pct'):.1f}%)",
+        )
+    return 0
+
+
 def _add_lstm_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--dataset-dir",
@@ -921,6 +985,57 @@ def build_parser() -> argparse.ArgumentParser:
         help="Create new demo proposals with unique source IDs",
     )
     seed_proposals.set_defaults(handler=_seed_proposals_command)
+
+    build_downscaling = subparsers.add_parser(
+        "build-downscaling",
+        help="Build neighbourhood grid, train residual downscaler, export AQ GeoJSON",
+    )
+    build_downscaling.add_argument(
+        "--output",
+        default=_DEFAULT_DOWNSCALING_DIR,
+        help="Output directory for downscaling artifacts",
+    )
+    build_downscaling.add_argument(
+        "--pilot-case",
+        action="append",
+        default=["nestos", "sandanski"],
+        help="Pilot case to include (repeatable)",
+    )
+    build_downscaling.add_argument(
+        "--grid-deg",
+        type=float,
+        default=0.01,
+        help="Neighbourhood cell size in degrees (~1 km at 41°N)",
+    )
+    build_downscaling.add_argument("--seed", type=int, default=42)
+    build_downscaling.set_defaults(handler=_build_downscaling_command)
+
+    validate_eea = subparsers.add_parser(
+        "validate-eea",
+        help="LabGeo-style validation: downscaled/CAMS vs EEA reference stations",
+    )
+    validate_eea.add_argument(
+        "--downscaling-dir",
+        default=_DEFAULT_DOWNSCALING_DIR,
+        help="Directory with neighbourhood_aq.parquet and EEA reference",
+    )
+    validate_eea.add_argument(
+        "--output",
+        default=_DEFAULT_VALIDATION_DIR,
+        help="Directory for validation reports",
+    )
+    validate_eea.add_argument(
+        "--max-distance-km",
+        type=float,
+        default=15.0,
+        help="Max station–cell pairing distance",
+    )
+    validate_eea.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="Rebuild downscaling artifacts before validating",
+    )
+    validate_eea.set_defaults(handler=_validate_eea_command)
 
     return parser
 

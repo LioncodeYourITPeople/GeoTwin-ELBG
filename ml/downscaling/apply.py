@@ -1,0 +1,82 @@
+"""Apply trained residual models onto neighbourhood grids."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pandas as pd
+
+from ml.downscaling.features import FEATURE_COLUMNS, attach_synthetic_covariates
+from ml.downscaling.grid import build_neighbourhood_grid
+from ml.downscaling.model import load_residual_models, predict_residuals
+from ml.downscaling.reference import cams_baseline_at_pilot
+
+
+def downscale_to_grid(
+    *,
+    model_path,
+    pilot_cases: tuple[str, ...] = ("nestos", "sandanski"),
+    grid_deg: float = 0.01,
+    pollutants: tuple[str, ...] = ("pm25", "no2"),
+    observed_at: datetime | None = None,
+    hour_index: int = 12,
+) -> pd.DataFrame:
+    """Produce neighbourhood AQ estimates = CAMS baseline + predicted residual."""
+    bundle = load_residual_models(model_path)
+    grid = build_neighbourhood_grid(pilot_cases, grid_deg=grid_deg)
+    featured = attach_synthetic_covariates(grid)
+    stamp = observed_at or datetime.now(UTC)
+
+    rows: list[dict[str, object]] = []
+    for pollutant in pollutants:
+        residuals = predict_residuals(bundle, featured, pollutant=pollutant)
+        for idx, row in enumerate(featured.itertuples(index=False)):
+            pilot = str(getattr(row, "pilot_case"))
+            baseline = cams_baseline_at_pilot(pilot, pollutant=pollutant, hour_index=hour_index)
+            value = max(0.0, baseline + float(residuals[idx]))
+            rows.append(
+                {
+                    "cell_id": getattr(row, "cell_id"),
+                    "pilot_case": pilot,
+                    "municipality": getattr(row, "municipality"),
+                    "longitude": float(getattr(row, "longitude")),
+                    "latitude": float(getattr(row, "latitude")),
+                    "west": float(getattr(row, "west")),
+                    "south": float(getattr(row, "south")),
+                    "east": float(getattr(row, "east")),
+                    "north": float(getattr(row, "north")),
+                    "observed_at": stamp,
+                    "pollutant": pollutant,
+                    "cams_baseline": baseline,
+                    "residual": float(residuals[idx]),
+                    "value": value,
+                    **{col: float(getattr(row, col)) for col in FEATURE_COLUMNS},
+                },
+            )
+    return pd.DataFrame(rows)
+
+
+def grid_to_geojson(frame: pd.DataFrame, *, pollutant: str = "pm25") -> dict:
+    """Export one pollutant as a GeoJSON FeatureCollection of cell centroids."""
+    subset = frame[frame["pollutant"] == pollutant] if "pollutant" in frame.columns else frame
+    features = []
+    for row in subset.itertuples(index=False):
+        features.append(
+            {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [float(row.longitude), float(row.latitude)],
+                },
+                "properties": {
+                    "cell_id": row.cell_id,
+                    "pilot_case": row.pilot_case,
+                    "municipality": row.municipality,
+                    "pollutant": pollutant,
+                    "value": float(row.value),
+                    "cams_baseline": float(row.cams_baseline),
+                    "residual": float(row.residual),
+                },
+            },
+        )
+    return {"type": "FeatureCollection", "features": features}
