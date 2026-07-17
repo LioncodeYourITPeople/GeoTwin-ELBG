@@ -15,8 +15,8 @@ from broker.validation import validate_entity_or_raise
 from broker.historization import record_entity_observation
 from ml.data.async_bridge import run_async, run_with_db, run_with_session
 from ml.forest.risk import RiskLevel, RiskThresholds, pollution_risk_index, risk_level_name
-from ml.inference.lstm import ForecastPoint, LstmForecastResult
-from ml.inference.risk import RiskScorePoint, RiskScoreResult
+from ml.inference.lstm import LstmForecastResult
+from ml.inference.risk import RiskScoreResult
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +51,7 @@ class ThresholdBreach:
     longitude: float
     latitude: float
     observed_at: datetime
+    shap_attribution: dict[str, Any] | None = None
 
 
 @dataclass
@@ -105,6 +106,7 @@ def _evaluate_pollutant(
     longitude: float,
     latitude: float,
     observed_at: datetime,
+    shap_attribution: dict[str, Any] | None = None,
 ) -> ThresholdBreach | None:
     if value is None:
         return None
@@ -130,6 +132,7 @@ def _evaluate_pollutant(
         longitude=longitude,
         latitude=latitude,
         observed_at=observed_at,
+        shap_attribution=shap_attribution,
     )
 
 
@@ -145,6 +148,8 @@ def collect_threshold_breaches(
 
     if forecasts is not None:
         for point in forecasts.forecasts:
+            attribution = forecasts.attributions.get(point.pilot_case)
+            shap_payload = attribution.to_dict() if attribution is not None else None
             for pollutant, value in (("pm25", point.pm25), ("no2", point.no2)):
                 breach = _evaluate_pollutant(
                     point.pilot_case,
@@ -157,6 +162,7 @@ def collect_threshold_breaches(
                     longitude=point.longitude,
                     latitude=point.latitude,
                     observed_at=point.forecast_at,
+                    shap_attribution=shap_payload,
                 )
                 if breach is not None:
                     breaches.append(breach)
@@ -165,6 +171,8 @@ def collect_threshold_breaches(
         for point in risk_scores.scores:
             if point.predicted_risk_level != "high":
                 continue
+            attribution = risk_scores.attributions.get(point.pilot_case)
+            shap_payload = attribution.to_dict() if attribution is not None else None
             for pollutant, value in (("pm25", point.pm25), ("no2", point.no2)):
                 breach = _evaluate_pollutant(
                     point.pilot_case,
@@ -177,6 +185,7 @@ def collect_threshold_breaches(
                     longitude=point.longitude,
                     latitude=point.latitude,
                     observed_at=point.observed_at,
+                    shap_attribution=shap_payload,
                 )
                 if breach is not None:
                     breaches.append(breach)

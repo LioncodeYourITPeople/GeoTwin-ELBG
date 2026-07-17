@@ -16,7 +16,19 @@ export type ProposalTransparency = {
   regulation_refs?: string[];
   model_versions?: Record<string, unknown>;
   confidence?: { level?: string; intervals?: unknown[] };
-  explainability?: { shap_available?: boolean; method?: string };
+  explainability?: {
+    shap_available?: boolean;
+    method?: string;
+    attributions?: Array<{
+      model?: string;
+      pilot_case?: string;
+      target?: string;
+      method?: string;
+      base_value?: number | null;
+      top_k?: Array<{ name?: string; value?: number | null; shap?: number }>;
+      features?: Array<{ name?: string; value?: number | null; shap?: number }>;
+    }>;
+  };
   disclaimer?: string;
   disclaimer_el?: string;
 };

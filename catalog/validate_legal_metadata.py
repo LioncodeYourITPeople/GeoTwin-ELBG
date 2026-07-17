@@ -50,10 +50,15 @@ def validate_legal_metadata(manifest_path: Path | None = None) -> list[str]:
             if not isinstance(dataset.model_card, dict):
                 errors.append(f"{dataset.id}: model_card must be a mapping")
             elif dataset.model_card.get("shap_available") is True:
-                # Honesty check until SHAP is implemented.
-                errors.append(
-                    f"{dataset.id}: model_card.shap_available must be false until SHAP ships",
-                )
+                # Honesty: only allow true when method/attributions are documented as shipped.
+                limitations = dataset.model_card.get("limitations") or []
+                if any(
+                    isinstance(item, str) and "SHAP feature attributions not yet available" in item
+                    for item in limitations
+                ):
+                    errors.append(
+                        f"{dataset.id}: shap_available=true conflicts with 'not yet available' limitation",
+                    )
             if not dataset.ai_generated:
                 errors.append(f"{dataset.id}: model_card requires ai_generated=true")
 

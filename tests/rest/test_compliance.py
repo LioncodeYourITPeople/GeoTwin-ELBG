@@ -19,7 +19,7 @@ def test_ai_notice_public():
     assert response.status_code == 200
     data = response.json()
     assert data["risk_classification"] == "limited_risk"
-    assert data["shap_available"] is False
+    assert data["shap_available"] is True
     assert data["help_manual_path"] == "/help/ai-transparency"
     assert data["disclaimer_en"]
     assert data["disclaimer_el"]

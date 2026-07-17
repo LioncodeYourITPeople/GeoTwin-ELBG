@@ -20,6 +20,7 @@ from app.middleware.access_audit import AccessAuditMiddleware
 from app.middleware.access_log import AccessLogMiddleware
 from app.platform_health import check_platform_dependencies
 from app.routers.admin_audit import router as admin_audit_router
+from app.routers.alerts import router as alerts_router
 from app.routers.broker import router as broker_router
 from app.routers.compliance import router as compliance_router
 from app.routers.files import router as files_router
@@ -68,6 +69,7 @@ app.include_router(me_router, prefix="/api", tags=["user"])
 app.include_router(privacy_router, prefix="/api")
 app.include_router(compliance_router, prefix="/api")
 app.include_router(admin_audit_router, prefix="/api")
+app.include_router(alerts_router, prefix="/api")
 app.include_router(ngsi_ld_router, prefix="/api")
 app.include_router(broker_router, prefix="/api")
 app.include_router(files_router, prefix="/api")

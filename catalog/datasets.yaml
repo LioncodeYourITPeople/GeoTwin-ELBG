@@ -401,8 +401,7 @@ datasets:
   title: Model card — LSTM air-quality forecast
   title_el: Κάρτα μοντέλου — πρόβλεψη ποιότητας αέρα LSTM
   description: Model card for the GeoTwin LSTM pollution forecaster used for advisory short-term air-quality
-    outlooks. Documents algorithm, intended use, limitations, and metrics. SHAP attributions are not yet
-    computed.
+    outlooks. Documents algorithm, intended use, limitations, metrics, and SHAP feature attributions.
   upstream_source: GeoTwin MLOps registry (ml/ops)
   upstream_url: https://geotwin.local/ml
   license_id: consortium-restricted
@@ -434,10 +433,9 @@ datasets:
     limitations:
     - Neighbourhood-scale accuracy depends on downscaling availability
     - Performance degrades with sparse local observations
-    - SHAP feature attributions not yet available
     bias_note: Geographic/demographic fairness assessment scheduled (LabGeo M4)
     human_oversight: Proposal workflow requires human approve/adapt/reject
-    shap_available: false
+    shap_available: true
   distributions:
   - id: lstm-model-card-json
     title: Model card JSON (catalog API)
@@ -450,8 +448,8 @@ datasets:
   title: Model card — Random Forest health risk
   title_el: Κάρτα μοντέλου — κίνδυνος υγείας Random Forest
   description: Model card for the GeoTwin Random Forest health-risk classifier used for advisory risk
-    scoring and red-zone hints. Documents algorithm, intended use, limitations, and metrics. SHAP attributions
-    are not yet computed.
+    scoring and red-zone hints. Documents algorithm, intended use, limitations, metrics, and SHAP
+    TreeExplainer attributions.
   upstream_source: GeoTwin MLOps registry (ml/ops)
   upstream_url: https://geotwin.local/ml
   license_id: consortium-restricted
@@ -483,10 +481,9 @@ datasets:
     limitations:
     - Risk labels are environmental proxies, not medical diagnoses
     - Coverage depends on vulnerable-facility and AQ feature completeness
-    - SHAP feature attributions not yet available
     bias_note: Geographic/demographic fairness assessment scheduled (LabGeo M4)
     human_oversight: Proposal workflow requires human approve/adapt/reject
-    shap_available: false
+    shap_available: true
   distributions:
   - id: rf-model-card-json
     title: Model card JSON (catalog API)

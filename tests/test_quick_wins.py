@@ -14,13 +14,13 @@ from auth.models import User
 def test_enrich_model_card_preserves_static_fields():
     base = {
         "model_name": "lstm-forecast",
-        "shap_available": False,
+        "shap_available": True,
         "metrics": {"note": "See registry"},
     }
     enriched = enrich_model_card("geotwin-model-card-lstm", base)
     assert enriched is not None
     assert enriched["model_name"] == "lstm-forecast"
-    assert enriched["shap_available"] is False
+    assert enriched["shap_available"] is True
 
 
 def test_catalog_model_card_dataset_exposes_model_card():
@@ -30,7 +30,7 @@ def test_catalog_model_card_dataset_exposes_model_card():
     payload = response.json()
     assert payload["ai_generated"] is True
     assert payload["model_card"]["model_name"] == "lstm-forecast"
-    assert payload["model_card"]["shap_available"] is False
+    assert payload["model_card"]["shap_available"] is True
 
 
 def test_catalog_non_model_dataset_has_no_model_card():

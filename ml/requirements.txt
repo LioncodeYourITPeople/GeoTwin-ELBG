@@ -6,3 +6,4 @@ pyarrow>=17.0
 joblib>=1.4
 torch>=2.2
 SALib>=1.5
+shap>=0.46

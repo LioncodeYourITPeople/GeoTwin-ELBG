@@ -441,6 +441,20 @@ function buildVectorPointPopupHtml(
       `<div><span style="color:#64748b">Vulnerability:</span> ${formatPropNumber(props.vulnerability_score, 2)}</div>`,
     );
   }
+  if (props.alert_active === true || props.alert_active === "true") {
+    const pollutant =
+      typeof props.alert_pollutant === "string" ? props.alert_pollutant : "pollutant";
+    const level =
+      typeof props.alert_level === "string" ? props.alert_level : "high";
+    rows.push(
+      `<div style="margin-top:6px;padding:4px 6px;border-radius:4px;background:#fef2f2;color:#991b1b"><strong>Active alert</strong> · ${escapeHtml(String(level))} · ${escapeHtml(String(pollutant).toUpperCase())} ${formatPropNumber(props.alert_value)}</div>`,
+    );
+    if (props.alert_threshold != null) {
+      rows.push(
+        `<div><span style="color:#64748b">Threshold:</span> ${formatPropNumber(props.alert_threshold)}</div>`,
+      );
+    }
+  }
   if (observedAt) {
     rows.push(
       `<div style="color:#64748b;font-size:11px;margin-top:4px">${escapeHtml(observedAt)}</div>`,

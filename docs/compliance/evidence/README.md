@@ -38,6 +38,6 @@ python cron/gdpr_retention.py
 
 ## Follow-ups (out of scope)
 
-- Real SHAP attributions (TODO #27)
+- Real SHAP attributions (TreeExplainer / GradientExplainer on risk-alert proposals)
 - Full bias/fairness assessment (TODO #21, LabGeo M4)
 - Municipal legal sign-off on DPA/DSA templates

@@ -382,6 +382,52 @@ export function ProposalReviewPanel({
               }
             />
           </dl>
+          {transparency.explainability?.shap_available &&
+          Array.isArray(transparency.explainability.attributions) &&
+          transparency.explainability.attributions.length > 0 ? (
+            <div className="space-y-3">
+              <p className="text-muted-foreground">{t('shap_attributions')}</p>
+              {transparency.explainability.attributions.map((bundle, bundleIndex) => {
+                const rows = (bundle.top_k ?? bundle.features ?? []).slice(0, 8);
+                const maxAbs = Math.max(
+                  ...rows.map((row) => Math.abs(Number(row.shap ?? 0))),
+                  1e-9,
+                );
+                return (
+                  <div key={`${bundle.model ?? "model"}-${bundleIndex}`} className="space-y-2">
+                    <p className="text-sm font-medium">
+                      {bundle.model ?? t('shap')}
+                      {bundle.target ? ` · ${bundle.target}` : ""}
+                      {bundle.pilot_case ? ` · ${bundle.pilot_case}` : ""}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {rows.map((row) => {
+                        const shap = Number(row.shap ?? 0);
+                        const width = Math.min(100, (Math.abs(shap) / maxAbs) * 100);
+                        return (
+                          <li key={`${row.name}-${shap}`} className="text-sm">
+                            <div className="mb-0.5 flex justify-between gap-2">
+                              <span className="truncate">{row.name ?? "—"}</span>
+                              <span className="shrink-0 tabular-nums text-muted-foreground">
+                                {shap >= 0 ? "+" : ""}
+                                {shap.toFixed(3)}
+                              </span>
+                            </div>
+                            <div className="h-1.5 overflow-hidden rounded bg-muted">
+                              <div
+                                className={`h-full rounded ${shap >= 0 ? "bg-amber-500" : "bg-sky-600"}`}
+                                style={{ width: `${width}%` }}
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
           {modelVersions.length > 0 ? (
             <div>
               <p className="mb-1 text-muted-foreground">{t('model_versions')}</p>

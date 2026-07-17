@@ -34,8 +34,8 @@ def test_model_cards_catalogued():
     rf = get_dataset("geotwin-model-card-rf-risk")
     assert lstm is not None and lstm.ai_generated and lstm.model_card
     assert rf is not None and rf.ai_generated and rf.model_card
-    assert lstm.model_card.get("shap_available") is False
-    assert rf.model_card.get("shap_available") is False
+    assert lstm.model_card.get("shap_available") is True
+    assert rf.model_card.get("shap_available") is True
 
 
 def test_cams_dataset_has_accrual_periodicity():

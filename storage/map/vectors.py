@@ -9,12 +9,17 @@ from shapely.geometry import mapping
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from catalog.map_layers import MapLayerItem, get_map_layer
+from catalog.map_layers import get_map_layer
 from db.models.geospatial_publication import (
     ReferenceAdminBoundary,
     ReferenceLanduse,
     ReferenceOsmRoad,
     ScorpioLocation,
+)
+from map.facility_alerts import (
+    DEFAULT_ALERT_MAX_AGE_HOURS,
+    enrich_facility_features_with_alerts,
+    fetch_active_alerts,
 )
 
 MAX_FEATURES = 10_000
@@ -52,6 +57,10 @@ def _row_properties(row: Any, *, layer_id: str) -> dict[str, Any]:
 async def fetch_vector_geojson(
     session: AsyncSession,
     layer_id: str,
+    *,
+    include_alerts: bool = False,
+    alert_max_age_hours: int = DEFAULT_ALERT_MAX_AGE_HOURS,
+    allowed_pilots: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     layer = get_map_layer(layer_id)
     if layer is None:
@@ -91,4 +100,13 @@ async def fetch_vector_geojson(
             },
         )
 
-    return {"type": "FeatureCollection", "features": features}
+    collection: dict[str, Any] = {"type": "FeatureCollection", "features": features}
+    # Always enrich vulnerability POIs so the public layers map can show alerts.
+    if layer_id == "poi_vulnerability" or include_alerts:
+        alerts = await fetch_active_alerts(
+            session,
+            max_age_hours=alert_max_age_hours,
+            allowed_pilots=allowed_pilots,
+        )
+        collection = enrich_facility_features_with_alerts(collection, alerts)
+    return collection

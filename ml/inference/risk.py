@@ -13,8 +13,10 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 
 from ml.data.dataset import load_training_dataset
+from ml.explainability.rf_shap import explain_random_forest_rows
+from ml.explainability.types import AttributionBundle
 from ml.forest.risk import RiskLabelConfig, classifier_feature_columns
-from ml.forest.score import score_risk_zones, vulnerability_score_from_proba
+from ml.forest.score import score_risk_zones
 from ml.inference.errors import ModelNotFoundError
 from ml.inference.features import latest_rows_per_pilot
 
@@ -42,6 +44,7 @@ class RiskScoreResult:
     high_risk_pilots: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     pilot_errors: dict[str, str] = field(default_factory=dict)
+    attributions: dict[str, AttributionBundle] = field(default_factory=dict)
 
 
 def _load_rf_metrics(model_dir: Path) -> dict:
@@ -83,6 +86,16 @@ def run_risk_scoring(
     )
 
     result = RiskScoreResult(model_dir=model_dir)
+    try:
+        result.attributions = explain_random_forest_rows(
+            model,
+            scored,
+            feature_columns,
+        )
+    except Exception as exc:
+        logger.warning("RF SHAP attributions unavailable: %s", exc)
+        result.warnings.append(f"shap: {exc}")
+
     for row in scored.itertuples(index=False):
         pilot_case = str(getattr(row, "pilot_case", ""))
         try:

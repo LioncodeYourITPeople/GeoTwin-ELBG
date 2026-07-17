@@ -634,6 +634,7 @@
     "confidence": "Confidence",
     "explainability": "Explainability",
     "shap": "SHAP",
+    "shap_attributions": "Top SHAP feature attributions",
     "not_available": "Not available",
     "model_versions": "Model versions",
     "eu_ai_act_ref": "EU AI Act reference",

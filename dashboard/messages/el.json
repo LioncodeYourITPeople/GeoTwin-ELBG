@@ -634,6 +634,7 @@
     "confidence": "Βεβαιότητα",
     "explainability": "Επεξηγησιμότητα",
     "shap": "SHAP",
+    "shap_attributions": "Κορυφαίες αποδόσεις χαρακτηριστικών SHAP",
     "not_available": "Μη διαθέσιμο",
     "model_versions": "Εκδόσεις μοντέλων",
     "eu_ai_act_ref": "Αναφορά EU AI Act",

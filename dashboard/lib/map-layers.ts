@@ -200,8 +200,22 @@ export function pointCirclePaint(
         1,
         "#b91c1c",
       ],
-      "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": 1.5,
+      "circle-stroke-color": [
+        "case",
+        ["==", ["get", "alert_active"], true],
+        "#7f1d1d",
+        ["==", ["to-string", ["get", "alert_active"]], "true"],
+        "#7f1d1d",
+        "#ffffff",
+      ],
+      "circle-stroke-width": [
+        "case",
+        ["==", ["get", "alert_active"], true],
+        3,
+        ["==", ["to-string", ["get", "alert_active"]], "true"],
+        3,
+        1.5,
+      ],
       "circle-opacity": 0.9,
     };
   }

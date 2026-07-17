@@ -14,6 +14,8 @@ import torch
 
 from ml.inference.errors import ModelNotFoundError
 from ml.inference.features import build_inference_windows, scale_features
+from ml.explainability.lstm_shap import explain_lstm_windows
+from ml.explainability.types import AttributionBundle
 from ml.prediction.config import LstmConfig
 from ml.prediction.export import _load_config, load_scripted_model
 from ml.prediction.io import load_scaler
@@ -82,6 +84,7 @@ class LstmForecastResult:
     forecasts: list[ForecastPoint] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     pilot_errors: dict[str, str] = field(default_factory=dict)
+    attributions: dict[str, AttributionBundle] = field(default_factory=dict)
 
 
 def _load_prediction_manifest(model_dir: Path) -> dict:
@@ -214,4 +217,21 @@ def run_lstm_forecast(
         len(result.forecasts),
         len(windows.pilot_cases),
     )
+
+    explain_horizon = resolved_horizons[0] if resolved_horizons else 48
+    try:
+        result.attributions = explain_lstm_windows(
+            model_dir=model_dir,
+            windows_features=windows.features,
+            pilot_cases=list(windows.pilot_cases),
+            feature_columns=feature_columns,
+            target_columns=target_columns,
+            target="pm25",
+            horizon_hours=explain_horizon,
+            step_hours=STEP_HOURS,
+        )
+    except Exception as exc:
+        logger.warning("LSTM SHAP attributions unavailable: %s", exc)
+        result.warnings.append(f"shap: {exc}")
+
     return result

@@ -50,7 +50,32 @@ def build_transparency(
     confidence_level: str = "medium",
     confidence_intervals: list[dict[str, Any]] | None = None,
     shap_available: bool = False,
+    shap_attributions: list[dict[str, Any]] | None = None,
+    shap_method: str | None = None,
 ) -> dict[str, Any]:
+    attributions = [item for item in (shap_attributions or []) if isinstance(item, dict)]
+    available = bool(shap_available or attributions)
+    if shap_method:
+        method = shap_method
+    elif attributions:
+        methods = sorted(
+            {
+                str(item.get("method"))
+                for item in attributions
+                if isinstance(item.get("method"), str) and item.get("method")
+            },
+        )
+        method = methods[0] if len(methods) == 1 else "SHAP feature attribution"
+    elif available:
+        method = "SHAP feature attribution"
+    else:
+        method = "SHAP feature attribution (planned)"
+    explainability: dict[str, Any] = {
+        "shap_available": available,
+        "method": method,
+    }
+    if attributions:
+        explainability["attributions"] = attributions
     return {
         "ai_system_role": "advisory",
         "risk_classification": "limited_risk",
@@ -65,10 +90,7 @@ def build_transparency(
             "level": confidence_level,
             "intervals": confidence_intervals or [],
         },
-        "explainability": {
-            "shap_available": shap_available,
-            "method": "SHAP feature attribution (planned)" if not shap_available else "SHAP feature attribution",
-        },
+        "explainability": explainability,
         "disclaimer": DISCLAIMER_EN,
         "disclaimer_el": DISCLAIMER_EL,
     }
@@ -555,8 +577,18 @@ async def create_proposal_from_alert(session: AsyncSession, breach: Any) -> Prop
         "latitude": breach.latitude,
         "observed_at": breach.observed_at.isoformat() if breach.observed_at else None,
     }
+    shap_attr = getattr(breach, "shap_attribution", None)
+    attributions = [shap_attr] if isinstance(shap_attr, dict) and shap_attr else []
+    if attributions:
+        source_payload["explainability"] = {"attributions": attributions}
+    shap_method = None
+    if attributions:
+        shap_method = str(attributions[0].get("method") or "SHAP feature attribution")
     transparency = build_transparency(
         confidence_level=breach.risk_level if breach.risk_level in {"low", "medium", "high"} else "medium",
+        shap_available=bool(attributions),
+        shap_attributions=attributions,
+        shap_method=shap_method,
     )
     return await create_proposal(
         session,
