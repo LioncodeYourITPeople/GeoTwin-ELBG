@@ -15,9 +15,12 @@ import {
   Satellite,
   Share2,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 
 export type DashboardNavMatch = "exact" | "prefix";
+
+export type DashboardNavMinRole = "admin";
 
 export type DashboardNavItem = {
   href: string;
@@ -28,6 +31,8 @@ export type DashboardNavItem = {
   children?: DashboardNavItem[];
   tKey?: string;
   tShortKey?: string;
+  /** When set, item is hidden unless the user has this role. */
+  minRole?: DashboardNavMinRole;
 };
 
 export type DashboardNavGroup = {
@@ -162,12 +167,20 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         tShortKey: "health",
       },
       {
+        href: "/users",
+        label: "Users",
+        icon: Users,
+        tKey: "users",
+        minRole: "admin",
+      },
+      {
         href: "/tests",
         label: "API tests",
         shortLabel: "Tests",
         icon: FlaskConical,
         tKey: "api_tests",
         tShortKey: "tests",
+        minRole: "admin",
       },
       {
         href: "/flow-test",
@@ -176,6 +189,7 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         icon: Satellite,
         tKey: "ngsi_ld_flow",
         tShortKey: "flow",
+        minRole: "admin",
       },
     ],
   },
@@ -271,4 +285,39 @@ export function getUserInitials(name: string): string {
     return parts[0].slice(0, 2).toUpperCase();
   }
   return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
+function navItemAllowed(item: DashboardNavItem, roles: string[]): boolean {
+  if (!item.minRole) {
+    return true;
+  }
+  if (item.minRole === "admin") {
+    return roles.includes("admin");
+  }
+  return true;
+}
+
+export function filterDashboardNavGroups(
+  groups: DashboardNavGroup[],
+  roles: string[],
+): DashboardNavGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items
+        .map((item) => {
+          if (!navItemAllowed(item, roles)) {
+            return null;
+          }
+          if (!item.children?.length) {
+            return item;
+          }
+          const children = item.children.filter((child) =>
+            navItemAllowed(child, roles),
+          );
+          return { ...item, children };
+        })
+        .filter((item): item is DashboardNavItem => item != null),
+    }))
+    .filter((group) => group.items.length > 0);
 }

@@ -4,8 +4,11 @@ import type {
   HistorizationStatus,
   ObservationHistoryResponse,
 } from "@/lib/ngsi-types";
+import { requireAdminUser } from "@/lib/require-admin";
 
 export default async function FlowTestPage() {
+  await requireAdminUser();
+
   let historization: HistorizationStatus | null = null;
   let history: ObservationHistoryResponse["items"] = [];
 

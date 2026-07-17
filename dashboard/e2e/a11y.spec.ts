@@ -16,7 +16,6 @@ const AUTHENTICATED_ROUTES = [
   "/health",
   "/analytics",
   "/mlops",
-  "/flow-test",
   "/help",
 ] as const;
 

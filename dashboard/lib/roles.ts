@@ -1,8 +1,13 @@
 import type { DashboardProfile } from "@/lib/analytics-types";
+import {
+  GEOTWIN_MANAGEABLE_ROLES,
+} from "@/lib/geotwin-roles";
 
 const ROLE_ADMIN = "admin";
 const ROLE_MUNICIPAL = "municipal-employee";
 const ROLE_RESEARCHER = "researcher";
+
+export { GEOTWIN_MANAGEABLE_ROLES, ROLE_ADMIN };
 
 export function getDashboardProfile(roles: string[]): DashboardProfile {
   if (roles.includes(ROLE_ADMIN)) {
@@ -54,6 +59,10 @@ export function canExportAnalytics(roles: string[]): boolean {
   return roles.some((role) =>
     [ROLE_ADMIN, ROLE_MUNICIPAL, ROLE_RESEARCHER].includes(role),
   );
+}
+
+export function userIsAdmin(roles: string[]): boolean {
+  return roles.includes(ROLE_ADMIN);
 }
 
 export const PROFILE_TKEYS: Record<DashboardProfile, string> = {

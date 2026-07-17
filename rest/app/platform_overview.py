@@ -93,7 +93,7 @@ def _ingestion_rows() -> list[OverviewStatRow]:
             id="pipelines-total",
             label="Bonobo pipeline graphs",
             value=len(list_graph_names()) - 1,
-            href="/tests/pipelines",
+            href="/health",
         ),
     )
     return rows
@@ -108,7 +108,7 @@ def _model_rows() -> list[OverviewStatRow]:
                 id=f"model-{model['type']}",
                 label=str(model["type"]),
                 value="core" if status == "core" else "planned",
-                href="/flow-test",
+                href="/catalog",
             ),
         )
     return rows
@@ -173,7 +173,7 @@ async def _entity_rows(session: AsyncSession) -> list[OverviewStatRow]:
                 id=f"entity-{entity_type}",
                 label=entity_type,
                 value=f"{live} live · {historized_count} historized",
-                href="/flow-test",
+                href="/observations",
             ),
         )
     return rows
@@ -217,7 +217,7 @@ async def build_platform_overview(session: AsyncSession) -> PlatformOverviewResp
             id="entities",
             title="NGSI-LD entity types",
             description="Live Scorpio entities and TimescaleDB historized observations",
-            href="/flow-test",
+            href="/observations",
             rows=await _entity_rows(session),
         ),
         OverviewStatGroup(
@@ -231,7 +231,7 @@ async def build_platform_overview(session: AsyncSession) -> PlatformOverviewResp
             id="data-models",
             title="FIWARE Smart Data Models",
             description="Supported NGSI-LD entity schemas in the platform",
-            href="/flow-test",
+            href="/catalog",
             rows=_model_rows(),
         ),
         OverviewStatGroup(

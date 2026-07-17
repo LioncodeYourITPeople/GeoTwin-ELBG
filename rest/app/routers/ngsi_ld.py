@@ -30,7 +30,7 @@ from broker.entity_utils import compact_entity
 from broker.validation import validate_entity
 
 from app.dependencies.database import get_async_session
-from app.dependencies.roles import RequireAuthenticated, RequireOperator
+from app.dependencies.roles import RequireAdmin, RequireAuthenticated, RequireOperator
 from app.schemas.ngsi_ld import (
     FlowTestResponse,
     FlatObservationItem,
@@ -354,7 +354,7 @@ async def read_observations(
 
 @router.post("/flow-test", response_model=FlowTestResponse)
 async def run_flow_test(
-    _user: Annotated[User, Depends(RequireOperator)],
+    _user: Annotated[User, Depends(RequireAdmin)],
     session: AsyncSession = Depends(get_async_session),
 ) -> FlowTestResponse:
     report = await run_data_flow_test(session)

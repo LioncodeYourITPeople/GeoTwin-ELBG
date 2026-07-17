@@ -37,4 +37,4 @@ DONE: Replace Geoserver [Implement basic functionality of geoserver in our rest 
 DONE: Avoid EDC [Implement EDC basic functionality in rest service — internal ODRL/share-grant dataspace in REST API]
 DONE: Correct Backfill [Currently most backfilled records have zero values]
 DONE: Documentation [Both dev and user focused]
-TODO: User management [Admins should be able to manage users (data, roles, permissions)]
+DONE: User management [Admins should be able to manage users (data, roles, permissions)]
