@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  DEFAULT_GEOTWIN_ROLE,
   filterManageableRoles,
   type GeotwinManageableRole,
 } from "@/lib/geotwin-roles";
@@ -515,7 +516,9 @@ export async function createManagedUser(input: {
     false,
   );
 
-  const roles = filterManageableRoles(input.roles ?? []);
+  const roles = filterManageableRoles(
+    input.roles ?? [DEFAULT_GEOTWIN_ROLE],
+  );
   if (roles.length > 0) {
     await setUserRealmRoles(pilot, userId, roles);
   }
@@ -627,7 +630,7 @@ export async function registerUser(input: {
 }): Promise<void> {
   await createManagedUser({
     ...input,
-    roles: [],
+    roles: [DEFAULT_GEOTWIN_ROLE],
   });
 }
 

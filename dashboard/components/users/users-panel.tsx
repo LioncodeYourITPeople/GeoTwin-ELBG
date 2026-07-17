@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  DEFAULT_GEOTWIN_ROLE,
   GEOTWIN_MANAGEABLE_ROLES,
   type GeotwinManageableRole,
 } from "@/lib/geotwin-roles";
@@ -99,7 +100,9 @@ export function UsersPanel({ currentUser, initialRealm }: UsersPanelProps) {
   const [temporaryPassword, setTemporaryPassword] = useState(false);
   const [enabled, setEnabled] = useState(true);
   const [pilotCase, setPilotCase] = useState<PilotRealm>(initialRealm);
-  const [roles, setRoles] = useState<GeotwinManageableRole[]>(["researcher"]);
+  const [roles, setRoles] = useState<GeotwinManageableRole[]>([
+    DEFAULT_GEOTWIN_ROLE,
+  ]);
 
   const resetForm = useCallback(() => {
     setEmail("");
@@ -110,7 +113,7 @@ export function UsersPanel({ currentUser, initialRealm }: UsersPanelProps) {
     setTemporaryPassword(false);
     setEnabled(true);
     setPilotCase(realm);
-    setRoles(["researcher"]);
+    setRoles([DEFAULT_GEOTWIN_ROLE]);
     setEditing(null);
     setMode(null);
   }, [realm]);
@@ -153,7 +156,7 @@ export function UsersPanel({ currentUser, initialRealm }: UsersPanelProps) {
     setTemporaryPassword(false);
     setEnabled(true);
     setPilotCase(realm);
-    setRoles(["researcher"]);
+    setRoles([DEFAULT_GEOTWIN_ROLE]);
     setSuccess(null);
     setError(null);
   }

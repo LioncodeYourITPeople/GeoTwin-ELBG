@@ -8,6 +8,9 @@ export const GEOTWIN_MANAGEABLE_ROLES = [
 
 export type GeotwinManageableRole = (typeof GEOTWIN_MANAGEABLE_ROLES)[number];
 
+/** Default role assigned on self-registration and admin create when none specified. */
+export const DEFAULT_GEOTWIN_ROLE: GeotwinManageableRole = "municipal-employee";
+
 export function isGeotwinManageableRole(
   value: string,
 ): value is GeotwinManageableRole {

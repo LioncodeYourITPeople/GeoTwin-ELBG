@@ -88,8 +88,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const roles = filterManageableRoles(body.roles ?? []);
-  if ((body.roles ?? []).some((role) => !isGeotwinManageableRole(role))) {
+  const roles =
+    body.roles === undefined
+      ? undefined
+      : filterManageableRoles(body.roles);
+  if (
+    body.roles !== undefined &&
+    body.roles.some((role) => !isGeotwinManageableRole(role))
+  ) {
     return NextResponse.json(
       { error: "One or more roles are invalid" },
       { status: 400 },
