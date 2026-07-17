@@ -487,13 +487,22 @@ async def list_notifications(
     unread_only: bool = False,
     limit: int = 30,
 ) -> list[UserNotification]:
+    from auth.pilot_scope import extract_pilot_case
+
+    user_pilot = extract_pilot_case(user)
+
     role_clauses = [UserNotification.recipient_sub == user.sub]
     for role in user.roles:
         role_clauses.append(UserNotification.recipient_role == role)
 
+    pilot_filter = or_(
+        UserNotification.pilot_case.is_(None),
+        UserNotification.pilot_case == user_pilot,
+    )
+
     query = (
         select(UserNotification)
-        .where(or_(*role_clauses))
+        .where(or_(*role_clauses), pilot_filter)
         .order_by(UserNotification.created_at.desc())
         .limit(limit)
     )
@@ -504,15 +513,25 @@ async def list_notifications(
 
 
 async def unread_notification_count(session: AsyncSession, user: User) -> int:
+    from auth.pilot_scope import extract_pilot_case
+
+    user_pilot = extract_pilot_case(user)
+
     role_clauses = [UserNotification.recipient_sub == user.sub]
     for role in user.roles:
         role_clauses.append(UserNotification.recipient_role == role)
+
+    pilot_filter = or_(
+        UserNotification.pilot_case.is_(None),
+        UserNotification.pilot_case == user_pilot,
+    )
 
     result = await session.execute(
         select(func.count())
         .select_from(UserNotification)
         .where(
             or_(*role_clauses),
+            pilot_filter,
             UserNotification.read_at.is_(None),
         ),
     )

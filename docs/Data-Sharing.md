@@ -123,12 +123,14 @@ High/critical pollution or risk alerts are automatically propagated across pilot
 
 ### Entity conventions
 
-| Kind | Entity ID | Source | pilotCase |
-|------|-----------|--------|-----------|
-| Local | `urn:ngsi-ld:AirQualityObserved:GeoTwin:local:alert-{pilot}` | `ml-inference-alert` | Origin pilot |
-| Federated | `urn:ngsi-ld:AirQualityObserved:GeoTwin:local:alert-federated-{origin}-to-{peer}` | `ml-inference-alert-federated` | Origin pilot |
+| Kind | Entity ID | Source | NGSI `pilotCase` | `originPilot` |
+|------|-----------|--------|-------------------|---------------|
+| Local | `urn:ngsi-ld:AirQualityObserved:GeoTwin:local:alert-{pilot}` | `ml-inference-alert` | Origin pilot | — |
+| Federated | `urn:ngsi-ld:AirQualityObserved:GeoTwin:local:alert-federated-{origin}-to-{peer}` | `ml-inference-alert-federated` | **Peer** (visibility) | Origin pilot |
 
 Federated entities carry additional properties: `originPilot`, `federatedFrom`, `federationKind=federated`.
+
+**Note:** The NGSI `pilotCase` on federated entities is set to the **peer** (visibility) pilot so that standard `infer_pilot_case` / `allowed_pilots` filtering works correctly. `originPilot` records where the breach actually occurred.
 
 ### API response fields
 
@@ -149,11 +151,15 @@ Every item in `GET /api/alerts/active` now includes:
 }
 ```
 
+- `pilot_case` — the **visibility** pilot (who should see this alert). For local alerts this is the origin pilot; for federated alerts it is the peer pilot.
+- `origin_pilot` — where the breach actually occurred. Always the origin pilot, even for federated copies.
+- `federation_kind` — `"local"` or `"federated"`.
+
 ### Auth rules
 
-- **Listing federated alerts:** Authenticated users whose `pilotCase`/realm is the peer pilot (or admin).
+- **Listing federated alerts:** Authenticated users whose `pilotCase`/realm is the peer pilot (or admin).  No ODRL dataset grant is required — federated alerts are awareness-only, not dataset access.
 - **Publishing federation:** System/ML path only (existing inference credentials). Not a public client endpoint.
-- **Notifications:** Created for `admin` and `municipal-employee` roles in the peer pilot realm.
+- **Notifications:** Created for `admin` and `municipal-employee` roles **scoped to the peer pilot** via a `pilot_case` column on `user_notifications`.  Researchers are intentionally excluded (following the same product choice as governance proposal notifications).
 
 ### What is NOT federated
 
@@ -166,3 +172,11 @@ Every item in `GET /api/alerts/active` now includes:
 ```bash
 pytest tests/test_alert_federation.py -v
 ```
+
+### Migration
+
+```bash
+cd storage && alembic upgrade head
+```
+
+Revision: `009_federation_notifications` (adds `pilot_case` column to `user_notifications`).

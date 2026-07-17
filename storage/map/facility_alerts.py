@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from broker.ngsi_attrs import infer_pilot_case, ngsi_property_value
 from db.models.ngsi_history import NgsiObservationHistory
 from ml.inference.alerts import ALERT_SOURCE
-from sharing.federation import FEDERATED_SOURCE
+from sharing.federation import FEDERATED_SOURCE, parse_federated_entity_id
 
 DEFAULT_ALERT_MAX_AGE_HOURS = 6
 
@@ -30,13 +30,52 @@ def _payload_float(payload: dict[str, Any], key: str) -> float | None:
 
 
 def alert_record_from_history_row(row: NgsiObservationHistory) -> dict[str, Any] | None:
-    payload = row.payload if isinstance(row.payload, dict) else {}
-    pilot = infer_pilot_case(payload)
-    if not pilot and ":alert-" in row.entity_id:
-        pilot = row.entity_id.rsplit("alert-", maxsplit=1)[-1]
-    if not pilot:
-        return None
+    """Build an alert record dict from a historized observation row.
 
+    For federated rows the **visibility** ``pilot_case`` is derived from the
+    entity id suffix ``…-to-{peer}`` so that ``allowed_pilots`` filtering
+    matches the peer pilot's users.
+    """
+    payload = row.payload if isinstance(row.payload, dict) else {}
+
+    is_federated = row.source == FEDERATED_SOURCE
+    origin_pilot_raw = ngsi_property_value(payload, "originPilot")
+
+    # --- Derive pilots ------------------------------------------------
+    if is_federated:
+        parsed = parse_federated_entity_id(row.entity_id)
+        if parsed is not None:
+            origin_pilot, visible_pilot = parsed
+        elif origin_pilot_raw:
+            # Fallback: infer peer from originPilot property
+            origin_pilot = origin_pilot_raw.strip().lower()
+            try:
+                from sharing.federation import peer_pilot as _peer_pilot
+
+                visible_pilot = _peer_pilot(origin_pilot)
+            except ValueError:
+                visible_pilot = origin_pilot
+        else:
+            # Last resort: fall back to NGSI pilotCase (wrong but non-crashing)
+            raw_pilot = infer_pilot_case(payload)
+            if not raw_pilot and ":alert-" in row.entity_id:
+                raw_pilot = row.entity_id.rsplit("alert-", maxsplit=1)[-1]
+            if not raw_pilot:
+                return None
+            origin_pilot = str(raw_pilot).strip().lower()
+            visible_pilot = origin_pilot
+        federation_kind = _FEDERATION_KIND_FEDERATED
+    else:
+        raw_pilot = infer_pilot_case(payload)
+        if not raw_pilot and ":alert-" in row.entity_id:
+            raw_pilot = row.entity_id.rsplit("alert-", maxsplit=1)[-1]
+        if not raw_pilot:
+            return None
+        visible_pilot = str(raw_pilot).strip().lower()
+        origin_pilot = visible_pilot
+        federation_kind = _FEDERATION_KIND_LOCAL
+
+    # --- Alert attributes ---------------------------------------------
     pollutant = ngsi_property_value(payload, "thresholdBreached")
     if pollutant is None:
         pollutant = "pm25"
@@ -47,25 +86,7 @@ def alert_record_from_history_row(row: NgsiObservationHistory) -> dict[str, Any]
         value = _payload_float(payload, "no2")
     threshold = _payload_float(payload, "thresholdValue")
 
-    # Federation metadata
-    is_federated = row.source == FEDERATED_SOURCE
-    origin_pilot = ngsi_property_value(payload, "originPilot")
-    federation_kind = ngsi_property_value(payload, "federationKind")
-
-    if is_federated and not federation_kind:
-        federation_kind = _FEDERATION_KIND_FEDERATED
-
-    if not is_federated and not federation_kind:
-        federation_kind = _FEDERATION_KIND_LOCAL
-
-    # For federated alerts, pilot_case is the *peer* pilot (where the alert
-    # is visible), while origin_pilot records where the breach occurred.
-    if is_federated and origin_pilot:
-        visible_pilot = origin_pilot.strip().lower()
-    else:
-        visible_pilot = str(pilot).strip().lower()
-
-    result: dict[str, Any] = {
+    return {
         "pilot_case": visible_pilot,
         "entity_id": row.entity_id,
         "pollutant": str(pollutant),
@@ -74,10 +95,9 @@ def alert_record_from_history_row(row: NgsiObservationHistory) -> dict[str, Any]
         "threshold": threshold,
         "source": str(source),
         "observed_at": row.observed_at.isoformat() if row.observed_at else None,
-        "origin_pilot": str(origin_pilot).strip().lower() if origin_pilot else visible_pilot,
-        "federation_kind": federation_kind or _FEDERATION_KIND_LOCAL,
+        "origin_pilot": origin_pilot,
+        "federation_kind": federation_kind,
     }
-    return result
 
 
 async def fetch_active_alerts(
@@ -86,10 +106,12 @@ async def fetch_active_alerts(
     max_age_hours: int = DEFAULT_ALERT_MAX_AGE_HOURS,
     allowed_pilots: tuple[str, ...] | None = None,
 ) -> list[dict[str, Any]]:
-    """Return the latest alert per pilot within the dedup window.
+    """Return the latest alert per origin within the dedup window.
 
     Includes both local alerts (``ml-inference-alert``) and cross-border
-    federated alerts (``ml-inference-alert-federated``).
+    federated alerts (``ml-inference-alert-federated``).  Keys by
+    ``(federation_kind, origin_pilot)`` so that a Nestos user with both a
+    local Nestos alert **and** a federated Sandanski→Nestos alert sees both.
     """
     cutoff = datetime.now(UTC) - timedelta(hours=max_age_hours)
     query = (
@@ -105,17 +127,20 @@ async def fetch_active_alerts(
     rows = result.scalars().all()
 
     allowed = {pilot.lower() for pilot in allowed_pilots} if allowed_pilots else None
-    latest_by_pilot: dict[str, dict[str, Any]] = {}
+    # Key: (federation_kind, origin_pilot) → latest record
+    latest_by_key: dict[tuple[str, str], dict[str, Any]] = {}
     for row in rows:
         record = alert_record_from_history_row(row)
         if record is None:
             continue
-        pilot = record["pilot_case"]
-        if allowed is not None and pilot not in allowed:
+        # Filter by the **visibility** pilot_case (peer for federated, origin for local)
+        visibility_pilot = record["pilot_case"]
+        if allowed is not None and visibility_pilot not in allowed:
             continue
-        if pilot not in latest_by_pilot:
-            latest_by_pilot[pilot] = record
-    return list(latest_by_pilot.values())
+        key = (record["federation_kind"], record["origin_pilot"])
+        if key not in latest_by_key:
+            latest_by_key[key] = record
+    return list(latest_by_key.values())
 
 
 def enrich_facility_features_with_alerts(
@@ -128,7 +153,12 @@ def enrich_facility_features_with_alerts(
     they are visible) and carry provenance metadata so the UI can label
     them distinctly from local alerts.
     """
-    by_pilot = {str(item["pilot_case"]).lower(): item for item in alerts}
+    # Build a list of alerts per pilot (a pilot may have both local + federated)
+    by_pilot: dict[str, list[dict[str, Any]]] = {}
+    for item in alerts:
+        pilot_key = str(item["pilot_case"]).lower()
+        by_pilot.setdefault(pilot_key, []).append(item)
+
     features = feature_collection.get("features") or []
     enriched: list[dict[str, Any]] = []
     for feature in features:
@@ -137,8 +167,12 @@ def enrich_facility_features_with_alerts(
         props = dict(feature.get("properties") or {})
         pilot = props.get("pilot_region") or props.get("pilot_case")
         pilot_key = str(pilot).strip().lower() if pilot else ""
-        alert = by_pilot.get(pilot_key)
-        if alert:
+        pilot_alerts = by_pilot.get(pilot_key, [])
+        if pilot_alerts:
+            # Prefer the local alert for map enrichment (awareness), but
+            # surface federated provenance if only a federated alert exists.
+            local_alerts = [a for a in pilot_alerts if a.get("federation_kind") == "local"]
+            alert = local_alerts[0] if local_alerts else pilot_alerts[0]
             props["alert_active"] = True
             props["alert_level"] = alert.get("risk_level")
             props["alert_pollutant"] = alert.get("pollutant")

@@ -271,14 +271,20 @@ def check_risk_thresholds(
 
             create_proposal_from_alert_sync(breach)
 
-            # Cross-border federation: publish a federated copy to the peer pilot
+            # Cross-border federation: publish a federated copy to the peer pilot.
+            # Both federate_alert and notify_peer_pilot_users are async; chain
+            # them in a single run_async call to avoid nested event loops.
             try:
                 from sharing.federation import federate_alert, notify_peer_pilot_users, peer_pilot
 
                 peer = peer_pilot(breach.pilot_case)
-                federated = run_async(federate_alert(breach))
-                if federated:
-                    run_async(notify_peer_pilot_users(breach, breach.pilot_case, peer))
+
+                async def _federate_and_notify() -> None:
+                    federated = await federate_alert(breach, dedup_hours=dedup_hours)
+                    if federated:
+                        await notify_peer_pilot_users(breach, breach.pilot_case, peer)
+
+                run_async(_federate_and_notify())
             except Exception as federation_exc:
                 logger.warning("Federation skipped for %s: %s", breach.pilot_case, federation_exc)
         except Exception as exc:

@@ -95,6 +95,7 @@ class UserNotification(Base):
     notification_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     recipient_sub: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     recipient_role: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    pilot_case: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     proposal_id: Mapped[str | None] = mapped_column(
         String(36),
         ForeignKey("proposals.proposal_id", ondelete="CASCADE"),

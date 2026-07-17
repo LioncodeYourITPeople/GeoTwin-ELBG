@@ -226,7 +226,14 @@ export function NotificationBell({ initialUnreadCount = 0 }: NotificationBellPro
                           !item.read_at && "bg-muted/40",
                         )}
                       >
-                        <p className="font-medium leading-snug">{item.title}</p>
+                        <div className="flex items-start gap-2">
+                          {item.notification_type === "cross_border_alert" ? (
+                            <span className="shrink-0 mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                              {t("federated_badge")}
+                            </span>
+                          ) : null}
+                          <p className="font-medium leading-snug">{item.title}</p>
+                        </div>
                         <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                           {item.body}
                         </p>

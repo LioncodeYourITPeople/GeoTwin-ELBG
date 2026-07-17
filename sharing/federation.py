@@ -12,7 +12,7 @@ from broker.historization import record_entity_observation
 from broker.service import broker_is_configured, upsert_entity
 from broker.smart_models import build_air_quality_observed
 from broker.validation import validate_entity_or_raise
-from ml.data.async_bridge import run_async, run_with_db, run_with_session
+from ml.data.async_bridge import run_with_session
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +36,10 @@ def peer_pilot(pilot: str) -> str:
     return peer
 
 
-def _federated_entity_id(
-    origin_entity_id: str,
-    origin_pilot: str,
-    peer: str,
-) -> str:
+# ---- Entity ID helpers ---------------------------------------------------
+
+
+def _federated_entity_id(origin_pilot: str, peer: str) -> str:
     """Build a distinct NGSI-LD entity id for the federated copy.
 
     The entity id encodes provenance: which pilot originated the alert and
@@ -54,13 +53,37 @@ def _federated_entity_id(
     )
 
 
+_FEDERATED_ID_SUFFIX_RE: Any = None
+
+
+def parse_federated_entity_id(entity_id: str) -> tuple[str, str] | None:
+    """Extract (origin_pilot, peer) from a federated entity id.
+
+    Returns ``None`` when *entity_id* does not match the federated pattern.
+    """
+    marker = "alert-federated-"
+    if marker not in entity_id:
+        return None
+    suffix = entity_id.rsplit(marker, maxsplit=1)[-1]  # "nestos-to-sandanski"
+    if "-to-" not in suffix:
+        return None
+    origin, peer = suffix.rsplit("-to-", maxsplit=1)
+    origin = origin.strip().lower()
+    peer = peer.strip().lower()
+    if origin and peer:
+        return (origin, peer)
+    return None
+
+
 def federated_entity_id_for_dedup(
-    origin_entity_id: str,
     origin_pilot: str,
     peer: str,
 ) -> str:
     """Public helper for dedup lookups — returns the same id as persistence."""
-    return _federated_entity_id(origin_entity_id, origin_pilot, peer)
+    return _federated_entity_id(origin_pilot, peer)
+
+
+# ---- Dedup ----------------------------------------------------------------
 
 
 def _recent_federated_entity_ids(
@@ -88,9 +111,14 @@ def _recent_federated_entity_ids(
         return result.scalar_one_or_none() is not None
 
     try:
+        from ml.data.async_bridge import run_with_db
+
         return run_with_db(_check)
     except Exception:
         return False
+
+
+# ---- Entity builder -------------------------------------------------------
 
 
 def _build_federated_entity(
@@ -100,16 +128,17 @@ def _build_federated_entity(
 ) -> dict[str, Any]:
     """Build an NGSI-LD alert entity for the federated copy.
 
-    The entity preserves the origin pilot's metadata (municipality, country,
-    coordinates) but carries ``originPilot`` and ``federationKind`` properties
-    so consumers can distinguish federated from local alerts.
+    The NGSI ``pilotCase`` is set to the **peer** (visibility) pilot so that
+    standard ``infer_pilot_case`` / ``allowed_pilots`` filtering matches the
+    peer pilot's users.  ``originPilot`` records where the breach actually
+    occurred for provenance.
     """
     local_id = f"alert-federated-{origin_pilot}-to-{peer}"
-    pilot_enum = PilotCase(origin_pilot) if origin_pilot in set(PilotCase.__members__.values()) else PilotCase.NESTOS
+    peer_enum = PilotCase(peer) if peer in set(PilotCase.__members__.values()) else PilotCase.NESTOS
     entity = build_air_quality_observed(
         local_id,
         municipality=breach.municipality,
-        pilot_case=pilot_enum,
+        pilot_case=peer_enum,
         country_code=_country_code(breach.country_code),
         data_source=DataSource.FORECAST,
         coordinates=(breach.longitude, breach.latitude),
@@ -136,6 +165,9 @@ def _country_code(value: str) -> CountryCode:
         return CountryCode.GR
 
 
+# ---- Persist + publish (pure async — no nested run_async) ------------------
+
+
 async def _persist_federated(entity: dict[str, Any]) -> None:
     validate_entity_or_raise(entity)
     if broker_is_configured():
@@ -147,11 +179,15 @@ async def _persist_federated(entity: dict[str, Any]) -> None:
     await run_with_session(_persist)
 
 
-async def federate_alert(breach: Any) -> bool:
+async def federate_alert(breach: Any, *, dedup_hours: int = 6) -> bool:
     """Publish a federated copy of a threshold breach to the peer pilot.
 
     Returns True if a federated entity was published, False if dedup skipped
     or an error occurred.  Federation failure never raises — it is logged.
+
+    This is a **pure async** function.  Callers must ``await`` it from an
+    existing async context; the caller (``check_risk_thresholds``) uses
+    ``run_async`` to bridge into sync.
     """
     origin_pilot = breach.pilot_case.strip().lower()
     try:
@@ -160,8 +196,8 @@ async def federate_alert(breach: Any) -> bool:
         logger.debug("No peer pilot for %s — skipping federation", origin_pilot)
         return False
 
-    federated_id = _federated_entity_id(f"alert-{origin_pilot}", origin_pilot, peer)
-    if _recent_federated_entity_ids(federated_id, dedup_hours=6):
+    federated_id = _federated_entity_id(origin_pilot, peer)
+    if _recent_federated_entity_ids(federated_id, dedup_hours=dedup_hours):
         logger.debug(
             "Federated alert already exists for %s within dedup window — skipping",
             origin_pilot,
@@ -171,7 +207,7 @@ async def federate_alert(breach: Any) -> bool:
     entity = _build_federated_entity(breach, origin_pilot, peer)
 
     try:
-        run_async(_persist_federated(entity))
+        await _persist_federated(entity)
         logger.info(
             "Federated alert from %s to %s (pollutant=%s, risk=%s)",
             origin_pilot,
@@ -190,6 +226,9 @@ async def federate_alert(breach: Any) -> bool:
         return False
 
 
+# ---- Record helper (for callers that need an alert dict) -------------------
+
+
 def federated_alert_record(
     breach: Any,
     origin_pilot: str,
@@ -200,7 +239,7 @@ def federated_alert_record(
         "pilot_case": peer,
         "origin_pilot": origin_pilot,
         "federation_kind": "federated",
-        "entity_id": _federated_entity_id(f"alert-{origin_pilot}", origin_pilot, peer),
+        "entity_id": _federated_entity_id(origin_pilot, peer),
         "pollutant": breach.pollutant,
         "risk_level": breach.risk_level,
         "value": breach.value,
@@ -210,17 +249,22 @@ def federated_alert_record(
     }
 
 
+# ---- Notifications (peer-scoped via pilot_case column) --------------------
+
+
 async def notify_peer_pilot_users(
     breach: Any,
     origin_pilot: str,
     peer: str,
 ) -> None:
-    """Create in-app notifications for peer-pilot operator roles.
+    """Create peer-pilot-scoped in-app notifications for cross-border alerts.
 
-    Uses the existing ``UserNotification`` model and ``_notify_role`` pattern
-    from the governance proposals module.  Notifications are scoped to the
-    peer pilot's ``admin`` and ``municipal-employee`` roles so that operators
-    in the peer municipality are aware of cross-border risk events.
+    Notifications carry ``recipient_role=admin`` / ``municipal-employee`` **and**
+    ``pilot_case=peer`` so that ``list_notifications`` / ``unread_notification_count``
+    filter by the user's home pilot and only peer-pilot operators see them.
+
+    Researchers are intentionally excluded (following the same product choice as
+    governance proposal notifications — operators/admins are the action-takers).
     """
     from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE
     from db.models.proposal import UserNotification
@@ -245,6 +289,7 @@ async def notify_peer_pilot_users(
                     notification_id=str(uuid.uuid4()),
                     recipient_sub=None,
                     recipient_role=role,
+                    pilot_case=peer,
                     proposal_id=None,
                     notification_type="cross_border_alert",
                     title=title,
