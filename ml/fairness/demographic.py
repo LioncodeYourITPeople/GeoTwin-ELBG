@@ -18,6 +18,7 @@ def risk_label_rates_by_demo_bin(
     thresholds: tuple[float, ...] = (0.18, 0.22),
     config: RiskLabelConfig | None = None,
     min_n: int = _DEFAULT_MIN_N,
+    high_risk_spread_threshold: float = 0.15,
 ) -> dict[str, Any]:
     """Risk-label distribution within each Eurostat aggregate bin.
 
@@ -65,7 +66,7 @@ def risk_label_rates_by_demo_bin(
     ]
     if len(high_risk_shares) >= 2:
         spread = max(high_risk_shares) - min(high_risk_shares)
-        if spread > 0.15:
+        if spread > high_risk_spread_threshold:
             flags.append(
                 f"High-risk label share spread {spread:.3f} across "
                 f"{col_name} bins"

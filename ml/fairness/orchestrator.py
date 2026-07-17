@@ -156,6 +156,9 @@ def run_fairness_assessment(config: FairnessConfig) -> FairnessReportResult:
                 frame,
                 feature_columns=feature_columns_filtered,
                 pilot_cases=config.pilot_cases,
+                f1_gap_threshold=config.f1_gap_threshold,
+                cross_pilot_spread_threshold=config.cross_pilot_spread_threshold,
+                min_n=config.min_subgroup_n,
             )
         except Exception as exc:
             logger.warning("Geographic RF breakdown failed: %s", exc)
@@ -186,6 +189,7 @@ def run_fairness_assessment(config: FairnessConfig) -> FairnessReportResult:
                 col_name=col,
                 thresholds=thresh,
                 min_n=config.min_subgroup_n,
+                high_risk_spread_threshold=config.high_risk_spread_threshold,
             )
             if demo_risk_rates is None:
                 demo_risk_rates = {}
@@ -197,7 +201,9 @@ def run_fairness_assessment(config: FairnessConfig) -> FairnessReportResult:
     if not geojson_paths:
         geojson_paths = tuple(_generate_fixtures(config, config.output_dir))
         limitations.append("Used synthetic facility fixtures (no real GeoJSON provided).")
-    vuln = coverage_from_geojson_files(geojson_paths)
+    vuln = coverage_from_geojson_files(
+        geojson_paths, coverage_gap_threshold=config.coverage_gap_threshold,
+    )
 
     report = build_fairness_report(
         geo_rf=geo_rf,

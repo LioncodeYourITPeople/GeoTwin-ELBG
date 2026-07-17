@@ -20,8 +20,6 @@ from ml.forest.risk import (
 )
 from ml.forest.validate import pilot_case_baseline_accuracy
 
-_MIN_PILOT_N = 30
-
 
 def _subset_classification_metrics(
     frame: pd.DataFrame,
@@ -44,6 +42,9 @@ def rf_geographic_breakdown(
     feature_columns: tuple[str, ...],
     config: RiskLabelConfig | None = None,
     pilot_cases: tuple[str, ...] = ("nestos", "sandanski"),
+    f1_gap_threshold: float = 0.10,
+    cross_pilot_spread_threshold: float = 0.15,
+    min_n: int = 30,
 ) -> dict[str, Any]:
     """Per-pilot RF classification performance for geographic fairness."""
     if frame.empty:
@@ -90,21 +91,21 @@ def rf_geographic_breakdown(
         pilot_f1 = stats.get("macro_f1")
         if overall_f1 is not None and pilot_f1 is not None:
             gap = abs(overall_f1 - pilot_f1)
-            if gap > 0.10:
+            if gap > f1_gap_threshold:
                 flags.append(
                     f"Geographic disparity: {pilot} macro_f1={pilot_f1:.3f} "
                     f"vs overall={overall_f1:.3f} (gap={gap:.3f})"
                 )
-        if stats.get("n", 0) < _MIN_PILOT_N and stats.get("n", 0) > 0:
-            flags.append(f"Small subgroup: {pilot} n={stats['n']} < {_MIN_PILOT_N}")
+        if stats.get("n", 0) < min_n and stats.get("n", 0) > 0:
+            flags.append(f"Small subgroup: {pilot} n={stats['n']} < {min_n}")
 
-    pilots_with_data = [p for p, s in by_pilot.items() if s.get("n", 0) >= _MIN_PILOT_N]
+    pilots_with_data = [p for p, s in by_pilot.items() if s.get("n", 0) >= min_n]
     if len(pilots_with_data) >= 2:
         f1_values = [by_pilot[p]["macro_f1"] for p in pilots_with_data if by_pilot[p].get("macro_f1") is not None]
         if f1_values:
             max_f1 = max(f1_values)
             min_f1 = min(f1_values)
-            if max_f1 > 0 and (max_f1 - min_f1) / max_f1 > 0.15:
+            if max_f1 > 0 and (max_f1 - min_f1) / max_f1 > cross_pilot_spread_threshold:
                 flags.append(
                     f"Cross-pilot F1 range {min_f1:.3f}–{max_f1:.3f} "
                     f"({(max_f1 - min_f1) / max_f1:.1%} relative spread)"

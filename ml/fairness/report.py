@@ -10,18 +10,30 @@ from typing import Any
 from ml.ops.lineage import git_commit
 
 
+def _collect_flags(obj: Any) -> list[str]:
+    """Recursively collect ``flags`` lists from nested dicts."""
+    flags: list[str] = []
+    if isinstance(obj, dict):
+        if "flags" in obj and isinstance(obj["flags"], list):
+            flags.extend(obj["flags"])
+        for value in obj.values():
+            if isinstance(value, dict):
+                flags.extend(_collect_flags(value))
+    return flags
+
+
 def build_fairness_report(
     *,
     geo_rf: dict[str, Any] | None = None,
     demo_rf: dict[str, Any] | None = None,
     demo_risk_rates: dict[str, Any] | None = None,
     vulnerability: dict[str, Any] | None = None,
+    lstm: dict[str, Any] | None = None,
     limitations: list[str] | None = None,
 ) -> dict[str, Any]:
     all_flags: list[str] = []
-    for block in [geo_rf, demo_rf, demo_risk_rates, vulnerability]:
-        if block and "flags" in block:
-            all_flags.extend(block["flags"])
+    for block in [geo_rf, demo_rf, demo_risk_rates, vulnerability, lstm]:
+        all_flags.extend(_collect_flags(block))
 
     models_section: dict[str, Any] = {}
     if geo_rf is not None or demo_rf is not None:
@@ -35,6 +47,15 @@ def build_fairness_report(
             f for f in all_flags if "F1" in f or "macro_f1" in f or "geographic" in f.lower()
         ]
         models_section["random_forest_risk"] = rf_block
+
+    if lstm is not None:
+        models_section["lstm_forecast"] = lstm
+    elif "lstm_forecast" not in models_section:
+        models_section["lstm_forecast"] = {
+            "status": "skipped",
+            "reason": "no evaluation artifacts",
+            "by_pilot": {},
+        }
 
     report: dict[str, Any] = {
         "generated_at": datetime.now(UTC).isoformat(),
@@ -87,6 +108,17 @@ def fairness_report_to_markdown(report: dict[str, Any]) -> str:
             n = stats.get("n", 0)
             f1 = stats.get("macro_f1", "N/A")
             lines.append(f"- **{pilot}**: n={n}, macro_f1={f1}")
+        lines.append("")
+
+    lstm = report.get("models", {}).get("lstm_forecast", {})
+    if lstm.get("status") == "skipped":
+        lines.append("## LSTM Forecast")
+        lines.append(f"**Status:** skipped — {lstm.get('reason', 'no artifacts')}")
+        lines.append("")
+    elif lstm.get("by_pilot"):
+        lines.append("## LSTM Forecast")
+        for pilot, stats in lstm["by_pilot"].items():
+            lines.append(f"- **{pilot}**: {stats}")
         lines.append("")
 
     demo = report.get("demographic_risk_rates", {})

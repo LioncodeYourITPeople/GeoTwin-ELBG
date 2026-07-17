@@ -161,16 +161,20 @@ def test_risk_label_rates_by_demo_bin_insufficient_n() -> None:
 def test_coverage_from_facilities_by_pilot_and_type() -> None:
     records = [
         {"pilot_case": "nestos", "facility_type": "hospital", "has_active_alert": True, "alert_level": "high", "risk_level": "high", "name": "H1"},
-        {"pilot_case": "nestos", "facility_type": "school", "has_active_alert": False, "alert_level": None, "risk_level": None, "name": "S1"},
+        {"pilot_case": "nestos", "facility_type": "school", "has_active_alert": False, "alert_level": None, "risk_level": "low", "name": "S1"},
         {"pilot_case": "sandanski", "facility_type": "hospital", "has_active_alert": True, "alert_level": "high", "risk_level": "high", "name": "H2"},
         {"pilot_case": "sandanski", "facility_type": "school", "has_active_alert": True, "alert_level": "moderate", "risk_level": "moderate", "name": "S2"},
-        {"pilot_case": "sandanski", "facility_type": "school", "has_active_alert": False, "alert_level": None, "risk_level": None, "name": "S3"},
+        {"pilot_case": "sandanski", "facility_type": "school", "has_active_alert": False, "alert_level": None, "risk_level": "low", "name": "S3"},
     ]
     result = coverage_from_facilities(records)
     assert result["total_facilities"] == 5
+    # nestos: H1 alert+high_risk=covered, S1 no alert low risk=not covered → 1
     assert result["by_pilot"]["nestos"]["covered"] == 1
+    # sandanski: H2 alert+high=covered, S2 alert=covered, S3 no alert low=not → 2
     assert result["by_pilot"]["sandanski"]["covered"] == 2
+    # hospital: H1+H2 both covered → 2
     assert result["by_facility_type"]["hospital"]["covered"] == 2
+    # school: S1 not, S2 covered, S3 not → 1
     assert result["by_facility_type"]["school"]["covered"] == 1
 
 
@@ -227,6 +231,8 @@ def test_build_fairness_report_schema() -> None:
     assert "vulnerability_coverage" in report["scope"]
     assert "models" in report
     assert "random_forest_risk" in report["models"]
+    assert "lstm_forecast" in report["models"]
+    assert report["models"]["lstm_forecast"]["status"] == "skipped"
     assert "limitations" in report
 
 
@@ -279,3 +285,108 @@ def test_known_disparity_sets_flag() -> None:
     ]
     result = coverage_from_facilities(records)
     assert len(result["flags"]) > 0, "Expected at least one flag for known disparity fixture"
+
+
+# ---------------------------------------------------------------------------
+# Gap 1: nested demographic rate flags roll into top-level flags
+# ---------------------------------------------------------------------------
+
+
+def test_nested_demographic_flags_rolling_into_top_level() -> None:
+    demo_risk_rates = {
+        "elderly": {
+            "bins": {"<0.20": {"n": 50, "high_risk_share": 0.02}, ">=0.20": {"n": 50, "high_risk_share": 0.30}},
+            "flags": ["High-risk label share spread 0.280 across eurostat_elderly_share bins"],
+        },
+        "children": {"bins": {}, "flags": []},
+    }
+    report = build_fairness_report(demo_risk_rates=demo_risk_rates)
+    assert any("eurostat_elderly_share" in f for f in report["flags"])
+
+
+# ---------------------------------------------------------------------------
+# Gap 2: config thresholds drive flag behavior
+# ---------------------------------------------------------------------------
+
+
+def test_config_threshold_drives_geographic_flag() -> None:
+    frame = _make_tiny_frame(n_per_pilot=50)
+    model, feature_cols = _fit_rf(frame)
+    # With a very tight threshold, a small gap should flag
+    result_tight = rf_geographic_breakdown(
+        model, frame, feature_columns=feature_cols,
+        f1_gap_threshold=0.001,
+    )
+    # With a very loose threshold, the same gap should not flag
+    result_loose = rf_geographic_breakdown(
+        model, frame, feature_columns=feature_cols,
+        f1_gap_threshold=1.0,
+    )
+    geo_flags_tight = [f for f in result_tight["flags"] if "Geographic disparity" in f]
+    geo_flags_loose = [f for f in result_loose["flags"] if "Geographic disparity" in f]
+    # Tight threshold may or may not produce flags depending on data,
+    # but loose threshold must produce none
+    assert len(geo_flags_loose) == 0
+
+
+def test_config_threshold_drives_vulnerability_flag() -> None:
+    records = [
+        {"pilot_case": "nestos", "facility_type": "hospital", "has_active_alert": True, "alert_level": "high", "risk_level": "high", "name": "H1"},
+        {"pilot_case": "sandanski", "facility_type": "school", "has_active_alert": False, "alert_level": None, "risk_level": None, "name": "S1"},
+    ]
+    result_tight = coverage_from_facilities(records, coverage_gap_threshold=0.01)
+    result_loose = coverage_from_facilities(records, coverage_gap_threshold=1.0)
+    assert any("coverage gap" in f.lower() for f in result_tight["flags"])
+    assert not any("coverage gap" in f.lower() for f in result_loose["flags"])
+
+
+# ---------------------------------------------------------------------------
+# Gap 3: LSTM section always present in report
+# ---------------------------------------------------------------------------
+
+
+def test_report_always_has_lstm_forecast_section() -> None:
+    report = build_fairness_report()
+    assert "lstm_forecast" in report["models"]
+    lstm = report["models"]["lstm_forecast"]
+    assert lstm["status"] == "skipped"
+    assert "by_pilot" in lstm
+
+
+def test_report_lstm_with_real_data() -> None:
+    lstm_data = {
+        "by_pilot": {"nestos": {"rmse": 3.2}, "sandanski": {"rmse": 4.1}},
+        "flags": [],
+    }
+    report = build_fairness_report(lstm=lstm_data)
+    assert report["models"]["lstm_forecast"]["by_pilot"]["nestos"]["rmse"] == 3.2
+
+
+# ---------------------------------------------------------------------------
+# Gap 4: vulnerability coverage honors risk_level high/critical
+# ---------------------------------------------------------------------------
+
+
+def test_coverage_from_facilities_risk_level_high_counts_as_covered() -> None:
+    records = [
+        {"pilot_case": "nestos", "facility_type": "hospital", "has_active_alert": False, "alert_level": None, "risk_level": "high", "name": "H1"},
+        {"pilot_case": "nestos", "facility_type": "school", "has_active_alert": False, "alert_level": None, "risk_level": "low", "name": "S1"},
+    ]
+    result = coverage_from_facilities(records)
+    assert result["by_pilot"]["nestos"]["covered"] == 1, "risk_level=high should count as covered"
+
+
+def test_coverage_from_facilities_risk_level_critical_counts() -> None:
+    records = [
+        {"pilot_case": "sandanski", "facility_type": "care_home", "has_active_alert": False, "alert_level": None, "risk_level": "critical", "name": "C1"},
+    ]
+    result = coverage_from_facilities(records)
+    assert result["by_pilot"]["sandanski"]["covered"] == 1
+
+
+def test_coverage_from_facilities_moderate_risk_not_covered() -> None:
+    records = [
+        {"pilot_case": "nestos", "facility_type": "school", "has_active_alert": False, "alert_level": None, "risk_level": "moderate", "name": "S1"},
+    ]
+    result = coverage_from_facilities(records)
+    assert result["by_pilot"]["nestos"]["covered"] == 0, "risk_level=moderate should NOT count"

@@ -32,11 +32,21 @@ Performance sliced by municipality-level Eurostat aggregates — **no individual
 
 Facility-level alert and risk coverage:
 
-- **By pilot:** share of facilities with active alert or high/critical risk
+- **By pilot:** share of facilities with active alert **or** high/critical `risk_level`
 - **By facility type:** hospital, school, care_home coverage rates
-- **Disparity flags:** coverage gap > 20% between pilots
+- **Disparity flags:** coverage gap > 20% between pilots (configurable via `coverage_gap_threshold`)
 
-### D. Report Artifact
+### D. LSTM Forecast
+
+The report always includes a `models.lstm_forecast` section. When no LSTM evaluation artifacts exist, the section is emitted as:
+
+```json
+"lstm_forecast": { "status": "skipped", "reason": "no evaluation artifacts", "by_pilot": {} }
+```
+
+When per-pilot LSTM evaluation metrics are available, they populate `by_pilot` and any disparity flags.
+
+### E. Report Artifact
 
 ```json
 {
@@ -44,7 +54,8 @@ Facility-level alert and risk coverage:
   "git_commit": "...",
   "scope": ["geographic", "demographic_context", "vulnerability_coverage"],
   "models": {
-    "random_forest_risk": { "overall": {}, "by_pilot": {}, "by_demo_bin": {}, "flags": [] }
+    "random_forest_risk": { "overall": {}, "by_pilot": {}, "by_demo_bin": {}, "flags": [] },
+    "lstm_forecast": { "status": "skipped", "reason": "no evaluation artifacts", "by_pilot": {} }
   },
   "demographic_risk_rates": { "elderly": {}, "children": {} },
   "vulnerability_coverage": { "by_pilot": {}, "by_facility_type": {}, "flags": [] },
@@ -74,23 +85,25 @@ python -m ml assess-fairness --fail-on-flags
 
 ## Thresholds and Flags
 
-| Flag | Threshold | Rationale |
-|---|---|---|
-| Pilot F1 gap | > 0.10 absolute vs overall | Material geographic performance disparity |
-| Cross-pilot F1 spread | > 15% relative | Unequal model quality across municipalities |
-| Small subgroup | n < 30 | Unreliable per-pilot estimates |
-| Demo-bin F1 spread | > 0.10 absolute | Performance varies by demographic context |
-| High-risk share spread | > 0.15 absolute across bins | Unequal risk assignment by demographic context |
-| Coverage gap | > 0.20 absolute between pilots | Unequal alert/facility coverage |
+All thresholds are configurable via `FairnessConfig` fields.
 
-Thresholds are configurable via `FairnessConfig`.
+| Flag | Config field | Default | Rationale |
+|---|---|---|---|
+| Pilot F1 gap | `f1_gap_threshold` | 0.10 | Material geographic performance disparity |
+| Cross-pilot F1 spread | `cross_pilot_spread_threshold` | 0.15 | Unequal model quality across municipalities |
+| Small subgroup | `min_subgroup_n` | 30 | Unreliable per-pilot estimates |
+| Demo-bin F1 spread | `f1_gap_threshold` (reused) | 0.10 | Performance varies by demographic context |
+| High-risk share spread | `high_risk_spread_threshold` | 0.15 | Unequal risk assignment by demographic context |
+| Coverage gap | `coverage_gap_threshold` | 0.20 | Unequal alert/facility coverage |
 
 ## Limitations
 
 - Uses aggregate Eurostat municipality-level shares, not individual demographics
 - Synthetic fixtures in CI mode; re-run with live data for production conclusions
-- Vulnerability coverage depends on available GeoJSON fixtures and alert state at assessment time
+- Vulnerability coverage counts facilities with active alert or high/critical `risk_level` from GeoJSON properties; joining RF risk scores onto POIs by proximity is not implemented
+- LSTM section emits `skipped` unless evaluation artifacts with per-pilot metrics are available
 - Does not retrain or modify models — report and flags only
+- All flags propagate from nested sub-blocks (including demographic risk-rate bins) to the top-level `flags` array and affect `--fail-on-flags`
 
 ## Ethics Alignment
 
