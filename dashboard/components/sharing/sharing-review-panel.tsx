@@ -11,20 +11,36 @@ import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SHARE_STATUS_LABELS, type ShareRequest } from "@/lib/sharing-types";
+import { municipalityLabel } from "@/lib/pilots";
+import { userIsAdmin } from "@/lib/roles";
+import {
+  canReviewShareRequest,
+  homePilotFromUser,
+  SHARE_STATUS_LABELS,
+  type ShareRequest,
+} from "@/lib/sharing-types";
+import { userHasMinRole } from "@/lib/api-test-roles";
 import { cn } from "@/lib/utils";
+import type { AuthUser } from "@/lib/session";
 
 type SharingReviewPanelProps = {
   request: ShareRequest;
-  userRoles: string[];
+  user: AuthUser;
 };
 
-export function SharingReviewPanel({ request }: SharingReviewPanelProps) {
+export function SharingReviewPanel({ request, user }: SharingReviewPanelProps) {
   const t = useTranslations("sharing");
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rationale, setRationale] = useState("");
+
+  const homePilot = homePilotFromUser(user);
+  const canDecide = canReviewShareRequest(request, {
+    homePilot,
+    isAdmin: userIsAdmin(user.roles),
+    canDecide: userHasMinRole(user.roles, "operator"),
+  });
 
   async function decide(action: "approve" | "reject") {
     setLoading(true);
@@ -65,16 +81,29 @@ export function SharingReviewPanel({ request }: SharingReviewPanelProps) {
         </Alert>
       ) : null}
 
+      {!canDecide && request.status === "pending" ? (
+        <Alert>
+          <AlertTitle>{t("awaiting_title")}</AlertTitle>
+          <AlertDescription>
+            {t("awaiting_approval", {
+              pilot: municipalityLabel(request.provider_pilot),
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle>{SHARE_STATUS_LABELS[request.status] ?? request.status}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <p>
-            <span className="text-muted-foreground">{t("provider")}:</span> {request.provider_pilot}
+            <span className="text-muted-foreground">{t("provider")}:</span>{" "}
+            {municipalityLabel(request.provider_pilot)}
           </p>
           <p>
-            <span className="text-muted-foreground">{t("consumer")}:</span> {request.consumer_pilot}
+            <span className="text-muted-foreground">{t("consumer")}:</span>{" "}
+            {municipalityLabel(request.consumer_pilot)}
           </p>
           <p>
             <span className="text-muted-foreground">{t("purpose")}:</span> {request.purpose}
@@ -82,24 +111,32 @@ export function SharingReviewPanel({ request }: SharingReviewPanelProps) {
           <p>
             <span className="text-muted-foreground">{t("policy")}:</span> {request.policy_id}
           </p>
-          <label className="block space-y-1">
-            <span className="text-muted-foreground">{t("rationale")}</span>
-            <textarea
-              className="min-h-24 w-full rounded-md border bg-background px-3 py-2"
-              value={rationale}
-              onChange={(event) => setRationale(event.target.value)}
-            />
-          </label>
-          {request.status === "pending" ? (
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={loading} onClick={() => void decide("approve")}>
-                {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : null}
-                {t("approve")}
-              </Button>
-              <Button variant="outline" disabled={loading} onClick={() => void decide("reject")}>
-                {t("reject")}
-              </Button>
-            </div>
+          {canDecide ? (
+            <>
+              <label className="block space-y-1">
+                <span className="text-muted-foreground">{t("rationale")}</span>
+                <textarea
+                  className="min-h-24 w-full rounded-md border bg-background px-3 py-2"
+                  value={rationale}
+                  onChange={(event) => setRationale(event.target.value)}
+                />
+              </label>
+              {request.status === "pending" ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button disabled={loading} onClick={() => void decide("approve")}>
+                    {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {t("approve")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={loading}
+                    onClick={() => void decide("reject")}
+                  >
+                    {t("reject")}
+                  </Button>
+                </div>
+              ) : null}
+            </>
           ) : null}
         </CardContent>
       </Card>

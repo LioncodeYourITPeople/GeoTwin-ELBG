@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { SharingReviewPanel } from "@/components/sharing/sharing-review-panel";
 import { backendJson } from "@/lib/backend";
@@ -12,6 +12,10 @@ type PageProps = {
 export default async function SharingReviewPage({ params }: PageProps) {
   const { id } = await params;
   const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
   const request = await backendJson<ShareRequest>(
     `/api/sharing/requests/${encodeURIComponent(id)}`,
   ).catch(() => null);
@@ -20,7 +24,5 @@ export default async function SharingReviewPage({ params }: PageProps) {
     notFound();
   }
 
-  return (
-    <SharingReviewPanel request={request} userRoles={user?.roles ?? []} />
-  );
+  return <SharingReviewPanel request={request} user={user} />;
 }

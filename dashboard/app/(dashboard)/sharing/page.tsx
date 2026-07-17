@@ -2,9 +2,14 @@ import { SharingPanel } from "@/components/sharing/sharing-panel";
 import { backendJson } from "@/lib/backend";
 import type { ShareGrantListResponse, ShareRequestListResponse } from "@/lib/sharing-types";
 import { getCurrentUser } from "@/lib/session";
+import { redirect } from "next/navigation";
 
 export default async function SharingPage() {
   const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
   const [requestsRes, grantsRes] = await Promise.all([
     backendJson<ShareRequestListResponse>("/api/sharing/requests").catch(() => ({
       requests: [],
@@ -20,7 +25,7 @@ export default async function SharingPage() {
     <SharingPanel
       initialRequests={requestsRes.requests}
       initialGrants={grantsRes.grants}
-      userRoles={user?.roles ?? []}
+      user={user}
     />
   );
 }

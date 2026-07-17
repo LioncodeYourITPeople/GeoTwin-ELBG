@@ -1,3 +1,9 @@
+import {
+  isPilotRealm,
+  normalizePilotRealm,
+  type PilotRealm,
+} from "@/lib/pilots";
+
 export type ShareRequest = {
   request_id: string;
   dataset_id: string;
@@ -46,3 +52,39 @@ export const SHARE_STATUS_LABELS: Record<string, string> = {
   rejected: "Rejected",
   revoked: "Revoked",
 };
+
+/** The other pilot municipality (Nestos ↔ Sandanski). */
+export function peerPilot(home: PilotRealm): PilotRealm {
+  return home === "nestos" ? "sandanski" : "nestos";
+}
+
+export function municipalObservationsDatasetId(pilot: PilotRealm): string {
+  return `${pilot}-municipal-observations`;
+}
+
+export function homePilotFromUser(user: {
+  pilotCase: string | null;
+  realm: string | null;
+}): PilotRealm {
+  return normalizePilotRealm(user.pilotCase ?? user.realm);
+}
+
+export function canReviewShareRequest(
+  request: ShareRequest,
+  options: {
+    homePilot: PilotRealm;
+    isAdmin: boolean;
+    canDecide: boolean;
+  },
+): boolean {
+  if (!options.canDecide || request.status !== "pending") {
+    return false;
+  }
+  if (options.isAdmin) {
+    return true;
+  }
+  return (
+    isPilotRealm(request.provider_pilot) &&
+    normalizePilotRealm(request.provider_pilot) === options.homePilot
+  );
+}

@@ -90,9 +90,11 @@ async def create_share_request(
         raise ShareWorkflowError("Consumer pilot must differ from provider pilot")
 
     user_pilot = _user_pilot(user)
-    if user.has_role(ROLE_MUNICIPAL_EMPLOYEE):
-        if user_pilot != normalized_consumer:
-            raise ShareWorkflowError("Municipal employees can only request for their own pilot")
+    if not user.has_role(ROLE_ADMIN):
+        if not user_pilot or user_pilot != normalized_consumer:
+            raise ShareWorkflowError(
+                "Users can only request cross-pilot access for their own pilot",
+            )
 
     policy_id = dataset.policy_id or "cross-pilot-municipal"
     odrl_offer = build_odrl_offer(

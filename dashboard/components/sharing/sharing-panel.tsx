@@ -16,7 +16,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { userHasMinRole } from "@/lib/api-test-roles";
+import { municipalityLabel } from "@/lib/pilots";
+import { userIsAdmin } from "@/lib/roles";
 import {
+  canReviewShareRequest,
+  homePilotFromUser,
+  municipalObservationsDatasetId,
+  peerPilot,
   SHARE_STATUS_LABELS,
   type ShareGrant,
   type ShareGrantListResponse,
@@ -25,11 +31,12 @@ import {
 } from "@/lib/sharing-types";
 import { cn } from "@/lib/utils";
 import { LINK_HIGHLIGHT } from "@/lib/theme-highlights";
+import type { AuthUser } from "@/lib/session";
 
 type SharingPanelProps = {
   initialRequests: ShareRequest[];
   initialGrants: ShareGrant[];
-  userRoles: string[];
+  user: AuthUser;
 };
 
 function statusBadgeClass(status: string): string {
@@ -53,7 +60,7 @@ function formatTimestamp(value: string | null | undefined): string {
 export function SharingPanel({
   initialRequests,
   initialGrants,
-  userRoles,
+  user,
 }: SharingPanelProps) {
   const [requests, setRequests] = useState(initialRequests);
   const [grants, setGrants] = useState(initialGrants);
@@ -62,8 +69,12 @@ export function SharingPanel({
   const [requesting, setRequesting] = useState(false);
   const t = useTranslations("sharing");
   const tc = useTranslations("common");
-  const canDecide = userHasMinRole(userRoles, "operator");
-  const canRequest = userHasMinRole(userRoles, "authenticated");
+
+  const homePilot = homePilotFromUser(user);
+  const otherPilot = peerPilot(homePilot);
+  const isAdmin = userIsAdmin(user.roles);
+  const canDecide = userHasMinRole(user.roles, "operator");
+  const canRequest = userHasMinRole(user.roles, "authenticated");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -87,7 +98,7 @@ export function SharingPanel({
     }
   }, [t]);
 
-  const createDemoRequest = useCallback(async () => {
+  const createCrossPilotRequest = useCallback(async () => {
     setRequesting(true);
     setError(null);
     try {
@@ -95,8 +106,8 @@ export function SharingPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          dataset_id: "nestos-municipal-observations",
-          consumer_pilot: "sandanski",
+          dataset_id: municipalObservationsDatasetId(otherPilot),
+          consumer_pilot: homePilot,
           purpose: "cross-border-research",
         }),
       });
@@ -109,11 +120,16 @@ export function SharingPanel({
     } finally {
       setRequesting(false);
     }
-  }, [refresh, t]);
+  }, [homePilot, otherPilot, refresh, t]);
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("page_title")} description={t("page_desc")} icon={Share2} />
+      <PageHeader
+        title={t("page_title")}
+        description={t("page_desc")}
+        icon={Share2}
+        meta={t("your_pilot", { pilot: municipalityLabel(homePilot) })}
+      />
 
       {error ? (
         <Alert variant="destructive">
@@ -128,9 +144,9 @@ export function SharingPanel({
           {tc("refresh")}
         </Button>
         {canRequest ? (
-          <Button size="sm" onClick={() => void createDemoRequest()} disabled={requesting}>
+          <Button size="sm" onClick={() => void createCrossPilotRequest()} disabled={requesting}>
             {requesting ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {t("request_nestos_access")}
+            {t("request_peer_access", { pilot: municipalityLabel(otherPilot) })}
           </Button>
         ) : null}
       </div>
@@ -144,40 +160,59 @@ export function SharingPanel({
           {requests.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("no_requests")}</p>
           ) : (
-            requests.map((request) => (
-              <div
-                key={request.request_id}
-                className="flex flex-col gap-2 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-1">
-                  <p className="font-medium">{request.dataset_id}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {request.provider_pilot} → {request.consumer_pilot} · {request.purpose}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatTimestamp(request.created_at)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "rounded-full px-2.5 py-0.5 text-xs font-medium",
-                      statusBadgeClass(request.status),
-                    )}
-                  >
-                    {SHARE_STATUS_LABELS[request.status] ?? request.status}
-                  </span>
-                  {canDecide && request.status === "pending" ? (
-                    <Link
-                      href={`/sharing/${request.request_id}`}
-                      className={cn("text-sm font-medium", LINK_HIGHLIGHT)}
+            requests.map((request) => {
+              const showReview = canReviewShareRequest(request, {
+                homePilot,
+                isAdmin,
+                canDecide,
+              });
+              const awaiting =
+                request.status === "pending" &&
+                request.consumer_pilot === homePilot &&
+                !showReview;
+              return (
+                <div
+                  key={request.request_id}
+                  className="flex flex-col gap-2 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <p className="font-medium">{request.dataset_id}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {municipalityLabel(request.provider_pilot)} →{" "}
+                      {municipalityLabel(request.consumer_pilot)} · {request.purpose}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatTimestamp(request.created_at)}
+                    </p>
+                    {awaiting ? (
+                      <p className="text-xs text-amber-800 dark:text-amber-200">
+                        {t("awaiting_approval", {
+                          pilot: municipalityLabel(request.provider_pilot),
+                        })}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={cn(
+                        "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                        statusBadgeClass(request.status),
+                      )}
                     >
-                      {t("review")}
-                    </Link>
-                  ) : null}
+                      {SHARE_STATUS_LABELS[request.status] ?? request.status}
+                    </span>
+                    {showReview ? (
+                      <Link
+                        href={`/sharing/${request.request_id}`}
+                        className={cn("text-sm font-medium", LINK_HIGHLIGHT)}
+                      >
+                        {t("review")}
+                      </Link>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </CardContent>
       </Card>
@@ -195,7 +230,8 @@ export function SharingPanel({
               <div key={grant.grant_id} className="rounded-lg border p-4">
                 <p className="font-medium">{grant.dataset_id}</p>
                 <p className="text-sm text-muted-foreground">
-                  {grant.provider_pilot} → {grant.consumer_pilot}
+                  {municipalityLabel(grant.provider_pilot)} →{" "}
+                  {municipalityLabel(grant.consumer_pilot)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {t("expires")} {formatTimestamp(grant.expires_at)}
