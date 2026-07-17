@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Download, LoaderCircle, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -15,6 +16,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
 import { LINK_HIGHLIGHT } from "@/lib/theme-highlights";
 import { municipalityLabel } from "@/lib/pilots";
 import { getDashboardProfile } from "@/lib/roles";
@@ -25,17 +28,58 @@ import {
   type DataExportResponse,
 } from "@/lib/my-data-types";
 
+type ProfileData = {
+  id: string;
+  username: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  enabled: boolean;
+  pilotCase: string | null;
+  roles: string[];
+};
+
 type MyDataPanelProps = {
   user: AuthUser;
   initialExport: DataExportResponse | null;
+  initialProfile: ProfileData | null;
 };
 
-export function MyDataPanel({ user, initialExport }: MyDataPanelProps) {
+async function readError(response: Response): Promise<string> {
+  try {
+    const payload = (await response.json()) as { error?: string };
+    if (payload.error) {
+      return payload.error;
+    }
+  } catch {
+    /* ignore */
+  }
+  return response.statusText || "Request failed";
+}
+
+export function MyDataPanel({
+  user,
+  initialExport,
+  initialProfile,
+}: MyDataPanelProps) {
   const t = useTranslations("my_data");
+  const tc = useTranslations("common");
+  const router = useRouter();
   const [exportData, setExportData] = useState(initialExport);
+  const [profile, setProfile] = useState<ProfileData | null>(initialProfile);
   const [loading, setLoading] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [deleteResult, setDeleteResult] = useState<DataDeletionResponse | null>(null);
+
+  const [email, setEmail] = useState(initialProfile?.email ?? user.email ?? "");
+  const [firstName, setFirstName] = useState(initialProfile?.firstName ?? "");
+  const [lastName, setLastName] = useState(initialProfile?.lastName ?? "");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const sections = useMemo(
     () => (exportData ? summarizeExport(exportData) : []),
@@ -46,6 +90,41 @@ export function MyDataPanel({ user, initialExport }: MyDataPanelProps) {
     () => sections.reduce((sum, section) => sum + section.count, 0),
     [sections],
   );
+
+  const accountTypeKey =
+    getDashboardProfile(user.roles) === "admin"
+      ? "account_admin"
+      : getDashboardProfile(user.roles) === "municipal"
+        ? "account_municipal"
+        : "account_research";
+
+  useEffect(() => {
+    if (initialProfile) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/me/profile", { cache: "no-store" });
+        if (!response.ok) {
+          return;
+        }
+        const payload = (await response.json()) as { profile: ProfileData };
+        if (cancelled) {
+          return;
+        }
+        setProfile(payload.profile);
+        setEmail(payload.profile.email);
+        setFirstName(payload.profile.firstName);
+        setLastName(payload.profile.lastName);
+      } catch {
+        /* keep session-based fallback */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialProfile]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -108,6 +187,66 @@ export function MyDataPanel({ user, initialExport }: MyDataPanelProps) {
     }
   }, [t]);
 
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    setSavingProfile(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await fetch("/api/me/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, firstName, lastName }),
+      });
+      if (!response.ok) {
+        throw new Error(await readError(response));
+      }
+      const payload = (await response.json()) as { profile: ProfileData };
+      setProfile(payload.profile);
+      setEmail(payload.profile.email);
+      setFirstName(payload.profile.firstName);
+      setLastName(payload.profile.lastName);
+      setSuccess(t("profile_saved"));
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("profile_save_failed"));
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function changePassword(event: FormEvent) {
+    event.preventDefault();
+    if (newPassword !== confirmPassword) {
+      setError(t("passwords_mismatch"));
+      return;
+    }
+    setSavingPassword(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await fetch("/api/me/password", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      if (!response.ok) {
+        throw new Error(await readError(response));
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setSuccess(t("password_saved"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("password_save_failed"));
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
+  const displayUsername =
+    profile?.username || user.username || user.email || "—";
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -151,6 +290,13 @@ export function MyDataPanel({ user, initialExport }: MyDataPanelProps) {
         </Alert>
       ) : null}
 
+      {success ? (
+        <Alert>
+          <AlertTitle>{tc("success")}</AlertTitle>
+          <AlertDescription>{success}</AlertDescription>
+        </Alert>
+      ) : null}
+
       {deleteResult ? (
         <Alert>
           <AlertTitle>{t("delete_success_title")}</AlertTitle>
@@ -163,40 +309,126 @@ export function MyDataPanel({ user, initialExport }: MyDataPanelProps) {
           <CardTitle>{t("profile_title")}</CardTitle>
           <CardDescription>{t("profile_desc")}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          <p>
-            <span className="font-medium">{t("field_name")}:</span>{" "}
-            {user.name ?? "—"}
-          </p>
-          <p>
-            <span className="font-medium">{t("field_email")}:</span>{" "}
-            {user.email ?? "—"}
-          </p>
-          <p>
-            <span className="font-medium">{t("field_username")}:</span>{" "}
-            {user.username ?? "—"}
-          </p>
-          <p>
-            <span className="font-medium">{t("field_roles")}:</span>{" "}
-            {user.roles.length > 0 ? user.roles.join(", ") : "—"}
-          </p>
-          <p>
-            <span className="font-medium">{t("field_account_type")}:</span>{" "}
-            {t(
-              getDashboardProfile(user.roles) === "admin"
-                ? "account_admin"
-                : getDashboardProfile(user.roles) === "municipal"
-                  ? "account_municipal"
-                  : "account_research",
-            )}
-          </p>
-          <p>
-            <span className="font-medium">{t("field_pilot")}:</span>{" "}
-            {getDashboardProfile(user.roles) === "admin"
-              ? t("pilot_all")
-              : municipalityLabel(user.pilotCase ?? user.realm)}
-          </p>
-          <p className="text-xs text-muted-foreground">{t("keycloak_note")}</p>
+        <CardContent>
+          <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => void saveProfile(e)}>
+            <FormField id="profile-username" label={t("field_username")}>
+              {(fieldProps) => (
+                <Input {...fieldProps} value={displayUsername} disabled />
+              )}
+            </FormField>
+            <FormField id="profile-email" label={t("field_email")} required>
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              )}
+            </FormField>
+            <FormField id="profile-first" label={t("field_first_name")}>
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  value={firstName}
+                  onChange={(event) => setFirstName(event.target.value)}
+                />
+              )}
+            </FormField>
+            <FormField id="profile-last" label={t("field_last_name")}>
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  value={lastName}
+                  onChange={(event) => setLastName(event.target.value)}
+                />
+              )}
+            </FormField>
+            <div className="space-y-2 text-sm sm:col-span-2">
+              <p>
+                <span className="font-medium">{t("field_account_type")}:</span>{" "}
+                {t(accountTypeKey)}
+              </p>
+              <p>
+                <span className="font-medium">{t("field_roles")}:</span>{" "}
+                {(profile?.roles ?? user.roles).length > 0
+                  ? (profile?.roles ?? user.roles).join(", ")
+                  : "—"}
+              </p>
+              <p>
+                <span className="font-medium">{t("field_pilot")}:</span>{" "}
+                {getDashboardProfile(user.roles) === "admin"
+                  ? t("pilot_all")
+                  : municipalityLabel(
+                      profile?.pilotCase ?? user.pilotCase ?? user.realm,
+                    )}
+              </p>
+            </div>
+            <div className="sm:col-span-2">
+              <Button type="submit" disabled={savingProfile}>
+                {savingProfile ? (
+                  <LoaderCircle className="size-4 animate-spin" />
+                ) : null}
+                {t("save_profile")}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("password_title")}</CardTitle>
+          <CardDescription>{t("password_desc")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="grid max-w-md gap-4" onSubmit={(e) => void changePassword(e)}>
+            <FormField id="current-password" label={t("field_current_password")} required>
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                />
+              )}
+            </FormField>
+            <FormField id="new-password" label={t("field_new_password")} required>
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                />
+              )}
+            </FormField>
+            <FormField id="confirm-password" label={t("field_confirm_password")} required>
+              {(fieldProps) => (
+                <Input
+                  {...fieldProps}
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                />
+              )}
+            </FormField>
+            <Button type="submit" disabled={savingPassword}>
+              {savingPassword ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : null}
+              {t("change_password")}
+            </Button>
+          </form>
         </CardContent>
       </Card>
 

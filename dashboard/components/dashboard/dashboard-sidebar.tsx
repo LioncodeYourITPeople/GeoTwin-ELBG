@@ -16,11 +16,6 @@ import {
   type DashboardNavItem,
 } from "@/lib/dashboard-nav";
 import { trapFocus } from "@/lib/focus-trap";
-import {
-  getKeycloakPublicConfig,
-  keycloakAccountUrl,
-  keycloakConfigForRealm,
-} from "@/lib/keycloak-config";
 import { municipalityLabel } from "@/lib/pilots";
 import { ACCOUNT_TYPE_TKEYS, getDashboardProfile } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -125,11 +120,6 @@ function SidebarContent({
     profile === "admin"
       ? tDash("all_pilots")
       : municipalityLabel(user.pilotCase ?? user.realm);
-  const accountUrl = keycloakAccountUrl(
-    user.realm
-      ? keycloakConfigForRealm(user.realm)
-      : getKeycloakPublicConfig(),
-  );
   const navGroups = filterDashboardNavGroups(DASHBOARD_NAV_GROUPS, user.roles);
 
   return (
@@ -167,11 +157,12 @@ function SidebarContent({
       </nav>
 
       <div className="border-t border-border/60 p-3">
-        <a
-          href={accountUrl}
+        <Link
+          href="/my-data"
           className="mb-3 flex items-center gap-2.5 rounded-lg border border-border/60 bg-muted/25 p-2.5 transition-colors hover:border-primary/30 hover:bg-muted/40"
           title={tDash("manage_account", { email: user.email ?? displayName })}
-          aria-label={tDash("open_keycloak")}
+          aria-label={tDash("open_profile")}
+          onClick={onNavigate}
         >
           <div
             className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary"
@@ -194,7 +185,7 @@ function SidebarContent({
               </p>
             ) : null}
           </div>
-        </a>
+        </Link>
         <div className="mb-3 flex items-center justify-between">
           <LocaleThemeControls />
           <NotificationBell initialUnreadCount={initialUnreadCount} />
