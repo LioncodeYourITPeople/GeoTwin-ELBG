@@ -482,8 +482,6 @@ export function SensitivityPanel({
 
   return (
     <div className="space-y-6">
-      <AiNoticeBanner feature="sensitivity" />
-
       {showPageHeader ? (
         <PageHeader
           icon={BarChart3}
@@ -504,6 +502,8 @@ export function SensitivityPanel({
           </Link>
         </div>
       )}
+
+      <AiNoticeBanner feature="sensitivity" />
 
       <Alert>
         <AlertTitle>{t('model_based_estimates')}</AlertTitle>
