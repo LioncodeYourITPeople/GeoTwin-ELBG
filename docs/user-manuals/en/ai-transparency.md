@@ -27,7 +27,7 @@ Under the EU AI Act (Regulation 2024/1689), GeoTwin is treated as a **limited-ri
 - Estimates are statistical — not physical simulations of every street
 - Confidence can be medium or low when input data are sparse
 - Explainability via SHAP feature attribution is available on risk-alert proposals (TreeExplainer for Random Forest, GradientExplainer for LSTM)
-- Bias and fairness across neighbourhoods are assessed automatically via `ml assess-fairness` (geographic, demographic-context, and vulnerability coverage diagnostics); see [Fairness Assessment](../../ml/Fairness.md)
+- Bias and fairness across neighbourhoods are regularly assessed to ensure risk scores are consistent regardless of location
 
 ## Human review
 
