@@ -2,7 +2,7 @@
 
 **Project:** GeoTwin LDT (101226211)  
 **Status:** Template — adopt by municipal/consortium resolution  
-**Related:** [PD1](../PD1-Data-Management-Plan.md), [DGB review checklist](DGB-review-checklist.md)
+**Related:** [PD1](../PD1-Data-Management-Plan.md), [PD4](../PD4-Governance-Schema.md), [DGB review checklist](DGB-review-checklist.md)
 
 ---
 
@@ -24,12 +24,13 @@ Quorum: Chair + at least one pilot representative + technical lead.
 
 ## 3. Responsibilities
 
-1. Review and approve updates to PD1, RoPA, and retention defaults  
+1. Review and approve updates to PD1, PD4, RoPA, and retention defaults  
 2. Review cross-border DSA and DPA templates before signature  
 3. Quarterly compliance review (checklist)  
 4. Oversight of personal-data breach response  
 5. Confirm EU AI Act limited-risk transparency remains accurate (notices, model cards, human oversight)  
-6. Escalate unresolved ethics issues to the consortium steering group  
+6. Confirm ODRL policy freeze changes (§7.2 of PD4) before deployment  
+7. Escalate unresolved ethics issues to the consortium steering group  
 
 ## 4. Meetings
 

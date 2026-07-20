@@ -16,6 +16,7 @@ It is intended as **input to PD5** (Communication, Dissemination, Sustainability
 | Topic | Where it is documented |
 | --- | --- |
 | Architecture & local services | [Services.md](Services.md), [Description.md](Description.md), [PD3 Pilot Scope & Architecture](PD3-Pilot-Scope-and-Architecture.md) |
+| Governance / ODRL / IP (PD4) | [PD4 Governance Schema](PD4-Governance-Schema.md), [Data-Sharing.md](Data-Sharing.md) |
 | Interoperability / MIMs Plus (PD2) | [PD2 Interoperability Self-Assessment](PD2-Interoperability-Self-Assessment.md), [compliance/pd2/](compliance/pd2/) |
 | API reference | OpenAPI at `GET /docs` when the REST API is running |
 | User guides (non-technical) | [user-manuals/en/](user-manuals/en/) and [user-manuals/el/](user-manuals/el/) |
@@ -376,6 +377,7 @@ The following bullets can be incorporated into the consortium PD5 report as **ev
 | [user-manuals/en/README.md](user-manuals/en/README.md) | End-user guides |
 | [Description.md](Description.md) | Project context & work plan |
 | [PD3-Pilot-Scope-and-Architecture.md](PD3-Pilot-Scope-and-Architecture.md) | Formal M6 pilot scope, architecture, standards, OSS roadmap |
+| [PD4-Governance-Schema.md](PD4-Governance-Schema.md) | M9 ODRL freeze, IP framework, post-pilot exploitation |
 | [PD2-Interoperability-Self-Assessment.md](PD2-Interoperability-Self-Assessment.md) | MIMs Plus evidence pack for ISAQ M2/M15 |
 | [References.md](References.md) | External standards & APIs |
 

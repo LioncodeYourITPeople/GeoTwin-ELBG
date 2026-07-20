@@ -4,7 +4,7 @@
 **Deliverable:** PD2 (M2 baseline + M15 re-assessment)  
 **Version:** 1.0  
 **Status:** Evidence pack ready — official ISAQ XLSX submissions archived under [compliance/pd2/](compliance/pd2/)  
-**Related:** [PD1](PD1-Data-Management-Plan.md), [PD3](PD3-Pilot-Scope-and-Architecture.md), [Description §2.4](Description.md), [Sustainability & Adoption](Sustainability-and-Adoption.md), [References](References.md)
+**Related:** [PD1](PD1-Data-Management-Plan.md), [PD3](PD3-Pilot-Scope-and-Architecture.md), [PD4](PD4-Governance-Schema.md), [Description §2.4](Description.md), [Sustainability & Adoption](Sustainability-and-Adoption.md), [References](References.md)
 
 ---
 
@@ -131,6 +131,7 @@ Paths are relative to the repository root unless noted.
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
 | ODRL policy templates | `catalog/policies/*.jsonld` | consortium-research, cross-pilot-municipal, confidential-admin |
+| Governance freeze (PD4) | [`docs/PD4-Governance-Schema.md`](PD4-Governance-Schema.md) | Policy catalogue, IP, post-pilot rights |
 | Policy loader | `sharing/odrl.py` | Offer construction |
 | Access decisions | `sharing/access.py` | open / restricted / confidential enforcement |
 | Workflow | `sharing/workflow.py` | request → decide → grant → revoke |
@@ -139,6 +140,8 @@ Paths are relative to the repository root unless noted.
 | Audit | `GET /api/sharing/audit` | Accountability trail |
 
 **Demo:** create share request as Sandanski researcher for Nestos municipal observations; approve as Nestos municipal; fetch distribution with grant.
+
+**Gap for Full:** municipal **signed** DSA referencing frozen policy IDs; DGB M9 assent to PD4.
 
 ### 5.5 MIM4 — Geospatial interfaces
 
@@ -238,7 +241,7 @@ Ordered by likely ISAQ impact:
 | P0 | Signed DSA/DPA + DGB minutes | Legal / municipalities | `docs/legal/` + archive link in `compliance/pd2/` |
 | P0 | Live (non-mock) CAMS/CDSE in pilot env | Ops | ingestion README; `.env` |
 | P1 | Production Keycloak + secrets | Ops | IONOS / DR TODOs |
-| P1 | PD4 ODRL/IP freeze | Governance | PD4 TODO |
+| P1 | PD4 ODRL/IP freeze | Governance | [PD4](PD4-Governance-Schema.md) (done — await DGB M9 assent) |
 | P2 | PROV-O lineage | Tech | W3C PROV-O TODO |
 | P2 | LDES or documented deferral accepted by helpdesk | Tech | LDES TODO |
 | P3 | OGC API Features (optional) | Tech | Map-Layers upgrade |

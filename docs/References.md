@@ -1,5 +1,7 @@
 # References
 
+- [LDT4SSC](https://knowledgehub.ldt4ssc.eu/)
+
 ## Authentication & Identity
 
 - [Keycloak](https://www.keycloak.org)
@@ -33,7 +35,9 @@
 
 - [DCAT-AP](https://joinup.ec.europa.eu/collection/semantic-interoperability-community-semic/solution/dcat-application-profile-data-portals-europe)
 - [Eclipse Dataspace Connector](https://github.com/eclipse-edc/Connector)
+- [ODRL 2.2](https://www.w3.org/TR/odrl-model/)
 - [SIMPL](https://simpl.org/simpl/platform/)
+- [GeoTwin PD4 Governance Schema](PD4-Governance-Schema.md)
 
 ## Geospatial & Environment
 

@@ -4,7 +4,7 @@
 **Deliverable:** PD3 (M6)  
 **Version:** 1.0  
 **Status:** VALIDATE complete — technical baseline for DEFINE (M7–M11)  
-**Related:** [Description](Description.md), [Services](Services.md), [PD1 Data Management Plan](PD1-Data-Management-Plan.md), [Smart Data Models](smart-data-models/README.md), [Sustainability & Adoption](Sustainability-and-Adoption.md)
+**Related:** [Description](Description.md), [Services](Services.md), [PD1 Data Management Plan](PD1-Data-Management-Plan.md), [PD4 Governance Schema](PD4-Governance-Schema.md), [Smart Data Models](smart-data-models/README.md), [Sustainability & Adoption](Sustainability-and-Adoption.md)
 
 ---
 
@@ -22,7 +22,7 @@ This document is the formal **PD3** deliverable. It closes the LDT4SSC **VALIDAT
 | Standards selection | §7 |
 | Open-source development roadmap | §8 |
 
-Operational ethics, GDPR classification, and DPA/DSA templates remain in [PD1](PD1-Data-Management-Plan.md). Governance policies and post-pilot IP are deferred to **PD4 (M9)**. Consortium dissemination and business model belong to **PD5 (M17)**; technical reuse evidence is summarised in [Sustainability-and-Adoption.md](Sustainability-and-Adoption.md).
+Operational ethics, GDPR classification, and DPA/DSA templates remain in [PD1](PD1-Data-Management-Plan.md). ODRL policy freeze, IP framework, and post-pilot exploitation rights are in [PD4](PD4-Governance-Schema.md). Consortium dissemination and business model belong to **PD5 (M17)**; technical reuse evidence is summarised in [Sustainability-and-Adoption.md](Sustainability-and-Adoption.md).
 
 ---
 
@@ -305,7 +305,7 @@ References: [References.md](References.md). Interoperability scoring: **PD2** (M
 
 ### 7.1 ODRL & dataspace
 
-Cross-pilot sovereign exchange uses REST workflows equivalent in *intent* to a dataspace connector (request → decide → time-boxed grant → audited distribution access). Legal DSA/DPA templates: [legal/](legal/). Formal IP/exploitation clauses: **PD4**.
+Cross-pilot sovereign exchange uses REST workflows equivalent in *intent* to a dataspace connector (request → decide → time-boxed grant → audited distribution access). Legal DSA/DPA templates: [legal/](legal/). Formal IP/exploitation clauses and frozen ODRL catalogue: [PD4](PD4-Governance-Schema.md).
 
 ### 7.2 LDES roadmap note
 
@@ -330,20 +330,20 @@ All pilot software is developed as open source in [LioncodeYourITPeople/GeoTwin-
 | REST API | `rest/` | Complete | UAT fixes | KPI / DR endpoints mature |
 | Dashboard | `dashboard/` | Complete | Planner UX polish | Citizen consultation surfaces |
 | Catalog DCAT | `catalog/` | Complete | Extra distributions | ≥8 LDT4SSC assets listed |
-| Sharing / ODRL | `sharing/` | Complete | PD4 policy freeze | Post-pilot rights |
+| Sharing / ODRL | `sharing/` | Complete | [PD4](PD4-Governance-Schema.md) policy freeze | Post-pilot rights |
 | ML forecast / risk | `ml/` | Complete | Retrain on live data | Continuous ops |
 | What-if / sensitivity | `ml/whatif`, `ml/sensitivity` | Complete | Planner workshops | Exploitation demos |
 | Map API | `storage/map/`, map routers | Complete | Layer pack expansion | Optional OGC API Features |
 | Auth | `auth/` | Dual realm done | Production Keycloak mode | DR-aligned IdP |
 | Cron | `cron/` | Schedules defined | Prod cadence | Monitoring alerts |
-| Docs / manuals | `docs/` | PD1+PD3+user manuals | PD4 | PD5 + marketplace |
+| Docs / manuals | `docs/` | PD1+PD3+user manuals | [PD4](PD4-Governance-Schema.md) | PD5 + marketplace |
 
 ### 8.2 Publication targets
 
 | Milestone | Open-source action |
 | --- | --- |
 | M6 (this deliverable) | Architecture and roadmap frozen; public GitHub baseline |
-| M9 | PD4 governance schema; PROV-O increments |
+| M9 | [PD4](PD4-Governance-Schema.md) governance schema; PROV-O increments |
 | M14 | Cross-border validation workshop artefacts |
 | M15–M18 | Register ≥8 assets in LDT4SSC Repository / Toolbox Marketplace |
 

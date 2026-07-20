@@ -32,6 +32,7 @@ Use with [DGB Terms of Reference](DGB-Terms-of-Reference.md) and evidence under 
 - [ ] Active ODRL grants within DSA scope  
 - [ ] Expired grants revoked  
 - [ ] No undocumented external transfers  
+- [ ] PD4 frozen policy IDs still match `catalog/policies/` (or change control recorded)  
 
 ## 5. Incidents and security
 
