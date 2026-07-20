@@ -207,7 +207,12 @@ function ActionButton({
 
   if (action.kind === "link" && action.href) {
     return (
-      <Button render={<Link href={action.href} />} size="sm" variant="outline">
+      <Button
+        render={<Link href={action.href} />}
+        nativeButton={false}
+        size="sm"
+        variant="outline"
+      >
         <ExternalLink className="size-3.5" />
         {action.label}
       </Button>
