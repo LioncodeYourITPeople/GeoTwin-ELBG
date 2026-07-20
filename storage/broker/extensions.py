@@ -13,6 +13,11 @@ GEOTWIN_TERMS: dict[str, str] = {
     "forecastHorizonHours": f"{GEOTWIN_NAMESPACE}forecastHorizonHours",
     "vulnerabilityScore": f"{GEOTWIN_NAMESPACE}vulnerabilityScore",
     "facilityType": f"{GEOTWIN_NAMESPACE}facilityType",
+    "generatedByRun": f"{GEOTWIN_NAMESPACE}generatedByRun",
+    "modelVersion": f"{GEOTWIN_NAMESPACE}modelVersion",
+    "modelName": f"{GEOTWIN_NAMESPACE}modelName",
+    "softwareCommit": f"{GEOTWIN_NAMESPACE}softwareCommit",
+    "provenance": f"{GEOTWIN_NAMESPACE}provenance",
 }
 
 GEOTWIN_EXTENSION_ATTRS = frozenset(GEOTWIN_TERMS.keys())

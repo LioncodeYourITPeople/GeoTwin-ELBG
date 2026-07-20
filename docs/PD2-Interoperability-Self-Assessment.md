@@ -69,7 +69,7 @@ Levels: **Initial (1)** · **Partial (2)** · **Full (3)** — as defined in the
 | **MIM5** | Security — OAuth2 / OIDC | Yes* | Partial–Full | Full | Keycloak dual realm, RBAC |
 | **MIM6** | Indicators / smart-community metrics | Yes | Initial–Partial | Full | KPI evidence API, catalog, analytics |
 | **MIM7** | Ecosystem / marketplace readiness | — | Initial | Partial | OSS repo, asset inventory (PD5 track) |
-| **MIM8** | LDT provenance / twin semantics | — | Initial | Partial | Model cards, historization; PROV-O/LDES deferred |
+| **MIM8** | LDT provenance / twin semantics | — | Initial | Partial | PROV-O bundles + model cards + historization |
 
 \*Description lists MIM5 for security; some LDT4SSC materials label security under MIM6. Answer ISAQ under whichever heading the questionnaire uses for **identity & access**.
 
@@ -199,7 +199,10 @@ Paths are relative to the repository root unless noted.
 
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
-| Entity provenance fields | Alert federation URN / pilot origin (`sharing/federation.py`) | Cross-border lineage hints |
+| PROV-O dataset bundles | `GET /api/catalog/datasets/{id}/provenance`, [`catalog/prov.py`](../catalog/prov.py) | Entity / Activity / Agent JSON-LD |
+| DCAT `prov:*` links | `GET /catalog.jsonld`, [`docs/Provenance.md`](Provenance.md) | Compact lineage on every open dataset |
+| Inference entity Properties | `generatedByRun`, `modelVersion`, `provenance` on published forecasts/risk | Run-level lineage |
+| Entity federation fields | Alert federation URN / pilot origin (`sharing/federation.py`) | Cross-border derivation hints |
 | Historization | Timescale observation history | Temporal trail of NGSI-LD values |
 | Model cards | Catalog ML datasets + SHAP flags | Training/limitation disclosure |
 | Dataset builder docs | `docs/ml/Dataset.md`, `docs/ml/Prediction.md` | Feature/source lineage narrative |
@@ -207,10 +210,10 @@ Paths are relative to the repository root unless noted.
 
 **Still open (do not claim Full):**
 
-- W3C **PROV-O** full lineage — root `TODO`
+- End-to-end PROV for every historized observation write (ingestion-time activities)
 - **LDES** satellite event streams — root `TODO`
 
-Until those land, score MIM8 as **Initial** (M2) → **Partial** (M15) unless ISAQ accepts historization + model cards as stronger.
+Until LDES lands, score MIM8 as **Initial** (M2) → **Partial** (M15) with PROV-O evidence above.
 
 ---
 
@@ -242,7 +245,7 @@ Ordered by likely ISAQ impact:
 | P0 | Live (non-mock) CAMS/CDSE in pilot env | Ops | ingestion README; `.env` |
 | P1 | Production Keycloak + secrets | Ops | IONOS / DR TODOs |
 | P1 | PD4 ODRL/IP freeze | Governance | [PD4](PD4-Governance-Schema.md) (done — await DGB M9 assent) |
-| P2 | PROV-O lineage | Tech | W3C PROV-O TODO |
+| P2 | PROV-O lineage | Tech | [Provenance.md](Provenance.md) (partial — done) |
 | P2 | LDES or documented deferral accepted by helpdesk | Tech | LDES TODO |
 | P3 | OGC API Features (optional) | Tech | Map-Layers upgrade |
 | P3 | ≥8 marketplace assets registered | WP5/WP6 | LDT4SSC asset publication TODO |

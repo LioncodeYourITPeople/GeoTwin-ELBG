@@ -40,6 +40,7 @@ Cron schedules are validated against `cron/schedules.py` at test time to prevent
 | `GET /catalog.jsonld` | Public | DCAT-AP 3.0 catalog document |
 | `GET /catalog.rdf` | Public | Same as JSON-LD (`application/ld+json`) for harvester compatibility |
 | `GET /api/catalog/datasets/{id}/sidecars` | Public | List Garage JSON sidecars with public URLs |
+| `GET /api/catalog/datasets/{id}/provenance` | Public | W3C PROV-O JSON-LD lineage bundle ([Provenance.md](Provenance.md)) |
 | `GET /api/open/ngsi-ld/entities` | Public | NGSI-LD entity query (Scorpio proxy) |
 | `GET /api/open/ngsi-ld/history` | Public | Observation history from TimescaleDB |
 | `GET /api/open/layers` | Public | Environmental raster layer catalog |
@@ -49,7 +50,9 @@ Cron schedules are validated against `cron/schedules.py` at test time to prevent
 [`catalog/dcat.py`](../../catalog/dcat.py) maps manifest entries to:
 
 - REST API response objects (`DatasetItem`, `DistributionItem`)
-- DCAT-AP JSON-LD documents (`to_dcat_dataset`, `to_dcat_catalog`)
+- DCAT-AP JSON-LD documents (`to_dcat_dataset`, `to_dcat_catalog`) including compact `prov:*` links
+
+PROV-O bundles: [`catalog/prov.py`](../../catalog/prov.py) / [Provenance.md](Provenance.md).
 
 Accrual periodicity uses ISO 8601 intervals (`PT6H`, `P1D`, `P1W`, `P1M`) derived from cron expressions.
 

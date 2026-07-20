@@ -284,7 +284,7 @@ Description §3.8 links PD3 to AI technical documentation. At M6 these are in-re
 | Fairness assessment | `docs/ml/Fairness.md`, `ml/fairness/` |
 | Training data lineage | Dataset builder docs; catalog distributions |
 
-Full W3C PROV-O (MIM8) remains a follow-on track toward M9.
+Full W3C PROV-O (MIM8) is delivered as **partial** JSON-LD bundles and inference Properties — see [Provenance.md](Provenance.md). Post-pilot extensions (ingestion-time activities, LDES) remain open.
 
 ---
 
@@ -343,7 +343,7 @@ All pilot software is developed as open source in [LioncodeYourITPeople/GeoTwin-
 | Milestone | Open-source action |
 | --- | --- |
 | M6 (this deliverable) | Architecture and roadmap frozen; public GitHub baseline |
-| M9 | [PD4](PD4-Governance-Schema.md) governance schema; PROV-O increments |
+| M9 | [PD4](PD4-Governance-Schema.md) governance schema; [PROV-O](Provenance.md) increments |
 | M14 | Cross-border validation workshop artefacts |
 | M15–M18 | Register ≥8 assets in LDT4SSC Repository / Toolbox Marketplace |
 

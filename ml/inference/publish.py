@@ -11,6 +11,7 @@ from broker.service import broker_is_configured, upsert_entity
 from broker.smart_models import build_air_quality_observed
 from broker.historization import record_entity_observation
 from broker.validation import validate_entity_or_raise
+from catalog.prov import InferenceProvenance, attach_entity_provenance
 from ml.data.async_bridge import run_async, run_with_session
 from ml.inference.lstm import ForecastPoint, LstmForecastResult
 from ml.inference.risk import RiskScorePoint, RiskScoreResult
@@ -46,10 +47,14 @@ def _aqi_from_pm25(pm25: float) -> int:
     return min(500, max(0, round(pm25 * 2.5)))
 
 
-def forecast_entity(point: ForecastPoint) -> dict[str, Any]:
+def forecast_entity(
+    point: ForecastPoint,
+    *,
+    provenance: InferenceProvenance | None = None,
+) -> dict[str, Any]:
     """Build an NGSI-LD AirQualityObserved entity for a forecast point."""
     local_id = f"forecast-{point.pilot_case}-{point.horizon_hours}h"
-    return build_air_quality_observed(
+    entity = build_air_quality_observed(
         local_id,
         municipality=point.municipality,
         pilot_case=_pilot_case_enum(point.pilot_case),
@@ -63,9 +68,14 @@ def forecast_entity(point: ForecastPoint) -> dict[str, Any]:
         forecast_horizon_hours=point.horizon_hours,
         date_observed=point.forecast_at,
     )
+    return attach_entity_provenance(entity, provenance)
 
 
-def risk_entity(point: RiskScorePoint) -> dict[str, Any]:
+def risk_entity(
+    point: RiskScorePoint,
+    *,
+    provenance: InferenceProvenance | None = None,
+) -> dict[str, Any]:
     """Build an NGSI-LD AirQualityObserved entity for a risk score."""
     local_id = f"risk-{point.pilot_case}"
     entity = build_air_quality_observed(
@@ -89,7 +99,7 @@ def risk_entity(point: RiskScorePoint) -> dict[str, Any]:
         "type": "Property",
         "value": point.predicted_risk_level,
     }
-    return entity
+    return attach_entity_provenance(entity, provenance)
 
 
 async def _publish_entities(entities: list[dict[str, Any]]) -> PublishResult:
@@ -115,17 +125,27 @@ async def _publish_entities(entities: list[dict[str, Any]]) -> PublishResult:
     return result
 
 
-def publish_forecasts(forecast: LstmForecastResult) -> PublishResult:
+def publish_forecasts(
+    forecast: LstmForecastResult,
+    *,
+    provenance: InferenceProvenance | None = None,
+) -> PublishResult:
     """Publish LSTM forecast entities to Scorpio and TimescaleDB."""
-    entities = [forecast_entity(point) for point in forecast.forecasts]
+    entities = [
+        forecast_entity(point, provenance=provenance) for point in forecast.forecasts
+    ]
     if not entities:
         return PublishResult(errors=["No forecast entities to publish"])
     return run_async(_publish_entities(entities))
 
 
-def publish_risk_scores(risk: RiskScoreResult) -> PublishResult:
+def publish_risk_scores(
+    risk: RiskScoreResult,
+    *,
+    provenance: InferenceProvenance | None = None,
+) -> PublishResult:
     """Publish RF risk score entities to Scorpio and TimescaleDB."""
-    entities = [risk_entity(point) for point in risk.scores]
+    entities = [risk_entity(point, provenance=provenance) for point in risk.scores]
     if not entities:
         return PublishResult(errors=["No risk score entities to publish"])
     return run_async(_publish_entities(entities))

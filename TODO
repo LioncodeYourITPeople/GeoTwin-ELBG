@@ -22,7 +22,7 @@ DONE: PD1 data management plan [Data classification, GDPR/DPA, cross-border DSA,
 DONE: PD4 governance schema [ODRL policies, IP framework, post-pilot exploitation rights — M9; docs/PD4-Governance-Schema.md]
 TODO: LDT4SSC asset publication [Register ≥8 open-source assets in LDT4SSC Repository and Toolbox Marketplace — M15–M18]
 TODO: PD5 sustainability package [Stakeholder engagement history, cost–benefit analysis, business model — M17; technical input in docs/Sustainability-and-Adoption.md]
-TODO: W3C PROV-O provenance [Full MIM8 lineage for model outputs and datasets — target M9, partial extensions acceptable post-pilot]
+DONE: W3C PROV-O provenance [Partial MIM8 lineage for model outputs and datasets — catalog/prov.py, GET /api/catalog/datasets/{id}/provenance, inference entity Properties; docs/Provenance.md]
 TODO: LDES satellite streams [Linked Data Event Streams for temporal Sentinel/Copernicus feeds — not implemented; only mentioned in Description]
 TODO: e-Nestos IoT integration [Ingest Nestos environmental and water-level sensor feeds; WaterLevelObserved model deferred in smart-data-models]
 DONE: WCAG full dashboard coverage [Extend axe and manual audits beyond public routes to all authenticated dashboard pages]

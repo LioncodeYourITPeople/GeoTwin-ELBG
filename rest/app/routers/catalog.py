@@ -22,6 +22,7 @@ from catalog.dcat import (
     to_dcat_catalog,
 )
 from catalog.model_cards import enrich_model_card
+from catalog.prov import dataset_provenance
 from files.exceptions import FileStorageNotConfiguredError, FileStorageOperationError
 from files.service import garage_is_configured, list_objects_by_prefix
 from sharing.access import can_access_dataset
@@ -259,6 +260,22 @@ async def list_dataset_sidecars(dataset_id: str) -> SidecarListResponse:
         items=items,
         total=len(items),
     )
+
+
+@router.get("/datasets/{dataset_id}/provenance")
+async def read_dataset_provenance(dataset_id: str) -> dict[str, Any]:
+    """Return a W3C PROV-O JSON-LD bundle for a catalogued dataset.
+
+    Open and restricted datasets are public (lineage only — not distributions).
+    Confidential datasets stay hidden.
+    """
+    dataset = get_dataset(dataset_id)
+    if dataset is None or dataset.access_level == AccessLevel.CONFIDENTIAL:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Dataset not found: {dataset_id}",
+        )
+    return dataset_provenance(dataset)
 
 
 @router.get("/datasets/{dataset_id}", response_model=DatasetItem)

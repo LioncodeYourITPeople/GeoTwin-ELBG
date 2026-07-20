@@ -19,6 +19,7 @@ from ml.inference.runs import InferenceRun, persist_run
 from ml.ops.models import MODEL_LSTM_FORECAST, MODEL_RANDOM_FOREST_RISK
 from ml.ops.registry import resolve_model_version_label
 from ml.ops.tracking import start_run
+from catalog.prov import InferenceProvenance
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,15 @@ def run_inference_pipeline(config: InferenceConfig | None = None) -> InferencePi
                 )
                 run.metrics["forecast_points"] = len(result.forecast.forecasts)
                 if cfg.publish:
-                    result.forecast_publish = publish_forecasts(result.forecast)
+                    lstm_prov = InferenceProvenance.create(
+                        run_id=run.run_id,
+                        model_name=MODEL_LSTM_FORECAST,
+                        model_version=str(run.model_versions["lstm"]),
+                    )
+                    result.forecast_publish = publish_forecasts(
+                        result.forecast,
+                        provenance=lstm_prov,
+                    )
                     run.metrics["forecast_entities_published"] = (
                         result.forecast_publish.entities_published
                     )
@@ -125,7 +134,19 @@ def run_inference_pipeline(config: InferenceConfig | None = None) -> InferencePi
                 run.metrics["risk_scores"] = len(result.risk.scores)
                 run.metrics["high_risk_pilots"] = len(result.risk.high_risk_pilots)
                 if cfg.publish:
-                    result.risk_publish = publish_risk_scores(result.risk)
+                    rf_version = str(
+                        run.model_versions.get("random_forest")
+                        or "unknown",
+                    )
+                    rf_prov = InferenceProvenance.create(
+                        run_id=run.run_id,
+                        model_name=MODEL_RANDOM_FOREST_RISK,
+                        model_version=rf_version,
+                    )
+                    result.risk_publish = publish_risk_scores(
+                        result.risk,
+                        provenance=rf_prov,
+                    )
                     run.metrics["risk_entities_published"] = (
                         result.risk_publish.entities_published
                     )

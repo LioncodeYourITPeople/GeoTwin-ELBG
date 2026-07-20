@@ -22,6 +22,7 @@ It is intended as **input to PD5** (Communication, Dissemination, Sustainability
 | User guides (non-technical) | [user-manuals/en/](user-manuals/en/) and [user-manuals/el/](user-manuals/el/) |
 | Backup, retention, DR | [Backup-Retention-DR.md](Backup-Retention-DR.md) |
 | Data sharing & ODRL | [Data-Sharing.md](Data-Sharing.md) |
+| Provenance (PROV-O) | [Provenance.md](Provenance.md) |
 | ML training & operations | [ml/README.md](ml/README.md) |
 | Ingestion | [ingestion/README.md](ingestion/README.md), [storage/pipelines/README.md](../storage/pipelines/README.md) |
 | Smart Data Models | [smart-data-models/README.md](smart-data-models/README.md) |

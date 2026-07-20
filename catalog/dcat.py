@@ -226,6 +226,8 @@ def resolve_distribution_url(
 
 def to_dcat_dataset(dataset: DatasetManifest) -> dict[str, Any]:
     """Return a DCAT-AP-oriented dataset document (for validation and export)."""
+    from catalog.prov import dcat_provenance_links
+
     distributions = [
         {
             "@type": "dcat:Distribution",
@@ -242,6 +244,7 @@ def to_dcat_dataset(dataset: DatasetManifest) -> dict[str, Any]:
             "dcat": "http://www.w3.org/ns/dcat#",
             "geotwin": "https://geotwin.local/vocab/",
             "odrl": "http://www.w3.org/ns/odrl/2/",
+            "prov": "http://www.w3.org/ns/prov#",
         },
         "@type": "dcat:Dataset",
         "dct:identifier": dataset.id,
@@ -273,6 +276,7 @@ def to_dcat_dataset(dataset: DatasetManifest) -> dict[str, Any]:
         payload["geotwin:ownerPilot"] = dataset.owner_pilot
     if dataset.policy_id:
         payload["odrl:hasPolicy"] = f"https://geotwin.local/policies/{dataset.policy_id}"
+    payload.update(dcat_provenance_links(dataset))
     return payload
 
 
@@ -286,6 +290,7 @@ def to_dcat_catalog(manifest: CatalogManifest | None = None) -> dict[str, Any]:
             "dcat": "http://www.w3.org/ns/dcat#",
             "foaf": "http://xmlns.com/foaf/0.1/",
             "geotwin": "https://geotwin.local/vocab/",
+            "prov": "http://www.w3.org/ns/prov#",
         },
         "@type": "dcat:Catalog",
         "dct:title": f"{data.publisher.name} Open Data Catalog",
