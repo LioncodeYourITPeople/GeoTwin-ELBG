@@ -23,6 +23,30 @@ def test_enrich_model_card_preserves_static_fields():
     assert enriched["shap_available"] is True
 
 
+def test_enrich_model_card_attaches_fairness_summary(tmp_path, monkeypatch):
+    from catalog import model_cards as model_cards_mod
+
+    fairness_dir = tmp_path / "fairness-reports"
+    fairness_dir.mkdir()
+    (fairness_dir / "fairness_report_latest.json").write_text(
+        '{"flags":[{"id":1}],"scope":["geographic"],"vulnerability_coverage":{"total_facilities":12}}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(model_cards_mod, "ml_dir", lambda root=None: tmp_path)
+    monkeypatch.setattr(model_cards_mod, "_artifact_metrics", lambda _name: {"ok": True})
+    monkeypatch.setattr(model_cards_mod, "_registry_metrics", lambda _name: {})
+
+    enriched = enrich_model_card(
+        "geotwin-model-card-lstm",
+        {"model_name": "lstm-forecast", "metrics": {"note": "static"}},
+    )
+    assert enriched is not None
+    fairness = enriched["metrics"]["fairness"]
+    assert fairness["fairness_flags"] == 1
+    assert fairness["vulnerability_facilities_total"] == 12
+    assert fairness["fairness_scope"] == ["geographic"]
+
+
 def test_catalog_model_card_dataset_exposes_model_card():
     client = TestClient(app)
     response = client.get("/api/catalog/datasets/geotwin-model-card-lstm")

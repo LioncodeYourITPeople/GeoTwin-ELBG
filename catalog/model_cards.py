@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from geotwin_paths import lstm_model_dir, random_forest_model_dir
+from geotwin_paths import lstm_model_dir, ml_dir, random_forest_model_dir, relative_path
 from ml.ops.models import MODEL_LSTM_FORECAST, MODEL_RANDOM_FOREST_RISK
 from ml.ops.registry import get_production_version, list_model_versions
+
+logger = logging.getLogger(__name__)
 
 _DATASET_REGISTRY_NAMES: dict[str, str] = {
     "geotwin-model-card-lstm": MODEL_LSTM_FORECAST,
@@ -70,9 +73,7 @@ def _registry_metrics(model_name: str) -> dict[str, Any]:
 
 def _fairness_summary() -> dict[str, Any]:
     """Load latest fairness report summary if available."""
-    from geotwin_paths import relative_path
-
-    fairness_path = relative_path(".geotwin/ml/fairness-reports/fairness_report_latest.json")
+    fairness_path = ml_dir() / "fairness-reports" / "fairness_report_latest.json"
     if not fairness_path.is_file():
         return {}
     try:
@@ -82,7 +83,7 @@ def _fairness_summary() -> dict[str, Any]:
     flags = report.get("flags", [])
     vuln = report.get("vulnerability_coverage", {})
     return {
-        "fairness_report": str(fairness_path),
+        "fairness_report": relative_path(fairness_path),
         "fairness_flags": len(flags),
         "fairness_scope": report.get("scope", []),
         "vulnerability_facilities_total": vuln.get("total_facilities", 0),
@@ -99,28 +100,36 @@ def enrich_model_card(dataset_id: str, base: dict[str, Any] | None) -> dict[str,
     if not model_name:
         return card
 
-    live_metrics: dict[str, Any] = {}
-    artifact = _artifact_metrics(model_name)
-    registry = _registry_metrics(model_name)
-    if artifact:
-        live_metrics["artifact"] = artifact
-    if registry:
-        live_metrics.update(registry)
+    try:
+        live_metrics: dict[str, Any] = {}
+        artifact = _artifact_metrics(model_name)
+        registry = _registry_metrics(model_name)
+        if artifact:
+            live_metrics["artifact"] = artifact
+        if registry:
+            live_metrics.update(registry)
 
-    if not live_metrics:
+        if not live_metrics:
+            return card
+
+        fairness = _fairness_summary()
+        if fairness:
+            live_metrics["fairness"] = fairness
+
+        static_metrics = card.get("metrics")
+        if isinstance(static_metrics, dict):
+            note = static_metrics.get("note")
+            card["metrics"] = {**static_metrics, **live_metrics}
+            if note and "note" not in live_metrics:
+                card["metrics"]["note"] = note
+        else:
+            card["metrics"] = live_metrics
+    except Exception:
+        # Optional live enrichment must never break the public catalog.
+        logger.exception(
+            "model card live enrichment failed for %s; returning static card",
+            dataset_id,
+        )
         return card
-
-    fairness = _fairness_summary()
-    if fairness:
-        live_metrics["fairness"] = fairness
-
-    static_metrics = card.get("metrics")
-    if isinstance(static_metrics, dict):
-        note = static_metrics.get("note")
-        card["metrics"] = {**static_metrics, **live_metrics}
-        if note and "note" not in live_metrics:
-            card["metrics"]["note"] = note
-    else:
-        card["metrics"] = live_metrics
 
     return card
