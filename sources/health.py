@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 
 from sources.cams.service import cams_is_configured, ping_cams
@@ -25,6 +26,9 @@ from sources.registry import external_api_sources
 PingFn = Callable[[], Awaitable[None]]
 IsConfiguredFn = Callable[[], bool]
 
+# Keep platform /health responsive — never wait on a single upstream for long.
+DEFAULT_HEALTH_PING_TIMEOUT_S = 2.0
+
 _EXTERNAL_API_CHECKS: dict[str, tuple[IsConfiguredFn, PingFn | None]] = {
     "cams": (cams_is_configured, ping_cams),
     "eea": (eea_is_configured, ping_eea),
@@ -39,7 +43,12 @@ def configured_sources() -> dict[str, bool]:
     return {source_id: check[0]() for source_id, check in _EXTERNAL_API_CHECKS.items()}
 
 
-async def check_source(source_id: str) -> SourceHealth:
+async def check_source(
+    source_id: str,
+    *,
+    probe: bool = True,
+    ping_timeout: float = DEFAULT_HEALTH_PING_TIMEOUT_S,
+) -> SourceHealth:
     check = _EXTERNAL_API_CHECKS.get(source_id)
     if check is None:
         return SourceHealth(
@@ -56,11 +65,23 @@ async def check_source(source_id: str) -> SourceHealth:
             configured=False,
             detail="Missing credentials or base URL",
         )
-    if ping_fn is None:
-        return SourceHealth(source_id=source_id, configured=True)
+    if not probe or ping_fn is None:
+        return SourceHealth(
+            source_id=source_id,
+            configured=True,
+            reachable=None,
+            detail=None if ping_fn is None else "Reachability not probed",
+        )
 
     try:
-        await ping_fn()
+        await asyncio.wait_for(ping_fn(), timeout=ping_timeout)
+    except TimeoutError:
+        return SourceHealth(
+            source_id=source_id,
+            configured=True,
+            reachable=False,
+            detail=f"Timed out after {ping_timeout:.0f}s",
+        )
     except SourceError as exc:
         return SourceHealth(
             source_id=source_id,
@@ -79,19 +100,32 @@ async def check_source(source_id: str) -> SourceHealth:
     return SourceHealth(source_id=source_id, configured=True, reachable=True)
 
 
-async def check_all_sources() -> list[SourceHealth]:
-    import asyncio
-
+async def check_all_sources(
+    *,
+    probe: bool = True,
+    ping_timeout: float = DEFAULT_HEALTH_PING_TIMEOUT_S,
+) -> list[SourceHealth]:
     refs = external_api_sources()
-    return list(await asyncio.gather(*(check_source(ref.id) for ref in refs)))
+    return list(
+        await asyncio.gather(
+            *(
+                check_source(ref.id, probe=probe, ping_timeout=ping_timeout)
+                for ref in refs
+            ),
+        ),
+    )
 
 
-async def check_all_sources_report() -> list[dict[str, object]]:
+async def check_all_sources_report(
+    *,
+    probe: bool = True,
+    ping_timeout: float = DEFAULT_HEALTH_PING_TIMEOUT_S,
+) -> list[dict[str, object]]:
     """External data source health rows enriched with registry metadata."""
     from sources.registry import get_reference
 
     reports: list[dict[str, object]] = []
-    for health in await check_all_sources():
+    for health in await check_all_sources(probe=probe, ping_timeout=ping_timeout):
         report: dict[str, object] = health.model_dump()
         ref = get_reference(health.source_id)
         if ref is not None:

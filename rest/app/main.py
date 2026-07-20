@@ -1,9 +1,10 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+import asyncio
 import json
 from typing import Any
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Query, Response
 from fastapi.responses import HTMLResponse
 
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from db.session import ping_database
 from broker.service import broker_is_configured, ping_broker
 from files.service import garage_is_configured, ping_garage
-from sources.health import check_all_sources_report
+from sources.health import DEFAULT_HEALTH_PING_TIMEOUT_S, check_all_sources_report
 from catalog.map_layers import load_map_registry
 
 from app.core.config import get_settings
@@ -105,40 +106,79 @@ async def catalog_rdf_export() -> Response:
 
 
 @app.get("/health")
-async def health_check() -> dict[str, Any]:
-    payload: dict[str, Any] = {"status": "ok"}
-    try:
-        await ping_database()
-        payload["database"] = "ok"
-    except Exception:
-        payload["database"] = "unavailable"
-    if garage_is_configured():
+async def health_check(
+    sources: bool = Query(
+        default=False,
+        description=(
+            "When true, probe external data APIs with a short timeout. "
+            "Default is false so /health stays a fast liveness check."
+        ),
+    ),
+) -> dict[str, Any]:
+    """Fast platform liveness. Optional ``sources=true`` for upstream probes."""
+
+    async def _database() -> str:
+        try:
+            await ping_database()
+            return "ok"
+        except Exception:
+            return "unavailable"
+
+    async def _garage() -> str:
+        if not garage_is_configured():
+            return "not_configured"
         try:
             await ping_garage()
-            payload["garage"] = "ok"
+            return "ok"
         except Exception:
-            payload["garage"] = "unavailable"
-    else:
-        payload["garage"] = "not_configured"
-    if broker_is_configured():
+            return "unavailable"
+
+    async def _scorpio() -> str:
+        if not broker_is_configured():
+            return "not_configured"
         try:
             await ping_broker()
-            payload["scorpio"] = "ok"
+            return "ok"
         except Exception:
-            payload["scorpio"] = "unavailable"
-    else:
-        payload["scorpio"] = "not_configured"
-    try:
-        check_catalog_health()
-        payload["catalog"] = "ok"
-    except Exception:
-        payload["catalog"] = "unavailable"
-    try:
-        load_map_registry()
-        payload["map_layers"] = "ok"
-    except Exception:
-        payload["map_layers"] = "unavailable"
-    platforms = await check_platform_dependencies()
-    payload["dataspace"] = platforms["dataspace"]
-    payload["sources"] = await check_all_sources_report()
-    return payload
+            return "unavailable"
+
+    async def _catalog() -> str:
+        try:
+            check_catalog_health()
+            return "ok"
+        except Exception:
+            return "unavailable"
+
+    async def _map_layers() -> str:
+        try:
+            load_map_registry()
+            return "ok"
+        except Exception:
+            return "unavailable"
+
+    database, garage, scorpio, catalog, map_layers, platforms, source_rows = (
+        await asyncio.gather(
+            _database(),
+            _garage(),
+            _scorpio(),
+            _catalog(),
+            _map_layers(),
+            check_platform_dependencies(),
+            check_all_sources_report(
+                probe=sources,
+                ping_timeout=DEFAULT_HEALTH_PING_TIMEOUT_S,
+            ),
+        )
+    )
+
+    return {
+        "status": "ok",
+        "database": database,
+        "garage": garage,
+        "scorpio": scorpio,
+        "catalog": catalog,
+        "map_layers": map_layers,
+        "dataspace": platforms["dataspace"],
+        "sources": source_rows,
+        "sources_probed": sources,
+    }

@@ -228,7 +228,7 @@ FastAPI backend for GeoTwin services. Uses the shared `auth` module for Keycloak
 | Endpoint group | Auth | Description |
 | --- | --- | --- |
 | `GET /` | Public | Infrastructure landing page (links to dashboards, Keycloak, map API, Garage, Scorpio) |
-| `GET /health` | Public | Health check (database, Garage, Scorpio, catalog, map layers, sources, internal dataspace) |
+| `GET /health` | Public | Fast health (infra + source config); add `?sources=1` for short-timeout upstream probes |
 | `GET /catalog.jsonld` | Public | DCAT-AP 3.0 catalog export |
 | `GET /api/me` | Bearer JWT + role | Current user profile + roles |
 | `GET/POST/PATCH/DELETE /api/ngsi-ld/*` | Bearer JWT + role | Scorpio entities, subscriptions, historization, flow test |

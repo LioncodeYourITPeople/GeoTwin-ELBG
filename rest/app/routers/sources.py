@@ -75,7 +75,7 @@ async def list_sources(
 ) -> SourceListResponse:
     health_rows = {
         row["source_id"]: row
-        for row in await check_all_sources_report()
+        for row in await check_all_sources_report(probe=False)
         if isinstance(row.get("source_id"), str)
     }
     sources: list[SourceReferenceResponse] = []

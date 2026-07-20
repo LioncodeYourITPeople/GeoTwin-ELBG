@@ -284,7 +284,8 @@ Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
 | Endpoint | Auth | Checks |
 | --- | --- | --- |
 | `GET http://localhost:8000/` | Public | Infrastructure landing page (dashboard, Keycloak, map API, Garage, Scorpio links) |
-| `GET http://localhost:8000/health` | Public | Postgres, Garage, Scorpio, catalog manifest, map layers, upstream sources, internal dataspace |
+| `GET http://localhost:8000/health` | Public | Fast liveness: Postgres, Garage, Scorpio, catalog, map layers, dataspace; source **config** only |
+| `GET http://localhost:8000/health?sources=1` | Public | Same plus short-timeout reachability probes for external data APIs |
 | `GET http://localhost:8000/api/platform/status` | JWT | Dataspace mode and active grant count |
 | `GET http://localhost:9090/ngsi-ld/v1/entities?type=AirQualityObserved&limit=1` | Public | Scorpio (200 JSON = up) |
 | `GET http://localhost:8000/api/catalog/datasets` | Public | Open data catalog |

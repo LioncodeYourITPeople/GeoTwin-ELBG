@@ -12,6 +12,7 @@ type BackendHealthResponse = {
   scorpio?: string;
   catalog?: string;
   map_layers?: string;
+  sources_probed?: boolean;
   dataspace?: {
     mode?: string;
     grants_active?: number;
@@ -172,6 +173,7 @@ function mapSourceStatus(source: BackendSourceHealth): ServiceStatus {
   if (source.reachable === true) {
     return "ok";
   }
+  // configured but not probed — still treat as ok for overall health
   return "ok";
 }
 
@@ -183,7 +185,11 @@ function sourceMessage(
     return source.detail;
   }
   if (status === "ok") {
-    return "Reachable";
+    return source.reachable === true
+      ? "Reachable"
+      : source.reachable === null || source.reachable === undefined
+        ? "Configured (reachability not probed)"
+        : "Reachable";
   }
   if (status === "not_configured") {
     return "Missing credentials or base URL";
@@ -288,7 +294,8 @@ async function checkBackendServices(): Promise<{
   sources: ServiceCheck[];
 }> {
   const backendUrl = getBackendUrl();
-  const healthUrl = `${backendUrl}/health`;
+  // Fast liveness by default. Probe upstreams with short timeouts when requested.
+  const healthUrl = `${backendUrl}/health?sources=1`;
   const outcome = await timedFetch(healthUrl);
 
   if (!outcome.ok) {

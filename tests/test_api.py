@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 import pytest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from auth.authorization import require_roles
 from auth.exceptions import AuthorizationError
@@ -28,14 +28,43 @@ def test_health_check():
     assert payload["database"] in {"ok", "unavailable"}
     assert payload["garage"] in {"ok", "unavailable", "not_configured"}
     assert payload["scorpio"] in {"ok", "unavailable", "not_configured"}
+    assert payload["sources_probed"] is False
     assert isinstance(payload["sources"], list)
     assert len(payload["sources"]) == 6
     assert payload["sources"][0]["source_id"]
+    # Default health does not probe upstreams (keeps the endpoint fast).
+    assert all(row.get("reachable") is None for row in payload["sources"] if row.get("configured"))
     assert payload["catalog"] == "ok"
     assert payload["map_layers"] == "ok"
     assert payload["dataspace"]["mode"] == "internal"
     assert payload["dataspace"]["status"] == "ok"
     assert isinstance(payload["dataspace"]["grants_active"], int)
+
+
+def test_health_check_probes_sources_when_requested():
+    client = TestClient(app)
+    mocked = AsyncMock(
+        return_value=[
+            {
+                "source_id": "eea",
+                "configured": True,
+                "reachable": True,
+                "detail": None,
+                "name": "EEA",
+                "url": "https://eea.europa.eu",
+                "description": "test",
+            },
+        ],
+    )
+    with patch("app.main.check_all_sources_report", mocked):
+        response = client.get("/health?sources=1")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["sources_probed"] is True
+    assert payload["sources"][0]["reachable"] is True
+    mocked.assert_awaited()
+    kwargs = mocked.await_args.kwargs
+    assert kwargs.get("probe") is True
 
 
 def test_root_serves_infra_portal():
