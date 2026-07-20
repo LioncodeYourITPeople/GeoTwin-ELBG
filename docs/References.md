@@ -15,6 +15,8 @@
 - [DCAT-AP 3.0](https://semiceu.github.io/DCAT-AP/releases/3.0.0/#specintro)
 - [Fiware Smart Data Models](https://www.fiware.org/smart-data-models/)
 - [NGSI-LD](https://ngsild.org/)
+- [LDT4SSC Interoperability Self-Assessment (ISAQ)](https://knowledgehub.ldt4ssc.eu/resources_content/tech_resources/)
+- [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims-plus-version-8-2025)
 
 ## Data Ingestion & ETL
 

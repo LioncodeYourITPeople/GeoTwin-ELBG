@@ -1,7 +1,7 @@
 # Compliance evidence checklist (PD1 / EU AI Act / GDPR)
 
-**Last updated:** 2026-07-16  
-**Related:** [PD1](../PD1-Data-Management-Plan.md), [DGB review checklist](../legal/DGB-review-checklist.md)
+**Last updated:** 2026-07-20  
+**Related:** [PD1](../PD1-Data-Management-Plan.md), [PD2 MIMs / ISAQ](../PD2-Interoperability-Self-Assessment.md), [PD2 archive](../pd2/), [DGB review checklist](../legal/DGB-review-checklist.md)
 
 ## Automated checks (CI)
 

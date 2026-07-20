@@ -13,7 +13,7 @@ DONE: Better map interactivity and visualization [AQ PM2.5 heatmap + data-driven
 DONE: Scenario spatial detail [Impact summaries carry model site lon/lat; scenario results map plots sites and attributes pilot deltas onto vulnerable-facility POIs — true neighbourhood AQ awaits statistical downscaling]
 DONE: Bias and fairness assessment [Evaluate vulnerability coverage and model performance across demographic and geographic sub-groups — LabGeo M4 deliverable; ml/fairness/, CLI assess-fairness, tests/test_ml_fairness.py]
 DONE: PD3 pilot scope document [Formal architecture, stakeholder map, NGSI-LD models, open-source roadmap — M6; docs/PD3-Pilot-Scope-and-Architecture.md]
-TODO: PD2 interoperability assessment [LDT4SSC self-assessment tool submissions at M2 and M15 with target score ≥ 3]
+DONE: PD2 interoperability assessment [MIM evidence pack docs/PD2-Interoperability-Self-Assessment.md + docs/compliance/pd2/; ISAQ XLSX archives still to be filed at M2 and M15 — target score ≥ 3]
 DONE: SHAP explainability [SHAP TreeExplainer for RF and GradientExplainer for LSTM; attributions on risk-alert proposals and dashboard; model cards shap_available=true]
 DONE: Model cards in catalog [Publish full model cards (training data, metrics, limitations) as DCAT-AP catalog datasets per PD3/§3.8 — model_card exposed on catalog API with MLOps registry enrichment]
 TODO: Cross-border validation workshop [Joint Nestos–Sandanski validation lab — M14]

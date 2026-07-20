@@ -301,7 +301,7 @@ Full W3C PROV-O (MIM8) remains a follow-on track toward M9.
 | **LDES** | Planned | Not implemented at M6 — satellite temporality via STAC metadata + Garage COGs + Timescale historization |
 | **MIMs Plus** | Target ≥3 at PD2 M15 | MIM0/1/2/3/5/6 primary; MIM4/7/8 partial |
 
-References: [References.md](References.md). Interoperability scoring: **PD2** (M2 baseline, M15 re-assessment).
+References: [References.md](References.md). Interoperability scoring: **PD2** (M2 baseline, M15 re-assessment) — evidence pack [PD2-Interoperability-Self-Assessment.md](PD2-Interoperability-Self-Assessment.md).
 
 ### 7.1 ODRL & dataspace
 
