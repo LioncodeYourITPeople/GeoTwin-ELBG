@@ -200,6 +200,7 @@ Paths are relative to the repository root unless noted.
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
 | PROV-O dataset bundles | `GET /api/catalog/datasets/{id}/provenance`, [`catalog/prov.py`](../catalog/prov.py) | Entity / Activity / Agent JSON-LD |
+| LDES satellite streams | `GET /api/open/ldes/*`, [`docs/LDES.md`](LDES.md) | TREE members over STAC + indicators |
 | DCAT `prov:*` links | `GET /catalog.jsonld`, [`docs/Provenance.md`](Provenance.md) | Compact lineage on every open dataset |
 | Inference entity Properties | `generatedByRun`, `modelVersion`, `provenance` on published forecasts/risk | Run-level lineage |
 | Entity federation fields | Alert federation URN / pilot origin (`sharing/federation.py`) | Cross-border derivation hints |
@@ -211,9 +212,9 @@ Paths are relative to the repository root unless noted.
 **Still open (do not claim Full):**
 
 - End-to-end PROV for every historized observation write (ingestion-time activities)
-- **LDES** satellite event streams — root `TODO`
+- Sealed immutable LDES pages / push subscriptions (current LDES is read-only TREE views — [LDES.md](LDES.md))
 
-Until LDES lands, score MIM8 as **Initial** (M2) → **Partial** (M15) with PROV-O evidence above.
+Score MIM8 as **Initial** (M2) → **Partial** (M15) with PROV-O + LDES evidence above.
 
 ---
 
@@ -246,7 +247,7 @@ Ordered by likely ISAQ impact:
 | P1 | Production Keycloak + secrets | Ops | IONOS / DR TODOs |
 | P1 | PD4 ODRL/IP freeze | Governance | [PD4](PD4-Governance-Schema.md) (done — await DGB M9 assent) |
 | P2 | PROV-O lineage | Tech | [Provenance.md](Provenance.md) (partial — done) |
-| P2 | LDES or documented deferral accepted by helpdesk | Tech | LDES TODO |
+| P2 | LDES sealed pages / push (optional) | Tech | [LDES.md](LDES.md) (read-only views done) |
 | P3 | OGC API Features (optional) | Tech | Map-Layers upgrade |
 | P3 | ≥8 marketplace assets registered | WP5/WP6 | LDT4SSC asset publication TODO |
 

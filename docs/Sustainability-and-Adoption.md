@@ -23,6 +23,7 @@ It is intended as **input to PD5** (Communication, Dissemination, Sustainability
 | Backup, retention, DR | [Backup-Retention-DR.md](Backup-Retention-DR.md) |
 | Data sharing & ODRL | [Data-Sharing.md](Data-Sharing.md) |
 | Provenance (PROV-O) | [Provenance.md](Provenance.md) |
+| LDES (Sentinel streams) | [LDES.md](LDES.md) |
 | ML training & operations | [ml/README.md](ml/README.md) |
 | Ingestion | [ingestion/README.md](ingestion/README.md), [storage/pipelines/README.md](../storage/pipelines/README.md) |
 | Smart Data Models | [smart-data-models/README.md](smart-data-models/README.md) |

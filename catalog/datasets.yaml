@@ -130,6 +130,7 @@ datasets:
   formats:
   - JSON
   - STAC
+  - JSON-LD
   pilot_cases:
   - nestos
   - sandanski
@@ -141,6 +142,12 @@ datasets:
     media_type: application/json
     kind: garage_prefix
     storage_prefix: pipelines/sentinel
+  - id: sentinel-stac-ldes
+    title: LDES — Sentinel STAC event stream
+    format: JSON-LD
+    media_type: application/ld+json
+    kind: api
+    path: open/ldes/sentinel
   legal_basis: Art. 6(1)(e) public task
   contains_pii: false
   retention_days: null
@@ -167,6 +174,7 @@ datasets:
   - GeoTIFF
   - COG
   - JSON
+  - JSON-LD
   pilot_cases:
   - nestos
   - sandanski
@@ -196,6 +204,12 @@ datasets:
     media_type: image/png
     kind: api
     path: open/map/raster/{layer_id}/tiles/{z}/{x}/{y}.png
+  - id: sentinel-indicators-ldes
+    title: LDES — Sentinel indicator event stream
+    format: JSON-LD
+    media_type: application/ld+json
+    kind: api
+    path: open/ldes/indicators
   legal_basis: Art. 6(1)(e) public task
   contains_pii: false
   retention_days: null

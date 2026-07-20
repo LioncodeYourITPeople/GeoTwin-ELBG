@@ -1,6 +1,6 @@
 # Provenance (W3C PROV-O)
 
-GeoTwin publishes **partial MIM8** lineage as compact PROV-O JSON-LD — no triple store. Full LDES streams remain a separate track.
+GeoTwin publishes **partial MIM8** lineage as compact PROV-O JSON-LD — no triple store. Satellite temporality also uses [LDES](LDES.md) TREE views.
 
 ## Dataset lineage
 
@@ -36,6 +36,7 @@ Extension terms are registered in [`storage/broker/extensions.py`](../storage/br
 ## Related
 
 - Catalog overview: [Catalog.md](Catalog.md)
+- LDES satellite streams: [LDES.md](LDES.md)
 - Cross-border alert origin fields: [Data-Sharing.md](Data-Sharing.md)
 - MIM8 evidence: [PD2-Interoperability-Self-Assessment.md](PD2-Interoperability-Self-Assessment.md) §5.9
-- Deferred: LDES satellite event streams (root `TODO`)
+- Deferred: sealed LDES page materialisation / push subscriptions

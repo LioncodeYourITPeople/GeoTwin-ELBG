@@ -19,6 +19,9 @@
 - [NGSI-LD](https://ngsild.org/)
 - [W3C PROV-O](https://www.w3.org/TR/prov-o/)
 - [GeoTwin Provenance](Provenance.md)
+- [Linked Data Event Streams (LDES)](https://semiceu.github.io/LinkedDataEventStreams/)
+- [GeoTwin LDES](LDES.md)
+- [TREE hypermedia specification](https://treecg.github.io/specification/)
 - [LDT4SSC Interoperability Self-Assessment (ISAQ)](https://knowledgehub.ldt4ssc.eu/resources_content/tech_resources/)
 - [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims-plus-version-8-2025)
 

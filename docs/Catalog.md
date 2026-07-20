@@ -41,6 +41,9 @@ Cron schedules are validated against `cron/schedules.py` at test time to prevent
 | `GET /catalog.rdf` | Public | Same as JSON-LD (`application/ld+json`) for harvester compatibility |
 | `GET /api/catalog/datasets/{id}/sidecars` | Public | List Garage JSON sidecars with public URLs |
 | `GET /api/catalog/datasets/{id}/provenance` | Public | W3C PROV-O JSON-LD lineage bundle ([Provenance.md](Provenance.md)) |
+| `GET /api/open/ldes` | Public | LDES stream index ([LDES.md](LDES.md)) |
+| `GET /api/open/ldes/sentinel` | Public | Sentinel STAC event stream |
+| `GET /api/open/ldes/indicators` | Public | Sentinel indicator raster event stream |
 | `GET /api/open/ngsi-ld/entities` | Public | NGSI-LD entity query (Scorpio proxy) |
 | `GET /api/open/ngsi-ld/history` | Public | Observation history from TimescaleDB |
 | `GET /api/open/layers` | Public | Environmental raster layer catalog |

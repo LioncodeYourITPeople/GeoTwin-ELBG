@@ -60,7 +60,7 @@ Cross-border environmental health and urban resilience across Nestos and Sandans
 | Open catalog | DCAT-AP 3.0 publication of open datasets and model cards |
 | Map visualisation | AQ heatmap, station/POI symbology, scenario map with facility deltas |
 
-**Out of priority scope (documented deferred):** e-Nestos IoT / `WaterLevelObserved` ingest; full LDES satellite event streams (see §7.2); production IONOS/DR hardening (post-VALIDATE operations track).
+**Out of priority scope (documented deferred):** e-Nestos IoT / `WaterLevelObserved` ingest; production IONOS/DR hardening (post-VALIDATE operations track). LDES satellite views are available as partial TREE streams ([LDES.md](LDES.md)).
 
 ---
 
@@ -234,7 +234,7 @@ Documented so PD3 reflects **as-built** VALIDATE architecture:
 | GeoServer OGC WMS/WFS/WCS | Native REST map API over PostGIS + COG tiles | Simpler ops; same consumption path for MapLibre |
 | Eclipse Dataspace Connector (EDC) | REST ODRL share requests/grants inside FastAPI | SIMPL-aligned policy semantics without separate connector runtime |
 | MLflow as sole MLOps | Native `ml/ops` registry (+ optional MLflow elsewhere) | Lightweight promotion gates in-repo |
-| LDES for satellite streams | Deferred | Catalogued as open TODO; STAC/Garage COGs cover VALIDATE needs |
+| LDES for satellite streams | Partial | [LDES.md](LDES.md) — TREE views; sealed pages / push deferred |
 
 ---
 
@@ -284,7 +284,7 @@ Description §3.8 links PD3 to AI technical documentation. At M6 these are in-re
 | Fairness assessment | `docs/ml/Fairness.md`, `ml/fairness/` |
 | Training data lineage | Dataset builder docs; catalog distributions |
 
-Full W3C PROV-O (MIM8) is delivered as **partial** JSON-LD bundles and inference Properties — see [Provenance.md](Provenance.md). Post-pilot extensions (ingestion-time activities, LDES) remain open.
+Full W3C PROV-O (MIM8) is delivered as **partial** JSON-LD bundles and inference Properties — see [Provenance.md](Provenance.md). LDES satellite views: [LDES.md](LDES.md). Post-pilot extensions (ingestion-time PROV activities, sealed LDES pages) remain open.
 
 ---
 
@@ -298,7 +298,7 @@ Full W3C PROV-O (MIM8) is delivered as **partial** JSON-LD bundles and inference
 | **ODRL** | Full (policy templates) | `catalog/policies/`, `sharing/odrl.py` |
 | **OAuth2 / OIDC** (MIM5) | Full | Keycloak dual realm |
 | **OGC** | Partial | GeoJSON FeatureCollections + XYZ PNG tiles via REST (MapLibre); not a full OGC API Features / WMS server |
-| **LDES** | Planned | Not implemented at M6 — satellite temporality via STAC metadata + Garage COGs + Timescale historization |
+| **LDES** | Partial | `GET /api/open/ldes/*` over STAC sidecars + PostGIS indicators — [LDES.md](LDES.md) |
 | **MIMs Plus** | Target ≥3 at PD2 M15 | MIM0/1/2/3/5/6 primary; MIM4/7/8 partial |
 
 References: [References.md](References.md). Interoperability scoring: **PD2** (M2 baseline, M15 re-assessment) — evidence pack [PD2-Interoperability-Self-Assessment.md](PD2-Interoperability-Self-Assessment.md).
@@ -309,11 +309,13 @@ Cross-pilot sovereign exchange uses REST workflows equivalent in *intent* to a d
 
 ### 7.2 LDES roadmap note
 
-LDES Linked Data Event Streams for Sentinel/Copernicus temporal feeds are retained as a standards target for post-VALIDATE / MIM alignment. Until then, temporal access is:
+LDES Linked Data Event Streams for Sentinel/Copernicus temporal feeds are implemented as **read-only TREE views** over existing artefacts ([LDES.md](LDES.md)):
 
-1. Scorpio current entities + Timescale historization for AQ/weather  
-2. STAC catalog sidecars + versioned COGs in Garage for rasters  
+1. `GET /api/open/ldes/sentinel` — Garage STAC sidecars (`pipelines/sentinel`)
+2. `GET /api/open/ldes/indicators` — PostGIS openEO indicator rasters
+3. Scorpio current entities + Timescale historization for AQ/weather (non-LDES path)
 
+Immutable sealed page materialisation and push subscriptions remain post-pilot enhancements.
 ---
 
 ## 8. Open-source development roadmap

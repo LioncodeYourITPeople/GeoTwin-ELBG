@@ -1,7 +1,7 @@
 """W3C PROV-O lineage fragments for catalog datasets and ML outputs.
 
-Partial MIM8 support: compact JSON-LD graphs (no triple store). Full LDES
-and post-pilot municipality extensions remain out of scope.
+Partial MIM8 support: compact JSON-LD graphs (no triple store). LDES satellite
+views live in ``catalog/ldes.py``.
 """
 
 from __future__ import annotations
