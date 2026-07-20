@@ -4,7 +4,7 @@
 **Deliverable:** PD1 (M2)  
 **Version:** 1.1  
 **Status:** Pilot operation  
-**Related:** [Data Management Plan (summary)](Data-Management-Plan.md), [Backup & Retention](Backup-Retention-DR.md), [Ethics Impact Assessment](Ethics-Impact-Assessment.md), [legal templates](legal/)
+**Related:** [Data Management Plan (summary)](Data-Management-Plan.md), [PD3 Pilot Scope & Architecture](PD3-Pilot-Scope-and-Architecture.md), [Backup & Retention](Backup-Retention-DR.md), [Ethics Impact Assessment](Ethics-Impact-Assessment.md), [legal templates](legal/)
 
 ---
 
