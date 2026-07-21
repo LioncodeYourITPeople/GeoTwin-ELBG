@@ -17,7 +17,7 @@ test("map page loads environmental layers heading (auth)", async ({ page }) => {
   await page.waitForLoadState("domcontentloaded");
   await expect(
     page.getByRole("heading", {
-      name: /environmental layers|περιβαλλοντικά επίπεδα/i,
+      name: /environmental layers|περιβαλλοντικά επίπεδα|екологични слоеве/i,
     }),
   ).toBeVisible({ timeout: 30_000 });
 });
@@ -27,7 +27,7 @@ test("catalog page lists open data heading (auth)", async ({ page }) => {
   await page.waitForLoadState("domcontentloaded");
   await expect(
     page.getByRole("heading", {
-      name: /open data catalog|κατάλογος ανοιχτών δεδομένων/i,
+      name: /open data catalog|κατάλογος ανοιχτών δεδομένων|каталог на отворени данни/i,
     }),
   ).toBeVisible({ timeout: 30_000 });
 });
@@ -37,7 +37,7 @@ test("scenarios page loads policy explorer (auth)", async ({ page }) => {
   await page.waitForLoadState("domcontentloaded");
   await expect(
     page.getByRole("heading", {
-      name: /policy scenario explorer|εξερεύνηση σεναρίων/i,
+      name: /policy scenario explorer|εξερεύνηση σεναρίων|изследване на политически сценарии/i,
     }),
   ).toBeVisible({ timeout: 30_000 });
 });
@@ -47,7 +47,7 @@ test("sharing page loads data sharing (auth)", async ({ page }) => {
   await page.waitForLoadState("domcontentloaded");
   await expect(
     page.getByRole("heading", {
-      name: /data sharing|διαμοιρασμός δεδομένων/i,
+      name: /data sharing|διαμοιρασμός δεδομένων|споделяне на данни/i,
     }),
   ).toBeVisible({ timeout: 30_000 });
 });
@@ -57,7 +57,7 @@ test("health page shows system health (auth)", async ({ page }) => {
   await page.waitForLoadState("domcontentloaded");
   await expect(
     page.getByRole("heading", {
-      name: /system health|κατάσταση συστήματος/i,
+      name: /system health|κατάσταση συστήματος|състояние на системата/i,
     }),
   ).toBeVisible({ timeout: 30_000 });
 });
@@ -67,7 +67,7 @@ test("ml page loads machine learning heading (auth)", async ({ page }) => {
   await page.waitForLoadState("domcontentloaded");
   await expect(
     page.getByRole("heading", {
-      name: /machine learning|μηχανική μάθηση/i,
+      name: /machine learning|μηχανική μάθηση|машинно обучение/i,
     }),
   ).toBeVisible({ timeout: 30_000 });
 });

@@ -115,6 +115,7 @@ function ServiceRow({ service }: { service: ServiceCheck }) {
 
 export function HealthPanel({ initialHealth, userRoles = [] }: HealthPanelProps) {
   const t = useTranslations("health");
+  const tCommon = useTranslations("common");
   const [health, setHealth] = useState(initialHealth);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,12 +135,12 @@ export function HealthPanel({ initialHealth, userRoles = [] }: HealthPanelProps)
       setError(
         refreshError instanceof Error
           ? refreshError.message
-          : "Could not refresh health status",
+          : t("refresh_failed"),
       );
     } finally {
       setIsRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -166,9 +167,9 @@ export function HealthPanel({ initialHealth, userRoles = [] }: HealthPanelProps)
     <div className="space-y-6">
       <PageHeader
         icon={Activity}
-        title="System health"
-        description="Live status for platform services and external data sources. Checks run from the dashboard server against your local infrastructure and the REST API."
-        meta={t('last_checked', { time: formatCheckedAt(health.checkedAt) })}
+        title={t("page_title")}
+        description={t("page_desc")}
+        meta={t("last_checked", { time: formatCheckedAt(health.checkedAt) })}
         actions={
           <Button
             type="button"
@@ -181,7 +182,7 @@ export function HealthPanel({ initialHealth, userRoles = [] }: HealthPanelProps)
             ) : (
               <RefreshCw className="size-4" />
             )}
-            Refresh
+            {tCommon("refresh")}
           </Button>
         }
       />
@@ -189,7 +190,7 @@ export function HealthPanel({ initialHealth, userRoles = [] }: HealthPanelProps)
       {error ? (
         <Alert variant="destructive">
           <CircleAlert className="size-4" />
-          <AlertTitle>Refresh failed</AlertTitle>
+          <AlertTitle>{t("refresh_failed")}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}

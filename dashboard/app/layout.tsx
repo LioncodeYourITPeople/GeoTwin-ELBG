@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fira_Code, Outfit, Syne } from "next/font/google";
+import { Fira_Code, Source_Sans_3, Syne } from "next/font/google";
 import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTimeZone } from "next-intl/server";
@@ -12,22 +12,22 @@ import { resolveThemeMode, themeModeToClass, THEME_COOKIE } from "@/lib/theme-co
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
-const outfit = Outfit({
-  subsets: ["latin"],
+/** Source Sans 3 includes Cyrillic (Bulgarian UI); Outfit does not expose a cyrillic subset. */
+const sourceSans = Source_Sans_3({
+  subsets: ["latin", "latin-ext", "cyrillic", "cyrillic-ext"],
   variable: "--font-sans",
 });
 
 const firaCode = Fira_Code({
-  subsets: ["latin"],
+  subsets: ["latin", "cyrillic", "cyrillic-ext"],
   variable: "--font-mono",
 });
 
 const syne = Syne({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["700", "800"],
   variable: "--font-brand",
 });
-
 export const metadata: Metadata = {
   title: "GeoTwin Dashboard",
   description: "Local Digital Twin for smart and sustainable communities",
@@ -49,7 +49,7 @@ export default async function RootLayout({
       lang={locale}
       suppressHydrationWarning
       className={cn(
-        `${outfit.variable} ${firaCode.variable} ${syne.variable} h-full antialiased`,
+        `${sourceSans.variable} ${firaCode.variable} ${syne.variable} h-full antialiased`,
         themeClass,
       )}
     >

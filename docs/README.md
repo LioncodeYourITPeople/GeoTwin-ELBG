@@ -9,7 +9,7 @@ Index for technical and programme docs. User-facing help lives under [user-manua
 | Local development | [platform/Services.md](platform/Services.md) |
 | Grant / pilot narrative | [deliverables/Description.md](deliverables/Description.md) |
 | External standards & APIs | [References.md](References.md) |
-| End users (EN / EL) | [user-manuals/en/](user-manuals/en/), [user-manuals/el/](user-manuals/el/) |
+| End users (EN / EL; UI also BG) | [user-manuals/en/](user-manuals/en/), [user-manuals/el/](user-manuals/el/) — dashboard UI locales: EN, EL, BG |
 
 Run the browsable docs site: `make dev.docs` → http://localhost:4000
 
@@ -28,7 +28,7 @@ docs/
   smart-data-models/        ← NGSI-LD models
   legal/                    ← DPA, DSA, DGB, RoPA
   compliance/               ← ISAQ archives, evidence checklists, programme PDFs
-  user-manuals/             ← bilingual end-user guides
+  user-manuals/             ← end-user guides (EN / EL; BG UI falls back to EN help)
 ```
 
 ---

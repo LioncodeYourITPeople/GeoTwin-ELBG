@@ -8,8 +8,16 @@ export type UserManualEntry = {
   filename: string;
 };
 
+/**
+ * Map UI locale → available markdown manuals under docs/user-manuals/.
+ * Bulgarian (`bg`) and any other unsupported locale fall back to English until
+ * `docs/user-manuals/bg/` is added.
+ */
 export function normalizeUserManualLocale(locale: string): UserManualLocale {
-  return locale === "el" ? "el" : "en";
+  if (locale === "el") {
+    return "el";
+  }
+  return "en";
 }
 
 export function titleFromMarkdown(content: string, fallback: string): string {

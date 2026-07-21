@@ -99,6 +99,8 @@ Optional Kafka overlay (`docker/scorpio/compose.kafka.yml`, started via `make sc
 | --- | --- | --- | --- |
 | **REST API** | `http://localhost:8000` | FastAPI backend: auth, NGSI-LD proxy, files, layers, open-data catalog, analytics, health. Root `GET /` serves an infrastructure link page. | `make dev.backend` |
 | **Dashboard** | `http://localhost:3000` | Next.js UI + BFF proxy to API | `make dev.dashboard` |
+
+UI locales (cookie `NEXT_LOCALE`): **en**, **el**, **bg**. Help manuals are EN/EL; Bulgarian falls back to English guides until `docs/user-manuals/bg/` exists.
 | **Ingestion scheduler** | — | Cron-driven pipeline, ML, and municipal report jobs | `make cron.start` |
 
 The **open data catalog** is served by the REST API (DCAT-AP 3.0 export from `catalog/datasets.yaml`). There is no separate catalog container or sync job — the manifest is read at request time.
