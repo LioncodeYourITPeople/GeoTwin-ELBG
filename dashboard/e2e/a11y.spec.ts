@@ -85,5 +85,7 @@ for (const route of AUTHENTICATED_ROUTES) {
 test("ml page shows AI notice for EU AI Act transparency (auth)", async ({ page }) => {
   await page.goto("/ml");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("note")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: /AI model outputs|Έξοδοι μοντέλων AI/i }),
+  ).toBeVisible();
 });

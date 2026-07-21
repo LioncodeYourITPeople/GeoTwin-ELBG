@@ -33,8 +33,10 @@ export function AiNoticeBanner({
 
   return (
     <div
-      role="note"
+      role="region"
       aria-label={title}
+      data-testid="ai-notice"
+      data-ai-notice={feature}
       className={cn(
         variant === "inline"
           ? "text-sm text-muted-foreground"

@@ -91,9 +91,9 @@ perf.endpoints: install ## Hot-endpoint latency budgets against a running API
 
 validate.api: smoke.stack perf.endpoints ## Smoke + perf against running API (see docs/platform/Validation.md)
 
-dashboard.e2e: ## Playwright a11y + critical path (PLAYWRIGHT_MOCK_AUTH=1 by default)
+dashboard.e2e: ## Playwright a11y + critical path (builds dashboard; PLAYWRIGHT_MOCK_AUTH=1 by default)
 	@test -f $(DASHBOARD_DIR)/.env.local || cp $(DASHBOARD_DIR)/.env.example $(DASHBOARD_DIR)/.env.local
-	cd $(DASHBOARD_DIR) && npm ci && \
+	cd $(DASHBOARD_DIR) && npm ci && npm run build && \
 	PLAYWRIGHT_MOCK_AUTH=$${PLAYWRIGHT_MOCK_AUTH:-1} npm run e2e
 
 validate.dashboard: dashboard.e2e ## Alias for dashboard Playwright suite

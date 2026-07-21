@@ -37,7 +37,9 @@ export default defineConfig({
     : {
         command: "npm run start -- -p 3001",
         url: "http://127.0.0.1:3001",
-        reuseExistingServer: !process.env.CI,
+        // Avoid a stale `next start` from an older .next (missing AI notices, etc.).
+        // Set PLAYWRIGHT_REUSE_SERVER=1 to attach to an already-running server.
+        reuseExistingServer: process.env.PLAYWRIGHT_REUSE_SERVER === "1",
         timeout: 120_000,
       },
 });

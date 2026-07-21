@@ -12,6 +12,8 @@ Programme steps **1–2** before municipal deployment: integration testing acros
 | Dashboard critical path | Playwright `e2e/critical-path.spec.ts` | Login, map, catalog, scenarios, sharing, health, ML notice |
 | Accessibility | Playwright `e2e/a11y.spec.ts` | WCAG serious/critical empty on public + auth routes |
 
+Run dashboard E2E against a **fresh** `next build` (`npm run e2e:build` or `make validate.dashboard`). Playwright no longer reuses an existing `:3001` server by default (set `PLAYWRIGHT_REUSE_SERVER=1` to opt in).
+
 Full Compose (Postgres + Garage + Scorpio + Keycloak + API + dashboard) is still a **local / staging** concern; GitHub Actions runs Postgres + pytest smoke and dashboard Playwright with mock auth.
 
 ## Quick commands
