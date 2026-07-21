@@ -48,8 +48,8 @@ jobs:
       - name: Install Playwright browser
         run: npm run a11y:install
 
-      - name: Accessibility smoke tests
-        run: npm run a11y
+      - name: Accessibility and critical-path E2E
+        run: npm run e2e
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           PLAYWRIGHT_MOCK_AUTH: "1"

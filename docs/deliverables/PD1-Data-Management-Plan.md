@@ -96,7 +96,7 @@ No transfers outside the EEA without an adequacy decision or SCCs (not used in t
 | --- | --- |
 | Transparency (Art. 50) | Dashboard AI notices; `build_transparency()` on proposals; [AI transparency manual](../user-manuals/en/ai-transparency.md) |
 | Human oversight | Proposal workflow — approve / adapt / reject before municipal action |
-| Explainability | Model cards in catalog; SHAP planned (TODO) — `shap_available` is honest (`false` until implemented) |
+| Explainability | Model cards in catalog; SHAP on RF/LSTM risk and forecast paths — `shap_available=true` when artifacts support it |
 | Bias / fairness | LabGeo M4 assessment complete (`ml assess-fairness`; geographic, demographic-context, vulnerability coverage); report at `artifacts/fairness/fairness_report.json` |
 
 Risk classification: **limited risk** (advisory environmental decision support; no automated legal effects).

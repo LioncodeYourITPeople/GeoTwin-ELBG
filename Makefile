@@ -51,7 +51,7 @@ endif
 
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
 
-.PHONY: help env sourceme install install.dev test db.check garage.check broker.check cams.check data.clear data.clear.dry-run backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build cron.start cron.stop cron.status cron.list cron.run-now postgres.up postgres.down postgres.logs postgres.build postgres.reset \
+.PHONY: help env sourceme install install.dev test smoke.stack perf.endpoints validate.api validate.dashboard dashboard.e2e db.check garage.check broker.check cams.check data.clear data.clear.dry-run backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build cron.start cron.stop cron.status cron.list cron.run-now postgres.up postgres.down postgres.logs postgres.build postgres.reset \
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
@@ -82,6 +82,21 @@ install.dev: install ## Install dev/test dependencies
 
 test: install.dev ## Run Python tests
 	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m pytest tests/
+
+smoke.stack: install ## HTTP smoke against a running API (SMOKE_BASE_URL, SMOKE_STRICT_INFRA=1)
+	$(PYTHON) $(CURDIR)/scripts/smoke_stack.py
+
+perf.endpoints: install ## Hot-endpoint latency budgets against a running API
+	$(PYTHON) $(CURDIR)/scripts/perf_hot_endpoints.py
+
+validate.api: smoke.stack perf.endpoints ## Smoke + perf against running API (see docs/platform/Validation.md)
+
+dashboard.e2e: ## Playwright a11y + critical path (PLAYWRIGHT_MOCK_AUTH=1 by default)
+	@test -f $(DASHBOARD_DIR)/.env.local || cp $(DASHBOARD_DIR)/.env.example $(DASHBOARD_DIR)/.env.local
+	cd $(DASHBOARD_DIR) && npm ci && \
+	PLAYWRIGHT_MOCK_AUTH=$${PLAYWRIGHT_MOCK_AUTH:-1} npm run e2e
+
+validate.dashboard: dashboard.e2e ## Alias for dashboard Playwright suite
 
 db.check: env install ## Verify Postgres connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

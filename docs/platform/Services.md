@@ -229,6 +229,16 @@ make keycloak.setup
 make keycloak.roles
 ```
 
+Validation (E2E smoke / perf / dashboard critical path — see [Validation.md](Validation.md)):
+
+```bash
+make test                 # includes API smoke pytest
+make smoke.stack          # against running API
+make perf.endpoints
+make validate.api         # smoke + perf
+make validate.dashboard   # Playwright (mock auth by default)
+```
+
 Pipeline runs:
 
 ```bash
@@ -442,3 +452,4 @@ API: `POST /api/proposals/seed` with body `{ "fresh": false }`.
 | NGSI-LD broker | [storage/broker/README.md](../../storage/broker/README.md) |
 | Architecture (project) | [Description.md](../deliverables/Description.md) |
 | Sustainability & adoption (PD5 input) | [Sustainability-and-Adoption.md](../deliverables/Sustainability-and-Adoption.md) |
+| Validation (smoke / perf / E2E) | [Validation.md](Validation.md) |

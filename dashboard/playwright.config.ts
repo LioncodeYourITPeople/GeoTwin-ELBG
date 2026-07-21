@@ -18,13 +18,13 @@ export default defineConfig({
   projects: [
     {
       name: "public",
-      testMatch: /a11y\.spec\.ts/,
+      testMatch: /a11y\.spec\.ts|critical-path\.spec\.ts/,
       grepInvert: /\(auth\)/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "authenticated",
-      testMatch: /a11y\.spec\.ts/,
+      testMatch: /a11y\.spec\.ts|critical-path\.spec\.ts/,
       grep: /\(auth\)/,
       use: {
         ...devices["Desktop Chrome"],

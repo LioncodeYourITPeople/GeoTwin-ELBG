@@ -34,3 +34,4 @@ DONE: Avoid EDC [Implement EDC basic functionality in rest service — internal 
 DONE: Correct Backfill [Currently most backfilled records have zero values]
 DONE: Documentation [Both dev and user focused]
 DONE: User management [Admins should be able to manage users (data, roles, permissions)]
+DONE: Pilot validation steps 1–2 [API smoke + hot-endpoint perf + Playwright critical path — docs/platform/Validation.md; municipal deploy/UAT still need IONOS]

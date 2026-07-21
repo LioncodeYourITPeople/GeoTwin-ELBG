@@ -9,7 +9,9 @@
     "start": "next start",
     "lint": "eslint",
     "a11y": "node scripts/ensure-playwright-browsers.mjs && playwright test",
-    "a11y:install": "playwright install chromium"
+    "a11y:install": "playwright install chromium",
+    "e2e": "node scripts/ensure-playwright-browsers.mjs && playwright test",
+    "e2e:critical": "node scripts/ensure-playwright-browsers.mjs && playwright test e2e/critical-path.spec.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

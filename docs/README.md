@@ -61,6 +61,7 @@ Official ISAQ XLSX submissions: [compliance/pd2/](compliance/pd2/).
 | [LDES.md](platform/LDES.md) | Linked Data Event Streams |
 | [Provenance.md](platform/Provenance.md) | W3C PROV-O lineage |
 | [Backup-Retention-DR.md](platform/Backup-Retention-DR.md) | Backup, retention, DR |
+| [Validation.md](platform/Validation.md) | E2E smoke, perf budgets, Playwright critical path |
 
 ---
 

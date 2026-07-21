@@ -76,3 +76,35 @@ jobs:
         run: |
           python catalog/validate_legal_metadata.py
           pytest tests/ -v
+
+      - name: Live API smoke and hot-endpoint perf
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/storage:${{ github.workspace }}/rest
+          DATABASE_URL: postgresql+asyncpg://geotwin:geotwin@localhost:5432/geotwin
+          SCORPIO_ENABLED: "false"
+          SMOKE_BASE_URL: http://127.0.0.1:8000
+          PERF_BASE_URL: http://127.0.0.1:8000
+          PERF_SAMPLES: "3"
+          PERF_BUDGET_HEALTH_MS: "2000"
+          PERF_BUDGET_CATALOG_MS: "4000"
+          PERF_BUDGET_MAP_MS: "4000"
+          PERF_BUDGET_LDES_MS: "4000"
+          PERF_BUDGET_JSONLD_MS: "5000"
+        run: |
+          set -euo pipefail
+          (
+            cd rest
+            uvicorn app.main:app --host 127.0.0.1 --port 8000
+          ) &
+          UV_PID=$!
+          cleanup() { kill "$UV_PID" 2>/dev/null || true; }
+          trap cleanup EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8000/health >/dev/null
+          python scripts/smoke_stack.py
+          python scripts/perf_hot_endpoints.py
