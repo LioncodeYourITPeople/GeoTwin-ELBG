@@ -190,7 +190,7 @@ Paths are relative to the repository root unless noted.
 | Public repository | [LioncodeYourITPeople/GeoTwin-ELBG](https://github.com/LioncodeYourITPeople/GeoTwin-ELBG) | Reusable OSS LDT |
 | Asset inventory | [`docs/deliverables/Sustainability-and-Adoption.md`](Sustainability-and-Adoption.md) §3 | Candidate LDT4SSC marketplace assets |
 | Replication steps | [PD3 §8.3](PD3-Pilot-Scope-and-Architecture.md) | Another municipality bootstrap |
-| User manuals | `docs/user-manuals/{en,el}/` | Non-technical adoption |
+| User manuals | `docs/user-manuals/{en,el,bg}/` | Non-technical adoption |
 | Open catalog | `GET /catalog.jsonld` | Machine-discoverable datasets |
 
 **Gap for Full:** formal registration of **≥ 8** assets in LDT4SSC Repository / Toolbox Marketplace (M15–M18 TODO).

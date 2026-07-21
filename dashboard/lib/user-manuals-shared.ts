@@ -1,4 +1,4 @@
-export const USER_MANUAL_LOCALES = ["en", "el"] as const;
+export const USER_MANUAL_LOCALES = ["en", "el", "bg"] as const;
 
 export type UserManualLocale = (typeof USER_MANUAL_LOCALES)[number];
 
@@ -8,8 +8,15 @@ export type UserManualEntry = {
   filename: string;
 };
 
+/**
+ * Map UI locale → markdown manuals under docs/user-manuals/{locale}/.
+ * Unsupported locales fall back to English.
+ */
 export function normalizeUserManualLocale(locale: string): UserManualLocale {
-  return locale === "el" ? "el" : "en";
+  if (locale === "el" || locale === "bg") {
+    return locale;
+  }
+  return "en";
 }
 
 export function titleFromMarkdown(content: string, fallback: string): string {
