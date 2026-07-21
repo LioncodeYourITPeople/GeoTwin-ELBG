@@ -19,7 +19,7 @@ It is intended as **input to PD5** (Communication, Dissemination, Sustainability
 | Governance / ODRL / IP (PD4) | [PD4 Governance Schema](PD4-Governance-Schema.md), [Data-Sharing.md](../platform/Data-Sharing.md) |
 | Interoperability / MIMs Plus (PD2) | [PD2 Interoperability Self-Assessment](PD2-Interoperability-Self-Assessment.md), [compliance/pd2/](../compliance/pd2/) |
 | API reference | OpenAPI at `GET /docs` when the REST API is running |
-| User guides (non-technical) | [user-manuals/en/](../user-manuals/en/) and [user-manuals/el/](../user-manuals/el/) |
+| User guides (non-technical) | [user-manuals/en/](../user-manuals/en/), [user-manuals/el/](../user-manuals/el/), and [user-manuals/bg/](../user-manuals/bg/) |
 | Backup, retention, DR | [Backup-Retention-DR.md](../platform/Backup-Retention-DR.md) |
 | Data sharing & ODRL | [Data-Sharing.md](../platform/Data-Sharing.md) |
 | Provenance (PROV-O) | [Provenance.md](../platform/Provenance.md) |
@@ -149,7 +149,7 @@ Cross-pilot grants default to **90 days** (`P90D` in `cross-pilot-municipal.json
 | Asset | Location |
 | --- | --- |
 | Next.js dashboard | `dashboard/` — map, ML jobs, MLOps, scenarios, proposals, catalog, analytics |
-| User manuals (EN/EL) | `docs/user-manuals/en/`, `docs/user-manuals/el/` — rendered at dashboard `/help` |
+| User manuals (EN/EL/BG) | `docs/user-manuals/en/`, `docs/user-manuals/el/`, `docs/user-manuals/bg/` — rendered at dashboard `/help` |
 | Accessibility audit | `dashboard/docs/accessibility-audit.md` |
 | Docs HTML site | `docs/service/` — auto-renders all `docs/**/*.md` at `make dev.docs` |
 

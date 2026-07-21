@@ -1,4 +1,4 @@
-export const USER_MANUAL_LOCALES = ["en", "el"] as const;
+export const USER_MANUAL_LOCALES = ["en", "el", "bg"] as const;
 
 export type UserManualLocale = (typeof USER_MANUAL_LOCALES)[number];
 
@@ -9,13 +9,12 @@ export type UserManualEntry = {
 };
 
 /**
- * Map UI locale → available markdown manuals under docs/user-manuals/.
- * Bulgarian (`bg`) and any other unsupported locale fall back to English until
- * `docs/user-manuals/bg/` is added.
+ * Map UI locale → markdown manuals under docs/user-manuals/{locale}/.
+ * Unsupported locales fall back to English.
  */
 export function normalizeUserManualLocale(locale: string): UserManualLocale {
-  if (locale === "el") {
-    return "el";
+  if (locale === "el" || locale === "bg") {
+    return locale;
   }
   return "en";
 }
