@@ -4,7 +4,7 @@
 **Deliverable:** PD3 (M6)  
 **Version:** 1.0  
 **Status:** VALIDATE complete — technical baseline for DEFINE (M7–M11)  
-**Related:** [Description](Description.md), [Services](Services.md), [PD1 Data Management Plan](PD1-Data-Management-Plan.md), [PD4 Governance Schema](PD4-Governance-Schema.md), [Smart Data Models](smart-data-models/README.md), [Sustainability & Adoption](Sustainability-and-Adoption.md)
+**Related:** [Description](Description.md), [Services](../platform/Services.md), [PD1 Data Management Plan](PD1-Data-Management-Plan.md), [PD4 Governance Schema](PD4-Governance-Schema.md), [Smart Data Models](../smart-data-models/README.md), [Sustainability & Adoption](Sustainability-and-Adoption.md)
 
 ---
 
@@ -60,7 +60,7 @@ Cross-border environmental health and urban resilience across Nestos and Sandans
 | Open catalog | DCAT-AP 3.0 publication of open datasets and model cards |
 | Map visualisation | AQ heatmap, station/POI symbology, scenario map with facility deltas |
 
-**Out of priority scope (documented deferred):** e-Nestos IoT / `WaterLevelObserved` ingest; production IONOS/DR hardening (post-VALIDATE operations track). LDES satellite views are available as partial TREE streams ([LDES.md](LDES.md)).
+**Out of priority scope (documented deferred):** e-Nestos IoT / `WaterLevelObserved` ingest; production IONOS/DR hardening (post-VALIDATE operations track). LDES satellite views are available as partial TREE streams ([LDES.md](../platform/LDES.md)).
 
 ---
 
@@ -108,7 +108,7 @@ flowchart TB
 | **Local schools & care homes** | Civil society | Indirect beneficiaries of Service 1 vulnerability overlays | Consultation in Explore/Validate |
 | **LDT4SSC / Living-in.EU** | Programme | Interoperability self-assessment (PD2); asset repository | M2 / M15 submissions |
 
-Governance bodies (Steering Committee monthly; Data Governance Board quarterly) are defined in [Description.md](Description.md) §1.6 and [legal/DGB-Terms-of-Reference.md](legal/DGB-Terms-of-Reference.md).
+Governance bodies (Steering Committee monthly; Data Governance Board quarterly) are defined in [Description.md](Description.md) §1.6 and [legal/DGB-Terms-of-Reference.md](../legal/DGB-Terms-of-Reference.md).
 
 ---
 
@@ -143,9 +143,9 @@ Requirements below are the **VALIDATE-frozen** baseline implemented in this repo
 | ID | Requirement | Evidence |
 | --- | --- | --- |
 | FR-P-01 | Dual-realm Keycloak IAM (`nestos`, `sandanski`) with home-pilot scope | `auth/`, dashboard login |
-| FR-P-02 | ODRL-governed cross-pilot data share requests/grants | `sharing/`, [Data-Sharing.md](Data-Sharing.md) |
+| FR-P-02 | ODRL-governed cross-pilot data share requests/grants | `sharing/`, [Data-Sharing.md](../platform/Data-Sharing.md) |
 | FR-P-03 | DCAT-AP 3.0 open catalog from YAML manifest | `catalog/`, `GET /api/open/catalog` |
-| FR-P-04 | Map layers via REST (vectors + COG tiles) without GeoServer | [Map-Layers.md](Map-Layers.md) |
+| FR-P-04 | Map layers via REST (vectors + COG tiles) without GeoServer | [Map-Layers.md](../platform/Map-Layers.md) |
 | FR-P-05 | Cross-border alert federation between pilots | `sharing/federation.py` |
 | FR-P-06 | WCAG-oriented dashboard coverage for authenticated routes | `dashboard/docs/accessibility-audit.md` |
 | FR-P-07 | KPI evidence endpoint for M9/M18 reporting | `GET /api/platform/kpi-evidence` |
@@ -213,7 +213,7 @@ flowchart TB
   ML --> Garage
 ```
 
-Detailed ports, profiles, and Makefile targets: [Services.md](Services.md).
+Detailed ports, profiles, and Makefile targets: [Services.md](../platform/Services.md).
 
 ### 5.3 Pilot scoping model
 
@@ -234,7 +234,7 @@ Documented so PD3 reflects **as-built** VALIDATE architecture:
 | GeoServer OGC WMS/WFS/WCS | Native REST map API over PostGIS + COG tiles | Simpler ops; same consumption path for MapLibre |
 | Eclipse Dataspace Connector (EDC) | REST ODRL share requests/grants inside FastAPI | SIMPL-aligned policy semantics without separate connector runtime |
 | MLflow as sole MLOps | Native `ml/ops` registry (+ optional MLflow elsewhere) | Lightweight promotion gates in-repo |
-| LDES for satellite streams | Partial | [LDES.md](LDES.md) — TREE views; sealed pages / push deferred |
+| LDES for satellite streams | Partial | [LDES.md](../platform/LDES.md) — TREE views; sealed pages / push deferred |
 
 ---
 
@@ -263,7 +263,7 @@ Catalog inventory: `catalog/datasets.yaml`. Classification: [PD1](PD1-Data-Manag
 | **PointOfInterest** | Core | Facilities, EEA stations, RF vulnerability |
 | *WaterLevelObserved* | Deferred | e-Nestos IoT (Phase 2) |
 
-GeoTwin extensions (`pilotCase`, `dataSource`, `isForecast`, `vulnerabilityScore`, …): [smart-data-models/README.md](smart-data-models/README.md).
+GeoTwin extensions (`pilotCase`, `dataSource`, `isForecast`, `vulnerabilityScore`, …): [smart-data-models/README.md](../smart-data-models/README.md).
 
 URN pattern:
 
@@ -284,7 +284,7 @@ Description §3.8 links PD3 to AI technical documentation. At M6 these are in-re
 | Fairness assessment | `docs/ml/Fairness.md`, `ml/fairness/` |
 | Training data lineage | Dataset builder docs; catalog distributions |
 
-Full W3C PROV-O (MIM8) is delivered as **partial** JSON-LD bundles and inference Properties — see [Provenance.md](Provenance.md). LDES satellite views: [LDES.md](LDES.md). Post-pilot extensions (ingestion-time PROV activities, sealed LDES pages) remain open.
+Full W3C PROV-O (MIM8) is delivered as **partial** JSON-LD bundles and inference Properties — see [Provenance.md](../platform/Provenance.md). LDES satellite views: [LDES.md](../platform/LDES.md). Post-pilot extensions (ingestion-time PROV activities, sealed LDES pages) remain open.
 
 ---
 
@@ -298,18 +298,18 @@ Full W3C PROV-O (MIM8) is delivered as **partial** JSON-LD bundles and inference
 | **ODRL** | Full (policy templates) | `catalog/policies/`, `sharing/odrl.py` |
 | **OAuth2 / OIDC** (MIM5) | Full | Keycloak dual realm |
 | **OGC** | Partial | GeoJSON FeatureCollections + XYZ PNG tiles via REST (MapLibre); not a full OGC API Features / WMS server |
-| **LDES** | Partial | `GET /api/open/ldes/*` over STAC sidecars + PostGIS indicators — [LDES.md](LDES.md) |
+| **LDES** | Partial | `GET /api/open/ldes/*` over STAC sidecars + PostGIS indicators — [LDES.md](../platform/LDES.md) |
 | **MIMs Plus** | Target ≥3 at PD2 M15 | MIM0/1/2/3/5/6 primary; MIM4/7/8 partial |
 
-References: [References.md](References.md). Interoperability scoring: **PD2** (M2 baseline, M15 re-assessment) — evidence pack [PD2-Interoperability-Self-Assessment.md](PD2-Interoperability-Self-Assessment.md).
+References: [References.md](../References.md). Interoperability scoring: **PD2** (M2 baseline, M15 re-assessment) — evidence pack [PD2-Interoperability-Self-Assessment.md](PD2-Interoperability-Self-Assessment.md).
 
 ### 7.1 ODRL & dataspace
 
-Cross-pilot sovereign exchange uses REST workflows equivalent in *intent* to a dataspace connector (request → decide → time-boxed grant → audited distribution access). Legal DSA/DPA templates: [legal/](legal/). Formal IP/exploitation clauses and frozen ODRL catalogue: [PD4](PD4-Governance-Schema.md).
+Cross-pilot sovereign exchange uses REST workflows equivalent in *intent* to a dataspace connector (request → decide → time-boxed grant → audited distribution access). Legal DSA/DPA templates: [legal/](../legal/). Formal IP/exploitation clauses and frozen ODRL catalogue: [PD4](PD4-Governance-Schema.md).
 
 ### 7.2 LDES roadmap note
 
-LDES Linked Data Event Streams for Sentinel/Copernicus temporal feeds are implemented as **read-only TREE views** over existing artefacts ([LDES.md](LDES.md)):
+LDES Linked Data Event Streams for Sentinel/Copernicus temporal feeds are implemented as **read-only TREE views** over existing artefacts ([LDES.md](../platform/LDES.md)):
 
 1. `GET /api/open/ldes/sentinel` — Garage STAC sidecars (`pipelines/sentinel`)
 2. `GET /api/open/ldes/indicators` — PostGIS openEO indicator rasters
@@ -345,7 +345,7 @@ All pilot software is developed as open source in [LioncodeYourITPeople/GeoTwin-
 | Milestone | Open-source action |
 | --- | --- |
 | M6 (this deliverable) | Architecture and roadmap frozen; public GitHub baseline |
-| M9 | [PD4](PD4-Governance-Schema.md) governance schema; [PROV-O](Provenance.md) increments |
+| M9 | [PD4](PD4-Governance-Schema.md) governance schema; [PROV-O](../platform/Provenance.md) increments |
 | M14 | Cross-border validation workshop artefacts |
 | M15–M18 | Register ≥8 assets in LDT4SSC Repository / Toolbox Marketplace |
 

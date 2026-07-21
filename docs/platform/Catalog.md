@@ -82,7 +82,7 @@ Distributions point to existing GeoTwin infrastructure — no duplicate file cop
 
 ## License tiers (project policy)
 
-From [`docs/Description.md`](../Description.md):
+From [`docs/deliverables/Description.md`](../deliverables/Description.md):
 
 - **Open** — CC BY 4.0 (Copernicus derivatives, public APIs)
 - **Restricted** — consortium-only (ODRL policies + share grants via REST `/api/sharing/*`)

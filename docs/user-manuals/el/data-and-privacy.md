@@ -56,7 +56,7 @@
 - Κάθε πρόταση AI περιλαμβάνει metadata διαφάνειας: εκδόσεις μοντέλων, επίπεδα εμπιστοσύνης, explainability
 - Όλα τα AI outputs απαιτούν ανθρώπινη αξιολόγηση πριν από δημοτική ενέργεια
 
-Οι λεπτομέρειες για πολίτες/χρήστες είναι στον οδηγό [Διαφάνεια AI](ai-transparency.md). Επίσημα έγγραφα έργου: [PD1 Data Management Plan](../../PD1-Data-Management-Plan.md), [σύνοψη Data Management Plan](../../Data-Management-Plan.md) και [Ethics Impact Assessment](../../Ethics-Impact-Assessment.md).
+Οι λεπτομέρειες για πολίτες/χρήστες είναι στον οδηγό [Διαφάνεια AI](ai-transparency.md). Επίσημα έγγραφα έργου: [PD1 Data Management Plan](../../deliverables/PD1-Data-Management-Plan.md), [σύνοψη Data Management Plan](../../deliverables/Data-Management-Plan.md) και [Ethics Impact Assessment](../../deliverables/Ethics-Impact-Assessment.md).
 
 ## Συνήθειες ασφάλειας
 

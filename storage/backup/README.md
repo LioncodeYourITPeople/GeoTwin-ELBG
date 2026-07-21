@@ -2,7 +2,7 @@
 
 Operational backup and restore helpers for Postgres, Scorpio PostGIS, and Garage volumes.
 
-Located at `storage/backup/` alongside `storage/db/` and `storage/files/`. Policies and DR runbooks: [Backup-Retention-DR.md](../../docs/Backup-Retention-DR.md).
+Located at `storage/backup/` alongside `storage/db/` and `storage/files/`. Policies and DR runbooks: [Backup-Retention-DR.md](../../docs/platform/Backup-Retention-DR.md).
 
 ## Layout
 

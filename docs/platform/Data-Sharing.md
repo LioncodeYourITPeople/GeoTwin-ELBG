@@ -2,17 +2,17 @@
 
 Cross-pilot sovereign data exchange is implemented in the FastAPI REST layer — no separate Eclipse Dataspace Connector (EDC) service.
 
-**Governance freeze (PD4):** ODRL policy IDs, IP framework, and post-pilot exploitation rights are defined in [PD4-Governance-Schema.md](PD4-Governance-Schema.md). This page remains the operational API reference.
+**Governance freeze (PD4):** ODRL policy IDs, IP framework, and post-pilot exploitation rights are defined in [PD4-Governance-Schema.md](../deliverables/PD4-Governance-Schema.md). This page remains the operational API reference.
 
 ## Components
 
 | Piece | Location |
 | --- | --- |
-| ODRL policy templates | [`catalog/policies/`](../catalog/policies/) |
-| Policy loader | [`sharing/odrl.py`](../sharing/odrl.py) |
-| Access decisions | [`sharing/access.py`](../sharing/access.py) |
-| Share workflow | [`sharing/workflow.py`](../sharing/workflow.py) |
-| REST API | `GET/POST /api/sharing/*` ([`rest/app/routers/sharing.py`](../rest/app/routers/sharing.py)) |
+| ODRL policy templates | [`catalog/policies/`](../../catalog/policies/) |
+| Policy loader | [`sharing/odrl.py`](../../sharing/odrl.py) |
+| Access decisions | [`sharing/access.py`](../../sharing/access.py) |
+| Share workflow | [`sharing/workflow.py`](../../sharing/workflow.py) |
+| REST API | `GET/POST /api/sharing/*` ([`rest/app/routers/sharing.py`](../../rest/app/routers/sharing.py)) |
 | DB tables | `data_share_requests`, `data_share_grants`, `data_share_audit_events` |
 
 ## Access tiers

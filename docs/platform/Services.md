@@ -115,7 +115,7 @@ Configured via `.env`; no local container. Used by ingestion pipelines and sourc
 | OpenStreetMap (Overpass/Nominatim) | Road network summaries |
 | Eurostat | Demographic context |
 
-API keys and URLs: see [`.env.example`](../.env.example) and [docs/References.md](References.md).
+API keys and URLs: see [`.env.example`](../../.env.example) and [References.md](../References.md).
 
 ---
 
@@ -156,7 +156,7 @@ make dev.backend                 # serves /api/catalog/* and /catalog.jsonld
 make dev.dashboard               # optional browse UI at /catalog
 ```
 
-Details: [docs/Catalog.md](Catalog.md).
+Details: [Catalog.md](Catalog.md).
 
 ### 4. Ingestion only (pipelines)
 
@@ -263,7 +263,7 @@ make pipelines.scorpio-sync
 
 ## Environment variables (by layer)
 
-Copy [`.env.example`](../.env.example) to `.env`. Critical groups:
+Copy [`.env.example`](../../.env.example) to `.env`. Critical groups:
 
 | Group | Variables | Used by |
 | --- | --- | --- |
@@ -320,7 +320,7 @@ make backup.all      # postgres + scorpio + garage archives
 make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
 ```
 
-See [docs/Backup-Retention-DR.md](Backup-Retention-DR.md).
+See [Backup-Retention-DR.md](Backup-Retention-DR.md).
 
 ---
 
@@ -434,11 +434,11 @@ API: `POST /api/proposals/seed` with body `{ "fresh": false }`.
 
 | Topic | Document |
 | --- | --- |
-| Open data catalog | [docs/Catalog.md](Catalog.md) |
-| Ingestion pipelines | [storage/pipelines/README.md](../storage/pipelines/README.md) |
-| Ingestion architecture | [docs/ingestion/README.md](ingestion/README.md) |
-| NiFi flow mapping (production) | [docs/ingestion/nifi-flows.md](ingestion/nifi-flows.md) |
-| Cron schedules | [cron/README.md](../cron/README.md) |
-| NGSI-LD broker | [storage/broker/README.md](../storage/broker/README.md) |
-| Architecture (project) | [docs/Description.md](Description.md) |
-| Sustainability & adoption (PD5 input) | [docs/Sustainability-and-Adoption.md](Sustainability-and-Adoption.md) |
+| Open data catalog | [Catalog.md](Catalog.md) |
+| Ingestion pipelines | [storage/pipelines/README.md](../../storage/pipelines/README.md) |
+| Ingestion architecture | [ingestion/README.md](../ingestion/README.md) |
+| NiFi flow mapping (production) | [ingestion/nifi-flows.md](../ingestion/nifi-flows.md) |
+| Cron schedules | [cron/README.md](../../cron/README.md) |
+| NGSI-LD broker | [storage/broker/README.md](../../storage/broker/README.md) |
+| Architecture (project) | [Description.md](../deliverables/Description.md) |
+| Sustainability & adoption (PD5 input) | [Sustainability-and-Adoption.md](../deliverables/Sustainability-and-Adoption.md) |

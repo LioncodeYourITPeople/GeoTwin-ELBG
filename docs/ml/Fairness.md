@@ -107,7 +107,7 @@ All thresholds are configurable via `FairnessConfig` fields.
 
 ## Ethics Alignment
 
-- Aligned with `docs/Ethics-Impact-Assessment.md` Section 6 (Bias Monitoring)
+- Aligned with `docs/deliverables/Ethics-Impact-Assessment.md` Section 6 (Bias Monitoring)
 - No GDPR Art. 9 special-category processing
 - No individual demographic profiling
 - Open data sources only (Copernicus, EEA, OSM, Eurostat aggregates)

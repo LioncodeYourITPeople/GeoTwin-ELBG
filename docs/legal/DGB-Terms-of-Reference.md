@@ -2,7 +2,7 @@
 
 **Project:** GeoTwin LDT (101226211)  
 **Status:** Template — adopt by municipal/consortium resolution  
-**Related:** [PD1](../PD1-Data-Management-Plan.md), [PD4](../PD4-Governance-Schema.md), [DGB review checklist](DGB-review-checklist.md)
+**Related:** [PD1](../deliverables/PD1-Data-Management-Plan.md), [PD4](../deliverables/PD4-Governance-Schema.md), [DGB review checklist](DGB-review-checklist.md)
 
 ---
 

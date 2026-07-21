@@ -9,7 +9,7 @@ GeoTwin publishes **partial MIM8** lineage as compact PROV-O JSON-LD — no trip
 | `GET /api/catalog/datasets/{id}/provenance` | Public (open + restricted) | PROV-O `prov:Bundle` for the dataset |
 | `GET /catalog.jsonld` | Public | DCAT datasets include `prov:*` links + `geotwin:provenance` URL |
 
-Implementation: [`catalog/prov.py`](../catalog/prov.py) (`dataset_provenance`, `dcat_provenance_links`).
+Implementation: [`catalog/prov.py`](../../catalog/prov.py) (`dataset_provenance`, `dcat_provenance_links`).
 
 Each bundle typically contains:
 
@@ -29,14 +29,14 @@ When inference publishes forecasts or risk scores, entities carry NGSI-LD Proper
 | `softwareCommit` | Git HEAD when available |
 | `provenance` | Compact PROV-O summary (`wasGeneratedBy` activity) |
 
-Wired from [`ml/inference/orchestrator.py`](../ml/inference/orchestrator.py) → [`ml/inference/publish.py`](../ml/inference/publish.py) via `InferenceProvenance`.
+Wired from [`ml/inference/orchestrator.py`](../../ml/inference/orchestrator.py) → [`ml/inference/publish.py`](../../ml/inference/publish.py) via `InferenceProvenance`.
 
-Extension terms are registered in [`storage/broker/extensions.py`](../storage/broker/extensions.py).
+Extension terms are registered in [`storage/broker/extensions.py`](../../storage/broker/extensions.py).
 
 ## Related
 
 - Catalog overview: [Catalog.md](Catalog.md)
 - LDES satellite streams: [LDES.md](LDES.md)
 - Cross-border alert origin fields: [Data-Sharing.md](Data-Sharing.md)
-- MIM8 evidence: [PD2-Interoperability-Self-Assessment.md](PD2-Interoperability-Self-Assessment.md) §5.9
+- MIM8 evidence: [PD2-Interoperability-Self-Assessment.md](../deliverables/PD2-Interoperability-Self-Assessment.md) §5.9
 - Deferred: sealed LDES page materialisation / push subscriptions

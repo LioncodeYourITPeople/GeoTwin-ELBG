@@ -1,7 +1,7 @@
 # Personal Data & Security Incident Response Playbook
 
 **Project:** GeoTwin LDT (101226211)  
-**Related:** [PD1](../PD1-Data-Management-Plan.md), DPA breach clause, DGB ToR
+**Related:** [PD1](../deliverables/PD1-Data-Management-Plan.md), DPA breach clause, DGB ToR
 
 ---
 

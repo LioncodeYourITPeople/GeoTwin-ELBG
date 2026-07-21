@@ -339,4 +339,4 @@ Covers sequence windowing, model shapes, metrics, mini training loop, TorchScrip
 
 - [Dataset pipeline](Dataset.md) — upstream feature engineering and parquet export
 - [AirQualityObserved](../smart-data-models/AirQualityObserved.md) — NGSI-LD schema for forecast entities
-- [Project description](../Description.md) — Service 1 KPIs (48–72h forecasts, RMSE validation)
+- [Project description](../deliverables/Description.md) — Service 1 KPIs (48–72h forecasts, RMSE validation)

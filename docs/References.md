@@ -18,9 +18,9 @@
 - [Fiware Smart Data Models](https://www.fiware.org/smart-data-models/)
 - [NGSI-LD](https://ngsild.org/)
 - [W3C PROV-O](https://www.w3.org/TR/prov-o/)
-- [GeoTwin Provenance](Provenance.md)
+- [GeoTwin Provenance](platform/Provenance.md)
 - [Linked Data Event Streams (LDES)](https://semiceu.github.io/LinkedDataEventStreams/)
-- [GeoTwin LDES](LDES.md)
+- [GeoTwin LDES](platform/LDES.md)
 - [TREE hypermedia specification](https://treecg.github.io/specification/)
 - [LDT4SSC Interoperability Self-Assessment (ISAQ)](https://knowledgehub.ldt4ssc.eu/resources_content/tech_resources/)
 - [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims-plus-version-8-2025)
@@ -42,7 +42,7 @@
 - [Eclipse Dataspace Connector](https://github.com/eclipse-edc/Connector)
 - [ODRL 2.2](https://www.w3.org/TR/odrl-model/)
 - [SIMPL](https://simpl.org/simpl/platform/)
-- [GeoTwin PD4 Governance Schema](PD4-Governance-Schema.md)
+- [GeoTwin PD4 Governance Schema](deliverables/PD4-Governance-Schema.md)
 
 ## Geospatial & Environment
 

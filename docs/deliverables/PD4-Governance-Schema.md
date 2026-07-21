@@ -4,7 +4,7 @@
 **Deliverable:** PD4 (M9)  
 **Version:** 1.0  
 **Status:** DEFINE freeze — ODRL policies, IP framework, and post-pilot exploitation rights  
-**Related:** [PD1 Data Management Plan](PD1-Data-Management-Plan.md), [PD2 Interoperability](PD2-Interoperability-Self-Assessment.md), [PD3 Pilot Scope & Architecture](PD3-Pilot-Scope-and-Architecture.md), [Data Sharing](Data-Sharing.md), [Sustainability & Adoption](Sustainability-and-Adoption.md), [legal templates](legal/)
+**Related:** [PD1 Data Management Plan](PD1-Data-Management-Plan.md), [PD2 Interoperability](PD2-Interoperability-Self-Assessment.md), [PD3 Pilot Scope & Architecture](PD3-Pilot-Scope-and-Architecture.md), [Data Sharing](../platform/Data-Sharing.md), [Sustainability & Adoption](Sustainability-and-Adoption.md), [legal templates](../legal/)
 
 ---
 
@@ -25,11 +25,11 @@ This document is the formal **PD4** deliverable. It freezes the operational and 
 
 | In PD4 | Remains elsewhere |
 | --- | --- |
-| Policy IDs, constraints, grant defaults | Runtime enforcement: `sharing/` + [Data-Sharing.md](Data-Sharing.md) |
+| Policy IDs, constraints, grant defaults | Runtime enforcement: `sharing/` + [Data-Sharing.md](../platform/Data-Sharing.md) |
 | IP / licence matrix for code & data | Signed Consortium Agreement (legal original) |
 | Post-pilot reuse rights for OSS assets | Marketplace registration process (M15–M18) |
-| DGB oversight of policy changes | [legal/DGB-Terms-of-Reference.md](legal/DGB-Terms-of-Reference.md) |
-| GDPR classification, DPA/DSA templates | [PD1](PD1-Data-Management-Plan.md), [legal/](legal/) |
+| DGB oversight of policy changes | [legal/DGB-Terms-of-Reference.md](../legal/DGB-Terms-of-Reference.md) |
+| GDPR classification, DPA/DSA templates | [PD1](PD1-Data-Management-Plan.md), [legal/](../legal/) |
 
 Municipal signature of DPA/DSA remains a **legal action**; this schema is the technical and contractual *reference* those signatures bind to.
 
@@ -56,7 +56,7 @@ Escalation path for unresolved governance disputes: DGB → consortium steering 
 
 ### 3.1 Policy inventory (M9 freeze)
 
-Machine-readable templates live under [`catalog/policies/`](../catalog/policies/). Loader and offer materialisation: [`sharing/odrl.py`](../sharing/odrl.py). **These three policy IDs are frozen for the remainder of the pilot** unless changed under §7.2.
+Machine-readable templates live under [`catalog/policies/`](../../catalog/policies/). Loader and offer materialisation: [`sharing/odrl.py`](../../sharing/odrl.py). **These three policy IDs are frozen for the remainder of the pilot** unless changed under §7.2.
 
 | Policy ID | File | Purpose | Max grant / constraint | Typical assignee |
 | --- | --- | --- | --- | --- |
@@ -82,7 +82,7 @@ Default policy for restricted municipal share requests when `dataset.policy_id` 
 4. Distribution access audited; provider may revoke: `POST /api/sharing/grants/{id}/revoke`.  
 5. Grants expire automatically; retention job cleans expired grants (PD1 §4).
 
-Legal cover for steps 1–5: signed [cross-border DSA](legal/cross-border-DSA-template.md) referencing the dataset IDs and policy IDs in §3.1.
+Legal cover for steps 1–5: signed [cross-border DSA](../legal/cross-border-DSA-template.md) referencing the dataset IDs and policy IDs in §3.1.
 
 ### 3.4 Alert federation (out of ODRL dataset grants)
 
@@ -124,7 +124,7 @@ Release packaging for LDT4SSC Marketplace (M15–M18) must declare SPDX identifi
 
 ### 4.3 Dataset licences (catalog freeze)
 
-Authoritative fields: `license_id` / `license_uri` in [`catalog/datasets.yaml`](../catalog/datasets.yaml). Summary:
+Authoritative fields: `license_id` / `license_uri` in [`catalog/datasets.yaml`](../../catalog/datasets.yaml). Summary:
 
 | Dataset class | Licence posture |
 | --- | --- |
@@ -185,7 +185,7 @@ PD1 defines operational retention. PD4 starts the **post-pilot archive path** (c
 | Model cards & fairness reports | Catalog + `artifacts/` | Archived with PD5 / Marketplace assets |
 | Signed DPA/DSA | Legal vault + link in `compliance/` | Retain per national municipal retention rules |
 
-Offsite backup and RPO/RTO remain governed by [Backup-Retention-DR.md](Backup-Retention-DR.md); production Keycloak mode and IONOS runbooks are tracked as separate ops TODOs.
+Offsite backup and RPO/RTO remain governed by [Backup-Retention-DR.md](../platform/Backup-Retention-DR.md); production Keycloak mode and IONOS runbooks are tracked as separate ops TODOs.
 
 ---
 
@@ -220,7 +220,7 @@ Breaking changes to `uid` / purpose / duration require **revoking or migrating**
 | DSA / DPA templates | `docs/legal/` |
 | DGB ToR + checklist | `docs/legal/DGB-*.md` |
 | MIM / ISAQ narrative | [PD2](PD2-Interoperability-Self-Assessment.md) |
-| Compliance checklist | [compliance/evidence/](compliance/evidence/) |
+| Compliance checklist | [compliance/evidence/](../compliance/evidence/) |
 | KPI reporting | `GET /api/platform/kpi-evidence` |
 
 ---

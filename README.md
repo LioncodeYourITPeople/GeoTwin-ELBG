@@ -2,6 +2,8 @@
 
 Local Digital Twin platform for smart and sustainable communities.
 
+**Documentation index:** [docs/README.md](docs/README.md) — deliverables, platform guides, ML, legal, and user manuals.
+
 ## Local development
 
 ### Prerequisites
@@ -61,7 +63,7 @@ API: http://localhost:8000 — infrastructure links at http://localhost:8000/ �
 
 ### Backup & disaster recovery
 
-Policies and runbooks: [docs/Backup-Retention-DR.md](docs/Backup-Retention-DR.md).
+Policies and runbooks: [docs/platform/Backup-Retention-DR.md](docs/platform/Backup-Retention-DR.md).
 
 ```bash
 make backup.all           # Postgres + Scorpio + Garage (local)

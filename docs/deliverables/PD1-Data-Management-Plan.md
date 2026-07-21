@@ -4,7 +4,7 @@
 **Deliverable:** PD1 (M2)  
 **Version:** 1.1  
 **Status:** Pilot operation  
-**Related:** [Data Management Plan (summary)](Data-Management-Plan.md), [PD2 Interoperability](PD2-Interoperability-Self-Assessment.md), [PD3 Pilot Scope & Architecture](PD3-Pilot-Scope-and-Architecture.md), [PD4 Governance Schema](PD4-Governance-Schema.md), [Backup & Retention](Backup-Retention-DR.md), [Ethics Impact Assessment](Ethics-Impact-Assessment.md), [legal templates](legal/)
+**Related:** [Data Management Plan (summary)](Data-Management-Plan.md), [PD2 Interoperability](PD2-Interoperability-Self-Assessment.md), [PD3 Pilot Scope & Architecture](PD3-Pilot-Scope-and-Architecture.md), [PD4 Governance Schema](PD4-Governance-Schema.md), [Backup & Retention](../platform/Backup-Retention-DR.md), [Ethics Impact Assessment](Ethics-Impact-Assessment.md), [legal templates](../legal/)
 
 ---
 
@@ -16,7 +16,7 @@ This document is the formal **PD1** deliverable. It describes how GeoTwin collec
 - **EU AI Act** (Regulation 2024/1689) — limited-risk transparency (Art. 50)
 - **Grant Description §3.5.1 / §3.8** — Data Management Plan & Ethics
 
-Operational detail for backups and DR remains in [Backup-Retention-DR.md](Backup-Retention-DR.md). Machine-readable processing records live in [legal/RoPA-register.yaml](legal/RoPA-register.yaml) and per-dataset fields in [`catalog/datasets.yaml`](../catalog/datasets.yaml).
+Operational detail for backups and DR remains in [Backup-Retention-DR.md](../platform/Backup-Retention-DR.md). Machine-readable processing records live in [legal/RoPA-register.yaml](../legal/RoPA-register.yaml) and per-dataset fields in [`catalog/datasets.yaml`](../../catalog/datasets.yaml).
 
 ---
 
@@ -55,11 +55,11 @@ Operational tables (proposals, audit events, share grants) are **personal / pseu
 | Authentication & RBAC | Art. 6(1)(e) public task | Necessary for municipal platform access |
 | Audit / access logs | Art. 6(1)(e) / (c) | Accountability; retention then pseudonymization |
 | AI advisory proposals | Art. 6(1)(e) | Environmental health decision support |
-| Cross-pilot data sharing | Art. 6(1)(e) + DSA | ODRL workflow in `sharing/`; template in [legal/cross-border-DSA-template.md](legal/cross-border-DSA-template.md) |
+| Cross-pilot data sharing | Art. 6(1)(e) + DSA | ODRL workflow in `sharing/`; template in [legal/cross-border-DSA-template.md](../legal/cross-border-DSA-template.md) |
 
 **Art. 9 special categories:** not processed.
 
-Controllers and processors are defined in [legal/DPA-template.md](legal/DPA-template.md) (placeholders for municipal legal sign-off).
+Controllers and processors are defined in [legal/DPA-template.md](../legal/DPA-template.md) (placeholders for municipal legal sign-off).
 
 ---
 
@@ -82,9 +82,9 @@ Cutoff for optional historical backfill of `actor_sub_hash`: **2026-07-01** (new
 
 Cross-municipality (Nestos ↔ Sandanski) exchange uses:
 
-1. Internal REST dataspace + ODRL policies under [`catalog/policies/`](../catalog/policies/)
+1. Internal REST dataspace + ODRL policies under [`catalog/policies/`](../../catalog/policies/)
 2. Request → approve → time-boxed grant → audit (`sharing/workflow.py`)
-3. Signed **Data Sharing Agreement** template: [legal/cross-border-DSA-template.md](legal/cross-border-DSA-template.md)
+3. Signed **Data Sharing Agreement** template: [legal/cross-border-DSA-template.md](../legal/cross-border-DSA-template.md)
 
 No transfers outside the EEA without an adequacy decision or SCCs (not used in the pilot).
 
@@ -94,7 +94,7 @@ No transfers outside the EEA without an adequacy decision or SCCs (not used in t
 
 | Requirement | Implementation |
 | --- | --- |
-| Transparency (Art. 50) | Dashboard AI notices; `build_transparency()` on proposals; [AI transparency manual](user-manuals/en/ai-transparency.md) |
+| Transparency (Art. 50) | Dashboard AI notices; `build_transparency()` on proposals; [AI transparency manual](../user-manuals/en/ai-transparency.md) |
 | Human oversight | Proposal workflow — approve / adapt / reject before municipal action |
 | Explainability | Model cards in catalog; SHAP planned (TODO) — `shap_available` is honest (`false` until implemented) |
 | Bias / fairness | LabGeo M4 assessment complete (`ml assess-fairness`; geographic, demographic-context, vulnerability coverage); report at `artifacts/fairness/fairness_report.json` |
@@ -130,9 +130,9 @@ Risk classification: **limited risk** (advisory environmental decision support; 
 
 ## 9. Governance (DGB)
 
-The **Data Governance Board (DGB)** terms are in [legal/DGB-Terms-of-Reference.md](legal/DGB-Terms-of-Reference.md). Quarterly reviews use [legal/DGB-review-checklist.md](legal/DGB-review-checklist.md).
+The **Data Governance Board (DGB)** terms are in [legal/DGB-Terms-of-Reference.md](../legal/DGB-Terms-of-Reference.md). Quarterly reviews use [legal/DGB-review-checklist.md](../legal/DGB-review-checklist.md).
 
-Incident handling: [legal/incident-response-playbook.md](legal/incident-response-playbook.md).
+Incident handling: [legal/incident-response-playbook.md](../legal/incident-response-playbook.md).
 
 ---
 
@@ -153,4 +153,4 @@ Incident handling: [legal/incident-response-playbook.md](legal/incident-response
 - On material change to AI surfaces or retention
 - Annually during pilot operation
 
-Evidence folder: [compliance/evidence/](compliance/evidence/).
+Evidence folder: [compliance/evidence/](../compliance/evidence/).

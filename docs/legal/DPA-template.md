@@ -35,7 +35,7 @@ The Processor provides hosting, operation, and maintenance of the GeoTwin Local 
 
 ## 3. Instructions
 
-The Processor processes personal data only on documented instructions from the Controller, including this DPA and the GeoTwin [PD1](../PD1-Data-Management-Plan.md), unless required by Union or Member State law.
+The Processor processes personal data only on documented instructions from the Controller, including this DPA and the GeoTwin [PD1](../deliverables/PD1-Data-Management-Plan.md), unless required by Union or Member State law.
 
 ## 4. Confidentiality
 

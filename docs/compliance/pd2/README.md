@@ -1,6 +1,6 @@
 # PD2 — ISAQ submission archive
 
-Store **official LDT4SSC Interoperability Self-Assessment Questionnaire (ISAQ)** outputs here. The narrative evidence pack lives in [`docs/PD2-Interoperability-Self-Assessment.md`](../../PD2-Interoperability-Self-Assessment.md).
+Store **official LDT4SSC Interoperability Self-Assessment Questionnaire (ISAQ)** outputs here. The narrative evidence pack lives in [`docs/deliverables/PD2-Interoperability-Self-Assessment.md`](../../deliverables/PD2-Interoperability-Self-Assessment.md).
 
 ## Download
 
@@ -23,7 +23,7 @@ Optional (do **not** commit secrets or personal data):
 
 ## After filing
 
-1. Update the score log table in [`PD2-Interoperability-Self-Assessment.md`](../../PD2-Interoperability-Self-Assessment.md) §3.
+1. Update the score log table in [`PD2-Interoperability-Self-Assessment.md`](../../deliverables/PD2-Interoperability-Self-Assessment.md) §3.
 2. Keep binary XLSX in this folder (or LFS) so the consortium can re-open answers during M15 preparation.
 
 ## Checklist

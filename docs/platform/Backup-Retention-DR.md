@@ -240,15 +240,15 @@ make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dum
 | Access audit | `security_audit_events` ενεργό· admin query διαθέσιμο |
 | Retention cron | Προγραμματισμένο `gdpr-retention` / `rest.app.jobs.retention` |
 
-Βλ. επίσης [PD1](./PD1-Data-Management-Plan.md) §7 και `rest/app/core/config.py`.
+Βλ. επίσης [PD1](../deliverables/PD1-Data-Management-Plan.md) §7 και `rest/app/core/config.py`.
 
 ---
 
 ## 12. Σχετικά έγγραφα
 
-- [PD1-Data-Management-Plan.md](./PD1-Data-Management-Plan.md) — επίσημο PD1
-- [Description.md](./Description.md) — αρχιτεκτονική & πακέτα εργασίας
-- [References.md](./References.md) — εξωτερικές πηγές δεδομένων
+- [PD1-Data-Management-Plan.md](../deliverables/PD1-Data-Management-Plan.md) — επίσημο PD1
+- [Description.md](../deliverables/Description.md) — αρχιτεκτονική & πακέτα εργασίας
+- [References.md](../References.md) — εξωτερικές πηγές δεδομένων
 - `storage/backup/README.md` — backup scripts & restore helpers
 
 ---

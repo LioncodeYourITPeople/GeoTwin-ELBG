@@ -6,8 +6,8 @@
 **Status:** Pilot operation  
 
 > **Canonical PD1 document:** [PD1-Data-Management-Plan.md](PD1-Data-Management-Plan.md)  
-> **Legal templates:** [legal/](legal/) (DPA, DSA, DGB ToR, RoPA, incident playbook)  
-> **Evidence:** [compliance/evidence/](compliance/evidence/)
+> **Legal templates:** [legal/](../legal/) (DPA, DSA, DGB ToR, RoPA, incident playbook)  
+> **Evidence:** [compliance/evidence/](../compliance/evidence/)
 
 ---
 

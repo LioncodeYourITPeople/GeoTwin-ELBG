@@ -15,18 +15,18 @@ It is intended as **input to PD5** (Communication, Dissemination, Sustainability
 
 | Topic | Where it is documented |
 | --- | --- |
-| Architecture & local services | [Services.md](Services.md), [Description.md](Description.md), [PD3 Pilot Scope & Architecture](PD3-Pilot-Scope-and-Architecture.md) |
-| Governance / ODRL / IP (PD4) | [PD4 Governance Schema](PD4-Governance-Schema.md), [Data-Sharing.md](Data-Sharing.md) |
-| Interoperability / MIMs Plus (PD2) | [PD2 Interoperability Self-Assessment](PD2-Interoperability-Self-Assessment.md), [compliance/pd2/](compliance/pd2/) |
+| Architecture & local services | [Services.md](../platform/Services.md), [Description.md](Description.md), [PD3 Pilot Scope & Architecture](PD3-Pilot-Scope-and-Architecture.md) |
+| Governance / ODRL / IP (PD4) | [PD4 Governance Schema](PD4-Governance-Schema.md), [Data-Sharing.md](../platform/Data-Sharing.md) |
+| Interoperability / MIMs Plus (PD2) | [PD2 Interoperability Self-Assessment](PD2-Interoperability-Self-Assessment.md), [compliance/pd2/](../compliance/pd2/) |
 | API reference | OpenAPI at `GET /docs` when the REST API is running |
-| User guides (non-technical) | [user-manuals/en/](user-manuals/en/) and [user-manuals/el/](user-manuals/el/) |
-| Backup, retention, DR | [Backup-Retention-DR.md](Backup-Retention-DR.md) |
-| Data sharing & ODRL | [Data-Sharing.md](Data-Sharing.md) |
-| Provenance (PROV-O) | [Provenance.md](Provenance.md) |
-| LDES (Sentinel streams) | [LDES.md](LDES.md) |
-| ML training & operations | [ml/README.md](ml/README.md) |
-| Ingestion | [ingestion/README.md](ingestion/README.md), [storage/pipelines/README.md](../storage/pipelines/README.md) |
-| Smart Data Models | [smart-data-models/README.md](smart-data-models/README.md) |
+| User guides (non-technical) | [user-manuals/en/](../user-manuals/en/) and [user-manuals/el/](../user-manuals/el/) |
+| Backup, retention, DR | [Backup-Retention-DR.md](../platform/Backup-Retention-DR.md) |
+| Data sharing & ODRL | [Data-Sharing.md](../platform/Data-Sharing.md) |
+| Provenance (PROV-O) | [Provenance.md](../platform/Provenance.md) |
+| LDES (Sentinel streams) | [LDES.md](../platform/LDES.md) |
+| ML training & operations | [ml/README.md](../ml/README.md) |
+| Ingestion | [ingestion/README.md](../ingestion/README.md), [storage/pipelines/README.md](../../storage/pipelines/README.md) |
+| Smart Data Models | [smart-data-models/README.md](../smart-data-models/README.md) |
 
 ---
 
@@ -88,7 +88,7 @@ Source: `storage/pipelines/README.md`, `cron/README.md`. Production NiFi mapping
 | Sensitivity analysis | `ml/sensitivity` | Ranked policy levers | Linked to proposal workflow |
 | Native MLOps registry | `ml/ops` | Experiments, versions, promotion gates | `.geotwin/ml/` (SQLite + filesystem) |
 
-Registered model names: `lstm-forecast`, `random-forest-risk`. Stages: `none` → `staging` → `production`. See [ml/README.md](ml/README.md).
+Registered model names: `lstm-forecast`, `random-forest-risk`. Stages: `none` → `staging` → `production`. See [ml/README.md](../ml/README.md).
 
 AI transparency metadata attached to governance proposals (`ml/governance/proposals.py`):
 
@@ -111,7 +111,7 @@ AI transparency metadata attached to governance proposals (`ml/governance/propos
 | Backup scripts | `storage/backup/` | `postgres_dump.sh`, `postgres_restore.sh`, `garage_archive.sh` |
 | CI workflows | `.github/workflows/test.yml`, `frontend.yml` | Python tests (Postgres service) + dashboard lint/build |
 
-**Docker services** (from `docs/Services.md`): `postgres`, `garage`, `scorpio-db`, `scorpio`, `keycloak`.
+**Docker services** (from `docs/platform/Services.md`): `postgres`, `garage`, `scorpio-db`, `scorpio`, `keycloak`.
 
 **Host processes** (not in Compose): FastAPI REST (`make dev.backend`), Next.js dashboard (`make dev.dashboard`), cron daemon (`make cron.start`), docs site (`make dev.docs` → port 4000).
 
@@ -140,7 +140,7 @@ Map layer registry: `catalog/map_layers.yaml` (vectors, rasters, Scorpio-backed 
 | ODRL policy templates | `catalog/policies/cross-pilot-municipal.jsonld`, `consortium-research.jsonld`, `confidential-admin.jsonld` |
 | Share workflow implementation | `sharing/` module, `rest/app/routers/sharing.py` |
 | REST API | `/api/sharing/*` (request → approve/reject → grant → revoke) |
-| Documentation | [Data-Sharing.md](Data-Sharing.md) |
+| Documentation | [Data-Sharing.md](../platform/Data-Sharing.md) |
 
 Cross-pilot grants default to **90 days** (`P90D` in `cross-pilot-municipal.jsonld`). Enforcement is in-process (mode `internal` reported by `/health`); there is no separate EDC container in `docker-compose.yml`.
 
@@ -161,11 +161,11 @@ Weekly CSV reports per pilot municipality: `python -m reports generate-all` (cro
 
 ## 4. Replication guide for another municipality
 
-This section describes **what the repository actually requires** to run GeoTwin for a new pilot area. It does not assume a separate production deployment playbook — production targets are outlined as goals in [Backup-Retention-DR.md](Backup-Retention-DR.md) §11 but are not automated in this repository.
+This section describes **what the repository actually requires** to run GeoTwin for a new pilot area. It does not assume a separate production deployment playbook — production targets are outlined as goals in [Backup-Retention-DR.md](../platform/Backup-Retention-DR.md) §11 but are not automated in this repository.
 
 ### 4.1 Prerequisites
 
-From [README.md](../README.md) and [Services.md](Services.md):
+From [README.md](../../README.md) and [Services.md](../platform/Services.md):
 
 | Requirement | Version / note |
 | --- | --- |
@@ -179,7 +179,7 @@ External API credentials (see `.env.example`): at minimum `CAMS_API_KEY` for CAM
 
 ### 4.2 Baseline deployment (documented profiles)
 
-**Profile 1 — minimal API stack** (`docs/Services.md`):
+**Profile 1 — minimal API stack** (`docs/platform/Services.md`):
 
 ```bash
 make env install
@@ -231,7 +231,7 @@ There is no single configuration file that defines a new pilot end-to-end; repli
 
 ### 4.4 Adding a new open dataset (existing pattern)
 
-From [Catalog.md](Catalog.md):
+From [Catalog.md](../platform/Catalog.md):
 
 1. Add a pipeline graph under `storage/pipelines/graphs/`.
 2. Register the cron schedule in `cron/schedules.py`.
@@ -240,7 +240,7 @@ From [Catalog.md](Catalog.md):
 
 ### 4.5 Cross-municipality data exchange
 
-For restricted municipal observations between pilots, use the REST dataspace documented in [Data-Sharing.md](Data-Sharing.md). Tests: `pytest tests/test_data_sharing.py -v`.
+For restricted municipal observations between pilots, use the REST dataspace documented in [Data-Sharing.md](../platform/Data-Sharing.md). Tests: `pytest tests/test_data_sharing.py -v`.
 
 ### 4.6 ML readiness for a new area
 
@@ -252,7 +252,7 @@ make ml.build-dataset
 python -m ml train-lstm      # or make ml.train for Random Forest
 ```
 
-Minimum data expectations are documented in [ml/README.md](ml/README.md) (e.g. LSTM needs sufficient 6-hourly `AirQualityObserved` history per pilot). Scheduled retraining/inference is handled by cron jobs `ml-dataset`, `ml-train`, `ml-forecast`, `ml-score` (see `cron/README.md`).
+Minimum data expectations are documented in [ml/README.md](../ml/README.md) (e.g. LSTM needs sufficient 6-hourly `AirQualityObserved` history per pilot). Scheduled retraining/inference is handled by cron jobs `ml-dataset`, `ml-train`, `ml-forecast`, `ml-score` (see `cron/README.md`).
 
 ---
 
@@ -260,7 +260,7 @@ Minimum data expectations are documented in [ml/README.md](ml/README.md) (e.g. L
 
 ### 5.1 Scheduled operations (UTC)
 
-All production-like refresh logic in the repository is driven by `cron/schedules.py` (see [cron/README.md](../cron/README.md)):
+All production-like refresh logic in the repository is driven by `cron/schedules.py` (see [cron/README.md](../../cron/README.md)):
 
 | Category | Examples | Schedule |
 | --- | --- | --- |
@@ -283,7 +283,7 @@ make backup.all
 make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump
 ```
 
-Policies, RPO/RTO targets, and production goals: [Backup-Retention-DR.md](Backup-Retention-DR.md). Category A data: app Postgres, Scorpio PostGIS, Garage objects, Keycloak users (realm export in production).
+Policies, RPO/RTO targets, and production goals: [Backup-Retention-DR.md](../platform/Backup-Retention-DR.md). Category A data: app Postgres, Scorpio PostGIS, Garage objects, Keycloak users (realm export in production).
 
 ### 5.3 Health monitoring
 
@@ -317,7 +317,7 @@ The following live under `.geotwin/` (gitignored) and must be backed up or regen
 | `.geotwin/backups/` | Local backup archives |
 | `.geotwin/cron.log` | Scheduler logs |
 
-Secrets (`.env`, Garage keys) must not be committed; see [Backup-Retention-DR.md](Backup-Retention-DR.md) category D.
+Secrets (`.env`, Garage keys) must not be committed; see [Backup-Retention-DR.md](../platform/Backup-Retention-DR.md) category D.
 
 ### 5.6 Access control maintenance
 
@@ -369,19 +369,19 @@ The following bullets can be incorporated into the consortium PD5 report as **ev
 
 | Document | Topic |
 | --- | --- |
-| [Services.md](Services.md) | Service inventory, startup profiles, ports, env groups |
-| [Catalog.md](Catalog.md) | DCAT-AP catalog API |
-| [Data-Sharing.md](Data-Sharing.md) | REST dataspace & ODRL grants |
-| [Backup-Retention-DR.md](Backup-Retention-DR.md) | Backup policy & DR targets |
-| [ingestion/README.md](ingestion/README.md) | Ingestion architecture |
-| [ml/README.md](ml/README.md) | ML training, API, MLOps |
-| [ml/WhatIf.md](ml/WhatIf.md) | Scenario explorer |
-| [user-manuals/en/README.md](user-manuals/en/README.md) | End-user guides |
+| [Services.md](../platform/Services.md) | Service inventory, startup profiles, ports, env groups |
+| [Catalog.md](../platform/Catalog.md) | DCAT-AP catalog API |
+| [Data-Sharing.md](../platform/Data-Sharing.md) | REST dataspace & ODRL grants |
+| [Backup-Retention-DR.md](../platform/Backup-Retention-DR.md) | Backup policy & DR targets |
+| [ingestion/README.md](../ingestion/README.md) | Ingestion architecture |
+| [ml/README.md](../ml/README.md) | ML training, API, MLOps |
+| [ml/WhatIf.md](../ml/WhatIf.md) | Scenario explorer |
+| [user-manuals/en/README.md](../user-manuals/en/README.md) | End-user guides |
 | [Description.md](Description.md) | Project context & work plan |
 | [PD3-Pilot-Scope-and-Architecture.md](PD3-Pilot-Scope-and-Architecture.md) | Formal M6 pilot scope, architecture, standards, OSS roadmap |
 | [PD4-Governance-Schema.md](PD4-Governance-Schema.md) | M9 ODRL freeze, IP framework, post-pilot exploitation |
 | [PD2-Interoperability-Self-Assessment.md](PD2-Interoperability-Self-Assessment.md) | MIMs Plus evidence pack for ISAQ M2/M15 |
-| [References.md](References.md) | External standards & APIs |
+| [References.md](../References.md) | External standards & APIs |
 
 ---
 

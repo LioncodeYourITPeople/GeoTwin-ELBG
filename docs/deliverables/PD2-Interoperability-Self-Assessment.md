@@ -3,8 +3,8 @@
 **Project:** GeoTwin — Local Digital Twin (LDT4SSC, 101226211)  
 **Deliverable:** PD2 (M2 baseline + M15 re-assessment)  
 **Version:** 1.0  
-**Status:** Evidence pack ready — official ISAQ XLSX submissions archived under [compliance/pd2/](compliance/pd2/)  
-**Related:** [PD1](PD1-Data-Management-Plan.md), [PD3](PD3-Pilot-Scope-and-Architecture.md), [PD4](PD4-Governance-Schema.md), [Description §2.4](Description.md), [Sustainability & Adoption](Sustainability-and-Adoption.md), [References](References.md)
+**Status:** Evidence pack ready — official ISAQ XLSX submissions archived under [compliance/pd2/](../compliance/pd2/)  
+**Related:** [PD1](PD1-Data-Management-Plan.md), [PD3](PD3-Pilot-Scope-and-Architecture.md), [PD4](PD4-Governance-Schema.md), [Description §2.4](Description.md), [Sustainability & Adoption](Sustainability-and-Adoption.md), [References](../References.md)
 
 ---
 
@@ -18,8 +18,8 @@ This document is the **in-repository evidence pack** for **PD2**. It does not re
 
 | Artefact | Location |
 | --- | --- |
-| This evidence pack | `docs/PD2-Interoperability-Self-Assessment.md` |
-| ISAQ archive folder | [`docs/compliance/pd2/`](compliance/pd2/) |
+| This evidence pack | `docs/deliverables/PD2-Interoperability-Self-Assessment.md` |
+| ISAQ archive folder | [`docs/compliance/pd2/`](../compliance/pd2/) |
 | Official ISAQ tool | [LDT4SSC Knowledge Hub — ISAQ](https://knowledgehub.ldt4ssc.eu/resources_content/tech_resources/) |
 | WS2 Call for Pilots Manual | [cpmws2.pdf](https://ldt4ssc.eu/documents/cpmws2.pdf) (Rq18, Rq19, PD2) |
 
@@ -83,15 +83,15 @@ Paths are relative to the repository root unless noted.
 
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
-| Formal DMP & ethics | [`docs/PD1-Data-Management-Plan.md`](PD1-Data-Management-Plan.md) | Classification, legal bases, retention |
-| DGB terms | [`docs/legal/DGB-Terms-of-Reference.md`](legal/DGB-Terms-of-Reference.md) | Oversight body |
-| DGB checklist | [`docs/legal/DGB-review-checklist.md`](legal/DGB-review-checklist.md) | Quarterly review items |
-| Cross-border DSA template | [`docs/legal/cross-border-DSA-template.md`](legal/cross-border-DSA-template.md) | Nestos–Sandanski sharing agreement skeleton |
-| DPA template | [`docs/legal/DPA-template.md`](legal/DPA-template.md) | Controller/processor |
-| RoPA | [`docs/legal/RoPA-register.yaml`](legal/RoPA-register.yaml) | Processing records |
-| Incident playbook | [`docs/legal/incident-response-playbook.md`](legal/incident-response-playbook.md) | Breach / isolation |
-| Compliance checklist | [`docs/compliance/evidence/README.md`](compliance/evidence/README.md) | CI + manual GDPR/AI evidence |
-| Catalog access tiers | [`catalog/datasets.yaml`](../catalog/datasets.yaml), [`docs/Catalog.md`](Catalog.md) | open / restricted / confidential |
+| Formal DMP & ethics | [`docs/deliverables/PD1-Data-Management-Plan.md`](PD1-Data-Management-Plan.md) | Classification, legal bases, retention |
+| DGB terms | [`docs/legal/DGB-Terms-of-Reference.md`](../legal/DGB-Terms-of-Reference.md) | Oversight body |
+| DGB checklist | [`docs/legal/DGB-review-checklist.md`](../legal/DGB-review-checklist.md) | Quarterly review items |
+| Cross-border DSA template | [`docs/legal/cross-border-DSA-template.md`](../legal/cross-border-DSA-template.md) | Nestos–Sandanski sharing agreement skeleton |
+| DPA template | [`docs/legal/DPA-template.md`](../legal/DPA-template.md) | Controller/processor |
+| RoPA | [`docs/legal/RoPA-register.yaml`](../legal/RoPA-register.yaml) | Processing records |
+| Incident playbook | [`docs/legal/incident-response-playbook.md`](../legal/incident-response-playbook.md) | Breach / isolation |
+| Compliance checklist | [`docs/compliance/evidence/README.md`](../compliance/evidence/README.md) | CI + manual GDPR/AI evidence |
+| Catalog access tiers | [`catalog/datasets.yaml`](../../catalog/datasets.yaml), [`docs/platform/Catalog.md`](../platform/Catalog.md) | open / restricted / confidential |
 
 **Gap for Full:** municipal **signed** DSA/DPA on file (templates alone stay Partial). Store signed PDFs outside git or under restricted legal archive; link from `compliance/pd2/README.md`.
 
@@ -99,12 +99,12 @@ Paths are relative to the repository root unless noted.
 
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
-| Smart Data Models guide | [`docs/smart-data-models/README.md`](smart-data-models/README.md) | Model selection + extensions |
+| Smart Data Models guide | [`docs/smart-data-models/README.md`](../smart-data-models/README.md) | Model selection + extensions |
 | Per-model specs | `docs/smart-data-models/{AirQualityObserved,WeatherObserved,PointOfInterest}.md` | Attribute contracts |
 | Context composition | `storage/broker/context.py`, `storage/broker/contexts/` | Inline + optional remote FIWARE context |
 | Extensions | `storage/broker/extensions.py` | `pilotCase`, `isForecast`, `vulnerabilityScore`, … |
 | Pydantic schemas | `storage/broker/schemas/` | Shape validation |
-| Validation rules | [`docs/smart-data-models/validation-rules.md`](smart-data-models/validation-rules.md) | Strict mode via `NGSI_STRICT_VALIDATION` |
+| Validation rules | [`docs/smart-data-models/validation-rules.md`](../smart-data-models/validation-rules.md) | Strict mode via `NGSI_STRICT_VALIDATION` |
 | Broker service | Scorpio `:9090`; `storage/broker/` | NGSI-LD CRUD / subscriptions |
 | REST proxy | `rest/app/routers/ngsi_ld.py`, `rest/app/routers/broker.py` | Authenticated + open entity APIs |
 | Publish forecasts/risk | `ml/inference/publish.py` | Model outputs as NGSI-LD entities |
@@ -116,10 +116,10 @@ Paths are relative to the repository root unless noted.
 
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
-| Pipeline graphs | `storage/pipelines/`, [`docs/ingestion/README.md`](ingestion/README.md) | CAMS, EEA, OSM, Sentinel, reference geodata |
-| Scheduler | `cron/schedules.py`, [`cron/README.md`](../cron/README.md) | Repeatable acquisition |
+| Pipeline graphs | `storage/pipelines/`, [`docs/ingestion/README.md`](../ingestion/README.md) | CAMS, EEA, OSM, Sentinel, reference geodata |
+| Scheduler | `cron/schedules.py`, [`cron/README.md`](../../cron/README.md) | Repeatable acquisition |
 | DCAT-AP 3.0 catalog | `GET /catalog.jsonld`, `GET /api/catalog/datasets` | Discoverability |
-| Catalog docs | [`docs/Catalog.md`](Catalog.md) | Distribution URLs, themes |
+| Catalog docs | [`docs/platform/Catalog.md`](../platform/Catalog.md) | Distribution URLs, themes |
 | Historization | `storage/broker/historization.py` | Time-series persistence in TimescaleDB |
 | Alert federation | `sharing/federation.py`, `tests/test_alert_federation.py` | Cross-pilot event exchange |
 | Platform dataspace status | `GET /api/platform/status` | Mode + active grants |
@@ -131,11 +131,11 @@ Paths are relative to the repository root unless noted.
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
 | ODRL policy templates | `catalog/policies/*.jsonld` | consortium-research, cross-pilot-municipal, confidential-admin |
-| Governance freeze (PD4) | [`docs/PD4-Governance-Schema.md`](PD4-Governance-Schema.md) | Policy catalogue, IP, post-pilot rights |
+| Governance freeze (PD4) | [`docs/deliverables/PD4-Governance-Schema.md`](PD4-Governance-Schema.md) | Policy catalogue, IP, post-pilot rights |
 | Policy loader | `sharing/odrl.py` | Offer construction |
 | Access decisions | `sharing/access.py` | open / restricted / confidential enforcement |
 | Workflow | `sharing/workflow.py` | request → decide → grant → revoke |
-| API | `GET/POST /api/sharing/*` | [`docs/Data-Sharing.md`](Data-Sharing.md) |
+| API | `GET/POST /api/sharing/*` | [`docs/platform/Data-Sharing.md`](../platform/Data-Sharing.md) |
 | Tests | `tests/test_data_sharing.py` | Automated regression |
 | Audit | `GET /api/sharing/audit` | Accountability trail |
 
@@ -147,7 +147,7 @@ Paths are relative to the repository root unless noted.
 
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
-| Map architecture | [`docs/Map-Layers.md`](Map-Layers.md) | PostGIS + Garage COGs → REST |
+| Map architecture | [`docs/platform/Map-Layers.md`](../platform/Map-Layers.md) | PostGIS + Garage COGs → REST |
 | Layer registry | `catalog/map_layers.yaml` | Published layers |
 | Vector API | `GET /api/open/map/vectors/{layer_id}` | GeoJSON FeatureCollection |
 | Raster tiles | `GET /api/open/map/raster/{layer_id}/tiles/{z}/{x}/{y}.png` | XYZ PNG from COG |
@@ -168,7 +168,7 @@ Paths are relative to the repository root unless noted.
 | Access audit | `GET /api/admin/audit/access` | Security logging |
 | Tests | `tests/rest/test_privacy.py`, pilot-scope tests | CI coverage |
 
-**Gap for Full in production:** Keycloak production mode, secrets management, DR for IdP ([Backup-Retention-DR](Backup-Retention-DR.md) / IONOS TODO).
+**Gap for Full in production:** Keycloak production mode, secrets management, DR for IdP ([Backup-Retention-DR](../platform/Backup-Retention-DR.md) / IONOS TODO).
 
 ### 5.7 MIM6 — Indicators / metrics
 
@@ -179,7 +179,7 @@ Paths are relative to the repository root unless noted.
 | Overview | `GET /api/platform/overview` | Live entity / catalog counts |
 | Model cards in catalog | `catalog/model_cards.py`, `geotwin-model-card-*` datasets | AI transparency indicators |
 | Fairness report | `make ml.assess-fairness`, `docs/ml/Fairness.md` | Equity metrics |
-| Description KPI table | [`docs/Description.md`](Description.md) § impact indicators | Programme-level targets |
+| Description KPI table | [`docs/deliverables/Description.md`](Description.md) § impact indicators | Programme-level targets |
 
 **Tip for ISAQ:** map GeoTwin KPIs to Living-in.EU / MIM6 indicator categories in the workbook comments (air quality, resilience, digital service uptake).
 
@@ -188,7 +188,7 @@ Paths are relative to the repository root unless noted.
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
 | Public repository | [LioncodeYourITPeople/GeoTwin-ELBG](https://github.com/LioncodeYourITPeople/GeoTwin-ELBG) | Reusable OSS LDT |
-| Asset inventory | [`docs/Sustainability-and-Adoption.md`](Sustainability-and-Adoption.md) §3 | Candidate LDT4SSC marketplace assets |
+| Asset inventory | [`docs/deliverables/Sustainability-and-Adoption.md`](Sustainability-and-Adoption.md) §3 | Candidate LDT4SSC marketplace assets |
 | Replication steps | [PD3 §8.3](PD3-Pilot-Scope-and-Architecture.md) | Another municipality bootstrap |
 | User manuals | `docs/user-manuals/{en,el}/` | Non-technical adoption |
 | Open catalog | `GET /catalog.jsonld` | Machine-discoverable datasets |
@@ -199,9 +199,9 @@ Paths are relative to the repository root unless noted.
 
 | Evidence | Path / endpoint | What it shows |
 | --- | --- | --- |
-| PROV-O dataset bundles | `GET /api/catalog/datasets/{id}/provenance`, [`catalog/prov.py`](../catalog/prov.py) | Entity / Activity / Agent JSON-LD |
-| LDES satellite streams | `GET /api/open/ldes/*`, [`docs/LDES.md`](LDES.md) | TREE members over STAC + indicators |
-| DCAT `prov:*` links | `GET /catalog.jsonld`, [`docs/Provenance.md`](Provenance.md) | Compact lineage on every open dataset |
+| PROV-O dataset bundles | `GET /api/catalog/datasets/{id}/provenance`, [`catalog/prov.py`](../../catalog/prov.py) | Entity / Activity / Agent JSON-LD |
+| LDES satellite streams | `GET /api/open/ldes/*`, [`docs/platform/LDES.md`](../platform/LDES.md) | TREE members over STAC + indicators |
+| DCAT `prov:*` links | `GET /catalog.jsonld`, [`docs/platform/Provenance.md`](../platform/Provenance.md) | Compact lineage on every open dataset |
 | Inference entity Properties | `generatedByRun`, `modelVersion`, `provenance` on published forecasts/risk | Run-level lineage |
 | Entity federation fields | Alert federation URN / pilot origin (`sharing/federation.py`) | Cross-border derivation hints |
 | Historization | Timescale observation history | Temporal trail of NGSI-LD values |
@@ -212,7 +212,7 @@ Paths are relative to the repository root unless noted.
 **Still open (do not claim Full):**
 
 - End-to-end PROV for every historized observation write (ingestion-time activities)
-- Sealed immutable LDES pages / push subscriptions (current LDES is read-only TREE views — [LDES.md](LDES.md))
+- Sealed immutable LDES pages / push subscriptions (current LDES is read-only TREE views — [LDES.md](../platform/LDES.md))
 
 Score MIM8 as **Initial** (M2) → **Partial** (M15) with PROV-O + LDES evidence above.
 
@@ -246,8 +246,8 @@ Ordered by likely ISAQ impact:
 | P0 | Live (non-mock) CAMS/CDSE in pilot env | Ops | ingestion README; `.env` |
 | P1 | Production Keycloak + secrets | Ops | IONOS / DR TODOs |
 | P1 | PD4 ODRL/IP freeze | Governance | [PD4](PD4-Governance-Schema.md) (done — await DGB M9 assent) |
-| P2 | PROV-O lineage | Tech | [Provenance.md](Provenance.md) (partial — done) |
-| P2 | LDES sealed pages / push (optional) | Tech | [LDES.md](LDES.md) (read-only views done) |
+| P2 | PROV-O lineage | Tech | [Provenance.md](../platform/Provenance.md) (partial — done) |
+| P2 | LDES sealed pages / push (optional) | Tech | [LDES.md](../platform/LDES.md) (read-only views done) |
 | P3 | OGC API Features (optional) | Tech | Map-Layers upgrade |
 | P3 | ≥8 marketplace assets registered | WP5/WP6 | LDT4SSC asset publication TODO |
 

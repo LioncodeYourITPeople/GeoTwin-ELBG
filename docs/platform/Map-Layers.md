@@ -18,9 +18,9 @@ flowchart LR
 | --- | --- |
 | **PostGIS tables** | `reference_osm_roads`, `reference_landuse`, `reference_admin_boundaries`, `scorpio_locations` |
 | **Garage COGs** | Sentinel indicator composites (`environmental_raster_layers.storage_key`) |
-| **Layer registry** | [`catalog/map_layers.yaml`](../catalog/map_layers.yaml) |
-| **Map API** | [`rest/app/routers/map.py`](../rest/app/routers/map.py) + [`storage/map/`](../storage/map/) |
-| **Dashboard** | GeoJSON vector overlays + PNG raster tiles via [`dashboard/lib/map-layers.ts`](../dashboard/lib/map-layers.ts) |
+| **Layer registry** | [`catalog/map_layers.yaml`](../../catalog/map_layers.yaml) |
+| **Map API** | [`rest/app/routers/map.py`](../../rest/app/routers/map.py) + [`storage/map/`](../../storage/map/) |
+| **Dashboard** | GeoJSON vector overlays + PNG raster tiles via [`dashboard/lib/map-layers.ts`](../../dashboard/lib/map-layers.ts) |
 
 ## API endpoints
 
@@ -61,7 +61,7 @@ The `/map` page:
 3. Renders the selected Sentinel composite as raster PNG tiles from the map API.
 4. Optionally loads POI vulnerability and air-quality station points as GeoJSON.
 
-Tile and GeoJSON URLs are built in [`dashboard/lib/map-layers.ts`](../dashboard/lib/map-layers.ts) and proxied through the Next.js BFF (`/api/backend/...`).
+Tile and GeoJSON URLs are built in [`dashboard/lib/map-layers.ts`](../../dashboard/lib/map-layers.ts) and proxied through the Next.js BFF (`/api/backend/...`).
 
 ## Configuration
 

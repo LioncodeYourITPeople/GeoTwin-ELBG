@@ -20,7 +20,7 @@ Query params:
 | `after` | both | ISO-8601 exclusive lower bound on `dct:created` |
 | `indicator` / `pilot_region` | indicators | Filters passed to the raster catalog |
 
-Implementation: [`catalog/ldes.py`](../catalog/ldes.py), routes in [`rest/app/routers/open_data.py`](../rest/app/routers/open_data.py).
+Implementation: [`catalog/ldes.py`](../../catalog/ldes.py), routes in [`rest/app/routers/open_data.py`](../../rest/app/routers/open_data.py).
 
 ## JSON-LD shape
 
@@ -44,4 +44,4 @@ Catalog distributions:
 | Chronological TREE members | Full immutable page materialisation / retention policies |
 | Catalog + MIM evidence | Push/subscribe event brokers |
 
-Related: [Catalog.md](Catalog.md), [Provenance.md](Provenance.md), [PD3 §7.2](PD3-Pilot-Scope-and-Architecture.md), [PD2 MIM8](PD2-Interoperability-Self-Assessment.md).
+Related: [Catalog.md](Catalog.md), [Provenance.md](Provenance.md), [PD3 §7.2](../deliverables/PD3-Pilot-Scope-and-Architecture.md), [PD2 MIM8](../deliverables/PD2-Interoperability-Self-Assessment.md).
