@@ -34,6 +34,19 @@ def _element_from_payload(item: dict[str, Any]) -> OsmElement:
         latitude = center.get("lat")
     if longitude is None:
         longitude = center.get("lon")
+
+    geometry: list[tuple[float, float]] = []
+    raw_geometry = item.get("geometry")
+    if isinstance(raw_geometry, list):
+        for point in raw_geometry:
+            if not isinstance(point, dict):
+                continue
+            lat = point.get("lat")
+            lon = point.get("lon")
+            if lat is None or lon is None:
+                continue
+            geometry.append((float(lon), float(lat)))
+
     return OsmElement(
         element_type=str(item.get("type") or "unknown"),
         element_id=int(item.get("id") or 0),
@@ -42,6 +55,7 @@ def _element_from_payload(item: dict[str, Any]) -> OsmElement:
         longitude=longitude,
         nodes=[int(node) for node in item.get("nodes") or [] if node is not None],
         members=[member for member in item.get("members") or [] if isinstance(member, dict)],
+        geometry=geometry,
     )
 
 
@@ -75,14 +89,13 @@ async def fetch_roads_in_bbox(
     *,
     settings: OsmSettings | None = None,
 ) -> OsmQueryResult:
+    """Fetch highway ways with inline coordinates (`out geom`) for LineString mapping."""
     query = f"""
-    [out:json][timeout:25];
+    [out:json][timeout:90];
     (
-      way["highway"]({bbox.to_overpass_bbox()});
+      way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street)$"]({bbox.to_overpass_bbox()});
     );
-    out body;
-    >;
-    out skel qt;
+    out geom;
     """
     return await overpass_query(query, settings=settings)
 

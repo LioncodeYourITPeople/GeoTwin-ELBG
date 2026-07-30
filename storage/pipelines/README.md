@@ -8,7 +8,7 @@ Located at `storage/pipelines/`; import as `pipelines` (with `storage/` on `PYTH
 
 | Path | Purpose |
 | --- | --- |
-| `config.py` | `PIPELINES_DRY_RUN`, mock flags, sidecar prefixes |
+| `config.py` | `PIPELINES_DRY_RUN`, sidecar prefixes |
 | `async_bridge.py` | Sync wrappers around async broker/files/db services |
 | `nodes/` | Extract, transform, load callables per source |
 | `graphs/` | Bonobo graph definitions |
@@ -19,11 +19,6 @@ Located at `storage/pipelines/`; import as `pipelines` (with `storage/` on `PYTH
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PIPELINES_DRY_RUN` | `false` | Skip Scorpio, TimescaleDB, and Garage writes |
-| `PIPELINES_CAMS_USE_MOCK` | `false` | Force mock CAMS readings |
-| `PIPELINES_EEA_USE_MOCK` | `false` | Force mock EEA stations |
-| `PIPELINES_OSM_USE_MOCK` | `false` | Force mock OSM road summaries |
-| `PIPELINES_EUROSTAT_USE_MOCK` | `false` | Force mock Eurostat context |
-| `PIPELINES_SENTINEL_USE_MOCK` | `false` | Force mock Sentinel STAC catalog |
 | `PIPELINES_CAMS_POLL_INTERVAL` | `10` | Seconds between ADS task status checks |
 | `PIPELINES_CAMS_POLL_TIMEOUT` | `600` | Max seconds to wait for a CAMS download |
 | `PIPELINES_CAMS_SIDECAR_PREFIX` | `pipelines/cams` | Garage key prefix for CAMS JSON sidecars |
@@ -33,17 +28,16 @@ Located at `storage/pipelines/`; import as `pipelines` (with `storage/` on `PYTH
 | `PIPELINES_SENTINEL_SIDECAR_PREFIX` | `pipelines/sentinel` | Garage prefix for Sentinel STAC metadata |
 | `PIPELINES_EUROSTAT_DATASET` | `demo_r_pjangrp3` | Eurostat JSON-stat dataset code |
 | `PIPELINES_SENTINEL_SEARCH_LIMIT` | `10` | Max STAC items per collection per run |
-| `PIPELINES_SENTINEL_OPENEO_USE_MOCK` | `false` | Mock openEO jobs and rasters (no CDSE calls) |
 | `PIPELINES_OPENEO_POLL_INTERVAL` | `30` | Seconds between openEO job status polls |
 | `PIPELINES_OPENEO_POLL_TIMEOUT` | `3600` | Max seconds to wait for openEO batch jobs |
 | `PIPELINES_SENTINEL_COMPOSITE_DAYS` | `30` | Temporal compositing window for indicators |
 | `PIPELINES_SENTINEL_MAX_CLOUD_COVER` | `20` | Max cloud cover % for S2/S5P load_collection |
 | `PIPELINES_SENTINEL_RASTER_PREFIX` | `pipelines/sentinel/cog` | Garage key prefix for indicator COGs |
 | `PIPELINES_SENTINEL_MAX_NODATA_RATIO` | `0.85` | Reject rasters with more nodata than this |
-| `PIPELINES_MUNICIPAL_GIS_USE_MOCK` | `false` | Force bundled municipal GIS fixtures |
 | `PIPELINES_MUNICIPAL_GIS_SIDECAR_PREFIX` | `pipelines/municipal` | Garage prefix for vulnerable-facility entities |
-| `MUNICIPAL_GIS_NESTOS_PATH` | — | Optional Nestos municipal GeoJSON export |
-| `MUNICIPAL_GIS_SANDANSKI_PATH` | — | Optional Sandanski municipal GeoJSON export |
+| `MUNICIPAL_GIS_NESTOS_PATH` | — | Required Nestos municipal GeoJSON export |
+| `MUNICIPAL_GIS_SANDANSKI_PATH` | — | Required Sandanski municipal GeoJSON export |
+| `CORINE_LANDUSE_PATH` / `CORINE_<PILOT>_PATH` | — | Corine land-use GeoJSON (required for reference geodata) |
 | `SOURCES_HTTP_MAX_RETRIES` | `3` | HTTP retry attempts for external APIs |
 | `SOURCES_HTTP_RETRY_BASE_DELAY` | `1.0` | Initial retry delay (seconds) |
 | `SOURCES_HTTP_RETRY_MAX_DELAY` | `30.0` | Maximum retry delay (seconds) |

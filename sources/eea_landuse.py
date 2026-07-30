@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
-from sources.models import GeoBBox
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
 from sources.pilot_regions import PILOT_REGIONS
 
 
@@ -18,46 +23,72 @@ class LanduseFeature:
     properties: dict[str, Any]
 
 
-def _mock_landuse_for_bbox(region_id: str, bbox: GeoBBox) -> list[LanduseFeature]:
-    """Synthetic land-use polygons clipped to each pilot bbox (dev / mock mode)."""
-    west, south, east, north = bbox.west, bbox.south, bbox.east, bbox.north
-    mid_lon = (west + east) / 2
-    mid_lat = (south + north) / 2
-    classes = [
-        ("forest", west, south, mid_lon, mid_lat),
-        ("urban", mid_lon, south, east, mid_lat),
-        ("agriculture", west, mid_lat, east, north),
-    ]
-    features: list[LanduseFeature] = []
-    for index, (landuse_class, w, s, e, n) in enumerate(classes):
-        features.append(
+class CorineLanduseSettings(BaseSettings):
+    """Configured Corine GeoJSON paths (live data only — no synthetic polygons)."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    landuse_path: str | None = Field(default=None, validation_alias="CORINE_LANDUSE_PATH")
+    nestos_path: str | None = Field(default=None, validation_alias="CORINE_NESTOS_PATH")
+    sandanski_path: str | None = Field(default=None, validation_alias="CORINE_SANDANSKI_PATH")
+
+    def path_for(self, region_id: str) -> Path | None:
+        per = self.nestos_path if region_id == "nestos" else self.sandanski_path
+        raw = per or self.landuse_path
+        if not raw or not str(raw).strip():
+            return None
+        return Path(str(raw).strip())
+
+
+@lru_cache
+def get_corine_landuse_settings() -> CorineLanduseSettings:
+    return CorineLanduseSettings()
+
+
+def _corine_path_error(region_id: str, path: Path | None) -> RuntimeError:
+    if path is None:
+        detail = "set CORINE_LANDUSE_PATH or CORINE_<PILOT>_PATH"
+    else:
+        detail = f"path does not exist or is not readable: {path}"
+    return RuntimeError(
+        f"Corine land-use GeoJSON required for pilot region {region_id!r}; {detail}",
+    )
+
+
+def _landuse_from_corine_file(region_id: str, path: Path) -> list[LanduseFeature]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    feats = payload.get("features") or []
+    out: list[LanduseFeature] = []
+    for index, feat in enumerate(feats):
+        props = feat.get("properties") or {}
+        geom = feat.get("geometry")
+        if not geom:
+            continue
+        landuse_class = str(props.get("class") or props.get("landuse_class") or "unknown")
+        source_id = str(props.get("source_id") or f"{region_id}-corine-{index}")
+        out.append(
             LanduseFeature(
-                source_id=f"{region_id}-corine-{index}",
+                source_id=source_id,
                 pilot_region=region_id,
                 landuse_class=landuse_class,
-                geometry={
-                    "type": "Polygon",
-                    "coordinates": [
-                        [
-                            [w, s],
-                            [e, s],
-                            [e, n],
-                            [w, n],
-                            [w, s],
-                        ],
-                    ],
-                },
-                properties={"source": "eea-corine-mock", "class": landuse_class},
+                geometry=geom,
+                properties={**props, "source": props.get("source") or "eea-corine"},
             ),
         )
+    return out
+
+
+def fetch_landuse_features() -> list[LanduseFeature]:
+    """Return land-use polygons for all pilot regions from configured Corine GeoJSON files."""
+    cfg = get_corine_landuse_settings()
+    features: list[LanduseFeature] = []
+    for region in PILOT_REGIONS:
+        path = cfg.path_for(region.region_id)
+        if path is None or not path.is_file():
+            raise _corine_path_error(region.region_id, path)
+        features.extend(_landuse_from_corine_file(region.region_id, path))
     return features
-
-
-def fetch_landuse_features(*, use_mock: bool = True) -> list[LanduseFeature]:
-    """Return land-use polygons for all pilot regions."""
-    if use_mock:
-        features: list[LanduseFeature] = []
-        for region in PILOT_REGIONS:
-            features.extend(_mock_landuse_for_bbox(region.region_id, region.bbox))
-        return features
-    return _mock_landuse_for_bbox(PILOT_REGIONS[0].region_id, PILOT_REGIONS[0].bbox)

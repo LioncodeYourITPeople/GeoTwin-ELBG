@@ -196,6 +196,85 @@ def impacts_to_dicts(impacts: list[ImpactSummary]) -> list[dict[str, Any]]:
     return [impact.to_dict() for impact in impacts]
 
 
+def normalize_impact_record(raw: dict[str, Any]) -> dict[str, Any]:
+    """Coerce stored impact payloads to the air-quality ImpactSummary schema."""
+    if not isinstance(raw, dict):
+        return {
+            "pilot_case": "unknown",
+            "horizon_hours": 0,
+            "baseline_pm25": 0.0,
+            "scenario_pm25": 0.0,
+            "delta_pm25": 0.0,
+            "delta_pm25_pct": None,
+            "baseline_no2": 0.0,
+            "scenario_no2": 0.0,
+            "delta_no2": 0.0,
+            "delta_no2_pct": None,
+            "baseline_risk_level": None,
+            "scenario_risk_level": None,
+            "risk_level_change": None,
+            "trend": "unchanged",
+        }
+
+    def _num(*keys: str, default: float = 0.0) -> float:
+        for key in keys:
+            if key in raw and raw[key] is not None:
+                try:
+                    return float(raw[key])
+                except (TypeError, ValueError):
+                    continue
+        return default
+
+    def _opt_num(*keys: str) -> float | None:
+        for key in keys:
+            if key in raw and raw[key] is not None:
+                try:
+                    return float(raw[key])
+                except (TypeError, ValueError):
+                    continue
+        return None
+
+    baseline_pm25 = _num("baseline_pm25")
+    scenario_pm25 = _num("scenario_pm25")
+    delta_pm25 = _opt_num("delta_pm25")
+    if delta_pm25 is None:
+        delta_pm25 = scenario_pm25 - baseline_pm25
+
+    baseline_no2 = _num("baseline_no2")
+    scenario_no2 = _num("scenario_no2")
+    delta_no2 = _opt_num("delta_no2")
+    if delta_no2 is None:
+        delta_no2 = scenario_no2 - baseline_no2
+
+    return {
+        "pilot_case": str(raw.get("pilot_case") or "unknown"),
+        "horizon_hours": int(raw.get("horizon_hours") or 0),
+        "baseline_pm25": baseline_pm25,
+        "scenario_pm25": scenario_pm25,
+        "delta_pm25": float(delta_pm25),
+        "delta_pm25_pct": _opt_num("delta_pm25_pct"),
+        "baseline_no2": baseline_no2,
+        "scenario_no2": scenario_no2,
+        "delta_no2": float(delta_no2),
+        "delta_no2_pct": _opt_num("delta_no2_pct"),
+        "baseline_risk_level": raw.get("baseline_risk_level"),
+        "scenario_risk_level": raw.get("scenario_risk_level"),
+        "risk_level_change": raw.get("risk_level_change"),
+        "trend": str(raw.get("trend") or "unchanged"),
+        "longitude": _opt_num("longitude"),
+        "latitude": _opt_num("latitude"),
+    }
+
+
+def normalize_impacts(raw_impacts: list[Any] | None) -> list[dict[str, Any]]:
+    if not raw_impacts:
+        return []
+    return [
+        normalize_impact_record(item if isinstance(item, dict) else {})
+        for item in raw_impacts
+    ]
+
+
 def aggregate_metrics(
     baseline_forecast: LstmForecastResult,
     scenario_forecast: LstmForecastResult,

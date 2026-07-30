@@ -22,6 +22,9 @@
 /.next/
 /out/
 
+# MapLibre CSP workers are copied by postinstall; never commit source maps
+/public/maplibre-gl-csp-worker*.js.map
+
 # production
 /build
 

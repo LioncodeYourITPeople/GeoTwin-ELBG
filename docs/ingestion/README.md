@@ -133,7 +133,7 @@ PYTHONPATH=.:storage python -m cron stop
 | --- | --- |
 | HTTP clients | Exponential backoff (`SOURCES_HTTP_MAX_RETRIES`, default 3) σε `sources/client.py` |
 | CAMS ADS | Polling task status (`PIPELINES_CAMS_POLL_INTERVAL`, `PIPELINES_CAMS_POLL_TIMEOUT`) |
-| Pipelines | Mock fallback όταν λείπουν credentials (`PIPELINES_*_USE_MOCK`) |
+| Pipelines | Live sources only — raise when credentials / paths are missing |
 | Broker | Conflict retry στο `storage/broker/flow.py` |
 | Scheduler | Επόμενο cron tick — χωρίς επικάλυψη runs (`cron/` daemon) |
 

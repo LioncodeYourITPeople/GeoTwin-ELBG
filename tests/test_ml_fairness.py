@@ -257,25 +257,20 @@ def test_fairness_report_to_markdown() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Integration: full assessment with fixtures
+# Integration: assessment requires live dataset + facility GeoJSON
 # ---------------------------------------------------------------------------
 
 
-def test_run_fairness_assessment_fixtures(tmp_path: Path) -> None:
+def test_run_fairness_assessment_requires_dataset(tmp_path: Path) -> None:
     config = FairnessConfig(
         dataset_dir=tmp_path / "nonexistent",
         model_dir=tmp_path / "nonexistent",
         output_dir=tmp_path / "fairness",
-        fixtures=True,
         pilot_cases=("nestos", "sandanski"),
         min_subgroup_n=10,
     )
-    result = run_fairness_assessment(config)
-    assert result.report_path.is_file()
-    loaded = json.loads(result.report_path.read_text())
-    assert "scope" in loaded
-    assert "vulnerability_coverage" in loaded
-    assert loaded["vulnerability_coverage"]["total_facilities"] > 0
+    with pytest.raises(FileNotFoundError, match="Dataset directory not found"):
+        run_fairness_assessment(config)
 
 
 def test_known_disparity_sets_flag() -> None:

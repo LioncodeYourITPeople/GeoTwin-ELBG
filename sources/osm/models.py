@@ -9,6 +9,8 @@ class OsmElement(BaseModel):
     longitude: float | None = None
     nodes: list[int] = Field(default_factory=list)
     members: list[dict] = Field(default_factory=list)
+    # Lon/lat pairs from Overpass `out geom` (preferred for LineString construction).
+    geometry: list[tuple[float, float]] = Field(default_factory=list)
 
 
 class OsmQueryResult(BaseModel):

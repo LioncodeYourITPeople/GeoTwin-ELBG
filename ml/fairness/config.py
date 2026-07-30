@@ -14,7 +14,6 @@ class FairnessConfig:
     model_dir: Path
     output_dir: Path
     pilot_cases: tuple[str, ...] = ("nestos", "sandanski")
-    fixtures: bool = False
     fail_on_flags: bool = False
     min_subgroup_n: int = 30
     f1_gap_threshold: float = 0.10

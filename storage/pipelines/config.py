@@ -12,11 +12,6 @@ class PipelineSettings(BaseSettings):
     )
 
     dry_run: bool = Field(default=False, validation_alias="PIPELINES_DRY_RUN")
-    cams_use_mock: bool = Field(default=False, validation_alias="PIPELINES_CAMS_USE_MOCK")
-    eea_use_mock: bool = Field(default=False, validation_alias="PIPELINES_EEA_USE_MOCK")
-    osm_use_mock: bool = Field(default=False, validation_alias="PIPELINES_OSM_USE_MOCK")
-    eurostat_use_mock: bool = Field(default=False, validation_alias="PIPELINES_EUROSTAT_USE_MOCK")
-    sentinel_use_mock: bool = Field(default=False, validation_alias="PIPELINES_SENTINEL_USE_MOCK")
     cams_poll_interval: float = Field(default=10.0, validation_alias="PIPELINES_CAMS_POLL_INTERVAL")
     cams_poll_timeout: float = Field(default=600.0, validation_alias="PIPELINES_CAMS_POLL_TIMEOUT")
     cams_sidecar_prefix: str = Field(
@@ -51,10 +46,6 @@ class PipelineSettings(BaseSettings):
         default=10,
         validation_alias="PIPELINES_SENTINEL_SEARCH_LIMIT",
     )
-    sentinel_openeo_use_mock: bool = Field(
-        default=False,
-        validation_alias="PIPELINES_SENTINEL_OPENEO_USE_MOCK",
-    )
     openeo_poll_interval: float = Field(
         default=30.0,
         validation_alias="PIPELINES_OPENEO_POLL_INTERVAL",
@@ -78,14 +69,6 @@ class PipelineSettings(BaseSettings):
     sentinel_max_nodata_ratio: float = Field(
         default=0.85,
         validation_alias="PIPELINES_SENTINEL_MAX_NODATA_RATIO",
-    )
-    reference_use_mock: bool = Field(
-        default=False,
-        validation_alias="PIPELINES_REFERENCE_USE_MOCK",
-    )
-    municipal_gis_use_mock: bool = Field(
-        default=False,
-        validation_alias="PIPELINES_MUNICIPAL_GIS_USE_MOCK",
     )
     municipal_gis_sidecar_prefix: str = Field(
         default="pipelines/municipal",

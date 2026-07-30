@@ -109,33 +109,3 @@ def validate_raster_bytes(
         valid=not errors,
         errors=errors,
     )
-
-
-def mock_raster_bytes(
-    *,
-    width: int = 16,
-    height: int = 16,
-    value: float = 0.42,
-    bbox: tuple[float, float, float, float] = (24.55, 41.05, 24.85, 41.25),
-) -> bytes:
-    """Build a tiny GeoTIFF for pipeline dry-run / mock mode."""
-    if rasterio is None or MemoryFile is None:
-        return b"MOCK_RASTER"
-
-    west, south, east, north = bbox
-    profile = {
-        "driver": "GTiff",
-        "dtype": "float32",
-        "count": 1,
-        "width": width,
-        "height": height,
-        "crs": "EPSG:4326",
-        "transform": rasterio.transform.from_bounds(west, south, east, north, width, height),
-        "compress": "lzw",
-        "tiled": False,
-    }
-    array = np.full((height, width), value, dtype="float32")
-    with MemoryFile() as memfile:
-        with memfile.open(**profile) as dataset:
-            dataset.write(array, 1)
-        return memfile.read()

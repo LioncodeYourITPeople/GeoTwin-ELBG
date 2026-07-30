@@ -124,7 +124,9 @@ dev.backend: install ## Run the REST API with auto-reload
 dev.dashboard: env ## Run the Next.js dashboard (http://localhost:3000)
 	@test -f $(DASHBOARD_DIR)/.env.local || cp $(DASHBOARD_DIR)/.env.example $(DASHBOARD_DIR)/.env.local
 	@echo "Ensure Keycloak is ready: make keycloak.wait"
-	cd $(DASHBOARD_DIR) && npm install && npm run dev -- --port $(DASHBOARD_PORT)
+	@# Prefer npm run dev only — npm install on every start re-copies public workers and
+	@# can fight Turbopack file watchers. Use make dashboard.install when deps change.
+	cd $(DASHBOARD_DIR) && npm run dev -- --port $(DASHBOARD_PORT)
 
 dev.docs: install ## Run the docs site (http://localhost:4000)
 	devdocs -p 4000
@@ -192,8 +194,6 @@ pipelines.demo: env install ## Run CAMS demo Bonobo pipeline (requires infra.up 
 
 pipelines.all: env install ## Run all ingestion Bonobo pipelines
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	PIPELINES_SENTINEL_OPENEO_USE_MOCK=true \
-	PIPELINES_REFERENCE_USE_MOCK=true \
 	$(PYTHON) -m pipelines.run all
 
 pipelines.cams: pipelines.demo ## Alias for CAMS pipeline
@@ -216,12 +216,10 @@ pipelines.sentinel: env install ## Run Sentinel STAC catalog pipeline
 
 pipelines.sentinel-openeo: env install ## Run Sentinel openEO indicator composite pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	PIPELINES_SENTINEL_OPENEO_USE_MOCK=true \
 	$(PYTHON) -m pipelines.run sentinel_openeo
 
 pipelines.reference-geodata: env install ## Load reference vector layers into PostGIS (OSM, EEA, INSPIRE)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	PIPELINES_REFERENCE_USE_MOCK=true \
 	$(PYTHON) -m pipelines.run reference_geodata
 
 pipelines.scorpio-sync: env install ## Sync Scorpio entity locations into PostGIS for WFS

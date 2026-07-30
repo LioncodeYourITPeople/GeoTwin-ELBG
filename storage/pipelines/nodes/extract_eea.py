@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from broker.extensions import CountryCode, PilotCase
 
 from pipelines.async_bridge import run_async
-from pipelines.config import get_pipeline_settings
 from sources.eea import eea_is_configured, query_air_quality_stations
 from sources.eea.models import EeaAirQualityStation
 from sources.pilot_regions import PILOT_BBOX, PILOT_COUNTRY_CODES, PILOT_REGIONS
@@ -70,71 +69,43 @@ def _station_to_reading(
     )
 
 
-def mock_eea_stations() -> list[EeaStationReading]:
-    """Fixed reference stations for pilot validation when EEA API is unavailable."""
-    return [
-        EeaStationReading(
-            local_id="eea-nestos-ref-001",
-            station_id="SPO-GR0001A_00001_100",
-            name="Nestos reference monitoring station",
-            municipality="Nestos",
-            pilot_case=PilotCase.NESTOS,
-            country_code=CountryCode.GR,
-            coordinates=(24.700, 41.130),
-        ),
-        EeaStationReading(
-            local_id="eea-sandanski-ref-001",
-            station_id="SPO-BG0001A_00001_100",
-            name="Sandanski reference monitoring station",
-            municipality="Sandanski",
-            pilot_case=PilotCase.SANDANSKI,
-            country_code=CountryCode.BG,
-            coordinates=(23.280, 41.560),
-        ),
-    ]
-
-
 def _fetch_live_stations() -> list[EeaStationReading]:
-    try:
-        result = run_async(
-            query_air_quality_stations(
-                PILOT_BBOX,
-                countries=list(PILOT_COUNTRY_CODES),
-                limit=200,
+    result = run_async(
+        query_air_quality_stations(
+            PILOT_BBOX,
+            countries=list(PILOT_COUNTRY_CODES),
+            limit=200,
+        ),
+    )
+    readings: list[EeaStationReading] = []
+    for station in result.stations:
+        coordinates = _station_coordinates(station)
+        if coordinates is None:
+            continue
+        region = _region_for_coordinates(coordinates)
+        if region is None:
+            continue
+        municipality, pilot_case, country_code = region
+        readings.append(
+            _station_to_reading(
+                station,
+                municipality=municipality,
+                pilot_case=pilot_case,
+                country_code=country_code,
+                coordinates=coordinates,
             ),
         )
-        readings: list[EeaStationReading] = []
-        for station in result.stations:
-            coordinates = _station_coordinates(station)
-            if coordinates is None:
-                continue
-            region = _region_for_coordinates(coordinates)
-            if region is None:
-                continue
-            municipality, pilot_case, country_code = region
-            readings.append(
-                _station_to_reading(
-                    station,
-                    municipality=municipality,
-                    pilot_case=pilot_case,
-                    country_code=country_code,
-                    coordinates=coordinates,
-                ),
-            )
-        return readings
-    except Exception:
-        return mock_eea_stations()
+    return readings
 
 
 def extract_eea_stations() -> EeaStationReading:
     """Bonobo extract node: yield EEA reference stations in pilot regions."""
-    settings = get_pipeline_settings()
-    if eea_is_configured() and not settings.eea_use_mock:
-        readings = _fetch_live_stations()
-        if not readings:
-            readings = mock_eea_stations()
-    else:
-        readings = mock_eea_stations()
+    if not eea_is_configured():
+        raise RuntimeError("EEA client is not configured (set EEA_BASE_URL)")
+
+    readings = _fetch_live_stations()
+    if not readings:
+        raise RuntimeError("EEA query returned no stations in pilot regions")
 
     for reading in readings:
         yield reading

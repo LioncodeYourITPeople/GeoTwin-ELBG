@@ -8,11 +8,11 @@ const target = join(root, "public");
 
 mkdirSync(target, { recursive: true });
 
+// Workers only — never copy *.map into public/ (Turbopack indexes public and
+// multi‑MB source maps inflate the .next/dev cache).
 for (const name of [
   "maplibre-gl-csp-worker.js",
-  "maplibre-gl-csp-worker.js.map",
   "maplibre-gl-csp-worker-dev.js",
-  "maplibre-gl-csp-worker-dev.js.map",
 ]) {
   copyFileSync(join(dist, name), join(target, name));
 }

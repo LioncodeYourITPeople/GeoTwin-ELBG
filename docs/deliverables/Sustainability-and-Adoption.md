@@ -225,7 +225,7 @@ To add or replace a pilot municipality, a replicating team must update **at leas
 3. **`catalog/datasets.yaml`** — `pilot_cases`, restricted dataset entries, `owner_pilot`, distributions.
 4. **`catalog/map_layers.yaml`** — vector/raster layers per `pilot_region`.
 5. **Keycloak** — per-pilot realms (`nestos`, `sandanski`); home pilot from token issuer (`auth/pilot_scope.py`); realm baselines in `docker/keycloak/import/`, setup via `make keycloak.setup`.
-6. **Ingestion mocks** (optional for dry runs) — `PIPELINES_*_USE_MOCK` flags in `storage/pipelines/README.md`.
+6. **Ingestion** — live external sources only; unconfigured clients raise (see `storage/pipelines/README.md`).
 
 There is no single configuration file that defines a new pilot end-to-end; replication is a **code + manifest + identity** change set, then re-run migrations, pipelines, and ML dataset build.
 
@@ -345,7 +345,7 @@ GeoTwin's core indicators do **not** depend on purchasing physical sensor networ
 | Host infrastructure | Docker Compose stack on VM/cloud | Operator-managed (project docs reference IONOS for deployment context) |
 | Optional Kafka overlay | Scorpio scaling profile | Self-hosted container |
 
-Ingestion can run in mock mode for demos (`PIPELINES_*_USE_MOCK=true`) without calling external APIs.
+Ingestion requires live source credentials / GeoJSON paths; there is no production mock fallback.
 
 ---
 

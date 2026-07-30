@@ -4,12 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from broker.extensions import FacilityType, PilotCase
+from broker.extensions import FacilityType
 from sources.config import get_municipal_gis_settings
 from sources.municipal_gis.service import (
     baseline_vulnerability_score,
     fetch_region_facilities_from_file,
-    load_fixture_facilities,
     parse_geojson_facilities,
 )
 from sources.pilot_regions import PILOT_REGIONS
@@ -28,19 +27,10 @@ def test_baseline_vulnerability_scores_by_facility_type() -> None:
     assert baseline_vulnerability_score(FacilityType.CARE_HOME) == 0.90
 
 
-def test_fixture_facilities_cover_both_pilots() -> None:
-    nestos = load_fixture_facilities(PILOT_REGIONS[0])
-    sandanski = load_fixture_facilities(PILOT_REGIONS[1])
-
-    assert len(nestos) >= 1
-    assert len(sandanski) >= 5
-    assert all(item.pilot_case == PilotCase.NESTOS for item in nestos)
-    assert all(item.pilot_case == PilotCase.SANDANSKI for item in sandanski)
-    assert {item.facility_type for item in nestos + sandanski} <= {
-        FacilityType.SCHOOL,
-        FacilityType.HOSPITAL,
-        FacilityType.CARE_HOME,
-    }
+def test_fetch_region_facilities_requires_configured_path() -> None:
+    get_municipal_gis_settings.cache_clear()
+    with pytest.raises(ValueError, match="Municipal GIS path not configured"):
+        fetch_region_facilities_from_file(PILOT_REGIONS[0])
 
 
 def test_parse_geojson_facilities_accepts_municipal_export() -> None:
@@ -93,7 +83,7 @@ def test_fetch_region_facilities_from_custom_geojson_path(
     monkeypatch.setenv("MUNICIPAL_GIS_NESTOS_PATH", str(geojson_path))
     get_municipal_gis_settings.cache_clear()
 
-    readings = fetch_region_facilities_from_file(PILOT_REGIONS[0], use_mock=False)
+    readings = fetch_region_facilities_from_file(PILOT_REGIONS[0])
     assert len(readings) == 1
     assert readings[0].local_id == "nestos-hospital-municipal"
     assert readings[0].data_source == "municipal"

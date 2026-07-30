@@ -562,7 +562,6 @@ def _assess_fairness_command(args: argparse.Namespace) -> int:
         model_dir=Path(args.model_dir),
         output_dir=Path(args.output),
         pilot_cases=tuple(args.pilot_case),
-        fixtures=args.fixtures,
         fail_on_flags=args.fail_on_flags,
     )
     try:
@@ -1088,11 +1087,6 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=["nestos", "sandanski"],
         help="Pilot case to include (repeatable)",
-    )
-    assess_fairness.add_argument(
-        "--fixtures",
-        action="store_true",
-        help="Generate synthetic fixtures when dataset/model not available",
     )
     assess_fairness.add_argument(
         "--fail-on-flags",

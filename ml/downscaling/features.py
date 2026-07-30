@@ -7,6 +7,14 @@ import pandas as pd
 
 from sources.cams.pilot import PILOT_SITES
 
+FEATURE_COLUMNS: tuple[str, ...] = (
+    "topo_elevation",
+    "osm_road_density",
+    "sat_ndvi_mean",
+    "sat_no2_mean",
+    "landuse_urban_share",
+)
+
 
 def _pilot_centroid(pilot_case: str) -> tuple[float, float]:
     for site in PILOT_SITES:
@@ -25,11 +33,29 @@ def _haversine_km(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     return float(2 * radius * np.arcsin(np.sqrt(a)))
 
 
-def attach_synthetic_covariates(grid: pd.DataFrame) -> pd.DataFrame:
-    """Attach DEM / OSM / Sentinel-style proxies until live rasters are wired.
+def require_live_covariates(grid: pd.DataFrame) -> pd.DataFrame:
+    """Validate that live DEM / land-use / satellite columns are present.
 
-    Deterministic spatial fields keep CI reproducible and match Description
-    Service 1 covariate families (topography, road density, satellite).
+    Does not invent synthetic proxies on the production path.
+    """
+    if grid.empty:
+        return grid.copy()
+    missing = [col for col in FEATURE_COLUMNS if col not in grid.columns]
+    if missing:
+        raise ValueError(
+            "Live neighbourhood covariates are required "
+            f"(missing columns: {', '.join(missing)}). "
+            "Attach DEM / OSM / Sentinel / land-use rasters, or set "
+            "use_synthetic_covariates=True for offline CI only.",
+        )
+    return grid.copy()
+
+
+def attach_synthetic_covariates(grid: pd.DataFrame) -> pd.DataFrame:
+    """Attach DEM / OSM / Sentinel-style proxies for offline CI only.
+
+    Deterministic spatial fields keep tests reproducible. Do not call this on
+    the live downscaling path — use ``require_live_covariates`` instead.
     """
     if grid.empty:
         return grid.copy()
@@ -71,10 +97,8 @@ def attach_synthetic_covariates(grid: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
-FEATURE_COLUMNS: tuple[str, ...] = (
-    "topo_elevation",
-    "osm_road_density",
-    "sat_ndvi_mean",
-    "sat_no2_mean",
-    "landuse_urban_share",
-)
+def attach_covariates(grid: pd.DataFrame, *, use_synthetic: bool) -> pd.DataFrame:
+    """Attach covariates for the selected mode (synthetic opt-in vs live)."""
+    if use_synthetic:
+        return attach_synthetic_covariates(grid)
+    return require_live_covariates(grid)

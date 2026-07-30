@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pandas as pd
 
-from ml.downscaling.features import FEATURE_COLUMNS, attach_synthetic_covariates
+from ml.downscaling.features import FEATURE_COLUMNS, attach_covariates
 from ml.downscaling.grid import build_neighbourhood_grid
 from ml.downscaling.model import load_residual_models, predict_residuals
 from ml.downscaling.reference import cams_baseline_at_pilot
@@ -20,11 +20,12 @@ def downscale_to_grid(
     pollutants: tuple[str, ...] = ("pm25", "no2"),
     observed_at: datetime | None = None,
     hour_index: int = 12,
+    use_synthetic_covariates: bool = False,
 ) -> pd.DataFrame:
     """Produce neighbourhood AQ estimates = CAMS baseline + predicted residual."""
     bundle = load_residual_models(model_path)
     grid = build_neighbourhood_grid(pilot_cases, grid_deg=grid_deg)
-    featured = attach_synthetic_covariates(grid)
+    featured = attach_covariates(grid, use_synthetic=use_synthetic_covariates)
     stamp = observed_at or datetime.now(UTC)
 
     rows: list[dict[str, object]] = []

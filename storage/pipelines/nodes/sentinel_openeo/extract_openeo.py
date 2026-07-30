@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from pipelines.async_bridge import run_async
 from pipelines.config import get_pipeline_settings
-from sources.exceptions import SourceOperationError
+from sources.exceptions import SourceAuthError, SourceOperationError
 from sources.openeo.collections import INDICATOR_NAMES
 from sources.openeo.graphs import build_indicator_graph
 from sources.openeo.service import create_batch_job, openeo_is_configured
@@ -34,60 +34,66 @@ def _composite_window() -> tuple[datetime, datetime]:
     return start, end
 
 
-def _mock_openeo_jobs() -> list[OpenEoJobRequest]:
-    composite_start, composite_end = _composite_window()
-    return [
-        OpenEoJobRequest(
-            indicator=indicator,
-            pilot_region=region.region_id,
-            job_id=f"mock-{indicator}-{region.region_id}",
-            title=f"mock-{indicator}-{region.region_id}",
-            composite_start=composite_start,
-            composite_end=composite_end,
-        )
-        for indicator in sorted(INDICATOR_NAMES)
-        for region in PILOT_REGIONS
-    ]
-
-
 async def _submit_openeo_jobs() -> list[OpenEoJobRequest]:
     settings = get_pipeline_settings()
     composite_start, composite_end = _composite_window()
     requests: list[OpenEoJobRequest] = []
-    for indicator in sorted(INDICATOR_NAMES):
-        for region in PILOT_REGIONS:
+    failures: list[str] = []
+    pairs = [
+        (indicator, region)
+        for indicator in sorted(INDICATOR_NAMES)
+        for region in PILOT_REGIONS
+    ]
+    for indicator, region in pairs:
+        title = f"geotwin-{indicator}-{region.region_id}"
+        try:
             graph = build_indicator_graph(
                 indicator,
                 region.bbox,
                 composite_days=settings.sentinel_composite_days,
                 max_cloud_cover=settings.sentinel_max_cloud_cover,
             )
-            title = f"geotwin-{indicator}-{region.region_id}"
             job = await create_batch_job(graph, title=title)
-            requests.append(
-                OpenEoJobRequest(
-                    indicator=indicator,
-                    pilot_region=region.region_id,
-                    job_id=job.job_id,
-                    title=title,
-                    composite_start=composite_start,
-                    composite_end=composite_end,
-                ),
-            )
+        except (SourceOperationError, SourceAuthError, ValueError) as exc:
+            message = f"{title}: {exc}"
+            failures.append(message)
+            logger.warning("openEO job submission skipped (%s)", message)
+            continue
+
+        requests.append(
+            OpenEoJobRequest(
+                indicator=indicator,
+                pilot_region=region.region_id,
+                job_id=job.job_id,
+                title=title,
+                composite_start=composite_start,
+                composite_end=composite_end,
+            ),
+        )
+
+    if not requests:
+        detail = "; ".join(failures) if failures else "no indicator/region pairs"
+        raise RuntimeError(f"openEO job submission failed for all jobs: {detail}")
+    if failures:
+        logger.warning(
+            "Continuing with %d/%d openEO jobs after %d failure(s)",
+            len(requests),
+            len(pairs),
+            len(failures),
+        )
     return requests
 
 
 def extract_openeo_jobs() -> OpenEoJobRequest:
     """Bonobo extract node: submit one openEO job per indicator × pilot region."""
-    settings = get_pipeline_settings()
-    if settings.dry_run or settings.sentinel_openeo_use_mock or not openeo_is_configured():
-        requests = _mock_openeo_jobs()
-    else:
-        try:
-            requests = run_async(_submit_openeo_jobs())
-        except SourceOperationError as exc:
-            logger.warning("openEO job submission failed; falling back to mock jobs: %s", exc)
-            requests = _mock_openeo_jobs()
+    if not openeo_is_configured():
+        raise RuntimeError(
+            "openEO is not configured (set OPENEO_BASE_URL and CDSE_CLIENT_ID/SECRET)",
+        )
+    try:
+        requests = run_async(_submit_openeo_jobs())
+    except (SourceOperationError, SourceAuthError) as exc:
+        raise RuntimeError(f"openEO job submission failed: {exc}") from exc
 
     for request in requests:
         yield request

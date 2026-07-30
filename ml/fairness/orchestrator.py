@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -12,7 +11,6 @@ import joblib
 import pandas as pd
 
 from ml.data.dataset import load_training_dataset
-from ml.data.synthetic import DummyDatasetConfig, build_dummy_dataset
 from ml.fairness.config import FairnessConfig
 from ml.fairness.demographic import risk_label_rates_by_demo_bin
 from ml.fairness.geographic import rf_demographic_breakdown, rf_geographic_breakdown
@@ -22,7 +20,7 @@ from ml.fairness.report import (
     write_fairness_report,
 )
 from ml.fairness.vulnerability import coverage_from_geojson_files
-from ml.forest.risk import RiskLabelConfig, classifier_feature_columns
+from ml.forest.risk import classifier_feature_columns
 
 logger = logging.getLogger(__name__)
 
@@ -34,28 +32,17 @@ class FairnessReportResult:
     n_flags: int
 
 
-def _load_or_build_dataset(
+def _load_dataset(
     config: FairnessConfig,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, tuple[str, ...]]:
     dataset_dir = Path(config.dataset_dir)
-    if dataset_dir.is_dir():
-        dataset = load_training_dataset(dataset_dir)
-        return dataset.train, dataset.val, dataset.test, dataset.feature_columns
-
-    if config.fixtures or not dataset_dir.is_dir():
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp) / "dummy_dataset"
-            dummy_config = DummyDatasetConfig(
-                output_dir=tmp_path,
-                pilot_cases=config.pilot_cases,
-                history_days=60,
-                seed=42,
-            )
-            build_dummy_dataset(dummy_config)
-            dataset = load_training_dataset(tmp_path)
-            return dataset.train, dataset.val, dataset.test, dataset.feature_columns
-
-    raise FileNotFoundError(f"Dataset directory not found: {dataset_dir}")
+    if not dataset_dir.is_dir():
+        raise FileNotFoundError(
+            f"Dataset directory not found: {dataset_dir}. "
+            "Run `make ml.build-dataset` with live ingestion first.",
+        )
+    dataset = load_training_dataset(dataset_dir)
+    return dataset.train, dataset.val, dataset.test, dataset.feature_columns
 
 
 def _load_rf_model(config: FairnessConfig) -> Any:
@@ -65,83 +52,14 @@ def _load_rf_model(config: FairnessConfig) -> Any:
     return None
 
 
-def _generate_fixtures(
-    config: FairnessConfig,
-    output_dir: Path,
-) -> list[Path]:
-    """Create synthetic fixture facilities if none provided."""
-    fixture_dir = output_dir / "fixtures"
-    fixture_dir.mkdir(parents=True, exist_ok=True)
-
-    nestos_fc = {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "properties": {"name": "Health Center Stavroupoli", "facility_type": "hospital", "pilot_case": "nestos", "alert_active": True, "alert_level": "high"},
-                "geometry": {"type": "Point", "coordinates": [24.704, 41.196]},
-            },
-            {
-                "type": "Feature",
-                "properties": {"name": "Nestos Primary School", "facility_type": "school", "pilot_case": "nestos", "alert_active": False, "alert_level": None},
-                "geometry": {"type": "Point", "coordinates": [24.692, 41.129]},
-            },
-            {
-                "type": "Feature",
-                "properties": {"name": "Nestos Care Home", "facility_type": "care_home", "pilot_case": "nestos", "alert_active": True, "alert_level": "moderate"},
-                "geometry": {"type": "Point", "coordinates": [24.680, 41.140]},
-            },
-        ],
-    }
-    sandanski_fc = {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "properties": {"name": "Sandanski Hospital", "facility_type": "hospital", "pilot_case": "sandanski", "alert_active": True, "alert_level": "high"},
-                "geometry": {"type": "Point", "coordinates": [23.271, 41.567]},
-            },
-            {
-                "type": "Feature",
-                "properties": {"name": "Sandanski School 1", "facility_type": "school", "pilot_case": "sandanski", "alert_active": True, "alert_level": "moderate"},
-                "geometry": {"type": "Point", "coordinates": [23.260, 41.570]},
-            },
-            {
-                "type": "Feature",
-                "properties": {"name": "Sandanski School 2", "facility_type": "school", "pilot_case": "sandanski", "alert_active": False, "alert_level": None},
-                "geometry": {"type": "Point", "coordinates": [23.280, 41.560]},
-            },
-            {
-                "type": "Feature",
-                "properties": {"name": "Sandanski School 3", "facility_type": "school", "pilot_case": "sandanski", "alert_active": False, "alert_level": None},
-                "geometry": {"type": "Point", "coordinates": [23.290, 41.555]},
-            },
-            {
-                "type": "Feature",
-                "properties": {"name": "Sandanski Rehab Center", "facility_type": "care_home", "pilot_case": "sandanski", "alert_active": True, "alert_level": "high"},
-                "geometry": {"type": "Point", "coordinates": [23.265, 41.575]},
-            },
-        ],
-    }
-
-    import json
-
-    nestos_path = fixture_dir / "nestos_facilities.json"
-    sandanski_path = fixture_dir / "sandanski_facilities.json"
-    nestos_path.write_text(json.dumps(nestos_fc, indent=2), encoding="utf-8")
-    sandanski_path.write_text(json.dumps(sandanski_fc, indent=2), encoding="utf-8")
-    return [nestos_path, sandanski_path]
-
-
 def run_fairness_assessment(config: FairnessConfig) -> FairnessReportResult:
-    train, val, test, feature_columns = _load_or_build_dataset(config)
+    train, val, test, feature_columns = _load_dataset(config)
     feature_columns_filtered = classifier_feature_columns(feature_columns)
     frame = pd.concat([train, val, test], ignore_index=True)
 
     limitations: list[str] = [
-        "Assessment uses synthetic or stored fixture data; re-run with live data for production conclusions.",
         "Eurostat shares are municipality-level aggregates, not individual demographics.",
-        "Vulnerability coverage relies on available GeoJSON fixtures and alert state at assessment time.",
+        "Vulnerability coverage relies on provided facility GeoJSON and alert state at assessment time.",
     ]
 
     geo_rf = None
@@ -199,8 +117,10 @@ def run_fairness_assessment(config: FairnessConfig) -> FairnessReportResult:
 
     geojson_paths = config.facility_geojson_paths
     if not geojson_paths:
-        geojson_paths = tuple(_generate_fixtures(config, config.output_dir))
-        limitations.append("Used synthetic facility fixtures (no real GeoJSON provided).")
+        raise ValueError(
+            "facility_geojson_paths is required for fairness assessment "
+            "(provide live municipal / OSM facility GeoJSON exports)",
+        )
     vuln = coverage_from_geojson_files(
         geojson_paths, coverage_gap_threshold=config.coverage_gap_threshold,
     )

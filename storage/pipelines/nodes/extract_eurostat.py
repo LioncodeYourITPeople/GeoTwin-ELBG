@@ -25,31 +25,6 @@ class EurostatContextReading:
     raw: dict[str, Any]
 
 
-def mock_eurostat_context() -> list[EurostatContextReading]:
-    return [
-        EurostatContextReading(
-            region_id="nestos",
-            municipality="Nestos",
-            pilot_case=PilotCase.NESTOS,
-            country_code=CountryCode.GR,
-            dataset="demo_r_pjangrp3",
-            dimensions={"freq": ["Annual"], "unit": ["Person"], "geo": ["Greece"]},
-            values={"0": 125430.0},
-            raw={"source": "mock"},
-        ),
-        EurostatContextReading(
-            region_id="sandanski",
-            municipality="Sandanski",
-            pilot_case=PilotCase.SANDANSKI,
-            country_code=CountryCode.BG,
-            dataset="demo_r_pjangrp3",
-            dimensions={"freq": ["Annual"], "unit": ["Person"], "geo": ["Bulgaria"]},
-            values={"0": 28910.0},
-            raw={"source": "mock"},
-        ),
-    ]
-
-
 _COUNTRY_FILTERS = {
     CountryCode.GR: {"geo": "EL"},
     CountryCode.BG: {"geo": "BG"},
@@ -57,35 +32,29 @@ _COUNTRY_FILTERS = {
 
 
 def _fetch_country_context(region) -> EurostatContextReading:
-    try:
-        settings = get_pipeline_settings()
-        observation = run_async(
-            get_dataset(
-                settings.eurostat_dataset,
-                filters=_COUNTRY_FILTERS[region.country_code],
-            ),
-        )
-        return EurostatContextReading(
-            region_id=region.region_id,
-            municipality=region.municipality,
-            pilot_case=region.pilot_case,
-            country_code=region.country_code,
-            dataset=observation.dataset,
-            dimensions=observation.dimensions,
-            values=observation.values,
-            raw=observation.raw,
-        )
-    except Exception:
-        return next(item for item in mock_eurostat_context() if item.region_id == region.region_id)
+    settings = get_pipeline_settings()
+    observation = run_async(
+        get_dataset(
+            settings.eurostat_dataset,
+            filters=_COUNTRY_FILTERS[region.country_code],
+        ),
+    )
+    return EurostatContextReading(
+        region_id=region.region_id,
+        municipality=region.municipality,
+        pilot_case=region.pilot_case,
+        country_code=region.country_code,
+        dataset=observation.dataset,
+        dimensions=observation.dimensions,
+        values=observation.values,
+        raw=observation.raw,
+    )
 
 
 def extract_eurostat_context() -> EurostatContextReading:
     """Bonobo extract node: yield Eurostat demographic snapshots per pilot country."""
-    settings = get_pipeline_settings()
-    if eurostat_is_configured() and not settings.eurostat_use_mock:
-        readings = [_fetch_country_context(region) for region in PILOT_REGIONS]
-    else:
-        readings = mock_eurostat_context()
+    if not eurostat_is_configured():
+        raise RuntimeError("Eurostat client is not configured (set EUROSTAT_BASE_URL)")
 
-    for reading in readings:
-        yield reading
+    for region in PILOT_REGIONS:
+        yield _fetch_country_context(region)

@@ -7,12 +7,14 @@ import logging
 from sources.config import get_municipal_gis_settings
 from sources.municipal_gis.models import MunicipalFacilityReading
 from sources.municipal_gis.osm import fetch_osm_facilities
-from sources.municipal_gis.service import fetch_region_facilities_from_file
+from sources.municipal_gis.service import (
+    fetch_region_facilities_from_file,
+    filter_within_bbox,
+)
 from sources.osm import osm_is_configured
 from sources.pilot_regions import PILOT_REGIONS
 
 from pipelines.async_bridge import run_async
-from pipelines.config import get_pipeline_settings
 
 logger = logging.getLogger(__name__)
 
@@ -27,34 +29,54 @@ def _region_has_municipal_file(region_id: str) -> bool:
     return Path(str(raw).strip()).is_file()
 
 
+def _readings_for_region(
+    region,
+    readings: list[MunicipalFacilityReading],
+) -> list[MunicipalFacilityReading]:
+    """Drop any facilities that fall outside the pilot AOI."""
+    in_bbox = filter_within_bbox(readings, region.bbox)
+    dropped = len(readings) - len(in_bbox)
+    if dropped:
+        logger.warning(
+            "Dropped %d vulnerable facilities outside %s bbox",
+            dropped,
+            region.region_id,
+        )
+    return in_bbox
+
+
 def extract_vulnerable_facilities() -> MunicipalFacilityReading:
     """Bonobo extract node: schools, hospitals, and care homes per pilot region."""
-    settings = get_pipeline_settings()
-    use_mock = settings.municipal_gis_use_mock
-
     for region in PILOT_REGIONS:
-        if _region_has_municipal_file(region.region_id) or use_mock:
-            readings = fetch_region_facilities_from_file(
+        if _region_has_municipal_file(region.region_id):
+            readings = _readings_for_region(
                 region,
-                use_mock=use_mock,
+                fetch_region_facilities_from_file(region),
             )
             for reading in readings:
                 yield reading
             continue
 
-        if osm_is_configured():
-            try:
-                readings = run_async(fetch_osm_facilities(region))
-                if readings:
-                    for reading in readings:
-                        yield reading
-                    continue
-            except Exception as exc:
-                logger.warning(
-                    "OSM vulnerable-facility fetch failed for %s; using bundled fixture: %s",
-                    region.region_id,
-                    exc,
-                )
+        if not osm_is_configured():
+            raise RuntimeError(
+                f"No municipal GIS file for {region.region_id!r} and OSM is not configured "
+                f"(set MUNICIPAL_GIS path or OSM_OVERPASS_URL/OSM_USER_AGENT)",
+            )
 
-        for reading in fetch_region_facilities_from_file(region, use_mock=True):
+        try:
+            readings = _readings_for_region(
+                region,
+                run_async(fetch_osm_facilities(region)),
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                f"OSM vulnerable-facility fetch failed for {region.region_id!r}",
+            ) from exc
+
+        if not readings:
+            raise RuntimeError(
+                f"OpenStreetMap returned no vulnerable facilities for {region.region_id!r}",
+            )
+
+        for reading in readings:
             yield reading

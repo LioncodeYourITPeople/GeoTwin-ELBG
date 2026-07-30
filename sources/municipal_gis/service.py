@@ -16,8 +16,6 @@ from sources.pilot_regions import PilotRegion
 
 logger = logging.getLogger(__name__)
 
-_FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
-
 _AMENITY_TO_FACILITY: dict[str, FacilityType] = {
     "school": FacilityType.SCHOOL,
     "hospital": FacilityType.HOSPITAL,
@@ -178,17 +176,6 @@ def load_geojson_file(
     return parse_geojson_facilities(payload, region=region, data_source=data_source)
 
 
-def _fixture_path(region_id: str) -> Path:
-    return _FIXTURES_DIR / f"{region_id}.geojson"
-
-
-def load_fixture_facilities(region: PilotRegion) -> list[MunicipalFacilityReading]:
-    path = _fixture_path(region.region_id)
-    if not path.is_file():
-        raise FileNotFoundError(f"Missing municipal GIS fixture: {path}")
-    return load_geojson_file(path, region=region, data_source="municipal-fixture")
-
-
 def _region_path(settings: MunicipalGisSettings, region_id: str) -> Path | None:
     raw = settings.nestos_path if region_id == "nestos" else settings.sandanski_path
     if not raw or not str(raw).strip():
@@ -200,20 +187,21 @@ def fetch_region_facilities_from_file(
     region: PilotRegion,
     *,
     settings: MunicipalGisSettings | None = None,
-    use_mock: bool = False,
 ) -> list[MunicipalFacilityReading]:
-    """Resolve facilities from municipal GeoJSON path or bundled fixtures."""
+    """Load facilities from the configured municipal GeoJSON path for the pilot region."""
     cfg = settings or get_municipal_gis_settings()
 
     municipal_path = _region_path(cfg, region.region_id)
-    if municipal_path is not None and municipal_path.is_file():
-        logger.info("Loading municipal GIS from %s", municipal_path)
-        return load_geojson_file(municipal_path, region=region, data_source="municipal")
+    if municipal_path is None:
+        raise ValueError(
+            f"Municipal GIS path not configured for {region.region_id!r} "
+            f"(set MUNICIPAL_GIS_{region.region_id.upper()}_PATH)",
+        )
+    if not municipal_path.is_file():
+        raise FileNotFoundError(f"Municipal GIS file not found: {municipal_path}")
 
-    if use_mock:
-        return load_fixture_facilities(region)
-
-    return load_fixture_facilities(region)
+    logger.info("Loading municipal GIS from %s", municipal_path)
+    return load_geojson_file(municipal_path, region=region, data_source="municipal")
 
 
 def filter_within_bbox(

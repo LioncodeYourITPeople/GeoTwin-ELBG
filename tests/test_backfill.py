@@ -45,10 +45,6 @@ def test_backfill_cams_retries_transient_timeouts(
         return 2
 
     monkeypatch.setattr("pipelines.backfill.cams.cams_is_configured", lambda: True)
-    monkeypatch.setattr(
-        "pipelines.backfill.cams.get_pipeline_settings",
-        lambda: type("Settings", (), {"cams_use_mock": False})(),
-    )
     monkeypatch.setattr("pipelines.backfill.cams._load_live_slot", _flaky_live_slot)
     monkeypatch.setattr(
         "pipelines.backfill.cams.checkpoint_path",
@@ -83,35 +79,32 @@ def test_iter_cams_slots_yields_twelve_hour_cycles() -> None:
     assert slots[1][1:] == ("2024-01-01", "12:00")
 
 
-def test_backfill_cams_mock_mode_loads_entities(
+def test_backfill_cams_live_mode_loads_entities(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
 ) -> None:
     from pathlib import Path
 
     from pipelines.backfill.cams import backfill_cams
-    from pipelines.config import get_pipeline_settings
     from pipelines.nodes.load import LoadResult
-
-    monkeypatch.setenv("PIPELINES_CAMS_USE_MOCK", "true")
-    get_pipeline_settings.cache_clear()
 
     loaded: list[object] = []
     checkpoint_file = tmp_path / "backfill.json"  # type: ignore[operator]
 
-    def _capture(entity: dict[str, object]) -> LoadResult:
-        loaded.append(entity)
-        return LoadResult(
-            entity_id=str(entity.get("id")),
-            scorpio=False,
-            timescale=True,
-            garage_key=None,
-        )
+    def _capture_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
+        loaded.append({"date": date, "time": slot_time})
+        return 2
 
-    monkeypatch.setattr("pipelines.backfill.cams.load_cams_entity", _capture)
+    monkeypatch.setattr("pipelines.backfill.cams.cams_is_configured", lambda: True)
+    monkeypatch.setattr("pipelines.backfill.cams._load_live_slot", _capture_slot)
     monkeypatch.setattr(
         "pipelines.backfill.cams.checkpoint_path",
         lambda name="backfill.json": Path(checkpoint_file),
+    )
+    monkeypatch.setattr("pipelines.backfill.cams.time.sleep", lambda _seconds: None)
+    monkeypatch.setattr(
+        "pipelines.backfill.cams._latest_available_forecast_slot",
+        lambda now=None: datetime.now(UTC) + timedelta(days=1),
     )
 
     now = datetime.now(UTC)
@@ -120,13 +113,12 @@ def test_backfill_cams_mock_mode_loads_entities(
         end=now,
         sources=("cams",),
         resume=False,
+        cams_request_delay_seconds=0.0,
     )
     result = backfill_cams(config)
     assert result.slots_loaded >= 1
     assert result.entities_loaded >= 1
     assert len(loaded) >= 1
-
-    get_pipeline_settings.cache_clear()
 
 
 def test_backfill_cams_does_not_shadow_time_module(
@@ -138,49 +130,13 @@ def test_backfill_cams_does_not_shadow_time_module(
     import time as time_module
 
     from pipelines.backfill.cams import backfill_cams
-    from pipelines.config import get_pipeline_settings
-    from pipelines.nodes.load import LoadResult
-
-    monkeypatch.setenv("PIPELINES_CAMS_USE_MOCK", "true")
-    get_pipeline_settings.cache_clear()
 
     sleeps: list[float] = []
     monkeypatch.setattr(time_module, "sleep", sleeps.append)
-    monkeypatch.setattr(
-        "pipelines.backfill.cams.load_cams_entity",
-        lambda entity: LoadResult(
-            entity_id=str(entity.get("id")),
-            scorpio=False,
-            timescale=True,
-            garage_key=None,
-        ),
-    )
+    monkeypatch.setattr("pipelines.backfill.cams.cams_is_configured", lambda: True)
     monkeypatch.setattr(
         "pipelines.backfill.cams.checkpoint_path",
         lambda name="backfill.json": Path(tmp_path / "backfill.json"),
-    )
-
-    now = datetime.now(UTC)
-    config = BackfillConfig.from_cli(
-        until=now - timedelta(hours=24),
-        end=now,
-        sources=("cams",),
-        resume=False,
-        cams_request_delay_seconds=0.01,
-    )
-    # Force live-mode delay path without ADS calls.
-    monkeypatch.setattr("pipelines.backfill.cams.cams_is_configured", lambda: True)
-    monkeypatch.setattr(
-        "pipelines.backfill.cams.get_pipeline_settings",
-        lambda: type(
-            "Settings",
-            (),
-            {
-                "cams_use_mock": False,
-                "cams_poll_interval": 0.01,
-                "cams_poll_timeout": 1.0,
-            },
-        )(),
     )
     monkeypatch.setattr(
         "pipelines.backfill.cams._load_live_slot",
@@ -191,11 +147,18 @@ def test_backfill_cams_does_not_shadow_time_module(
         lambda now=None: datetime.now(UTC) + timedelta(days=1),
     )
 
+    now = datetime.now(UTC)
+    config = BackfillConfig.from_cli(
+        until=now - timedelta(hours=24),
+        end=now,
+        sources=("cams",),
+        resume=False,
+        cams_request_delay_seconds=0.01,
+    )
+
     result = backfill_cams(config)
     assert result.slots_loaded >= 1
     assert len(sleeps) >= 1
-
-    get_pipeline_settings.cache_clear()
 
 
 def test_backfill_cams_live_slot_fetches_merged_pollutants_once(
@@ -236,10 +199,6 @@ def test_backfill_cams_skips_unpublished_future_slots(
         return 1
 
     monkeypatch.setattr("pipelines.backfill.cams.cams_is_configured", lambda: True)
-    monkeypatch.setattr(
-        "pipelines.backfill.cams.get_pipeline_settings",
-        lambda: type("Settings", (), {"cams_use_mock": False})(),
-    )
     monkeypatch.setattr("pipelines.backfill.cams._load_live_slot", _record_live_slot)
     monkeypatch.setattr(
         "pipelines.backfill.cams.checkpoint_path",

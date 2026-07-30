@@ -7,11 +7,12 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE
 from auth.models import User
+from auth.pilot_scope import allowed_pilot_cases
 from db.gdpr import pseudonymize_name, pseudonymize_sub
 from db.models.proposal import Proposal, ProposalAuditEvent, ProposalComment, UserNotification
 
@@ -132,12 +133,14 @@ async def _notify_role(
     notification_type: str,
     title: str,
     body: str,
+    pilot_case: str | None,
 ) -> None:
     session.add(
         UserNotification(
             notification_id=str(uuid.uuid4()),
             recipient_sub=None,
             recipient_role=role,
+            pilot_case=pilot_case,
             proposal_id=proposal_id,
             notification_type=notification_type,
             title=title,
@@ -154,12 +157,14 @@ async def _notify_user(
     notification_type: str,
     title: str,
     body: str,
+    pilot_case: str | None,
 ) -> None:
     session.add(
         UserNotification(
             notification_id=str(uuid.uuid4()),
             recipient_sub=recipient_sub,
             recipient_role=None,
+            pilot_case=pilot_case,
             proposal_id=proposal_id,
             notification_type=notification_type,
             title=title,
@@ -182,7 +187,34 @@ async def _notify_operators_new_proposal(
             notification_type="proposal_created",
             title=title,
             body=body,
+            pilot_case=proposal.pilot_case,
         )
+
+
+def _notification_audience_filter(user: User):
+    """Match recipient by user sub or any of their roles."""
+    role_clauses = [UserNotification.recipient_sub == user.sub]
+    for role in user.roles:
+        role_clauses.append(UserNotification.recipient_role == role)
+    return or_(*role_clauses)
+
+
+def _notification_pilot_scope_filter(user: User):
+    """Keep notifications in the user's allowed pilot(s).
+
+    New proposal notifications set ``pilot_case`` explicitly. Legacy rows may
+    have ``pilot_case IS NULL`` but still reference a proposal — those are
+    scoped via the joined proposal's pilot.
+    """
+    allowed = list(allowed_pilot_cases(user))
+    return or_(
+        UserNotification.pilot_case.in_(allowed),
+        and_(
+            UserNotification.pilot_case.is_(None),
+            UserNotification.proposal_id.is_not(None),
+            Proposal.pilot_case.in_(allowed),
+        ),
+    )
 
 
 async def _get_proposal(session: AsyncSession, proposal_id: str) -> Proposal | None:
@@ -373,6 +405,7 @@ async def add_comment(
             notification_type="comment_added",
             title=f"New comment on: {proposal.title}",
             body=body[:200],
+            pilot_case=proposal.pilot_case,
         )
 
     await session.commit()
@@ -411,6 +444,7 @@ async def assign_proposal(
         notification_type="proposal_assigned",
         title=f"Assigned to you: {proposal.title}",
         body=proposal.summary or "Please review this AI proposal.",
+        pilot_case=proposal.pilot_case,
     )
     await session.commit()
     await session.refresh(proposal)
@@ -473,6 +507,7 @@ async def decide_proposal(
             notification_type="proposal_decided",
             title=f"Proposal {new_status}: {proposal.title}",
             body=rationale.strip()[:200],
+            pilot_case=proposal.pilot_case,
         )
 
     await session.commit()
@@ -487,51 +522,30 @@ async def list_notifications(
     unread_only: bool = False,
     limit: int = 30,
 ) -> list[UserNotification]:
-    from auth.pilot_scope import extract_pilot_case
-
-    user_pilot = extract_pilot_case(user)
-
-    role_clauses = [UserNotification.recipient_sub == user.sub]
-    for role in user.roles:
-        role_clauses.append(UserNotification.recipient_role == role)
-
-    pilot_filter = or_(
-        UserNotification.pilot_case.is_(None),
-        UserNotification.pilot_case == user_pilot,
-    )
-
     query = (
         select(UserNotification)
-        .where(or_(*role_clauses), pilot_filter)
+        .outerjoin(Proposal, UserNotification.proposal_id == Proposal.proposal_id)
+        .where(
+            _notification_audience_filter(user),
+            _notification_pilot_scope_filter(user),
+        )
         .order_by(UserNotification.created_at.desc())
         .limit(limit)
     )
     if unread_only:
         query = query.where(UserNotification.read_at.is_(None))
     result = await session.execute(query)
-    return list(result.scalars().all())
+    return list(result.scalars().unique().all())
 
 
 async def unread_notification_count(session: AsyncSession, user: User) -> int:
-    from auth.pilot_scope import extract_pilot_case
-
-    user_pilot = extract_pilot_case(user)
-
-    role_clauses = [UserNotification.recipient_sub == user.sub]
-    for role in user.roles:
-        role_clauses.append(UserNotification.recipient_role == role)
-
-    pilot_filter = or_(
-        UserNotification.pilot_case.is_(None),
-        UserNotification.pilot_case == user_pilot,
-    )
-
     result = await session.execute(
         select(func.count())
         .select_from(UserNotification)
+        .outerjoin(Proposal, UserNotification.proposal_id == Proposal.proposal_id)
         .where(
-            or_(*role_clauses),
-            pilot_filter,
+            _notification_audience_filter(user),
+            _notification_pilot_scope_filter(user),
             UserNotification.read_at.is_(None),
         ),
     )

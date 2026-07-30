@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from pipelines.async_bridge import run_async
 from pipelines.backfill.config import BackfillConfig
@@ -12,7 +12,6 @@ from pipelines.config import get_pipeline_settings
 from pipelines.nodes.extract_sentinel import (
     SentinelCatalogReading,
     _item_to_reading,
-    mock_sentinel_catalog,
 )
 from pipelines.nodes.load import load_sidecar
 from pipelines.nodes.transform_sentinel import transform_sentinel_catalog_item
@@ -61,8 +60,10 @@ def _load_readings(readings: list[SentinelCatalogReading]) -> int:
 
 
 def backfill_sentinel_catalog(config: BackfillConfig) -> SentinelBackfillResult:
-    settings = get_pipeline_settings()
-    use_mock = settings.sentinel_use_mock or not copernicus_is_configured()
+    if not copernicus_is_configured():
+        raise RuntimeError(
+            "Copernicus CDSE is not configured (set CDSE_CLIENT_ID and CDSE_CLIENT_SECRET)",
+        )
 
     start = config.until
     end = config.end
@@ -80,18 +81,15 @@ def backfill_sentinel_catalog(config: BackfillConfig) -> SentinelBackfillResult:
             window_end.isoformat(),
         )
 
-        if use_mock:
-            readings = mock_sentinel_catalog()
-        else:
-            try:
-                readings = _fetch_window(cursor, window_end)
-            except Exception:
-                logger.exception(
-                    "Sentinel STAC search failed for %s -> %s",
-                    cursor.isoformat(),
-                    window_end.isoformat(),
-                )
-                readings = []
+        try:
+            readings = _fetch_window(cursor, window_end)
+        except Exception:
+            logger.exception(
+                "Sentinel STAC search failed for %s -> %s",
+                cursor.isoformat(),
+                window_end.isoformat(),
+            )
+            readings = []
 
         items_loaded += _load_readings(readings)
         cursor = window_end

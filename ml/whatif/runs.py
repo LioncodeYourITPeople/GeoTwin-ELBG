@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from geotwin_paths import scenario_runs_dir
 from ml.data.async_bridge import run_with_db
+from ml.whatif.impacts import normalize_impacts
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +114,7 @@ def _row_to_run(row) -> ScenarioRun:
         started_at=row.started_at,
         finished_at=row.finished_at,
         status=row.status,
-        impacts=list(row.impacts or []),
+        impacts=normalize_impacts(list(row.impacts or [])),
         baseline_metrics=dict(row.baseline_metrics or {}),
         scenario_metrics=dict(row.scenario_metrics or {}),
         model_versions=dict(row.model_versions or {}),
@@ -149,11 +150,7 @@ async def _get_run(session, run_id: str) -> ScenarioRun | None:
     return _row_to_run(row) if row else None
 
 
-def _load_from_artifact(run_id: str) -> ScenarioRun | None:
-    artifact = scenario_runs_dir() / f"{run_id}.json"
-    if not artifact.exists():
-        return None
-    data = json.loads(artifact.read_text(encoding="utf-8"))
+def _run_from_artifact_payload(data: dict[str, Any]) -> ScenarioRun:
     return ScenarioRun(
         run_id=data["run_id"],
         scenario_name=data["scenario_name"],
@@ -163,7 +160,7 @@ def _load_from_artifact(run_id: str) -> ScenarioRun | None:
             datetime.fromisoformat(data["finished_at"]) if data.get("finished_at") else None
         ),
         status=data.get("status", "success"),
-        impacts=data.get("impacts", []),
+        impacts=normalize_impacts(data.get("impacts", [])),
         baseline_metrics=data.get("baseline_metrics", {}),
         scenario_metrics=data.get("scenario_metrics", {}),
         model_versions=data.get("model_versions", {}),
@@ -173,43 +170,64 @@ def _load_from_artifact(run_id: str) -> ScenarioRun | None:
     )
 
 
+def _load_from_artifact(run_id: str) -> ScenarioRun | None:
+    artifact = scenario_runs_dir() / f"{run_id}.json"
+    if not artifact.exists():
+        return None
+    data = json.loads(artifact.read_text(encoding="utf-8"))
+    return _run_from_artifact_payload(data)
+
+
+def _list_from_artifacts(*, limit: int = 20) -> list[ScenarioRun]:
+    runs_dir = scenario_runs_dir()
+    if not runs_dir.exists():
+        return []
+    artifacts = sorted(
+        runs_dir.glob("*.json"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )[: max(limit * 3, limit)]
+    runs: list[ScenarioRun] = []
+    for path in artifacts:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            runs.append(_run_from_artifact_payload(data))
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+            logger.warning("Skipping corrupt scenario artifact %s: %s", path, exc)
+    runs.sort(key=lambda run: run.started_at, reverse=True)
+    return runs[:limit]
+
+
+def _merge_runs(*groups: list[ScenarioRun], limit: int = 20) -> list[ScenarioRun]:
+    by_id: dict[str, ScenarioRun] = {}
+    for group in groups:
+        for run in group:
+            existing = by_id.get(run.run_id)
+            if existing is None:
+                by_id[run.run_id] = run
+                continue
+            # Prefer the richer finished payload when merging DB + disk.
+            existing_finished = existing.finished_at is not None
+            candidate_finished = run.finished_at is not None
+            if candidate_finished and not existing_finished:
+                by_id[run.run_id] = run
+            elif candidate_finished == existing_finished and len(run.impacts) > len(existing.impacts):
+                by_id[run.run_id] = run
+    merged = sorted(by_id.values(), key=lambda run: run.started_at, reverse=True)
+    return merged[:limit]
+
+
 def list_scenario_runs(*, limit: int = 20) -> list[ScenarioRun]:
+    artifact_runs = _list_from_artifacts(limit=limit)
     try:
 
         async def _list(session):
             return await _list_runs(session, limit=limit)
 
-        return run_with_db(_list)
+        db_runs = run_with_db(_list)
+        return _merge_runs(db_runs, artifact_runs, limit=limit)
     except Exception:
-        runs_dir = scenario_runs_dir()
-        if not runs_dir.exists():
-            return []
-        artifacts = sorted(runs_dir.glob("*.json"), reverse=True)[:limit]
-        runs: list[ScenarioRun] = []
-        for path in artifacts:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            runs.append(
-                ScenarioRun(
-                    run_id=data["run_id"],
-                    scenario_name=data["scenario_name"],
-                    scenario_definition=data.get("scenario_definition", {}),
-                    started_at=datetime.fromisoformat(data["started_at"]),
-                    finished_at=(
-                        datetime.fromisoformat(data["finished_at"])
-                        if data.get("finished_at")
-                        else None
-                    ),
-                    status=data.get("status", "success"),
-                    impacts=data.get("impacts", []),
-                    baseline_metrics=data.get("baseline_metrics", {}),
-                    scenario_metrics=data.get("scenario_metrics", {}),
-                    model_versions=data.get("model_versions", {}),
-                    metrics=data.get("metrics", {}),
-                    errors=data.get("errors", []),
-                    warnings=data.get("warnings", []),
-                ),
-            )
-        return runs
+        return artifact_runs
 
 
 def get_scenario_run(run_id: str) -> ScenarioRun | None:

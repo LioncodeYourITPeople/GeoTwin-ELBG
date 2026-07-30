@@ -1,5 +1,5 @@
 from pipelines.config import PipelineSettings, get_pipeline_settings
-from pipelines.nodes.extract import CamsReading, extract_cams_readings, mock_cams_readings
+from pipelines.nodes.extract import CamsReading, extract_cams_readings
 from pipelines.nodes.load import LoadResult, load_air_quality_entity
 from pipelines.nodes.transform import transform_cams_reading
 
@@ -12,7 +12,6 @@ __all__ = [
     "get_pipeline_settings",
     "get_sentinel_openeo_graph",
     "load_air_quality_entity",
-    "mock_cams_readings",
     "transform_cams_reading",
 ]
 

@@ -1,18 +1,25 @@
 """Load nodes — persist entities to Scorpio, TimescaleDB, and Garage."""
 
+from __future__ import annotations
+
 import json
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from broker.exceptions import BrokerOperationError
 from broker.historization import record_entity_observation
+from broker.retry import with_broker_retry
 from broker.service import broker_is_configured, upsert_entity
 from files.service import garage_is_configured, upload_object
 
 from pipelines.async_bridge import run_pipeline_async
 from pipelines.config import get_pipeline_settings
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -41,23 +48,34 @@ def _entity_sidecar_key(entity: dict[str, Any], prefix: str) -> str:
     return _sidecar_key(prefix, local_id=local_id, timestamp=str(timestamp))
 
 
+async def _upsert_scorpio_best_effort(entity: dict[str, Any]) -> bool:
+    """Upsert to Scorpio with retries; never fail the pipeline on broker errors."""
+    if not broker_is_configured():
+        return False
+    try:
+        await with_broker_retry(lambda: upsert_entity(entity), max_attempts=3, base_delay=0.5)
+        return True
+    except BrokerOperationError as exc:
+        logger.warning("Scorpio upsert skipped for %s: %s", entity.get("id"), exc)
+        return False
+
+
 async def _load_entity_async(
     entity: dict[str, Any],
     session: AsyncSession,
     *,
     sidecar_prefix: str,
+    write_scorpio: bool = True,
 ) -> LoadResult:
     entity_id = entity["id"]
     scorpio_loaded = False
-    timescale_loaded = False
     garage_key: str | None = None
 
-    if broker_is_configured():
-        await upsert_entity(entity)
-        scorpio_loaded = True
+    # Timescale first: ML and Observations UI read historized rows, not Scorpio.
+    historized = await record_entity_observation(session, entity, source="pipeline")
 
-    await record_entity_observation(session, entity, source="pipeline")
-    timescale_loaded = True
+    if write_scorpio:
+        scorpio_loaded = await _upsert_scorpio_best_effort(entity)
 
     if garage_is_configured():
         key = _entity_sidecar_key(entity, sidecar_prefix)
@@ -68,7 +86,7 @@ async def _load_entity_async(
     return LoadResult(
         entity_id=entity_id,
         scorpio=scorpio_loaded,
-        timescale=timescale_loaded,
+        timescale=historized is not None,
         garage_key=garage_key,
     )
 
@@ -94,8 +112,13 @@ async def _load_sidecar_async(
     )
 
 
-def load_entity(entity: dict[str, Any], *, sidecar_prefix: str) -> LoadResult:
-    """Bonobo load node: upsert NGSI-LD entity to Scorpio, historize, upload sidecar."""
+def load_entity(
+    entity: dict[str, Any],
+    *,
+    sidecar_prefix: str,
+    write_scorpio: bool = True,
+) -> LoadResult:
+    """Bonobo load node: historize to Timescale, optionally upsert Scorpio, upload sidecar."""
     settings = get_pipeline_settings()
     if settings.dry_run:
         return LoadResult(
@@ -105,37 +128,78 @@ def load_entity(entity: dict[str, Any], *, sidecar_prefix: str) -> LoadResult:
             garage_key=None,
         )
     return run_pipeline_async(
-        lambda session: _load_entity_async(entity, session, sidecar_prefix=sidecar_prefix),
+        lambda session: _load_entity_async(
+            entity,
+            session,
+            sidecar_prefix=sidecar_prefix,
+            write_scorpio=write_scorpio,
+        ),
     )
 
 
-def load_air_quality_entity(entity: dict[str, Any]) -> LoadResult:
+def load_air_quality_entity(
+    entity: dict[str, Any],
+    *,
+    write_scorpio: bool = True,
+) -> LoadResult:
     """Load AirQualityObserved entities from the CAMS pipeline."""
     settings = get_pipeline_settings()
-    return load_entity(entity, sidecar_prefix=settings.cams_sidecar_prefix)
+    return load_entity(
+        entity,
+        sidecar_prefix=settings.cams_sidecar_prefix,
+        write_scorpio=write_scorpio,
+    )
 
 
-def load_weather_entity(entity: dict[str, Any]) -> LoadResult:
+def load_weather_entity(
+    entity: dict[str, Any],
+    *,
+    write_scorpio: bool = True,
+) -> LoadResult:
     """Load WeatherObserved entities from the CAMS pipeline."""
     settings = get_pipeline_settings()
-    return load_entity(entity, sidecar_prefix=settings.cams_weather_sidecar_prefix)
+    return load_entity(
+        entity,
+        sidecar_prefix=settings.cams_weather_sidecar_prefix,
+        write_scorpio=write_scorpio,
+    )
 
 
-def load_cams_entity(entity: dict[str, Any]) -> LoadResult:
+def load_cams_entity(
+    entity: dict[str, Any],
+    *,
+    write_scorpio: bool = True,
+) -> LoadResult:
     """Route CAMS NGSI-LD entities to the correct sidecar prefix."""
     if entity.get("type") == "WeatherObserved":
-        return load_weather_entity(entity)
-    return load_air_quality_entity(entity)
+        return load_weather_entity(entity, write_scorpio=write_scorpio)
+    return load_air_quality_entity(entity, write_scorpio=write_scorpio)
 
 
-def load_eea_entity(entity: dict[str, Any]) -> LoadResult:
+def load_eea_entity(
+    entity: dict[str, Any],
+    *,
+    write_scorpio: bool = True,
+) -> LoadResult:
     settings = get_pipeline_settings()
-    return load_entity(entity, sidecar_prefix=settings.eea_sidecar_prefix)
+    return load_entity(
+        entity,
+        sidecar_prefix=settings.eea_sidecar_prefix,
+        write_scorpio=write_scorpio,
+    )
 
 
-def load_vulnerable_facility_entity(entity: dict[str, Any]) -> LoadResult:
+def load_vulnerable_facility_entity(
+    entity: dict[str, Any],
+    *,
+    write_scorpio: bool = True,
+) -> LoadResult:
     settings = get_pipeline_settings()
-    return load_entity(entity, sidecar_prefix=settings.municipal_gis_sidecar_prefix)
+    return load_entity(
+        entity,
+        sidecar_prefix=settings.municipal_gis_sidecar_prefix,
+        write_scorpio=write_scorpio,
+    )
 
 
 def load_sidecar(payload: dict[str, Any], *, prefix: str, local_id: str) -> LoadResult:

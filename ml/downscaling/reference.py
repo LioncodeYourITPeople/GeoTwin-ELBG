@@ -1,14 +1,46 @@
-"""Synthetic EEA-style reference measurements for training and validation."""
+"""EEA-style reference measurements for downscaling training and validation."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
 
-from pipelines.nodes.extract_eea import mock_eea_stations
 from sources.cams.pilot import PILOT_SITES
+
+
+class _SyntheticStation(NamedTuple):
+    """Offline-only station fixture — not used on the live path."""
+
+    station_id: str
+    local_id: str
+    pilot_case: str
+    municipality: str
+    longitude: float
+    latitude: float
+
+
+# Opt-in CI fixtures only. Live training must load real EEA stations.
+_SYNTHETIC_STATIONS: tuple[_SyntheticStation, ...] = (
+    _SyntheticStation(
+        station_id="GR-NESTOS-REF",
+        local_id="eea-gr-nestos-ref",
+        pilot_case="nestos",
+        municipality="Nestos",
+        longitude=24.704,
+        latitude=41.196,
+    ),
+    _SyntheticStation(
+        station_id="BG-SANDANSKI-REF",
+        local_id="eea-bg-sandanski-ref",
+        pilot_case="sandanski",
+        municipality="Sandanski",
+        longitude=23.271,
+        latitude=41.567,
+    ),
+)
 
 
 def cams_baseline_at_pilot(pilot_case: str, *, pollutant: str, hour_index: int) -> float:
@@ -19,6 +51,15 @@ def cams_baseline_at_pilot(pilot_case: str, *, pollutant: str, hour_index: int) 
     return float(base + site_boost + diurnal)
 
 
+def require_live_eea_measurements() -> pd.DataFrame:
+    """Live path: real EEA reference series are required (no synthetic inject)."""
+    raise ValueError(
+        "Live EEA reference measurements are required for downscaling. "
+        "Ingest EEA stations via the EEA pipeline, or set "
+        "use_synthetic_covariates=True for offline CI only.",
+    )
+
+
 def synthetic_eea_measurements(
     *,
     start: datetime | None = None,
@@ -26,22 +67,21 @@ def synthetic_eea_measurements(
     step_hours: int = 6,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Generate reference station time series with neighbourhood residual structure.
+    """Generate reference station time series for offline CI only.
 
     Residuals correlate with road density / elevation proxies so a residual
-    downscaler can recover them in CI without live EEA downloads.
+    downscaler can recover them without live EEA downloads. Do not use on the
+    production path — call ``require_live_eea_measurements`` instead.
     """
     rng = np.random.default_rng(seed)
     origin = start or datetime(2026, 1, 1, tzinfo=UTC)
-    stations = mock_eea_stations()
     rows: list[dict[str, object]] = []
 
     for step in range(0, hours, step_hours):
         observed_at = origin + timedelta(hours=step)
-        for station in stations:
-            pilot = station.pilot_case.value
-            lon, lat = station.coordinates
-            # Match synthetic covariate formulas near the station.
+        for station in _SYNTHETIC_STATIONS:
+            pilot = station.pilot_case
+            lon, lat = station.longitude, station.latitude
             center = next(
                 (s for s in PILOT_SITES if s.municipality.lower() == station.municipality.lower()),
                 PILOT_SITES[0],

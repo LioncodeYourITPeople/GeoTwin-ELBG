@@ -9,10 +9,10 @@ from pathlib import Path
 
 from ml.downscaling.apply import downscale_to_grid, grid_to_geojson
 from ml.downscaling.config import DownscaleConfig
-from ml.downscaling.features import FEATURE_COLUMNS, attach_synthetic_covariates
+from ml.downscaling.features import FEATURE_COLUMNS, attach_covariates
 from ml.downscaling.grid import build_neighbourhood_grid
 from ml.downscaling.model import train_residual_models
-from ml.downscaling.reference import synthetic_eea_measurements
+from ml.downscaling.reference import require_live_eea_measurements, synthetic_eea_measurements
 from ml.ops.lineage import git_commit
 
 
@@ -31,18 +31,22 @@ class DownscalePipelineResult:
 
 
 def run_downscaling_pipeline(config: DownscaleConfig | None = None) -> DownscalePipelineResult:
-    """Build grid covariates, train residual models on synthetic EEA refs, apply."""
+    """Build grid covariates, train residual models on EEA refs, apply."""
     cfg = config or DownscaleConfig()
     output_dir = Path(cfg.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     grid = build_neighbourhood_grid(cfg.pilot_cases, grid_deg=cfg.grid_deg)
-    featured_grid = attach_synthetic_covariates(grid) if cfg.use_synthetic_covariates else grid
+    featured_grid = attach_covariates(grid, use_synthetic=cfg.use_synthetic_covariates)
     grid_path = output_dir / "neighbourhood_grid.parquet"
     featured_grid.to_parquet(grid_path, index=False)
 
-    reference = synthetic_eea_measurements(seed=cfg.random_seed)
-    # Attach the same synthetic covariates at station points for training.
+    if cfg.use_synthetic_covariates:
+        reference = synthetic_eea_measurements(seed=cfg.random_seed)
+    else:
+        reference = require_live_eea_measurements()
+
+    # Attach the same covariates at station points for training.
     station_points = reference.drop_duplicates(subset=["station_id"])[
         ["station_id", "pilot_case", "municipality", "longitude", "latitude"]
     ].copy()
@@ -51,7 +55,10 @@ def run_downscaling_pipeline(config: DownscaleConfig | None = None) -> Downscale
     station_points["south"] = station_points["latitude"] - cfg.grid_deg / 2
     station_points["east"] = station_points["longitude"] + cfg.grid_deg / 2
     station_points["north"] = station_points["latitude"] + cfg.grid_deg / 2
-    station_featured = attach_synthetic_covariates(station_points)
+    station_featured = attach_covariates(
+        station_points,
+        use_synthetic=cfg.use_synthetic_covariates,
+    )
 
     training = reference.merge(
         station_featured[list(FEATURE_COLUMNS) + ["station_id"]],
@@ -80,6 +87,7 @@ def run_downscaling_pipeline(config: DownscaleConfig | None = None) -> Downscale
         grid_deg=cfg.grid_deg,
         pollutants=cfg.pollutants,
         hour_index=12,
+        use_synthetic_covariates=cfg.use_synthetic_covariates,
     )
     predictions_path = output_dir / "neighbourhood_aq.parquet"
     predictions.to_parquet(predictions_path, index=False)
@@ -88,6 +96,11 @@ def run_downscaling_pipeline(config: DownscaleConfig | None = None) -> Downscale
     geojson_path = output_dir / "neighbourhood_pm25.geojson"
     geojson_path.write_text(json.dumps(geojson, indent=2), encoding="utf-8")
 
+    covariate_note = (
+        "synthetic DEM/OSM/Sentinel proxies (offline CI)"
+        if cfg.use_synthetic_covariates
+        else "live DEM/OSM/Sentinel/land-use covariates"
+    )
     manifest = {
         "created_at": datetime.now(UTC).isoformat(),
         "git_commit": git_commit(),
@@ -110,7 +123,7 @@ def run_downscaling_pipeline(config: DownscaleConfig | None = None) -> Downscale
         },
         "notes": (
             "Statistical residual downscaler: CAMS pilot baseline + neighbourhood "
-            "covariates (synthetic DEM/OSM/Sentinel proxies until live rasters). "
+            f"covariates ({covariate_note}). "
             "LabGeo validation uses eea_reference_measurements.parquet."
         ),
     }

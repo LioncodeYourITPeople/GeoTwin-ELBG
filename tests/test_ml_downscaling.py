@@ -37,6 +37,7 @@ def test_run_downscaling_pipeline_writes_artifacts(tmp_path: Path) -> None:
             grid_deg=0.05,
             random_seed=0,
             min_training_rows=10,
+            use_synthetic_covariates=True,
         ),
     )
     assert result.n_cells > 0
