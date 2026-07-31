@@ -35,6 +35,38 @@ def test_compact_entity_infers_type_before_term_map() -> None:
     assert compacted["type"] == "AirQualityObserved"
 
 
+def test_compact_entity_maps_smartdatamodels_expanded_uris() -> None:
+    """Scorpio notifications expand SDM @context to smartdatamodels.org URIs."""
+    entity = {
+        "id": "urn:ngsi-ld:AirQualityObserved:GeoTwin:local:sandanski-aq-001",
+        "type": "AirQualityObserved",
+        "https://smartdatamodels.org/dateObserved": {
+            "type": "Property",
+            "value": "2026-07-31T10:00:00Z",
+        },
+        "https://smartdatamodels.org/dataModel.Environment/pm25": {
+            "type": "Property",
+            "value": 18.2,
+        },
+        "https://smartdatamodels.org/dataModel.Environment/no2": {
+            "type": "Property",
+            "value": 12.0,
+        },
+        "https://smartdatamodels.org/dataModel.Environment/airQualityIndex": {
+            "type": "Property",
+            "value": 2,
+        },
+    }
+    compacted = compact_entity(entity)
+    assert "dateObserved" in compacted
+    assert "pm25" in compacted
+    assert "no2" in compacted
+    assert "airQualityIndex" in compacted
+    assert compacted["pm25"]["value"] == 18.2
+    result = validate_entity(compacted)
+    assert not any(w.startswith("Unknown attribute: https://") for w in result.warnings)
+
+
 def test_validate_entity_accepts_urn_inferred_type() -> None:
     entity = {
         "id": "urn:ngsi-ld:AirQualityObserved:GeoTwin:local:sandanski-aq-001",

@@ -2,7 +2,11 @@
 
 from typing import Any
 
-from broker.context import FIWARE_ATTRIBUTE_TERMS, FIWARE_DATA_MODEL
+from broker.context import (
+    ATTRIBUTE_URI_ALIASES,
+    FIWARE_ATTRIBUTE_TERMS,
+    FIWARE_DATA_MODEL,
+)
 from broker.extensions import GEOTWIN_TERMS
 
 # Shared FIWARE attributes used across environment entity types.
@@ -66,7 +70,34 @@ def _expanded_term_map(entity_type: str) -> dict[str, str]:
         uri_to_name[uri] = name
     for name, uri in FIWARE_ATTRIBUTE_TERMS.get(entity_type, {}).items():
         uri_to_name[uri] = name
+    for name, aliases in ATTRIBUTE_URI_ALIASES.get(entity_type, {}).items():
+        for alias in aliases:
+            uri_to_name[alias] = name
     return uri_to_name
+
+
+def _known_compact_names(entity_type: str) -> frozenset[str]:
+    names = set(GEOTWIN_TERMS)
+    names.update(_COMMON_FIWARE_TERMS)
+    names.update(FIWARE_ATTRIBUTE_TERMS.get(entity_type, {}))
+    names.update(ATTRIBUTE_URI_ALIASES.get(entity_type, {}))
+    return frozenset(names)
+
+
+def _compact_attribute_key(
+    key: str,
+    *,
+    uri_to_name: dict[str, str],
+    known_names: frozenset[str],
+) -> str:
+    if key in uri_to_name:
+        return uri_to_name[key]
+    # Scorpio / SDM may use URI variants we have not listed explicitly.
+    if key.startswith("http://") or key.startswith("https://"):
+        leaf = key.rsplit("#", 1)[-1].rsplit("/", 1)[-1]
+        if leaf in known_names:
+            return leaf
+    return key
 
 
 def compact_entity(entity: dict[str, Any]) -> dict[str, Any]:
@@ -77,10 +108,16 @@ def compact_entity(entity: dict[str, Any]) -> dict[str, Any]:
         return entity
 
     uri_to_name = _expanded_term_map(entity_type)
-    if not uri_to_name:
+    known_names = _known_compact_names(entity_type)
+    if not uri_to_name and not known_names:
         return entity
 
     compacted: dict[str, Any] = {}
     for key, value in entity.items():
-        compacted[uri_to_name.get(key, key)] = value
+        compact_key = _compact_attribute_key(
+            key,
+            uri_to_name=uri_to_name,
+            known_names=known_names,
+        )
+        compacted[compact_key] = value
     return compacted

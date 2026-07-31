@@ -3,6 +3,11 @@
 from typing import Any, Literal
 
 FIWARE_DATA_MODEL = "https://uri.fiware.org/ns/dataModel#"
+# Official Smart Data Models @context expands attributes to these namespaces
+# (Scorpio notifications often arrive already expanded).
+SMART_DATA_MODELS = "https://smartdatamodels.org/"
+SMART_DATA_MODELS_ENVIRONMENT = f"{SMART_DATA_MODELS}dataModel.Environment/"
+SMART_DATA_MODELS_POINT_OF_INTEREST = f"{SMART_DATA_MODELS}dataModel.PointOfInterest/"
 FIWARE_ENVIRONMENT_CONTEXT = (
     "https://raw.githubusercontent.com/smart-data-models/dataModel.Environment/"
     "master/context.jsonld"
@@ -39,6 +44,7 @@ INLINE_NGSI_LD_CONTEXT: dict[str, str] = {
     "Relationship": "https://uri.etsi.org/ngsi-ld/Relationship",
 }
 
+# Compact term → preferred URI for outbound @context / term maps.
 FIWARE_ATTRIBUTE_TERMS: dict[str, dict[str, str]] = {
     ENTITY_TYPE_AIR_QUALITY: {
         "location": f"{FIWARE_DATA_MODEL}location",
@@ -61,6 +67,35 @@ FIWARE_ATTRIBUTE_TERMS: dict[str, dict[str, str]] = {
         "location": f"{FIWARE_DATA_MODEL}location",
         "name": f"{FIWARE_DATA_MODEL}name",
         "category": f"{FIWARE_DATA_MODEL}category",
+    },
+}
+
+# Extra expanded URIs Scorpio may emit (official SDM context) → same compact names.
+ATTRIBUTE_URI_ALIASES: dict[str, dict[str, tuple[str, ...]]] = {
+    ENTITY_TYPE_AIR_QUALITY: {
+        "location": (f"{SMART_DATA_MODELS}location",),
+        "dateObserved": (f"{SMART_DATA_MODELS}dateObserved",),
+        "pm25": (f"{SMART_DATA_MODELS_ENVIRONMENT}pm25",),
+        "pm10": (f"{SMART_DATA_MODELS_ENVIRONMENT}pm10",),
+        "no2": (f"{SMART_DATA_MODELS_ENVIRONMENT}no2",),
+        "o3": (f"{SMART_DATA_MODELS_ENVIRONMENT}o3",),
+        "so2": (f"{SMART_DATA_MODELS_ENVIRONMENT}so2",),
+        "airQualityIndex": (f"{SMART_DATA_MODELS_ENVIRONMENT}airQualityIndex",),
+    },
+    ENTITY_TYPE_WEATHER: {
+        "location": (f"{SMART_DATA_MODELS}location",),
+        "dateObserved": (f"{SMART_DATA_MODELS}dateObserved",),
+        "temperature": (f"{SMART_DATA_MODELS_ENVIRONMENT}temperature",),
+        "relativeHumidity": (f"{SMART_DATA_MODELS_ENVIRONMENT}relativeHumidity",),
+        "windSpeed": (f"{SMART_DATA_MODELS_ENVIRONMENT}windSpeed",),
+    },
+    ENTITY_TYPE_POINT_OF_INTEREST: {
+        "location": (f"{SMART_DATA_MODELS}location",),
+        "name": (f"{SMART_DATA_MODELS_POINT_OF_INTEREST}name", f"{SMART_DATA_MODELS}name"),
+        "category": (
+            f"{SMART_DATA_MODELS_POINT_OF_INTEREST}category",
+            f"{SMART_DATA_MODELS}category",
+        ),
     },
 }
 
