@@ -49,29 +49,71 @@ async def get_dataset(
     return _parse_dataset_payload(dataset_code, payload)
 
 
+def _dimension_labels(meta: dict[str, Any], size: int) -> list[str]:
+    """Resolve ordered category labels for one JSON-stat dimension."""
+    category = meta.get("category") or {}
+    labels = category.get("label") or {}
+    index = category.get("index")
+
+    codes: list[str] = []
+    if isinstance(index, dict):
+        codes = [str(key) for key, _ in sorted(index.items(), key=lambda item: item[1])]
+    elif isinstance(index, list):
+        codes = [str(code) for code in index]
+
+    if codes:
+        if isinstance(labels, dict):
+            return [str(labels.get(code, code)) for code in codes]
+        return codes
+
+    if isinstance(labels, dict) and labels:
+        # Fallback when index is missing: preserve label insertion order.
+        return [str(label) for label in labels.values()]
+
+    return [str(i) for i in range(max(0, int(size)))]
+
+
 def _parse_dataset_payload(dataset_code: str, payload: Any) -> EurostatObservation:
+    """Parse Eurostat JSON-stat 2.0 dataset payloads.
+
+    ``id`` / ``size`` are parallel arrays (dimension order). Older code
+    incorrectly treated them as dicts, which raises on live API responses.
+    """
     if not isinstance(payload, dict):
         return EurostatObservation(dataset=dataset_code, raw={})
 
     dimensions: dict[str, list[str]] = {}
-    dim_ids = payload.get("id") or {}
-    dim_sizes = payload.get("size") or {}
+    dim_ids = payload.get("id") or []
+    dim_sizes = payload.get("size") or []
     dim_meta = payload.get("dimension") or {}
-    for dim_name, size in dim_sizes.items():
-        meta = dim_meta.get(dim_name) or {}
-        category = meta.get("category") or {}
-        labels = category.get("label") or {}
-        index = category.get("index") or {}
-        ordered = sorted(index.items(), key=lambda item: item[1])
-        dimensions[dim_name] = [labels.get(key, key) for key, _ in ordered]
-        if not dimensions[dim_name]:
-            dimensions[dim_name] = [str(i) for i in range(int(size))]
+
+    pairs: list[tuple[str, int]] = []
+    if isinstance(dim_ids, list) and isinstance(dim_sizes, list):
+        for name, size in zip(dim_ids, dim_sizes, strict=False):
+            pairs.append((str(name), int(size)))
+    elif isinstance(dim_sizes, dict):
+        # Defensive: accept legacy dict-shaped size maps if ever returned.
+        for name, size in dim_sizes.items():
+            pairs.append((str(name), int(size)))
+    elif isinstance(dim_meta, dict):
+        for name in dim_meta:
+            pairs.append((str(name), 0))
+
+    for dim_name, size in pairs:
+        meta = dim_meta.get(dim_name) if isinstance(dim_meta, dict) else None
+        if not isinstance(meta, dict):
+            meta = {}
+        dimensions[dim_name] = _dimension_labels(meta, size)
 
     values: dict[str, float | int | str | None] = {}
     raw_values = payload.get("value") or {}
     if isinstance(raw_values, dict):
         for key, value in raw_values.items():
             values[str(key)] = value
+    elif isinstance(raw_values, list):
+        for index, value in enumerate(raw_values):
+            if value is not None:
+                values[str(index)] = value
 
     return EurostatObservation(
         dataset=dataset_code,

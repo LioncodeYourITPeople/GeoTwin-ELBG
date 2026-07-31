@@ -22,7 +22,9 @@ class OAuth2Token:
         return datetime.now(UTC) >= self.expires_at
 
     def authorization_header(self) -> dict[str, str]:
-        return {"Authorization": f"{self.token_type} {self.access_token}"}
+        # Always emit RFC 6750 "Bearer" — some IdPs return lowercase "bearer"
+        # which openEO backends reject as TokenInvalid.
+        return {"Authorization": f"Bearer {self.access_token}"}
 
 
 async def fetch_oauth2_client_credentials(
@@ -31,6 +33,7 @@ async def fetch_oauth2_client_credentials(
     client_id: str,
     client_secret: str,
     scope: str | None = None,
+    audience: str | None = None,
     client: httpx.AsyncClient | None = None,
 ) -> OAuth2Token:
     """Obtain an OAuth2 access token via the client-credentials grant."""
@@ -41,7 +44,39 @@ async def fetch_oauth2_client_credentials(
     }
     if scope:
         data["scope"] = scope
+    if audience:
+        data["audience"] = audience
+    return await _request_oauth_token(token_url, data, client=client)
 
+
+async def fetch_oauth2_refresh_token(
+    *,
+    token_url: str,
+    refresh_token: str,
+    client_id: str,
+    client_secret: str | None = None,
+    scope: str | None = None,
+    client: httpx.AsyncClient | None = None,
+) -> OAuth2Token:
+    """Obtain an OAuth2 access token via the refresh-token grant."""
+    data: dict[str, str] = {
+        "grant_type": "refresh_token",
+        "refresh_token": refresh_token,
+        "client_id": client_id,
+    }
+    if client_secret:
+        data["client_secret"] = client_secret
+    if scope:
+        data["scope"] = scope
+    return await _request_oauth_token(token_url, data, client=client)
+
+
+async def _request_oauth_token(
+    token_url: str,
+    data: dict[str, str],
+    *,
+    client: httpx.AsyncClient | None = None,
+) -> OAuth2Token:
     owns_client = client is None
     http = client or httpx.AsyncClient(timeout=30.0)
     try:
@@ -60,16 +95,7 @@ async def fetch_oauth2_client_credentials(
         )
 
     payload = response.json()
-    access_token = payload.get("access_token")
-    if not access_token:
-        raise SourceAuthError("OAuth2 token response did not include access_token")
-
-    expires_in = int(payload.get("expires_in", 300))
-    return OAuth2Token(
-        access_token=access_token,
-        expires_at=datetime.now(UTC) + timedelta(seconds=max(expires_in - 30, 0)),
-        token_type=payload.get("token_type", "Bearer"),
-    )
+    return extract_token_payload(payload)
 
 
 def build_private_token_header(api_key: str) -> dict[str, str]:
@@ -99,5 +125,5 @@ def extract_token_payload(payload: dict[str, Any]) -> OAuth2Token:
     return OAuth2Token(
         access_token=access_token,
         expires_at=datetime.now(UTC) + timedelta(seconds=max(expires_in - 30, 0)),
-        token_type=payload.get("token_type", "Bearer"),
+        token_type="Bearer",
     )

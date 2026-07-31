@@ -11,6 +11,7 @@ from pipelines.backfill.config import BackfillConfig
 from pipelines.config import get_pipeline_settings
 from pipelines.nodes.extract_sentinel import (
     SentinelCatalogReading,
+    _already_catalogued_ids,
     _item_to_reading,
 )
 from pipelines.nodes.load import load_sidecar
@@ -32,6 +33,7 @@ logger = logging.getLogger(__name__)
 class SentinelBackfillResult:
     windows_processed: int
     items_loaded: int
+    items_skipped: int = 0
 
 
 def _fetch_window(start: datetime, end: datetime) -> list[SentinelCatalogReading]:
@@ -45,18 +47,28 @@ def _fetch_window(start: datetime, end: datetime) -> list[SentinelCatalogReading
     return readings
 
 
-def _load_readings(readings: list[SentinelCatalogReading]) -> int:
+def _load_readings(
+    readings: list[SentinelCatalogReading],
+    *,
+    known_ids: set[str],
+) -> tuple[int, int]:
+    """Upload new sidecars; skip STAC item IDs already present in Garage."""
     settings = get_pipeline_settings()
     loaded = 0
+    skipped = 0
     for reading in readings:
+        if reading.item_id in known_ids:
+            skipped += 1
+            continue
         payload = transform_sentinel_catalog_item(reading)
         load_sidecar(
             payload,
             prefix=settings.sentinel_sidecar_prefix,
             local_id=reading.item_id,
         )
+        known_ids.add(reading.item_id)
         loaded += 1
-    return loaded
+    return loaded, skipped
 
 
 def backfill_sentinel_catalog(config: BackfillConfig) -> SentinelBackfillResult:
@@ -70,6 +82,8 @@ def backfill_sentinel_catalog(config: BackfillConfig) -> SentinelBackfillResult:
     chunk = timedelta(days=config.sentinel_chunk_days)
     windows_processed = 0
     items_loaded = 0
+    items_skipped = 0
+    known_ids = _already_catalogued_ids()
 
     cursor = start
     while cursor < end:
@@ -91,10 +105,18 @@ def backfill_sentinel_catalog(config: BackfillConfig) -> SentinelBackfillResult:
             )
             readings = []
 
-        items_loaded += _load_readings(readings)
+        loaded, skipped = _load_readings(readings, known_ids=known_ids)
+        items_loaded += loaded
+        items_skipped += skipped
         cursor = window_end
 
+    logger.info(
+        "Sentinel STAC backfill loaded %d new sidecars (%d skipped as already catalogued)",
+        items_loaded,
+        items_skipped,
+    )
     return SentinelBackfillResult(
         windows_processed=windows_processed,
         items_loaded=items_loaded,
+        items_skipped=items_skipped,
     )

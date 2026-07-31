@@ -57,7 +57,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
 	pipelines.reference-geodata pipelines.scorpio-sync backfill backfill.training \
 	ml.build-dataset ml.train ml.downscaling ml.validate-eea ml.assess-fairness governance.seed-proposals \
-	infra.up infra.down infra.logs dev.docs
+	infra.up infra.down infra.logs dev.docs auth.openeo-login
 
 help: ## Show this help message
 	@grep -h -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -217,6 +217,10 @@ pipelines.sentinel: env install ## Run Sentinel STAC catalog pipeline
 pipelines.sentinel-openeo: env install ## Run Sentinel openEO indicator composite pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run sentinel_openeo
+
+auth.openeo-login: env install ## Interactive CDSE openEO device login → refresh token for .env
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) scripts/auth/openeo_device_login.py
 
 pipelines.reference-geodata: env install ## Load reference vector layers into PostGIS (OSM, EEA, INSPIRE)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

@@ -100,6 +100,16 @@ def parse_json_response(response: httpx.Response, *, source_name: str) -> Any:
         ) from exc
 
 
+def _parse_retry_after(response: httpx.Response) -> float | None:
+    raw = response.headers.get("retry-after")
+    if not raw:
+        return None
+    try:
+        return float(raw.strip())
+    except ValueError:
+        return None
+
+
 def raise_for_response(response: httpx.Response, *, source_name: str) -> None:
     if response.status_code == 404:
         raise SourceNotFoundError(
@@ -109,6 +119,8 @@ def raise_for_response(response: httpx.Response, *, source_name: str) -> None:
         raise SourceOperationError(
             f"{source_name} request failed ({response.status_code}): "
             f"{response_detail(response)}",
+            status_code=response.status_code,
+            retry_after=_parse_retry_after(response),
         )
     if response.is_success:
         _raise_if_html_error_page(response, source_name=source_name)

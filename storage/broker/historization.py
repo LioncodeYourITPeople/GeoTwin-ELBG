@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Float, cast, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models.ngsi_history import NgsiObservationHistory
@@ -41,17 +42,42 @@ async def record_entity_observation(
     entity: dict[str, Any],
     *,
     source: str = "notification",
-) -> NgsiObservationHistory:
-    row = NgsiObservationHistory(
+    replace_existing: bool = False,
+) -> NgsiObservationHistory | None:
+    """Insert an observation row for ``(entity_id, observed_at)``.
+
+    When ``replace_existing`` is False (default), conflicting rows are skipped
+    (idempotent notifications / first-write wins). When True, the payload and
+    source are updated in place so historical backfills can refresh corrected
+    values.
+
+    Returns the inserted/updated row, or ``None`` when a conflict was skipped.
+    """
+    values = dict(
         entity_id=_entity_id(entity),
         entity_type=_entity_type(entity),
         observed_at=_parse_observed_at(entity),
         payload=entity,
         source=source,
     )
-    session.add(row)
+    stmt = insert(NgsiObservationHistory).values(**values)
+    if replace_existing:
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["entity_id", "observed_at"],
+            set_={
+                "entity_type": stmt.excluded.entity_type,
+                "payload": stmt.excluded.payload,
+                "source": stmt.excluded.source,
+            },
+        )
+    else:
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=["entity_id", "observed_at"],
+        )
+    stmt = stmt.returning(NgsiObservationHistory)
+    result = await session.execute(stmt)
+    row = result.scalar_one_or_none()
     await session.commit()
-    await session.refresh(row)
     return row
 
 

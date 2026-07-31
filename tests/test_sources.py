@@ -216,7 +216,7 @@ async def test_eurostat_get_dataset_with_mock_transport() -> None:
             },
         },
         "id": ["freq"],
-        "size": {"freq": 1},
+        "size": [1],
     }
 
     def handler(request: httpx.Request) -> httpx.Response:

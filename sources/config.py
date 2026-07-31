@@ -139,7 +139,7 @@ class CopernicusSettings(SourceClientSettings):
 
 class OpenEoSettings(SourceClientSettings):
     base_url: str = Field(
-        default=f"https://openeofed.dataspace.copernicus.eu{_CDSE_OPENEO_API_SUFFIX}",
+        default=f"https://openeo.dataspace.copernicus.eu{_CDSE_OPENEO_API_SUFFIX}",
         validation_alias="OPENEO_BASE_URL",
     )
     token_url: str = Field(
@@ -151,6 +151,13 @@ class OpenEoSettings(SourceClientSettings):
     )
     client_id: str | None = Field(default=None, validation_alias="CDSE_CLIENT_ID")
     client_secret: str | None = Field(default=None, validation_alias="CDSE_CLIENT_SECRET")
+    refresh_token: str | None = Field(default=None, validation_alias="CDSE_REFRESH_TOKEN")
+    token_scope: str | None = Field(default=None, validation_alias="CDSE_TOKEN_SCOPE")
+    # openEO Bearer tokens must be "oidc/<provider_id>/<access_token>" (openEO API 1.0).
+    oidc_provider_id: str = Field(default="CDSE", validation_alias="OPENEO_OIDC_PROVIDER_ID")
+    # Optional OIDC client for refresh/device flows (CDSE public openEO client).
+    # When unset, refresh tokens reuse CDSE_CLIENT_ID.
+    oidc_client_id: str | None = Field(default=None, validation_alias="OPENEO_OIDC_CLIENT_ID")
 
     @field_validator("base_url")
     @classmethod
@@ -164,10 +171,18 @@ class OpenEoSettings(SourceClientSettings):
 
     @computed_field
     @property
+    def oauth_client_id(self) -> str | None:
+        """Client id used for openEO token grants (refresh preferred over service account)."""
+        if self.refresh_token:
+            return self.oidc_client_id or self.client_id
+        return self.client_id
+
+    @computed_field
+    @property
     def is_configured(self) -> bool:
-        return self.enabled and bool(
-            self.base_url.strip() and self.client_id and self.client_secret,
-        )
+        has_client = bool(self.client_id and self.client_secret)
+        has_refresh = bool((self.oidc_client_id or self.client_id) and self.refresh_token)
+        return self.enabled and bool(self.base_url.strip()) and (has_client or has_refresh)
 
 @lru_cache
 def get_cams_settings() -> CamsSettings:

@@ -150,9 +150,11 @@ def main(argv: list[str] | None = None) -> int:
         if result.static:
             print(f"  Static graphs: {', '.join(result.static.graphs_run)}")
         if result.sentinel:
+            skipped = getattr(result.sentinel, "items_skipped", 0)
+            skipped_note = f", {skipped} skipped (already catalogued)" if skipped else ""
             print(
                 f"  Sentinel: {result.sentinel.items_loaded} items "
-                f"across {result.sentinel.windows_processed} windows",
+                f"across {result.sentinel.windows_processed} windows{skipped_note}",
             )
         if result.dataset_rows:
             print(

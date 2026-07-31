@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, String, func
+from sqlalchemy import BigInteger, DateTime, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,6 +12,13 @@ class NgsiObservationHistory(Base):
     """Time-series store for NGSI-LD observation payloads (Timescale hypertable)."""
 
     __tablename__ = "ngsi_observation_history"
+    __table_args__ = (
+        UniqueConstraint(
+            "entity_id",
+            "observed_at",
+            name="uq_ngsi_observation_history_entity_observed",
+        ),
+    )
 
     # Timescale hypertables require the partition column in the primary key.
     observed_at: Mapped[datetime] = mapped_column(

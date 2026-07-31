@@ -88,7 +88,9 @@ def extract_openeo_jobs() -> OpenEoJobRequest:
     """Bonobo extract node: submit one openEO job per indicator × pilot region."""
     if not openeo_is_configured():
         raise RuntimeError(
-            "openEO is not configured (set OPENEO_BASE_URL and CDSE_CLIENT_ID/SECRET)",
+            "openEO is not configured (set OPENEO_BASE_URL plus either "
+            "CDSE_CLIENT_ID+CDSE_CLIENT_SECRET or "
+            "CDSE_REFRESH_TOKEN with OPENEO_OIDC_CLIENT_ID; try make auth.openeo-login)",
         )
     try:
         requests = run_async(_submit_openeo_jobs())

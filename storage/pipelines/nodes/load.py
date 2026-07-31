@@ -16,7 +16,7 @@ from broker.retry import with_broker_retry
 from broker.service import broker_is_configured, upsert_entity
 from files.service import garage_is_configured, upload_object
 
-from pipelines.async_bridge import run_pipeline_async
+from pipelines.async_bridge import run_async, run_pipeline_async, run_with_pipeline_session
 from pipelines.config import get_pipeline_settings
 
 logger = logging.getLogger(__name__)
@@ -209,4 +209,101 @@ def load_sidecar(payload: dict[str, Any], *, prefix: str, local_id: str) -> Load
         return LoadResult(entity_id=None, scorpio=False, timescale=False, garage_key=None)
     return run_pipeline_async(
         lambda _session: _load_sidecar_async(payload, prefix=prefix, local_id=local_id),
+    )
+
+
+def _observation_dedupe_key(entity: dict[str, Any]) -> tuple[str, str]:
+    """Stable key matching Timescale uniqueness ``(entity_id, observed_at)``."""
+    from broker.historization import _parse_observed_at
+
+    entity_id = str(entity.get("id") or "")
+    observed = _parse_observed_at(entity).isoformat()
+    return entity_id, observed
+
+
+def _dedupe_entities_by_observation(
+    entities: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Keep the last entity for each ``(entity_id, observed_at)`` in a batch."""
+    unique: dict[tuple[str, str], dict[str, Any]] = {}
+    for entity in entities:
+        unique[_observation_dedupe_key(entity)] = entity
+    return list(unique.values())
+
+
+async def load_history_entities_async(
+    entities: list[dict[str, Any]],
+    *,
+    sidecar_prefix: str,
+    write_scorpio_latest: bool = True,
+    replace_existing: bool = True,
+) -> int:
+    """Bulk-historize entities in one DB session; optionally mirror latest to Scorpio.
+
+    Historical backfill creates many timestamped observations. Writing each to
+    Scorpio exhausts the broker; Timescale + Garage hold the series for ML /
+    Observations.
+
+    By default ``replace_existing=True`` so re-running backfill refreshes payloads.
+    Returns the number of rows inserted or updated.
+    """
+    if not entities:
+        return 0
+
+    settings = get_pipeline_settings()
+    if settings.dry_run:
+        return 0
+
+    entities = _dedupe_entities_by_observation(entities)
+
+    async def _run(session: AsyncSession) -> int:
+        loaded = 0
+        for entity in entities:
+            written = await record_entity_observation(
+                session,
+                entity,
+                source="pipeline",
+                replace_existing=replace_existing,
+            )
+            if garage_is_configured():
+                key = _entity_sidecar_key(entity, sidecar_prefix)
+                payload = json.dumps(entity, indent=2, sort_keys=True).encode("utf-8")
+                await upload_object(key, payload, "application/json")
+            if written is not None:
+                loaded += 1
+
+        if write_scorpio_latest and broker_is_configured():
+            # One Scorpio upsert per pilot: keep the most recent observation as current state.
+            latest_by_pilot: dict[str, dict[str, Any]] = {}
+            for entity in entities:
+                pilot = (
+                    (entity.get("pilotCase") or {}).get("value")
+                    if isinstance(entity.get("pilotCase"), dict)
+                    else None
+                )
+                key = str(pilot or entity["id"])
+                latest_by_pilot[key] = entity
+            for entity in latest_by_pilot.values():
+                await _upsert_scorpio_best_effort(entity)
+
+        return loaded
+
+    return await run_with_pipeline_session(_run)
+
+
+def load_history_entities(
+    entities: list[dict[str, Any]],
+    *,
+    sidecar_prefix: str,
+    write_scorpio_latest: bool = True,
+    replace_existing: bool = True,
+) -> int:
+    """Sync wrapper for historical bulk loads."""
+    return run_async(
+        load_history_entities_async(
+            entities,
+            sidecar_prefix=sidecar_prefix,
+            write_scorpio_latest=write_scorpio_latest,
+            replace_existing=replace_existing,
+        ),
     )

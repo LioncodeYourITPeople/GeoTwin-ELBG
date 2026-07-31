@@ -21,6 +21,8 @@ from sources.openeo.service import (
 def reset_openeo_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CDSE_CLIENT_ID", "")
     monkeypatch.setenv("CDSE_CLIENT_SECRET", "")
+    monkeypatch.setenv("CDSE_REFRESH_TOKEN", "")
+    monkeypatch.setenv("OPENEO_OIDC_CLIENT_ID", "")
     clear_settings_cache()
     yield
     clear_settings_cache()
@@ -69,11 +71,30 @@ def test_process_graph_wraps_nodes() -> None:
     assert "load" in payload["process_graph"]
 
 
+def test_openeo_authorization_header_uses_oidc_prefix() -> None:
+    from sources.openeo.service import openeo_authorization_header
+
+    token = OAuth2Token(
+        access_token="access-token",
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    headers = openeo_authorization_header(token, provider_id="CDSE")
+    assert headers["Authorization"] == "Bearer oidc/CDSE/access-token"
+
+
 @pytest.mark.asyncio
 async def test_create_batch_job_with_mock_transport(mock_token: OAuth2Token) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/jobs":
+        if request.url.path == "/jobs" and request.method == "POST":
+            return httpx.Response(
+                201,
+                headers={"OpenEO-Identifier": "job-1"},
+                content=b"",
+            )
+        if request.url.path == "/jobs/job-1" and request.method == "GET":
             return httpx.Response(200, json={"id": "job-1", "status": "created"})
+        if request.url.path == "/jobs/job-1/results" and request.method == "POST":
+            return httpx.Response(202, json={})
         return httpx.Response(404)
 
     transport = httpx.MockTransport(handler)
@@ -156,15 +177,18 @@ async def test_openeo_requires_credentials() -> None:
 def test_openeo_base_url_defaults_to_api_path() -> None:
     from sources.config import OpenEoSettings
 
-    settings = OpenEoSettings()
-    assert settings.base_url == "https://openeofed.dataspace.copernicus.eu/openeo/1.0"
+    settings = OpenEoSettings(_env_file=None)
+    assert settings.base_url == "https://openeo.dataspace.copernicus.eu/openeo/1.0"
 
 
 def test_openeo_base_url_normalizes_cdse_host() -> None:
     from sources.config import OpenEoSettings
 
-    settings = OpenEoSettings(base_url="https://openeofed.dataspace.copernicus.eu")
-    assert settings.base_url == "https://openeofed.dataspace.copernicus.eu/openeo/1.0"
+    settings = OpenEoSettings(
+        _env_file=None,
+        base_url="https://openeo.dataspace.copernicus.eu",
+    )
+    assert settings.base_url == "https://openeo.dataspace.copernicus.eu/openeo/1.0"
 
 
 @pytest.mark.asyncio
@@ -183,7 +207,7 @@ async def test_ping_openeo_with_mock_transport(mock_token: OAuth2Token) -> None:
 
     def make_client(**kwargs: object) -> httpx.AsyncClient:
         return httpx.AsyncClient(
-            base_url="https://openeofed.dataspace.copernicus.eu/openeo/1.0",
+            base_url="https://openeo.dataspace.copernicus.eu/openeo/1.0",
             transport=transport,
         )
 

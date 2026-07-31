@@ -11,11 +11,12 @@ from pipelines.async_bridge import run_async
 from pipelines.backfill.checkpoint import BackfillCheckpoint, checkpoint_path
 from pipelines.backfill.config import BackfillConfig
 from pipelines.backfill.slots import iter_cams_slots
+from pipelines.config import get_pipeline_settings
 from pipelines.nodes.extract import (
     _meteorology_row_to_reading,
     _observation_to_reading,
 )
-from pipelines.nodes.load import load_cams_entity
+from pipelines.nodes.load import load_history_entities
 from pipelines.nodes.transform import transform_cams_reading, transform_cams_weather_reading
 from sources.cams import cams_is_configured
 from sources.cams.models import build_pilot_meteorology_request, resolve_cams_forecast_slot
@@ -56,7 +57,9 @@ class CamsBackfillResult:
 
 
 def _load_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
-    loaded = 0
+    settings = get_pipeline_settings()
+    aq_entities: list[dict] = []
+    weather_entities: list[dict] = []
 
     observations = run_async(
         fetch_pilot_observations(
@@ -67,9 +70,7 @@ def _load_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
         ),
     )
     for observation in observations:
-        entity = transform_cams_reading(_observation_to_reading(observation))
-        load_cams_entity(entity)
-        loaded += 1
+        aq_entities.append(transform_cams_reading(_observation_to_reading(observation)))
 
     met_request = build_pilot_meteorology_request(date=date, time=slot_time)
     rows = run_async(
@@ -83,10 +84,23 @@ def _load_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
         reading = _meteorology_row_to_reading(row)
         if reading is None:
             continue
-        entity = transform_cams_weather_reading(reading)
-        load_cams_entity(entity)
-        loaded += 1
+        weather_entities.append(transform_cams_weather_reading(reading))
 
+    loaded = 0
+    if aq_entities:
+        loaded += load_history_entities(
+            aq_entities,
+            sidecar_prefix=settings.cams_sidecar_prefix,
+            write_scorpio_latest=True,
+            replace_existing=True,
+        )
+    if weather_entities:
+        loaded += load_history_entities(
+            weather_entities,
+            sidecar_prefix=settings.cams_weather_sidecar_prefix,
+            write_scorpio_latest=True,
+            replace_existing=True,
+        )
     return loaded
 
 
