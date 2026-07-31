@@ -29,6 +29,8 @@ def reset_source_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CAMS_API_KEY", "")
     monkeypatch.setenv("CDSE_CLIENT_ID", "")
     monkeypatch.setenv("CDSE_CLIENT_SECRET", "")
+    monkeypatch.setenv("CDSE_REFRESH_TOKEN", "")
+    monkeypatch.setenv("OPENEO_OIDC_CLIENT_ID", "")
     clear_settings_cache()
     yield
     clear_settings_cache()
