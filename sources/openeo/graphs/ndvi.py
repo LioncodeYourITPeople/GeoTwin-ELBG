@@ -1,23 +1,20 @@
-"""NDVI process graph — Sentinel-2 L2A."""
+"""NDVI process graph — Sentinel-2 L2A (CDSE-compatible)."""
 
 from __future__ import annotations
 
 from sources.models import GeoBBox, TimeRange
 from sources.openeo.collections import S2_BAND_NIR, S2_BAND_RED, S2_BAND_SCL, SENTINEL2_L2A
 from sources.openeo.graphs.common import (
-    aggregate_temporal_node,
-    apply_formula_node,
     build_graph,
     default_time_range,
+    export_ard_node,
     load_collection_node,
-    mask_scl_node,
+    mask_scl_nodes,
     merge_graph,
-    save_result_node,
+    ndvi_node,
+    reduce_temporal_node,
 )
 from sources.openeo.models import OpenEoProcessGraph
-
-# SCL: vegetation, not vegetated, water, unclassified (exclude clouds/shadow/snow)
-S2_CLEAR_SCL = [4, 5, 6, 7]
 
 
 def build_ndvi_graph(
@@ -28,29 +25,30 @@ def build_ndvi_graph(
     max_cloud_cover: float = 20,
     spatial_resolution_m: int = 20,
 ) -> OpenEoProcessGraph:
+    """Load S2 + SCL → clear-sky mask → NDVI → temporal median → GeoTIFF."""
+    del spatial_resolution_m  # reserved; GeoTwin does not yet use ARD grid resample
     window = time_range or default_time_range(composite_days=composite_days)
+    spectral_bands = [S2_BAND_RED, S2_BAND_NIR]
     nodes = merge_graph(
         load_collection_node(
             "load",
             collection_id=SENTINEL2_L2A,
             bbox=bbox,
             time_range=window,
-            bands=[S2_BAND_RED, S2_BAND_NIR, S2_BAND_SCL],
+            bands=[*spectral_bands, S2_BAND_SCL],
             max_cloud_cover=max_cloud_cover,
         ),
-        mask_scl_node(
-            "masked",
-            data_node="load",
-            scl_node="load",
-            clear_values=S2_CLEAR_SCL,
-        ),
-        apply_formula_node(
-            "ndvi",
-            data_node="masked",
-            formula="(B08 - B04) / (B08 + B04)",
-        ),
-        aggregate_temporal_node("composite", data_node="ndvi", reducer="median"),
-        save_result_node("export", data_node="composite"),
     )
-    _ = spatial_resolution_m  # reserved for future resample node
+    scl_nodes, spectral_node = mask_scl_nodes(
+        data_node="load",
+        spectral_bands=spectral_bands,
+    )
+    nodes.update(scl_nodes)
+    nodes.update(
+        merge_graph(
+            ndvi_node("index", data_node=spectral_node, nir=S2_BAND_NIR, red=S2_BAND_RED),
+            reduce_temporal_node("composite", data_node="index", reducer="median"),
+            export_ard_node("export", data_node="composite"),
+        ),
+    )
     return build_graph(nodes)

@@ -60,6 +60,22 @@ def _parse_observed_at(value: Any) -> datetime | None:
     return None
 
 
+def _optional_float(value: Any) -> float | None:
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _optional_str(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
 async def _sync_entities(session: AsyncSession) -> ScorpioSyncResult:
     if not broker_is_configured():
         return ScorpioSyncResult(count=0, valid=False, errors=["Scorpio not configured"])
@@ -83,18 +99,26 @@ async def _sync_entities(session: AsyncSession) -> ScorpioSyncResult:
                     or _pilot_region_for_point(longitude, latitude),
                     longitude=longitude,
                     latitude=latitude,
-                    vulnerability_score=ngsi_property_value(
-                        entity,
-                        "vulnerabilityScore",
-                        entity_type=entity_type,
+                    vulnerability_score=_optional_float(
+                        ngsi_property_value(
+                            entity,
+                            "vulnerabilityScore",
+                            entity_type=entity_type,
+                        ),
                     ),
-                    pm25=ngsi_property_value(entity, "pm25", entity_type=entity_type),
-                    no2=ngsi_property_value(entity, "no2", entity_type=entity_type),
+                    pm25=_optional_float(
+                        ngsi_property_value(entity, "pm25", entity_type=entity_type),
+                    ),
+                    no2=_optional_float(
+                        ngsi_property_value(entity, "no2", entity_type=entity_type),
+                    ),
                     observed_at=_parse_observed_at(
                         ngsi_property_value(entity, "dateObserved", entity_type=entity_type),
                     ),
                     properties={
-                        "name": ngsi_property_value(entity, "name", entity_type=entity_type),
+                        "name": _optional_str(
+                            ngsi_property_value(entity, "name", entity_type=entity_type),
+                        ),
                     },
                 ),
             )

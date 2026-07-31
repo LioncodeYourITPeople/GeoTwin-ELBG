@@ -55,7 +55,7 @@ SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.y
 	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
 	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
 	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
-	pipelines.reference-geodata pipelines.scorpio-sync backfill backfill.training \
+	pipelines.sentinel-openeo-ingest pipelines.reference-geodata pipelines.scorpio-sync backfill backfill.training \
 	ml.build-dataset ml.train ml.downscaling ml.validate-eea ml.assess-fairness governance.seed-proposals \
 	infra.up infra.down infra.logs dev.docs auth.openeo-login
 
@@ -221,6 +221,10 @@ pipelines.sentinel-openeo: env install ## Run Sentinel openEO indicator composit
 auth.openeo-login: env install ## Interactive CDSE openEO device login → refresh token for .env
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) scripts/auth/openeo_device_login.py
+
+pipelines.sentinel-openeo-ingest: env install ## Ingest already-finished CDSE openEO jobs into Garage/PostGIS
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.openeo_ingest_finished
 
 pipelines.reference-geodata: env install ## Load reference vector layers into PostGIS (OSM, EEA, INSPIRE)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

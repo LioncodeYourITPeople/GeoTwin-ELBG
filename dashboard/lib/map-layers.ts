@@ -15,6 +15,8 @@ export const MAP_GROUP_TKEYS: Record<string, string> = {
   vulnerability: "group_vulnerability",
 };
 
+export type ReferenceOverlayKind = "roads" | "landuse" | "boundaries";
+
 export const VECTOR_LAYER_GEOMETRY: Record<string, MapGeometryKind> = {
   nestos_osm_roads: "line",
   sandanski_osm_roads: "line",
@@ -43,10 +45,35 @@ export function buildRasterTileUrl(layerId: number): string {
   return `${MAP_API_BASE}/raster/${layerId}/tiles/{z}/{x}/{y}.png`;
 }
 
-export function referenceVectorLayersForRegion(pilotRegion: string): string[] {
-  return REFERENCE_VECTOR_LAYERS.filter((layerName) =>
-    layerName.startsWith(`${pilotRegion}_`),
-  );
+export function referenceOverlayKind(
+  layerId: string,
+): ReferenceOverlayKind | null {
+  if (layerId.includes("osm_roads")) {
+    return "roads";
+  }
+  if (layerId.includes("landuse")) {
+    return "landuse";
+  }
+  if (layerId.includes("admin_boundaries")) {
+    return "boundaries";
+  }
+  return null;
+}
+
+export function referenceVectorLayersForRegion(
+  pilotRegion: string,
+  kinds?: ReferenceOverlayKind[],
+): string[] {
+  return REFERENCE_VECTOR_LAYERS.filter((layerName) => {
+    if (!layerName.startsWith(`${pilotRegion}_`)) {
+      return false;
+    }
+    if (!kinds || kinds.length === 0) {
+      return true;
+    }
+    const kind = referenceOverlayKind(layerName);
+    return kind != null && kinds.includes(kind);
+  });
 }
 
 export function vectorLayerGeometry(layerId: string): MapGeometryKind {
@@ -291,4 +318,221 @@ export function aqHeatmapPaint(): Record<string, unknown> {
 
 export function supportsAqHeatmap(layerId: string): boolean {
   return layerId === "aq_observations";
+}
+
+function zoomRadius(base: number, max: number): unknown[] {
+  return ["interpolate", ["linear"], ["zoom"], 6, base, 10, base + 2, 14, max];
+}
+
+function highwayClass(): unknown[] {
+  return [
+    "downcase",
+    ["to-string", ["coalesce", ["get", "highway"], ""]],
+  ];
+}
+
+function roadWidthByZoom(stops: {
+  motorway: [number, number, number];
+  trunk: [number, number, number];
+  primary: [number, number, number];
+  secondary: [number, number, number];
+  tertiary: [number, number, number];
+  other: [number, number, number];
+}): unknown[] {
+  const at = (index: 0 | 1 | 2) => [
+    "match",
+    highwayClass(),
+    "motorway",
+    stops.motorway[index],
+    "trunk",
+    stops.trunk[index],
+    "primary",
+    stops.primary[index],
+    "secondary",
+    stops.secondary[index],
+    "tertiary",
+    stops.tertiary[index],
+    stops.other[index],
+  ];
+
+  return [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    6,
+    at(0),
+    12,
+    at(1),
+    16,
+    at(2),
+  ];
+}
+
+export function roadHitPaint(): Record<string, unknown> {
+  return {
+    "line-color": "#000000",
+    "line-opacity": 0,
+    "line-width": [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      6,
+      8,
+      10,
+      12,
+      14,
+      18,
+      16,
+      24,
+    ],
+  };
+}
+
+export function roadCasingPaint(): Record<string, unknown> {
+  return {
+    "line-color": "#ffffff",
+    "line-opacity": 0.9,
+    "line-width": roadWidthByZoom({
+      motorway: [3, 8, 14],
+      trunk: [2.5, 7, 12],
+      primary: [2.2, 6, 10],
+      secondary: [1.8, 4.5, 8],
+      tertiary: [1.4, 3.5, 6],
+      other: [1, 2.5, 4.5],
+    }),
+  };
+}
+
+export function roadLinePaint(): Record<string, unknown> {
+  return {
+    "line-color": [
+      "match",
+      highwayClass(),
+      "motorway",
+      "#c92a2a",
+      "trunk",
+      "#e8590c",
+      "primary",
+      "#f08c00",
+      "secondary",
+      "#fcc419",
+      "tertiary",
+      "#748ffc",
+      "residential",
+      "#868e96",
+      "service",
+      "#adb5bd",
+      "track",
+      "#a1744a",
+      "path",
+      "#94d82d",
+      "#495057",
+    ],
+    "line-opacity": 0.95,
+    "line-width": roadWidthByZoom({
+      motorway: [1.6, 4.5, 9],
+      trunk: [1.4, 4, 7.5],
+      primary: [1.2, 3.2, 6],
+      secondary: [1, 2.5, 4.5],
+      tertiary: [0.8, 2, 3.5],
+      other: [0.6, 1.4, 2.5],
+    }),
+  };
+}
+
+export function landuseFillPaint(): Record<string, unknown> {
+  return {
+    "fill-color": [
+      "match",
+      [
+        "downcase",
+        [
+          "to-string",
+          [
+            "coalesce",
+            ["get", "landuse_class"],
+            ["get", "landuse"],
+            ["get", "fclass"],
+            "",
+          ],
+        ],
+      ],
+      "urban",
+      "#ffc9c9",
+      "residential",
+      "#ffc9c9",
+      "industrial",
+      "#e9ecef",
+      "agricultural",
+      "#d8f5a2",
+      "farmland",
+      "#d8f5a2",
+      "forest",
+      "#8ce99a",
+      "wood",
+      "#8ce99a",
+      "water",
+      "#a5d8ff",
+      "wetland",
+      "#99e9f2",
+      "#c0eb75",
+    ],
+    "fill-opacity": 0.28,
+  };
+}
+
+export function landuseLinePaint(): Record<string, unknown> {
+  return {
+    "line-color": "#2b8a3e",
+    "line-width": 0.8,
+    "line-opacity": 0.55,
+  };
+}
+
+export function adminFillPaint(): Record<string, unknown> {
+  return {
+    "fill-color": "#748ffc",
+    "fill-opacity": 0.06,
+  };
+}
+
+export function adminLinePaint(): Record<string, unknown> {
+  return {
+    "line-color": "#364fc7",
+    "line-width": [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      6,
+      1.2,
+      10,
+      2,
+      14,
+      3,
+    ],
+    "line-dasharray": [2, 1.5],
+    "line-opacity": 0.9,
+  };
+}
+
+export function defaultPolygonFillPaint(): Record<string, unknown> {
+  return {
+    "fill-color": "#74c0fc",
+    "fill-opacity": 0.25,
+  };
+}
+
+export function defaultPolygonLinePaint(): Record<string, unknown> {
+  return {
+    "line-color": "#1864ab",
+    "line-width": 1.2,
+  };
+}
+
+export function defaultLinePaint(): Record<string, unknown> {
+  return {
+    "line-color": "#4c6ef5",
+    "line-width": 1.5,
+    "line-opacity": 0.85,
+  };
 }

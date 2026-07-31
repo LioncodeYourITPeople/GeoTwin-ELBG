@@ -54,6 +54,11 @@ class PipelineSettings(BaseSettings):
         default=3600.0,
         validation_alias="PIPELINES_OPENEO_POLL_TIMEOUT",
     )
+    openeo_submit_delay: float = Field(
+        default=15.0,
+        validation_alias="PIPELINES_OPENEO_SUBMIT_DELAY",
+        description="Seconds to wait between consecutive openEO job submissions.",
+    )
     sentinel_composite_days: int = Field(
         default=30,
         validation_alias="PIPELINES_SENTINEL_COMPOSITE_DAYS",

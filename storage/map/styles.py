@@ -75,6 +75,20 @@ COLOR_RAMPS: dict[str, list[tuple[float, tuple[int, int, int]]]] = {
 }
 
 
+_INDICATOR_STYLE: dict[str, str] = {
+    "ndvi": "sentinel_ndvi",
+    "no2": "sentinel_no2",
+    "aerosol": "sentinel_aerosol",
+    "lst": "sentinel_lst",
+}
+
+
+def style_for_indicator(indicator: str | None) -> str:
+    if not indicator:
+        return "sentinel_ndvi"
+    return _INDICATOR_STYLE.get(indicator, f"sentinel_{indicator}")
+
+
 def _interpolate_ramp(values: np.ndarray, ramp: list[tuple[float, tuple[int, int, int]]]) -> np.ndarray:
     flat = values.astype(np.float64)
     out = np.zeros((*flat.shape, 4), dtype=np.uint8)
@@ -91,12 +105,34 @@ def apply_colormap(
     *,
     style: str,
     nodata: float | None = None,
+    vmin: float | None = None,
+    vmax: float | None = None,
 ) -> np.ndarray:
-    """Return RGBA uint8 array from scalar raster values."""
+    """Return RGBA uint8 array from scalar raster values.
+
+    When ``vmin``/``vmax`` are provided, values are stretched onto the ramp's
+    stop range so local contrast uses the full color scale instead of a narrow
+    slice of absolute stops.
+    """
     mask = np.isfinite(values)
-    if nodata is not None:
+    if nodata is not None and np.isfinite(nodata):
         mask &= values != nodata
     ramp = COLOR_RAMPS.get(style, COLOR_RAMPS["sentinel_ndvi"])
-    rgba = _interpolate_ramp(np.nan_to_num(values, nan=ramp[0][0]), ramp)
+    if (
+        vmin is not None
+        and vmax is not None
+        and np.isfinite(vmin)
+        and np.isfinite(vmax)
+        and vmax > vmin
+    ):
+        ramp_lo = float(ramp[0][0])
+        ramp_hi = float(ramp[-1][0])
+        stretched = ramp_lo + (values.astype(np.float64) - vmin) / (vmax - vmin) * (
+            ramp_hi - ramp_lo
+        )
+        safe = np.where(mask, stretched, ramp_lo)
+    else:
+        safe = np.where(mask, values, ramp[0][0])
+    rgba = _interpolate_ramp(safe, ramp)
     rgba[~mask, 3] = 0
     return rgba

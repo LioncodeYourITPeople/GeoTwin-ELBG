@@ -2,11 +2,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from sources.client import create_http_client, get_json, post_json
-from sources.config import OsmSettings, get_osm_settings
+from sources.client import (
+    create_http_client,
+    get_json,
+    parse_json_response,
+    post_json,
+    raise_for_response,
+)
+from sources.config import OsmSettings, get_http_retry_settings, get_osm_settings
 from sources.exceptions import SourceNotConfiguredError
 from sources.models import GeoBBox
 from sources.osm.models import OsmElement, OsmGeocodeResult, OsmQueryResult
+from sources.retry import with_retry
 
 SOURCE_NAME = "OpenStreetMap"
 
@@ -66,14 +73,24 @@ async def overpass_query(
 ) -> OsmQueryResult:
     cfg = settings or get_osm_settings()
     _require_configured(cfg)
+    retry = get_http_retry_settings()
 
     async with create_http_client(timeout=cfg.timeout) as client:
-        payload = await post_json(
-            client,
-            cfg.overpass_url,
-            source_name=SOURCE_NAME,
-            data={"data": query},
-            headers=_default_headers(cfg),
+        # Overpass public instances rate-limit aggressively (429).
+        async def _overpass_once() -> Any:
+            response = await client.post(
+                cfg.overpass_url,
+                data={"data": query},
+                headers=_default_headers(cfg),
+            )
+            raise_for_response(response, source_name=SOURCE_NAME)
+            return parse_json_response(response, source_name=SOURCE_NAME)
+
+        payload = await with_retry(
+            _overpass_once,
+            max_attempts=max(retry.max_attempts, 8),
+            base_delay=max(retry.base_delay, 10.0),
+            max_delay=max(retry.max_delay, 120.0),
         )
 
     elements = [
@@ -94,6 +111,25 @@ async def fetch_roads_in_bbox(
     [out:json][timeout:90];
     (
       way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street)$"]({bbox.to_overpass_bbox()});
+    );
+    out geom;
+    """
+    return await overpass_query(query, settings=settings)
+
+
+async def fetch_landuse_in_bbox(
+    bbox: GeoBBox,
+    *,
+    settings: OsmSettings | None = None,
+) -> OsmQueryResult:
+    """Fetch landuse / natural polygons for Corine-proxy reference layers."""
+    query = f"""
+    [out:json][timeout:120];
+    (
+      way["landuse"]({bbox.to_overpass_bbox()});
+      relation["landuse"]({bbox.to_overpass_bbox()});
+      way["natural"~"^(wood|scrub|water|wetland|marsh)$"]({bbox.to_overpass_bbox()});
+      relation["natural"~"^(wood|scrub|water|wetland|marsh)$"]({bbox.to_overpass_bbox()});
     );
     out geom;
     """

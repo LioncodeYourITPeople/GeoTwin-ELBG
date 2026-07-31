@@ -456,6 +456,7 @@ type MapInfoHudProps = {
   legend: Record<string, string>;
   indicatorMeta?: IndicatorMeta | null;
   showRasterLegend?: boolean;
+  showRoadLegend?: boolean;
   display: MapDisplaySettings;
   viewZoom: number;
   viewLat: number;
@@ -464,10 +465,42 @@ type MapInfoHudProps = {
   cursorZoom: number | null;
 };
 
+export function RoadClassLegend({ visible }: { visible: boolean }) {
+  const t = useTranslations("map");
+  if (!visible) {
+    return null;
+  }
+
+  const items = [
+    { label: t("road_motorway"), color: "#c92a2a" },
+    { label: t("road_primary"), color: "#f08c00" },
+    { label: t("road_secondary"), color: "#fcc419" },
+    { label: t("road_local"), color: "#868e96" },
+  ];
+
+  return (
+    <div className="rounded-md border border-border/70 bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
+      <p className="font-medium">{t("overlay_roads")}</p>
+      <ul className="mt-1 space-y-0.5">
+        {items.map((item) => (
+          <li key={item.label} className="flex items-center gap-2">
+            <span
+              className="inline-block h-0.5 w-4 rounded-full"
+              style={{ backgroundColor: item.color }}
+            />
+            {item.label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function MapInfoHud({
   legend,
   indicatorMeta = null,
   showRasterLegend = false,
+  showRoadLegend = false,
   display,
   viewZoom,
   viewLat,
@@ -478,7 +511,8 @@ export function MapInfoHud({
   const showLeftHud =
     display.showScale ||
     display.showLegend ||
-    (showRasterLegend && indicatorMeta != null);
+    (showRasterLegend && indicatorMeta != null) ||
+    showRoadLegend;
 
   return (
     <>
@@ -490,6 +524,7 @@ export function MapInfoHud({
           ) : (
             <MapLegend items={legend} visible={display.showLegend} />
           )}
+          <RoadClassLegend visible={showRoadLegend && display.showLegend} />
         </div>
       ) : null}
 

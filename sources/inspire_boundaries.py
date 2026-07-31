@@ -5,9 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from shapely.geometry import LineString, mapping, shape
+from shapely.ops import linemerge, polygonize, unary_union
+
 from sources.models import GeoBBox
-from sources.osm import OsmQueryResult, osm_is_configured, overpass_query
+from sources.osm import OsmElement, OsmQueryResult, osm_is_configured, overpass_query
 from sources.pilot_regions import PILOT_REGIONS
+
+# GR municipalities often use 6–8; BG municipalities commonly use 5–6.
+_ADMIN_LEVEL_RE = "^(5|6|7|8|9)$"
 
 
 @dataclass(frozen=True)
@@ -31,6 +37,72 @@ def _ring_from_geometry(points: list[tuple[float, float]]) -> list[list[float]] 
     return coords
 
 
+def _coords_from_member_geometry(raw: Any) -> list[tuple[float, float]]:
+    if not isinstance(raw, list):
+        return []
+    coords: list[tuple[float, float]] = []
+    for point in raw:
+        if not isinstance(point, dict):
+            continue
+        lat = point.get("lat")
+        lon = point.get("lon")
+        if lat is None or lon is None:
+            continue
+        coords.append((float(lon), float(lat)))
+    return coords
+
+
+def _geojson_from_relation_members(members: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Build Polygon/MultiPolygon from Overpass ``out geom`` relation members."""
+    lines: list[LineString] = []
+    for member in members:
+        if not isinstance(member, dict):
+            continue
+        if member.get("type") != "way":
+            continue
+        role = str(member.get("role") or "outer")
+        if role not in {"outer", ""}:
+            continue
+        coords = _coords_from_member_geometry(member.get("geometry"))
+        if len(coords) < 2:
+            continue
+        lines.append(LineString(coords))
+    if not lines:
+        return None
+    merged = linemerge(lines)
+    polys = list(polygonize(merged))
+    if not polys:
+        # Fallback: close each line that is already nearly a ring.
+        for line in lines:
+            ring = list(line.coords)
+            if ring[0] != ring[-1]:
+                ring.append(ring[0])
+            if len(ring) >= 4:
+                try:
+                    from shapely.geometry import Polygon
+
+                    poly = Polygon(ring)
+                    if poly.is_valid and not poly.is_empty:
+                        polys.append(poly)
+                except Exception:
+                    continue
+    if not polys:
+        return None
+    geom = unary_union(polys)
+    if geom.is_empty:
+        return None
+    return mapping(geom)
+
+
+def _geometry_for_element(element: OsmElement) -> dict[str, Any] | None:
+    ring = _ring_from_geometry(element.geometry)
+    if ring is not None:
+        return {"type": "Polygon", "coordinates": [ring]}
+    if element.element_type == "relation" and element.members:
+        return _geojson_from_relation_members(list(element.members))
+    return None
+
+
 def features_from_overpass_result(
     region_id: str,
     result: OsmQueryResult,
@@ -45,8 +117,14 @@ def features_from_overpass_result(
             or element.tags.get("name:en")
             or f"admin-{element.element_id}"
         )
-        ring = _ring_from_geometry(element.geometry)
-        if ring is None:
+        geometry = _geometry_for_element(element)
+        if geometry is None:
+            continue
+        # Drop empty / invalid geometries.
+        try:
+            if shape(geometry).is_empty:
+                continue
+        except Exception:
             continue
         features.append(
             AdminBoundaryFeature(
@@ -54,7 +132,7 @@ def features_from_overpass_result(
                 pilot_region=region_id,
                 name=name,
                 admin_level=str(admin_level),
-                geometry={"type": "Polygon", "coordinates": [ring]},
+                geometry=geometry,
                 properties={**element.tags, "source": "osm"},
             ),
         )
@@ -73,8 +151,8 @@ async def fetch_admin_boundaries_in_bbox(
     query = f"""
     [out:json][timeout:90];
     (
-      relation["boundary"="administrative"]["admin_level"~"^(7|8|9)$"]({bbox.to_overpass_bbox()});
-      way["boundary"="administrative"]["admin_level"~"^(7|8|9)$"]({bbox.to_overpass_bbox()});
+      relation["boundary"="administrative"]["admin_level"~"{_ADMIN_LEVEL_RE}"]({bbox.to_overpass_bbox()});
+      way["boundary"="administrative"]["admin_level"~"{_ADMIN_LEVEL_RE}"]({bbox.to_overpass_bbox()});
     );
     out geom;
     """

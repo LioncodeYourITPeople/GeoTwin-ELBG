@@ -17,6 +17,35 @@ def bbox_to_polygon(west: float, south: float, east: float, north: float) -> Any
     return from_shape(box(west, south, east, north), srid=4326)
 
 
+def bbox_to_wgs84(
+    bbox: tuple[float, float, float, float],
+    *,
+    crs: str,
+) -> tuple[float, float, float, float]:
+    """Reproject a ``(west, south, east, north)`` envelope to EPSG:4326.
+
+    PostGIS ``bbox`` geometry and API ``stats.bbox`` are always WGS84 lon/lat so
+    MapLibre and GeoJSON clients can consume them directly.
+    """
+    normalized = crs.strip().upper()
+    if normalized in {"EPSG:4326", "4326"}:
+        return bbox
+    try:
+        from rasterio.crs import CRS
+        from rasterio.warp import transform_bounds
+    except ImportError:  # pragma: no cover
+        return bbox
+    try:
+        return transform_bounds(
+            CRS.from_user_input(crs),
+            CRS.from_epsg(4326),
+            *bbox,
+            densify_pts=21,
+        )
+    except Exception:  # noqa: BLE001 - leave coordinates unchanged if unprojectable
+        return bbox
+
+
 def layer_bbox_geojson(layer: EnvironmentalRasterLayer) -> dict[str, Any]:
     bounds = layer.stats.get("bbox")
     if isinstance(bounds, dict):
@@ -115,7 +144,7 @@ async def create_raster_layer(
     source_job_id: str | None,
     raster_bytes: bytes | None = None,
 ) -> EnvironmentalRasterLayer:
-    west, south, east, north = bbox
+    west, south, east, north = bbox_to_wgs84(bbox, crs=crs)
     stats_with_bbox = {**stats, "bbox": {"west": west, "south": south, "east": east, "north": north}}
     layer = EnvironmentalRasterLayer(
         indicator=indicator,

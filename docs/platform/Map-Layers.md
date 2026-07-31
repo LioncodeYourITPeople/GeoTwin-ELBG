@@ -50,7 +50,7 @@ Populate Sentinel COGs with `make pipelines.sentinel-openeo` when CDSE credentia
 | `scorpio_to_postgis` | `make pipelines.scorpio-sync` | Daily (02:30 UTC) |
 | `sentinel_openeo` | `make pipelines.sentinel-openeo` | Weekly (Monday 05:00 UTC) |
 
-Reference geodata requires live OSM Overpass plus configured Corine GeoJSON paths (`CORINE_*_PATH`).
+Reference geodata requires live OSM Overpass. Official Corine GeoJSON (`CORINE_*_PATH`) is optional; without it the pipeline fetches an OSM landuse/natural proxy.
 
 ## Dashboard integration
 

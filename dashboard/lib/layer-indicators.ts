@@ -107,6 +107,12 @@ export function getIndicatorMeta(indicator: string): IndicatorMeta | null {
   return INDICATOR_META[indicator] ?? null;
 }
 
+export function humanizeIndicatorId(indicator: string): string {
+  return indicator
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 export function formatIndicatorValue(
   indicator: string,
   value: number,

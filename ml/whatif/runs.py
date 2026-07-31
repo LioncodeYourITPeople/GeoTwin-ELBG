@@ -242,3 +242,37 @@ def get_scenario_run(run_id: str) -> ScenarioRun | None:
         return run_with_db(_get)
     except Exception:
         return None
+
+
+async def _delete_run_db(session, run_id: str) -> bool:
+    from sqlalchemy import select
+
+    from db.models.ml_scenario import MlScenarioRun
+
+    query = select(MlScenarioRun).where(MlScenarioRun.run_id == run_id)
+    result = await session.execute(query)
+    row = result.scalar_one_or_none()
+    if row is None:
+        return False
+    await session.delete(row)
+    await session.commit()
+    return True
+
+
+def delete_scenario_run(run_id: str) -> bool:
+    """Delete a scenario run artifact and DB row. Returns True if anything was removed."""
+    removed = False
+    artifact = scenario_runs_dir() / f"{run_id}.json"
+    if artifact.is_file():
+        artifact.unlink()
+        removed = True
+    try:
+
+        async def _delete(session):
+            return await _delete_run_db(session, run_id)
+
+        if run_with_db(_delete):
+            removed = True
+    except Exception as exc:
+        logger.warning("Could not delete scenario run from database: %s", exc)
+    return removed

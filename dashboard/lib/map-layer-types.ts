@@ -33,4 +33,5 @@ export type RasterTileOverlayConfig = {
   layerId: number;
   visible: boolean;
   opacity: number;
+  bounds?: [number, number, number, number];
 };

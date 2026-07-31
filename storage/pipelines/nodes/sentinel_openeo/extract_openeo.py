@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -44,7 +45,9 @@ async def _submit_openeo_jobs() -> list[OpenEoJobRequest]:
         for indicator in sorted(INDICATOR_NAMES)
         for region in PILOT_REGIONS
     ]
-    for indicator, region in pairs:
+    for index, (indicator, region) in enumerate(pairs):
+        if index > 0 and settings.openeo_submit_delay > 0:
+            await asyncio.sleep(settings.openeo_submit_delay)
         title = f"geotwin-{indicator}-{region.region_id}"
         try:
             graph = build_indicator_graph(

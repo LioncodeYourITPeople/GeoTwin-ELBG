@@ -2,7 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, Layers, LoaderCircle, RefreshCw } from "lucide-react";
+import {
+  ExternalLink,
+  Layers,
+  LoaderCircle,
+  RefreshCw,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -16,15 +21,23 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { INDICATOR_COLORS } from "@/lib/layer-geojson";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import { INDICATOR_COLORS, layerBbox } from "@/lib/layer-geojson";
 import {
   formatIndicatorValue,
   getIndicatorMeta,
+  humanizeIndicatorId,
 } from "@/lib/layer-indicators";
 import type { RasterLayerItem, RasterLayerListResponse } from "@/lib/layer-types";
 import {
   referenceVectorLayersForRegion,
   vectorLayerGeometry,
+  type ReferenceOverlayKind,
 } from "@/lib/map-layers";
 import type { MapLayerItem } from "@/lib/map-layer-types";
 import { cn } from "@/lib/utils";
@@ -38,7 +51,7 @@ import type {
 function MapLoadingFallback() {
   const t = useTranslations("map");
   return (
-    <div className="flex h-full min-h-[420px] items-center justify-center rounded-lg border border-border bg-muted text-sm text-muted-foreground">
+    <div className="flex h-full min-h-[240px] items-center justify-center rounded-lg border border-border bg-muted text-sm text-muted-foreground">
       {t("loading_map")}
     </div>
   );
@@ -62,6 +75,31 @@ type LayersMapPanelProps = {
 
 const INDICATORS = ["all", "ndvi", "no2", "aerosol", "lst"] as const;
 const REGIONS = ["all", "nestos", "sandanski"] as const;
+
+function indicatorLabel(
+  indicator: string,
+  ti: (key: string) => string,
+): string {
+  const meta = getIndicatorMeta(indicator);
+  if (!meta) {
+    return humanizeIndicatorId(indicator);
+  }
+  return ti(meta.tLabel);
+}
+
+function indicatorShortLabel(
+  indicator: string,
+  ti: (key: string) => string,
+): string {
+  const meta = getIndicatorMeta(indicator);
+  if (!meta) {
+    return humanizeIndicatorId(indicator);
+  }
+  if (meta.tShortLabel) {
+    return ti(meta.tShortLabel);
+  }
+  return meta.shortLabel;
+}
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, {
@@ -105,7 +143,7 @@ function LayerGroup({
           style={{ backgroundColor: color }}
         />
         <div className="min-w-0 flex-1">
-          <p className="font-medium">{ti(meta?.tLabel ?? indicator)}</p>
+          <p className="font-medium">{indicatorLabel(indicator, ti)}</p>
           <p className="text-sm capitalize text-muted-foreground">{region}</p>
           {meta ? (
             <p className="mt-1 text-xs text-muted-foreground">{meta.source}</p>
@@ -158,7 +196,13 @@ function LayerGroup({
   );
 }
 
-function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
+function LayerDetailCard({
+  layer,
+  compact = false,
+}: {
+  layer: RasterLayerItem;
+  compact?: boolean;
+}) {
   const t = useTranslations("map");
   const ti = useTranslations("indicators");
   const meta = getIndicatorMeta(layer.indicator);
@@ -171,7 +215,7 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
           className="inline-block size-3 rounded-full"
           style={{ backgroundColor: color }}
         />
-        <p className="font-medium">{ti(meta?.tLabel ?? layer.indicator)}</p>
+        <p className="font-medium">{indicatorLabel(layer.indicator, ti)}</p>
       </div>
 
       <p className="text-muted-foreground capitalize">{layer.pilot_region}</p>
@@ -180,13 +224,13 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
         {formatDate(layer.composite_start)} – {formatDate(layer.composite_end)}
       </p>
 
-      {meta ? (
+      {meta && !compact ? (
         <>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            {meta.description}
+            {ti(meta.tDesc)}
           </p>
           <p className="rounded-md bg-background/80 px-2.5 py-2 text-xs leading-relaxed">
-            {meta.interpretation}
+            {ti(meta.tInterpretation)}
           </p>
         </>
       ) : null}
@@ -220,9 +264,11 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
         ) : null}
       </dl>
 
-      <p className="font-mono text-[0.65rem] text-muted-foreground break-all">
-        {layer.storage_key}
-      </p>
+      {!compact ? (
+        <p className="font-mono text-[0.65rem] text-muted-foreground break-all">
+          {layer.storage_key}
+        </p>
+      ) : null}
 
       {layer.public_url ? (
         <a
@@ -239,6 +285,158 @@ function LayerDetailCard({ layer }: { layer: RasterLayerItem }) {
   );
 }
 
+type OverlayTogglesProps = {
+  showRasterOverlay: boolean;
+  setShowRasterOverlay: (value: boolean) => void;
+  showRoads: boolean;
+  setShowRoads: (value: boolean) => void;
+  showLanduse: boolean;
+  setShowLanduse: (value: boolean) => void;
+  showBoundaries: boolean;
+  setShowBoundaries: (value: boolean) => void;
+  showVulnerabilityWfs: boolean;
+  setShowVulnerabilityWfs: (value: boolean) => void;
+  showAqWfs: boolean;
+  setShowAqWfs: (value: boolean) => void;
+  showAqHeatmap: boolean;
+  setShowAqHeatmap: (value: boolean) => void;
+  rasterOpacity: number;
+  setRasterOpacity: (value: number) => void;
+  mapLayersCount: number;
+  referenceNeedsRegion: boolean;
+};
+
+function OverlayToggles({
+  showRasterOverlay,
+  setShowRasterOverlay,
+  showRoads,
+  setShowRoads,
+  showLanduse,
+  setShowLanduse,
+  showBoundaries,
+  setShowBoundaries,
+  showVulnerabilityWfs,
+  setShowVulnerabilityWfs,
+  showAqWfs,
+  setShowAqWfs,
+  showAqHeatmap,
+  setShowAqHeatmap,
+  rasterOpacity,
+  setRasterOpacity,
+  mapLayersCount,
+  referenceNeedsRegion,
+}: OverlayTogglesProps) {
+  const t = useTranslations("map");
+
+  return (
+    <div className="space-y-3">
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={showRasterOverlay}
+          onChange={(event) => setShowRasterOverlay(event.target.checked)}
+        />
+        {t("show_raster")}
+      </label>
+      <label className="block space-y-1 text-xs">
+        <span className="text-muted-foreground">{t("raster_opacity")}</span>
+        <input
+          type="range"
+          min={0.2}
+          max={1}
+          step={0.05}
+          value={rasterOpacity}
+          disabled={!showRasterOverlay}
+          onChange={(event) => setRasterOpacity(Number(event.target.value))}
+          className="w-full"
+        />
+      </label>
+
+      <div className="space-y-1.5 border-t border-border/50 pt-3">
+        <p className="text-xs font-medium text-muted-foreground">
+          {t("reference_overlays")}
+        </p>
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={showRoads}
+              onChange={(event) => setShowRoads(event.target.checked)}
+            />
+            {t("show_roads")}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={showLanduse}
+              onChange={(event) => setShowLanduse(event.target.checked)}
+            />
+            {t("show_landuse")}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={showBoundaries}
+              onChange={(event) => setShowBoundaries(event.target.checked)}
+            />
+            {t("show_boundaries")}
+          </label>
+        </div>
+        {referenceNeedsRegion ? (
+          <p className="text-xs text-amber-700 dark:text-amber-300">
+            {t("reference_needs_region")}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="space-y-1.5 border-t border-border/50 pt-3">
+        <p className="text-xs font-medium text-muted-foreground">
+          {t("observation_overlays")}
+        </p>
+        <div className="grid grid-cols-1 gap-1.5">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={showVulnerabilityWfs}
+              onChange={(event) => setShowVulnerabilityWfs(event.target.checked)}
+            />
+            {t("show_vulnerability")}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={showAqWfs}
+              onChange={(event) => {
+                const on = event.target.checked;
+                setShowAqWfs(on);
+                if (!on) {
+                  setShowAqHeatmap(false);
+                }
+              }}
+            />
+            {t("show_stations")}
+          </label>
+          <label className="flex items-center gap-2 text-sm pl-6">
+            <input
+              type="checkbox"
+              checked={showAqHeatmap}
+              disabled={!showAqWfs}
+              onChange={(event) => setShowAqHeatmap(event.target.checked)}
+            />
+            {t("show_aq_heatmap")}
+          </label>
+        </div>
+      </div>
+
+      {mapLayersCount > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {mapLayersCount} {t("map_layers_registered")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function LayersMapPanel({
   initialLayers = [],
   initialMapLayers = [],
@@ -246,9 +444,12 @@ export function LayersMapPanel({
   pageDescription,
 }: LayersMapPanelProps) {
   const t = useTranslations("map");
+  const ti = useTranslations("indicators");
   const [layers, setLayers] = useState<RasterLayerItem[]>(initialLayers);
   const [mapLayers] = useState(initialMapLayers);
-  const [showReferenceOverlays, setShowReferenceOverlays] = useState(true);
+  const [showRoads, setShowRoads] = useState(true);
+  const [showLanduse, setShowLanduse] = useState(true);
+  const [showBoundaries, setShowBoundaries] = useState(true);
   const [showRasterOverlay, setShowRasterOverlay] = useState(true);
   const [showVulnerabilityWfs, setShowVulnerabilityWfs] = useState(true);
   const [showAqWfs, setShowAqWfs] = useState(false);
@@ -263,6 +464,7 @@ export function LayersMapPanel({
     useState<(typeof REGIONS)[number]>("all");
   const [loading, setLoading] = useState(initialLayers.length === 0);
   const [error, setError] = useState<string | null>(null);
+  const [panelTab, setPanelTab] = useState("layers");
 
   const filteredLayers = useMemo(() => {
     return layers.filter((layer) => {
@@ -309,10 +511,32 @@ export function LayersMapPanel({
 
   const vectorOverlays = useMemo((): VectorOverlayState[] => {
     const overlays: VectorOverlayState[] = [];
+    const referenceKinds: ReferenceOverlayKind[] = [];
+    if (showRoads) {
+      referenceKinds.push("roads");
+    }
+    if (showLanduse) {
+      referenceKinds.push("landuse");
+    }
+    if (showBoundaries) {
+      referenceKinds.push("boundaries");
+    }
 
-    if (showReferenceOverlays && selectedLayer) {
+    if (referenceKinds.length > 0 && selectedLayer) {
       for (const layerId of referenceVectorLayersForRegion(
         selectedLayer.pilot_region,
+        referenceKinds,
+      )) {
+        overlays.push({
+          layerId,
+          geometry: vectorLayerGeometry(layerId),
+          visible: true,
+        });
+      }
+    } else if (referenceKinds.length > 0 && regionFilter !== "all") {
+      for (const layerId of referenceVectorLayersForRegion(
+        regionFilter,
+        referenceKinds,
       )) {
         overlays.push({
           layerId,
@@ -339,16 +563,29 @@ export function LayersMapPanel({
     }
 
     return overlays;
-  }, [selectedLayer, showAqHeatmap, showAqWfs, showReferenceOverlays, showVulnerabilityWfs]);
+  }, [
+    regionFilter,
+    selectedLayer,
+    showAqHeatmap,
+    showAqWfs,
+    showBoundaries,
+    showLanduse,
+    showRoads,
+    showVulnerabilityWfs,
+  ]);
 
   const rasterTileOverlay = useMemo((): RasterTileOverlayState | null => {
     if (!showRasterOverlay || !selectedLayer) {
       return null;
     }
+    const bbox = layerBbox(selectedLayer);
     return {
       layerId: selectedLayer.id,
       visible: true,
       opacity: rasterOpacity,
+      bounds: bbox
+        ? [bbox.west, bbox.south, bbox.east, bbox.north]
+        : undefined,
     };
   }, [rasterOpacity, selectedLayer, showRasterOverlay]);
 
@@ -436,215 +673,227 @@ export function LayersMapPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load catalog once on mount
   }, []);
 
+  const selectLayer = useCallback((id: number) => {
+    setSelectedId(id);
+    setPanelTab("details");
+  }, []);
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        icon={Layers}
-        title={pageTitle ?? t("page_title_environmental")}
-        description={pageDescription ?? t("page_desc_environmental")}
-      />
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:gap-3">
+      <div className="shrink-0 space-y-3">
+        <PageHeader
+          icon={Layers}
+          title={pageTitle ?? t("page_title_environmental")}
+          description={pageDescription ?? t("page_desc_environmental")}
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refreshLayers()}
+              disabled={loading}
+              className="shrink-0"
+            >
+              {loading ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
+              <span className="hidden sm:inline">{t("refresh_layers")}</span>
+            </Button>
+          }
+        />
 
-      <AiNoticeBanner feature="map" />
+        <AiNoticeBanner feature="map" variant="inline" className="hidden sm:block" />
 
-      {error ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t("load_error")}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTitle>{t("load_error")}</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
 
-      {!showRasterOverlay && selectedLayer ? (
-        <Alert>
-          <AlertTitle>{t("raster_overlay_off")}</AlertTitle>
-          <AlertDescription>{t("raster_overlay_off_desc")}</AlertDescription>
-        </Alert>
-      ) : null}
+        {!showRasterOverlay && selectedLayer ? (
+          <Alert className="hidden lg:flex">
+            <AlertTitle>{t("raster_overlay_off")}</AlertTitle>
+            <AlertDescription>{t("raster_overlay_off_desc")}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
 
-      <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
-        <Card className="border-border/70">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Layers className="size-4" />
-                  {t("layer_catalog")}
-                </CardTitle>
-                <CardDescription>
-                  {t("layer_catalog_desc_indicators", {
-                    count: layerGroups.length,
-                  })}
-                  {" · "}
-                  {t("layer_catalog_desc_composites", {
-                    count: filteredLayers.length,
-                  })}
-                </CardDescription>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:grid lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] lg:items-stretch lg:gap-4">
+        <aside
+          className="order-last min-h-0 lg:order-none lg:h-full lg:overflow-hidden"
+        >
+          <Card className="flex max-h-[min(70dvh,640px)] flex-col border-border/70 lg:h-full lg:max-h-none">
+            <CardHeader className="shrink-0 space-y-3 pb-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Layers className="size-4 shrink-0" />
+                    {t("layer_catalog")}
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    {t("layer_catalog_desc_indicators", {
+                      count: layerGroups.length,
+                    })}
+                    {" · "}
+                    {t("layer_catalog_desc_composites", {
+                      count: filteredLayers.length,
+                    })}
+                  </CardDescription>
+                </div>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void refreshLayers()}
-                disabled={loading}
-              >
-                {loading ? (
-                  <LoaderCircle className="size-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="size-4" />
-                )}
-                {t("refresh_layers")}
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">{t("filter_by_indicator")}</span>
-                <select
-                  className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
-                  value={indicatorFilter}
-                  onChange={(event) =>
-                    setIndicatorFilter(
-                      event.target.value as (typeof INDICATORS)[number],
-                    )
-                  }
-                >
-                  {INDICATORS.map((value) => (
-                    <option key={value} value={value}>
-                      {value === "all"
-                        ? t("all_indicators")
-                        : (getIndicatorMeta(value)?.shortLabel ?? value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">{t("filter_by_region")}</span>
-                <select
-                  className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
-                  value={regionFilter}
-                  onChange={(event) =>
-                    setRegionFilter(
-                      event.target.value as (typeof REGIONS)[number],
-                    )
-                  }
-                >
-                  {REGIONS.map((value) => (
-                    <option key={value} value={value}>
-                      {value === "all" ? t("all_regions") : value}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
 
-            <div className="space-y-2 rounded-lg border border-border/70 p-3">
-              <p className="text-sm font-medium">{t("map_overlays")}</p>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={showRasterOverlay}
-                  onChange={(event) => setShowRasterOverlay(event.target.checked)}
-                />
-                {t("show_raster")}
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={showReferenceOverlays}
-                  onChange={(event) => setShowReferenceOverlays(event.target.checked)}
-                />
-                {t("show_reference")}
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={showVulnerabilityWfs}
-                  onChange={(event) => setShowVulnerabilityWfs(event.target.checked)}
-                />
-                {t("show_vulnerability")}
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={showAqWfs}
-                  onChange={(event) => {
-                    const on = event.target.checked;
-                    setShowAqWfs(on);
-                    if (!on) {
-                      setShowAqHeatmap(false);
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-xs">
+                  <span className="text-muted-foreground">
+                    {t("filter_by_indicator")}
+                  </span>
+                  <select
+                    className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+                    value={indicatorFilter}
+                    onChange={(event) =>
+                      setIndicatorFilter(
+                        event.target.value as (typeof INDICATORS)[number],
+                      )
                     }
-                  }}
-                />
-                {t("show_stations")}
-              </label>
-              <label className="flex items-center gap-2 text-sm pl-6">
-                <input
-                  type="checkbox"
-                  checked={showAqHeatmap}
-                  disabled={!showAqWfs}
-                  onChange={(event) => setShowAqHeatmap(event.target.checked)}
-                />
-                {t("show_aq_heatmap")}
-              </label>
-              <label className="block space-y-1 text-xs">
-                <span className="text-muted-foreground">{t("raster_opacity")}</span>
-                <input
-                  type="range"
-                  min={0.2}
-                  max={1}
-                  step={0.05}
-                  value={rasterOpacity}
-                  disabled={!showRasterOverlay}
-                  onChange={(event) => setRasterOpacity(Number(event.target.value))}
-                  className="w-full"
-                />
-              </label>
-              {mapLayers.length > 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  {mapLayers.length} {t("map_layers_registered")}
-                </p>
-              ) : null}
-            </div>
-
-            {layerGroups.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("no_layers_match")}
-              </p>
-            ) : (
-              <div className="max-h-[36vh] space-y-2 overflow-y-auto pr-1">
-                {layerGroups.map(([groupKey, items]) => (
-                  <LayerGroup
-                    key={groupKey}
-                    groupKey={groupKey}
-                    items={items}
-                    selectedId={effectiveSelectedId}
-                    onSelect={setSelectedId}
-                  />
-                ))}
+                  >
+                    {INDICATORS.map((value) => (
+                      <option key={value} value={value}>
+                        {value === "all"
+                          ? t("all_indicators")
+                          : indicatorShortLabel(value, ti)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="text-muted-foreground">
+                    {t("filter_by_region")}
+                  </span>
+                  <select
+                    className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+                    value={regionFilter}
+                    onChange={(event) =>
+                      setRegionFilter(
+                        event.target.value as (typeof REGIONS)[number],
+                      )
+                    }
+                  >
+                    {REGIONS.map((value) => (
+                      <option key={value} value={value}>
+                        {value === "all" ? t("all_regions") : value}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
-            )}
+            </CardHeader>
 
-            {selectedLayer ? (
-              <LayerDetailCard layer={selectedLayer} />
-            ) : null}
-          </CardContent>
-        </Card>
+            <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden pt-0">
+              <Tabs
+                value={panelTab}
+                onValueChange={(value) => {
+                  if (typeof value === "string") {
+                    setPanelTab(value);
+                  }
+                }}
+                className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden"
+              >
+                <TabsList className="grid w-full shrink-0 grid-cols-3">
+                  <TabsTrigger value="layers">{t("tab_layers")}</TabsTrigger>
+                  <TabsTrigger value="overlays">{t("tab_overlays")}</TabsTrigger>
+                  <TabsTrigger value="details">{t("tab_details")}</TabsTrigger>
+                </TabsList>
+
+                <TabsContent
+                  value="layers"
+                  className="min-h-0 flex-1 overflow-y-auto pr-1"
+                >
+                  {layerGroups.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t("no_layers_match")}
+                    </p>
+                  ) : (
+                    <div className="space-y-2 pb-2">
+                      {layerGroups.map(([groupKey, items]) => (
+                        <LayerGroup
+                          key={groupKey}
+                          groupKey={groupKey}
+                          items={items}
+                          selectedId={effectiveSelectedId}
+                          onSelect={selectLayer}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+
+                <TabsContent
+                  value="overlays"
+                  className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
+                >
+                  <OverlayToggles
+                    showRasterOverlay={showRasterOverlay}
+                    setShowRasterOverlay={setShowRasterOverlay}
+                    showRoads={showRoads}
+                    setShowRoads={setShowRoads}
+                    showLanduse={showLanduse}
+                    setShowLanduse={setShowLanduse}
+                    showBoundaries={showBoundaries}
+                    setShowBoundaries={setShowBoundaries}
+                    showVulnerabilityWfs={showVulnerabilityWfs}
+                    setShowVulnerabilityWfs={setShowVulnerabilityWfs}
+                    showAqWfs={showAqWfs}
+                    setShowAqWfs={setShowAqWfs}
+                    showAqHeatmap={showAqHeatmap}
+                    setShowAqHeatmap={setShowAqHeatmap}
+                    rasterOpacity={rasterOpacity}
+                    setRasterOpacity={setRasterOpacity}
+                    mapLayersCount={mapLayers.length}
+                    referenceNeedsRegion={
+                      (showRoads || showLanduse || showBoundaries) &&
+                      !selectedLayer &&
+                      regionFilter === "all"
+                    }
+                  />
+                </TabsContent>
+
+                <TabsContent
+                  value="details"
+                  className="min-h-0 flex-1 overflow-y-auto pr-1"
+                >
+                  {selectedLayer ? (
+                    <LayerDetailCard layer={selectedLayer} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {t("select_layer")}
+                    </p>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </CardContent>
+          </Card>
+        </aside>
 
         <div
-          className="h-[min(78vh,780px)] min-h-[480px]"
+          className="order-2 min-h-[280px] flex-1 sm:min-h-[360px] lg:order-none lg:min-h-0 lg:overflow-hidden"
           role="region"
           aria-label={t("map_view")}
         >
-          <LayersMap
-            layers={footprintLayers}
-            selectedLayer={selectedLayer}
-            selectedId={effectiveSelectedId}
-            onSelectLayer={setSelectedId}
-            vectorOverlays={vectorOverlays}
-            aqHeatmapEnabled={showAqWfs && showAqHeatmap}
-            rasterTileOverlay={rasterTileOverlay}
-            showRasterLegend={showRasterOverlay}
-            indicatorMeta={selectedIndicatorMeta}
-          />
+          <div className="h-[min(58dvh,520px)] sm:h-[min(64dvh,620px)] lg:h-full lg:min-h-0">
+            <LayersMap
+              layers={footprintLayers}
+              selectedLayer={selectedLayer}
+              selectedId={effectiveSelectedId}
+              onSelectLayer={setSelectedId}
+              vectorOverlays={vectorOverlays}
+              aqHeatmapEnabled={showAqWfs && showAqHeatmap}
+              rasterTileOverlay={rasterTileOverlay}
+              showRasterLegend={showRasterOverlay}
+              indicatorMeta={selectedIndicatorMeta}
+            />
+          </div>
         </div>
       </div>
     </div>

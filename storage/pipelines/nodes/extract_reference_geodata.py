@@ -102,8 +102,8 @@ def extract_reference_geodata() -> ReferenceExtractBundle:
         ]
         if not region_features:
             raise RuntimeError(
-                f"No Corine land-use features for {region.region_id!r} "
-                "(set CORINE_LANDUSE_PATH or CORINE_<PILOT>_PATH)",
+                f"No Corine/OSM land-use features for {region.region_id!r} "
+                "(set CORINE_LANDUSE_PATH or CORINE_<PILOT>_PATH, or check Overpass)",
             )
         yield ReferenceExtractBundle(
             kind="landuse",
@@ -115,23 +115,34 @@ def extract_reference_geodata() -> ReferenceExtractBundle:
         fetch_admin_boundaries,
         fetch_admin_boundaries_in_bbox,
     )
+    import time
 
-    boundary_results = {
-        region.region_id: run_async(fetch_admin_boundaries_in_bbox(region.bbox))
-        for region in PILOT_REGIONS
-    }
+    boundary_results: dict[str, Any] = {}
+    for index, region in enumerate(PILOT_REGIONS):
+        if index:
+            time.sleep(8)  # Overpass rate limits when chaining many queries
+        boundary_results[region.region_id] = run_async(
+            fetch_admin_boundaries_in_bbox(region.bbox),
+        )
     boundaries = fetch_admin_boundaries(boundary_results)
-    for item in boundaries:
+    for region in PILOT_REGIONS:
+        region_features = [
+            {
+                "source_id": item.source_id,
+                "admin_level": item.admin_level,
+                "name": item.name,
+                "geometry": item.geometry,
+                "properties": item.properties,
+            }
+            for item in boundaries
+            if item.pilot_region == region.region_id
+        ]
+        if not region_features:
+            raise RuntimeError(
+                f"No administrative boundaries for {region.region_id!r}",
+            )
         yield ReferenceExtractBundle(
             kind="admin_boundaries",
-            pilot_region=item.pilot_region,
-            features=[
-                {
-                    "source_id": item.source_id,
-                    "admin_level": item.admin_level,
-                    "name": item.name,
-                    "geometry": item.geometry,
-                    "properties": item.properties,
-                },
-            ],
+            pilot_region=region.region_id,
+            features=region_features,
         )

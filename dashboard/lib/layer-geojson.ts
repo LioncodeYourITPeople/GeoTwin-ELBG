@@ -15,6 +15,19 @@ export const INDICATOR_COLORS: Record<string, string> = {
   lst: "#dc2626",
 };
 
+function isWgs84Bbox(bbox: LayerBbox): boolean {
+  return (
+    Number.isFinite(bbox.west) &&
+    Number.isFinite(bbox.south) &&
+    Number.isFinite(bbox.east) &&
+    Number.isFinite(bbox.north) &&
+    bbox.south >= -90 &&
+    bbox.north <= 90 &&
+    bbox.west >= -180 &&
+    bbox.east <= 180
+  );
+}
+
 export function layerBbox(layer: RasterLayerItem): LayerBbox | null {
   const bbox = layer.stats.bbox;
   if (
@@ -22,7 +35,8 @@ export function layerBbox(layer: RasterLayerItem): LayerBbox | null {
     typeof bbox.west === "number" &&
     typeof bbox.south === "number" &&
     typeof bbox.east === "number" &&
-    typeof bbox.north === "number"
+    typeof bbox.north === "number" &&
+    isWgs84Bbox(bbox)
   ) {
     return bbox;
   }

@@ -388,31 +388,42 @@ def _sensitivity_covariate_check() -> DataHealthCheck:
 
 
 def _scenario_engine_check(readiness: ScenarioReadiness) -> DataHealthCheck:
-    if readiness.ready:
+    if readiness.ready or readiness.random_forest_ready:
+        if readiness.ready:
+            return DataHealthCheck(
+                id="scenario_engine",
+                category="inference",
+                label="Scenario explorer",
+                status="ok",
+                detail="Models and data are sufficient for forecast-based what-if scenarios.",
+                current="Ready",
+                required="LSTM + RF models and LSTM lookback data",
+                actions=(
+                    DataHealthAction(
+                        id="open-scenarios",
+                        label="Open scenario explorer",
+                        description="Run policy what-if simulations.",
+                        kind="link",
+                        href="/scenarios",
+                    ),
+                ),
+            )
         return DataHealthCheck(
             id="scenario_engine",
             category="inference",
             label="Scenario explorer",
-            status="ok",
-            detail="Models and data are sufficient for forecast-based what-if scenarios.",
-            current="Ready",
+            status="warning",
+            detail=readiness.message or "Scenario prerequisites are partially met (RF ready).",
+            current="Partial",
             required="LSTM + RF models and LSTM lookback data",
-            actions=(
-                DataHealthAction(
-                    id="open-scenarios",
-                    label="Open scenario explorer",
-                    description="Run policy what-if simulations.",
-                    kind="link",
-                    href="/scenarios",
-                ),
-            ),
+            actions=(_BACKFILL_TRAINING, _BUILD_DATASET, _TRAIN_LSTM, _TRAIN_RF),
         )
 
     return DataHealthCheck(
         id="scenario_engine",
         category="inference",
         label="Scenario explorer",
-        status="critical" if not readiness.lstm_ready or not readiness.random_forest_ready else "warning",
+        status="critical",
         detail=readiness.message or "Scenario prerequisites are not met.",
         current="Not ready",
         required="LSTM + RF models and LSTM lookback data",

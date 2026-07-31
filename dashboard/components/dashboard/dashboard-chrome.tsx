@@ -30,7 +30,7 @@ export function DashboardChrome({
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavTriggerRef = useRef<HTMLButtonElement>(null);
-  const mainClassName = pathname === "/map" ? "max-w-7xl" : undefined;
+  const isMapPage = pathname === "/map";
   const standaloneBrief = isScenarioBriefPath(pathname);
 
   if (standaloneBrief) {
@@ -42,7 +42,12 @@ export function DashboardChrome({
   }
 
   return (
-    <div className="dashboard-shell flex min-h-full bg-muted/20">
+    <div
+      className={cn(
+        "dashboard-shell flex min-h-full bg-muted/20",
+        isMapPage && "lg:h-dvh lg:min-h-0 lg:overflow-hidden",
+      )}
+    >
       <DashboardSidebar
         user={user}
         activePath={pathname}
@@ -52,8 +57,13 @@ export function DashboardChrome({
         initialUnreadCount={initialUnreadCount}
       />
 
-      <div className="dashboard-content-column flex min-w-0 flex-1 flex-col lg:pl-60">
-        <header className="print:hidden sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:px-6 lg:hidden">
+      <div
+        className={cn(
+          "dashboard-content-column flex min-w-0 flex-1 flex-col lg:pl-60",
+          isMapPage && "min-h-0 overflow-hidden",
+        )}
+      >
+        <header className="print:hidden sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:px-6 lg:hidden">
           <Button
             ref={mobileNavTriggerRef}
             type="button"
@@ -80,8 +90,10 @@ export function DashboardChrome({
           id="main-content"
           tabIndex={-1}
           className={cn(
-            "mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 sm:px-6",
-            mainClassName,
+            "mx-auto flex w-full flex-1 flex-col",
+            isMapPage
+              ? "min-h-0 max-w-none overflow-hidden px-3 py-3 sm:px-4 lg:px-5 lg:py-3 xl:px-6"
+              : "max-w-6xl px-4 py-8 sm:px-6",
           )}
         >
           {children}

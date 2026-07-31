@@ -22,7 +22,7 @@ from ml.whatif.config import WhatIfConfig
 from ml.whatif.interventions import Intervention, ScenarioDefinition, list_intervention_types
 from ml.whatif.orchestrator import ScenarioPipelineResult, run_scenario_pipeline
 from ml.whatif.readiness import check_scenario_readiness
-from ml.whatif.runs import ScenarioRun, get_scenario_run, list_scenario_runs, persist_scenario_run
+from ml.whatif.runs import ScenarioRun, delete_scenario_run, get_scenario_run, list_scenario_runs, persist_scenario_run
 
 from app.dependencies.roles import RequireAuthenticated
 from app.scenario_export import (
@@ -236,6 +236,34 @@ async def get_scenario_run_detail(
         **base.model_dump(),
         scenario_definition=run.scenario_definition,
     )
+
+
+@router.delete("/runs/{run_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_scenario_run_endpoint(
+    run_id: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> Response:
+    run = await _run_in_thread(get_scenario_run, run_id)
+    if run is None:
+        raise ml_http_exception(FileNotFoundError(f"Scenario run not found: {run_id}"))
+    definition = run.scenario_definition or {}
+    interventions = definition.get("interventions") or []
+    mentioned: set[str] = set()
+    for item in interventions:
+        pilots = item.get("pilot_cases") if isinstance(item, dict) else None
+        if pilots:
+            mentioned.update(str(p) for p in pilots)
+    if mentioned:
+        allowed = set(allowed_pilot_cases(_user))
+        if not mentioned.issubset(allowed):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Run includes pilot cases outside your scope",
+            )
+    deleted = await _run_in_thread(delete_scenario_run, run_id)
+    if not deleted:
+        raise ml_http_exception(FileNotFoundError(f"Scenario run not found: {run_id}"))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/compare", response_model=ScenarioCompareResponse)

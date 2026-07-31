@@ -37,7 +37,7 @@ Located at `storage/pipelines/`; import as `pipelines` (with `storage/` on `PYTH
 | `PIPELINES_MUNICIPAL_GIS_SIDECAR_PREFIX` | `pipelines/municipal` | Garage prefix for vulnerable-facility entities |
 | `MUNICIPAL_GIS_NESTOS_PATH` | — | Required Nestos municipal GeoJSON export |
 | `MUNICIPAL_GIS_SANDANSKI_PATH` | — | Required Sandanski municipal GeoJSON export |
-| `CORINE_LANDUSE_PATH` / `CORINE_<PILOT>_PATH` | — | Corine land-use GeoJSON (required for reference geodata) |
+| `CORINE_LANDUSE_PATH` / `CORINE_<PILOT>_PATH` | — | Optional Corine land-use GeoJSON (else OSM Overpass landuse proxy) |
 | `SOURCES_HTTP_MAX_RETRIES` | `3` | HTTP retry attempts for external APIs |
 | `SOURCES_HTTP_RETRY_BASE_DELAY` | `1.0` | Initial retry delay (seconds) |
 | `SOURCES_HTTP_RETRY_MAX_DELAY` | `30.0` | Maximum retry delay (seconds) |

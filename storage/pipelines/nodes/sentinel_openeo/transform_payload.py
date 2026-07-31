@@ -8,7 +8,11 @@ from typing import Any
 
 from pipelines.config import get_pipeline_settings
 from pipelines.nodes.sentinel_openeo.download_openeo import DownloadedRaster
-from pipelines.nodes.sentinel_openeo.transform_raster import RasterMetadata, validate_raster_bytes
+from pipelines.nodes.sentinel_openeo.transform_raster import (
+    RasterMetadata,
+    ensure_cog_tiff,
+    validate_raster_bytes,
+)
 from sources.pilot_regions import PILOT_REGIONS
 
 
@@ -46,6 +50,7 @@ def transform_raster_payload(downloaded: DownloadedRaster) -> LayerPayload:
         expected_bbox=_region_bbox(request.pilot_region),
         max_nodata_ratio=settings.sentinel_max_nodata_ratio,
     )
+    raster_bytes = ensure_cog_tiff(downloaded.data) if metadata.valid else downloaded.data
     date_suffix = request.composite_end.strftime("%Y%m%d")
     storage_key = (
         f"{settings.sentinel_raster_prefix.rstrip('/')}/"
@@ -62,7 +67,7 @@ def transform_raster_payload(downloaded: DownloadedRaster) -> LayerPayload:
         bbox=metadata.bbox,
         stats=metadata.stats,
         source_job_id=request.job_id,
-        raster_bytes=downloaded.data,
+        raster_bytes=raster_bytes,
         valid=metadata.valid,
         errors=metadata.errors,
     )
