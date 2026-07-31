@@ -189,12 +189,20 @@ async def read_eea_stations(
     countries: list[str] | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=1000),
 ) -> dict[str, Any]:
-    bbox = GeoBBox(
-        west=west if west is not None else PILOT_BBOX.west,
-        south=south if south is not None else PILOT_BBOX.south,
-        east=east if east is not None else PILOT_BBOX.east,
-        north=north if north is not None else PILOT_BBOX.north,
-    )
+    # Optional bbox: municipal PILOT_BBOX has no in-region stations (nearest
+    # reference sites sit outside Nestos/Sandanski). Default is country filter only.
+    bbox_parts = (west, south, east, north)
+    bbox: GeoBBox | None
+    if all(v is not None for v in bbox_parts):
+        assert west is not None and south is not None and east is not None and north is not None
+        bbox = GeoBBox(west=west, south=south, east=east, north=north)
+    elif any(v is not None for v in bbox_parts):
+        raise HTTPException(
+            status_code=400,
+            detail="Provide all of west, south, east, north or omit bbox entirely",
+        )
+    else:
+        bbox = None
     try:
         result = await query_air_quality_stations(
             bbox,

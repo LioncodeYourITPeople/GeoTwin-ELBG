@@ -84,6 +84,7 @@ def _pipeline_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_extract_eea_stations_requires_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EEA_BASE_URL", "")
+    monkeypatch.setenv("EEA_STATIONS_QUERY_URL", "")
     from sources.config import get_eea_settings
 
     get_eea_settings.cache_clear()

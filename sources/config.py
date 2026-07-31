@@ -60,11 +60,24 @@ class EeaSettings(SourceClientSettings):
         validation_alias="EEA_BASE_URL",
     )
     default_dataset: int = Field(default=1, validation_alias="EEA_DEFAULT_DATASET")
+    # Spatial station metadata (downloads API GetCountryCitySpos has no coordinates).
+    stations_query_url: str = Field(
+        default=(
+            "https://air.discomap.eea.europa.eu/arcgis/rest/services/"
+            "AirQuality/AirQualityDownloadServiceEUMonitoringStations/MapServer/0/query"
+        ),
+        validation_alias="EEA_STATIONS_QUERY_URL",
+    )
+    max_station_distance_km: float = Field(
+        default=80.0,
+        validation_alias="EEA_MAX_STATION_DISTANCE_KM",
+        description="Max distance from a pilot centroid when assigning reference stations.",
+    )
 
     @computed_field
     @property
     def is_configured(self) -> bool:
-        return self.enabled and bool(self.base_url.strip())
+        return self.enabled and bool(self.base_url.strip() and self.stations_query_url.strip())
 
 
 class EurostatSettings(SourceClientSettings):

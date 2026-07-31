@@ -159,40 +159,48 @@ async def test_eea_query_air_quality_stations_with_mock_transport(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/Country"):
-            return httpx.Response(
-                200,
-                json=[{"countryCode": "GR", "countryName": "Greece"}],
-            )
-        assert request.url.path.endswith("/City/GetCountryCitySpos")
-        assert request.method == "POST"
+        assert "AirQualityDownloadServiceEUMonitoringStations" in str(request.url)
+        assert request.method == "GET"
         return httpx.Response(
             200,
-            json=[
-                {"pk": 1, "localid": "SPO-GR0001A_00001_100"},
-            ],
+            json={
+                "features": [
+                    {
+                        "attributes": {
+                            "OBJECTID": 1,
+                            "AirQualityStationEoICode": "GR0240A",
+                            "AQStationName": "KAVALA",
+                            "CountryCode": "GR",
+                            "AirQualityStation": "STA-GR0240A",
+                        },
+                        "geometry": {"x": 24.406, "y": 40.936},
+                    },
+                ],
+            },
         )
 
     transport = httpx.MockTransport(handler)
-    client = httpx.AsyncClient(
-        base_url="https://eea.example",
-        transport=transport,
-    )
+    client = httpx.AsyncClient(transport=transport)
     from sources.eea import service as eea_service
+    from sources.config import get_eea_settings
 
+    get_eea_settings.cache_clear()
     original = eea_service.create_http_client
     eea_service.create_http_client = lambda **kwargs: client  # type: ignore[assignment]
     try:
         result = await eea_service.query_air_quality_stations(
-            GeoBBox(west=24.0, south=41.0, east=25.0, north=42.0),
+            GeoBBox(west=24.0, south=40.5, east=25.0, north=42.0),
             countries=["GR"],
         )
     finally:
         eea_service.create_http_client = original
         await client.aclose()
+        get_eea_settings.cache_clear()
 
     assert len(result.stations) == 1
-    assert result.stations[0].station_id == "SPO-GR0001A_00001_100"
+    assert result.stations[0].station_id == "GR0240A"
+    assert result.stations[0].longitude == pytest.approx(24.406)
+    assert result.stations[0].latitude == pytest.approx(40.936)
 
 
 @pytest.mark.asyncio

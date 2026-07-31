@@ -89,15 +89,14 @@ flowchart LR
 
 | Βήμα | NiFi processor | Λεπτομέρειες |
 | --- | --- | --- |
-| List countries | `InvokeHTTP` GET `/Country` | GR, BG |
-| List stations | `InvokeHTTP` POST `/City/GetCountryCitySpos` | dataset air quality |
-| Filter | `RouteOnAttribute` / `ExecuteScript` | Φιλτράρισμα σε pilot bbox |
+| List stations | `InvokeHTTP` GET EEA MapServer `/query` | `AirQualityDownloadServiceEUMonitoringStations` (geometry + EoI codes) |
+| Assign | `ExecuteScript` | Nearest station within `EEA_MAX_STATION_DISTANCE_KM` of each pilot centroid |
 | Transform | `ExecuteScript` | → `PointOfInterest` (`facilityType: monitoring_station`) |
 | Load | `InvokeHTTP` Scorpio + `PutS3Object` | Entity + sidecar |
 
 **Προγραμματισμός:** καθημερινά 02:30 UTC.
 
-**Σημείωση:** Το τρέχον downloads API επιστρέφει κυρίως metadata σταθμών· μετρήσεις σε πραγματικό χρόνο θα προστεθούν όταν διαθέσιμες.
+**Σημείωση:** Το downloads API (`GetCountryCitySpos`) δεν επιστρέφει συντεταγμένες· η χωρική ανάθεση γίνεται από το ArcGIS MapServer. Οι σταθμοί Nestos/Sandanski είναι οι πλησιέστεροι εκτός δημοτικού bbox (Kavala / Blagoevgrad).
 
 ---
 
