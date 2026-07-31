@@ -26,7 +26,7 @@ from broker.historization import (
 from broker.observations import flatten_observation
 from broker.service import broker_is_configured
 from broker.smart_models import geotwin_demo_entities
-from broker.entity_utils import compact_entity
+from broker.entity_utils import compact_entity, ensure_entity_type, infer_entity_type
 from broker.validation import validate_entity
 
 from app.dependencies.database import get_async_session
@@ -167,7 +167,14 @@ async def receive_notification(
     settings = get_broker_settings()
     stored = 0
     for raw_entity in entities:
-        entity = compact_entity(raw_entity)
+        # Scorpio attribute notifications often omit ``type``; infer from URN/@type.
+        entity = compact_entity(ensure_entity_type(raw_entity))
+        if not infer_entity_type(entity):
+            logger.warning(
+                "Skipping NGSI notification entity without resolvable type: %s",
+                entity.get("id"),
+            )
+            continue
         result = validate_entity(entity)
         if result.warnings:
             logger.warning(
@@ -186,7 +193,15 @@ async def receive_notification(
                 entity.get("id"),
                 result.errors,
             )
-        await record_entity_observation(session, entity, source="notification")
+        try:
+            await record_entity_observation(session, entity, source="notification")
+        except ValueError as exc:
+            logger.warning(
+                "Skipping NGSI notification entity %s: %s",
+                entity.get("id"),
+                exc,
+            )
+            continue
         stored += 1
 
     return NotificationIngestResponse(received=len(entities), stored=stored)

@@ -31,8 +31,10 @@ def _entity_id(entity: dict[str, Any]) -> str:
 
 
 def _entity_type(entity: dict[str, Any]) -> str:
-    entity_type = entity.get("type")
-    if not isinstance(entity_type, str):
+    from broker.entity_utils import infer_entity_type
+
+    entity_type = infer_entity_type(entity)
+    if not entity_type:
         raise ValueError("NGSI-LD entity is missing type")
     return entity_type
 
@@ -53,11 +55,13 @@ async def record_entity_observation(
 
     Returns the inserted/updated row, or ``None`` when a conflict was skipped.
     """
+    entity_type = _entity_type(entity)
+    payload = entity if isinstance(entity.get("type"), str) else {**entity, "type": entity_type}
     values = dict(
         entity_id=_entity_id(entity),
-        entity_type=_entity_type(entity),
+        entity_type=entity_type,
         observed_at=_parse_observed_at(entity),
-        payload=entity,
+        payload=payload,
         source=source,
     )
     stmt = insert(NgsiObservationHistory).values(**values)
