@@ -15,6 +15,7 @@ Deep dives:
 - [LSTM forecasting](Prediction.md) — architecture, hyperparameters, export bundle
 - [Statistical downscaling](Downscaling.md) — neighbourhood AQ + LabGeo/EEA validation
 - [Random Forest risk classification](RiskClassification.md) — labels, scoring, NGSI-LD mapping
+- [ML libraries](Libraries.md) — which ML libraries are used for which purpose
 
 ## End-to-end workflow
 
