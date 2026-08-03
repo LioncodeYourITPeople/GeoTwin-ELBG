@@ -1,0 +1,227 @@
+#!/usr/bin/env bash
+# Post-clone bootstrap for GeoTwin-ELBG.
+# Usage:
+#   ./setup                 # env, Python, infra, migrate, Garage, Keycloak, dashboard deps
+#   ./setup --skip-infra    # env + Python (+ dashboard) only
+#   ./setup --help
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "${ROOT}"
+
+SKIP_INFRA=0
+SKIP_KEYCLOAK=0
+SKIP_DASHBOARD=0
+SKIP_GARAGE=0
+INSTALL_DEV=1
+WITH_HOSTS_HINT=1
+
+usage() {
+  cat <<'EOF'
+GeoTwin-ELBG post-clone setup
+
+Usage: ./setup [options]
+
+Options:
+  --skip-infra       Do not start Docker services or run migrations
+  --skip-keycloak    Skip Keycloak up/wait/setup
+  --skip-garage      Skip Garage public-bucket setup
+  --skip-dashboard   Skip npm ci for the Next.js dashboard
+  --no-dev           Install runtime Python deps only (no requirements-dev.txt)
+  --no-hosts-hint    Do not print the Garage /etc/hosts hint
+  -h, --help         Show this help
+
+What this script does (default):
+  1. Check prerequisites (Python 3.11/3.12, Docker, Make; Node/npm if dashboard)
+  2. Create .env from .env.example if missing
+  3. Create .venv and install Python dependencies
+  4. Start Postgres + Garage + Scorpio (make infra.up)
+  5. Apply Alembic migrations
+  6. Configure Garage media bucket (make garage.setup)
+  7. Start Keycloak and apply realm clients/roles
+  8. Install dashboard npm dependencies + copy dashboard/.env.local
+
+Next steps after setup:
+  source scripts/sourceme
+  make dev.backend          # http://localhost:8000
+  make dev.dashboard        # http://localhost:3000
+  Edit .env for CAMS / CDSE / openEO credentials before pipelines.
+EOF
+}
+
+log() { printf '\n==> %s\n' "$*"; }
+warn() { printf 'WARNING: %s\n' "$*" >&2; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --skip-infra) SKIP_INFRA=1 ;;
+    --skip-keycloak) SKIP_KEYCLOAK=1 ;;
+    --skip-garage) SKIP_GARAGE=1 ;;
+    --skip-dashboard) SKIP_DASHBOARD=1 ;;
+    --no-dev) INSTALL_DEV=0 ;;
+    --no-hosts-hint) WITH_HOSTS_HINT=0 ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "Unknown option: $1 (try --help)" ;;
+  esac
+  shift
+done
+
+check_prereqs() {
+  log "Checking prerequisites"
+  local py=""
+  if have python3.12; then
+    py=python3.12
+  elif have python3.11; then
+    py=python3.11
+  else
+    die "Python 3.11 or 3.12 is required"
+  fi
+  echo "  Python: $($py --version 2>&1)"
+
+  have make || die "GNU Make is required"
+  echo "  Make: $(make --version | head -n1)"
+
+  if [[ "${SKIP_INFRA}" -eq 0 ]]; then
+    have docker || die "Docker is required for infra (or pass --skip-infra)"
+    docker compose version >/dev/null 2>&1 || die "Docker Compose is required (docker compose)"
+    echo "  Docker: $(docker --version)"
+    echo "  Compose: $(docker compose version)"
+  fi
+
+  if [[ "${SKIP_DASHBOARD}" -eq 0 ]]; then
+    have node || die "Node.js is required for the dashboard (or pass --skip-dashboard)"
+    have npm || die "npm is required for the dashboard (or pass --skip-dashboard)"
+    echo "  Node: $(node --version)"
+    echo "  npm: $(npm --version)"
+  fi
+}
+
+wait_for_postgres() {
+  log "Waiting for Postgres"
+  local attempts=60
+  local i
+  for ((i = 1; i <= attempts; i++)); do
+    if make db.check >/dev/null 2>&1; then
+      echo "  Postgres is ready"
+      return 0
+    fi
+    sleep 2
+  done
+  die "Postgres did not become ready in time (try: make postgres.logs)"
+}
+
+setup_env() {
+  log "Environment files"
+  make env
+  if [[ ! -f dashboard/.env.local ]]; then
+    cp dashboard/.env.example dashboard/.env.local
+    echo "  Created dashboard/.env.local"
+  else
+    echo "  dashboard/.env.local already present"
+  fi
+}
+
+setup_python() {
+  log "Python virtualenv and dependencies"
+  if [[ "${INSTALL_DEV}" -eq 1 ]]; then
+    make install.dev
+  else
+    make install
+  fi
+}
+
+setup_infra() {
+  log "Starting infrastructure (Postgres, Garage, Scorpio)"
+  make infra.up
+  wait_for_postgres
+
+  log "Applying database migrations"
+  make migrate
+
+  if [[ "${SKIP_GARAGE}" -eq 0 ]]; then
+    log "Configuring Garage media bucket"
+    # Garage may need a few seconds after infra.up.
+    local attempt
+    for attempt in 1 2 3 4 5; do
+      if make garage.setup; then
+        make garage.check || warn "garage.check failed; bucket may still be usable"
+        break
+      fi
+      if [[ "${attempt}" -eq 5 ]]; then
+        warn "garage.setup failed; re-run later: make garage.setup"
+        break
+      fi
+      sleep 3
+    done
+  fi
+}
+
+setup_keycloak() {
+  log "Starting Keycloak"
+  make keycloak.up
+  make keycloak.wait
+  make keycloak.setup || warn "keycloak.setup failed; try: make keycloak.reimport && make keycloak.setup"
+}
+
+setup_dashboard() {
+  log "Installing dashboard npm dependencies"
+  make dashboard.install
+}
+
+print_next_steps() {
+  cat <<EOF
+
+Setup finished.
+
+Next:
+  source scripts/sourceme
+  make dev.backend       # API  → http://localhost:8000/docs
+  make dev.dashboard     # UI   → http://localhost:3000
+
+Edit credentials in .env before running pipelines (CAMS_API_KEY, CDSE_*, openEO login).
+Optional:
+  make auth.openeo-login
+  make pipelines.cams
+  make pipelines.reference-geodata
+EOF
+
+  if [[ "${WITH_HOSTS_HINT}" -eq 1 && "${SKIP_INFRA}" -eq 0 && "${SKIP_GARAGE}" -eq 0 ]]; then
+    cat <<'EOF'
+
+For direct Garage object URLs in the browser, add to /etc/hosts:
+  127.0.0.1 geotwin-media.web.garage.localhost
+EOF
+  fi
+}
+
+main() {
+  echo "GeoTwin-ELBG setup (repo: ${ROOT})"
+  check_prereqs
+  setup_env
+  setup_python
+
+  if [[ "${SKIP_INFRA}" -eq 0 ]]; then
+    setup_infra
+  else
+    log "Skipping infra (--skip-infra)"
+  fi
+
+  if [[ "${SKIP_INFRA}" -eq 0 && "${SKIP_KEYCLOAK}" -eq 0 ]]; then
+    setup_keycloak
+  else
+    log "Skipping Keycloak"
+  fi
+
+  if [[ "${SKIP_DASHBOARD}" -eq 0 ]]; then
+    setup_dashboard
+  else
+    log "Skipping dashboard"
+  fi
+
+  print_next_steps
+}
+
+main

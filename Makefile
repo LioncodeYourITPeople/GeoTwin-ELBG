@@ -51,22 +51,21 @@ endif
 
 SCORPIO_COMPOSE_KAFKA := -f docker-compose.yml -f docker/scorpio/compose.kafka.yml
 
-.PHONY: help env sourceme install install.dev test smoke.stack perf.endpoints validate.api validate.dashboard dashboard.e2e db.check garage.check broker.check cams.check data.clear data.clear.dry-run backup.postgres backup.scorpio backup.garage backup.all restore.postgres migrate migrate.revision dev.backend dev.dashboard dashboard.install dashboard.lint dashboard.build cron.start cron.stop cron.status cron.list cron.run-now postgres.up postgres.down postgres.logs postgres.build postgres.reset \
-	garage.up garage.down garage.logs garage.setup scorpio.up scorpio.up.kafka scorpio.down scorpio.logs \
-	keycloak.up keycloak.up.solo keycloak.down keycloak.logs keycloak.wait keycloak.setup keycloak.roles keycloak.reimport \
-	pipelines.demo pipelines.all pipelines.cams pipelines.eea pipelines.osm pipelines.eurostat pipelines.sentinel pipelines.sentinel-openeo \
-	pipelines.sentinel-openeo-ingest pipelines.reference-geodata pipelines.scorpio-sync backfill backfill.training \
-	ml.build-dataset ml.train ml.downscaling ml.validate-eea ml.assess-fairness governance.seed-proposals \
-	infra.up infra.down infra.logs dev.docs auth.openeo-login
-
+.PHONY: help
 help: ## Show this help message
 	@grep -h -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
+.PHONY: setup
+setup: ## Post-clone bootstrap (env, Python, infra, migrate, Garage, Keycloak, dashboard)
+	@./setup
+
+.PHONY: env
 env: ## Copy .env.example to .env if missing
 	@test -f .env || cp .env.example .env
 	@echo ".env is ready (edit credentials before starting services)."
 
+.PHONY: sourceme
 sourceme: ## Print the command to activate the shared Python environment
 	@echo "source scripts/sourceme"
 
@@ -75,40 +74,51 @@ $(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requ
 	$$PY -m venv $(VENV_DIR)
 	INSTALL_DEV=0 PATH="$(abspath $(VENV_DIR))/bin:$$PATH" bash scripts/install-python-deps.sh
 
+.PHONY: install
 install: $(VENV_DIR)/bin/activate ## Create venv and install Python dependencies
 
+.PHONY: install.dev
 install.dev: install ## Install dev/test dependencies
 	$(PIP) install -r requirements-dev.txt
 
+.PHONY: test
 test: install.dev ## Run Python tests
 	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m pytest tests/
 
+.PHONY: smoke.stack
 smoke.stack: install ## HTTP smoke against a running API (SMOKE_BASE_URL, SMOKE_STRICT_INFRA=1)
 	$(PYTHON) $(CURDIR)/scripts/smoke_stack.py
 
+.PHONY: perf.endpoints
 perf.endpoints: install ## Hot-endpoint latency budgets against a running API
 	$(PYTHON) $(CURDIR)/scripts/perf_hot_endpoints.py
 
+.PHONY: validate.api
 validate.api: smoke.stack perf.endpoints ## Smoke + perf against running API (see docs/platform/Validation.md)
 
+.PHONY: dashboard.e2e
 dashboard.e2e: ## Playwright a11y + critical path (builds dashboard; PLAYWRIGHT_MOCK_AUTH=1 by default)
 	@test -f $(DASHBOARD_DIR)/.env.local || cp $(DASHBOARD_DIR)/.env.example $(DASHBOARD_DIR)/.env.local
 	cd $(DASHBOARD_DIR) && npm ci && npm run build && \
 	PLAYWRIGHT_MOCK_AUTH=$${PLAYWRIGHT_MOCK_AUTH:-1} npm run e2e
 
+.PHONY: validate.dashboard
 validate.dashboard: dashboard.e2e ## Alias for dashboard Playwright suite
 
+.PHONY: db.check
 db.check: env install ## Verify Postgres connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	DATABASE_URL=$(LOCAL_DATABASE_URL) \
 	$(PYTHON) $(CURDIR)/scripts/check_db.py
 
+.PHONY: migrate
 migrate: env install ## Apply Alembic migrations to local Postgres
 	cd $(DB_DIR) && \
 	PYTHONPATH=$(CURDIR)/$(STORAGE_DIR) \
 	DATABASE_URL=$(LOCAL_DATABASE_URL) \
 	$(CURDIR)/$(ALEMBIC) upgrade head
 
+.PHONY: migrate.revision
 migrate.revision: env install ## Create a new Alembic revision (MSG="description")
 	@test -n "$(MSG)" || (echo 'Usage: make migrate.revision MSG="add users table"' && exit 1)
 	cd $(DB_DIR) && \
@@ -116,11 +126,13 @@ migrate.revision: env install ## Create a new Alembic revision (MSG="description
 	DATABASE_URL=$(LOCAL_DATABASE_URL) \
 	$(CURDIR)/$(ALEMBIC) revision --autogenerate -m "$(MSG)"
 
+.PHONY: dev.backend
 dev.backend: install ## Run the REST API with auto-reload
 	cd $(REST_DIR) && \
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(CURDIR)/$(UVICORN) app.main:app --reload --host 0.0.0.0 --port $(BACKEND_PORT)
 
+.PHONY: dev.dashboard
 dev.dashboard: env ## Run the Next.js dashboard (http://localhost:3000)
 	@test -f $(DASHBOARD_DIR)/.env.local || cp $(DASHBOARD_DIR)/.env.example $(DASHBOARD_DIR)/.env.local
 	@echo "Ensure Keycloak is ready: make keycloak.wait"
@@ -128,112 +140,143 @@ dev.dashboard: env ## Run the Next.js dashboard (http://localhost:3000)
 	@# can fight Turbopack file watchers. Use make dashboard.install when deps change.
 	cd $(DASHBOARD_DIR) && npm run dev -- --port $(DASHBOARD_PORT)
 
+.PHONY: dev.docs
 dev.docs: install ## Run the docs site (http://localhost:4000)
 	devdocs -p 4000
 
+.PHONY: dashboard.install
 dashboard.install: ## Install dashboard npm dependencies (npm ci)
 	cd $(DASHBOARD_DIR) && npm ci
 
+.PHONY: dashboard.lint
 dashboard.lint: dashboard.install ## Lint the Next.js dashboard
 	cd $(DASHBOARD_DIR) && npm run lint
 
+.PHONY: dashboard.build
 dashboard.build: dashboard.install ## Build the Next.js dashboard for production
 	cd $(DASHBOARD_DIR) && npm run build
 
+.PHONY: postgres.up
 postgres.up: ## Start Postgres (ParadeDB + TimescaleDB)
 	$(COMPOSE) up -d postgres
 
+.PHONY: postgres.down
 postgres.down: ## Stop Postgres
 	$(COMPOSE) stop postgres
 
+.PHONY: postgres.logs
 postgres.logs: ## Tail Postgres logs
 	$(COMPOSE) logs -f postgres
 
+.PHONY: postgres.build
 postgres.build: ## Rebuild Postgres image
 	$(COMPOSE) build postgres
 
+.PHONY: postgres.reset
 postgres.reset: ## Stop Postgres and delete persisted data
 	$(COMPOSE) down -v
 
+.PHONY: garage.up
 garage.up: ## Start Garage object storage
 	$(COMPOSE) up -d garage
 
+.PHONY: garage.down
 garage.down: ## Stop Garage
 	$(COMPOSE) stop garage
 
+.PHONY: garage.logs
 garage.logs: ## Tail Garage logs
 	$(COMPOSE) logs -f garage
 
+.PHONY: garage.setup
 garage.setup: env install ## Allow public read on the Garage media bucket (direct object URLs)
 	$(PYTHON) $(CURDIR)/scripts/garage_setup
 
+.PHONY: garage.check
 garage.check: env install ## Verify Garage bucket connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/check_garage.py
 
+.PHONY: broker.check
 broker.check: env install ## Verify Scorpio NGSI-LD broker connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/check_broker.py
 
+.PHONY: cams.check
 cams.check: env install ## Verify CAMS ADS personal access token connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/check_cams.py
 
+.PHONY: data.clear.dry-run
 data.clear.dry-run: env install ## Preview ingested data that would be deleted from Postgres
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/clear_collected_data.py --dry-run
 
+.PHONY: data.clear
 data.clear: env install ## Delete all ingested observations and derived artifacts (requires CONFIRM=1)
 	@test "$(CONFIRM)" = "1" || (echo 'Refusing to wipe collected data without CONFIRM=1. Example: make data.clear CONFIRM=1' && exit 1)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/clear_collected_data.py --confirm
 
+.PHONY: pipelines.demo
 pipelines.demo: env install ## Run CAMS demo Bonobo pipeline (requires infra.up + migrate)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run cams_demo
 
+.PHONY: pipelines.all
 pipelines.all: env install ## Run all ingestion Bonobo pipelines
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run all
 
+.PHONY: pipelines.cams
 pipelines.cams: pipelines.demo ## Alias for CAMS pipeline
 
+.PHONY: pipelines.eea
 pipelines.eea: env install ## Run EEA reference station pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run eea_stations
 
+.PHONY: pipelines.osm
 pipelines.osm: env install ## Run OSM road network pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run osm_roads
 
+.PHONY: pipelines.eurostat
 pipelines.eurostat: env install ## Run Eurostat context pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run eurostat_context
 
+.PHONY: pipelines.sentinel
 pipelines.sentinel: env install ## Run Sentinel STAC catalog pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run sentinel_catalog
 
+.PHONY: pipelines.sentinel-openeo
 pipelines.sentinel-openeo: env install ## Run Sentinel openEO indicator composite pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run sentinel_openeo
 
+.PHONY: auth.openeo-login
 auth.openeo-login: env install ## Interactive CDSE openEO device login → refresh token for .env
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) scripts/auth/openeo_device_login.py
 
+.PHONY: pipelines.sentinel-openeo-ingest
 pipelines.sentinel-openeo-ingest: env install ## Ingest already-finished CDSE openEO jobs into Garage/PostGIS
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.openeo_ingest_finished
 
+.PHONY: pipelines.reference-geodata
 pipelines.reference-geodata: env install ## Load reference vector layers into PostGIS (OSM, EEA, INSPIRE)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run reference_geodata
 
+.PHONY: pipelines.scorpio-sync
 pipelines.scorpio-sync: env install ## Sync Scorpio entity locations into PostGIS for WFS
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run scorpio_to_postgis
 
+.PHONY: backfill
 backfill: env install ## Backfill historical source data (optional UNTIL=ISO8601, BUILD=1, CAMS_TIMEOUT=seconds)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.backfill \
@@ -242,107 +285,134 @@ backfill: env install ## Backfill historical source data (optional UNTIL=ISO8601
 	$(if $(CAMS_TIMEOUT),--cams-timeout $(CAMS_TIMEOUT),) \
 	$(if $(filter 1 true yes,$(BUILD)),--build-dataset,)
 
+.PHONY: backfill.training
 backfill.training: env install ## Backfill then rebuild ML training dataset (optional UNTIL=ISO8601)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.backfill --build-dataset \
 	$(if $(UNTIL),--until $(UNTIL),) \
 	$(if $(SOURCES),--sources $(SOURCES),)
 
+.PHONY: ml.build-dataset
 ml.build-dataset: env install ## Build unified ML training dataset (requires infra + pipelines)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml build-dataset --output .geotwin/data/processed/training
 
+.PHONY: ml.dummy-dataset
 ml.dummy-dataset: env install ## Build synthetic ML training dataset (no ingestion required)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml build-dummy-dataset --output .geotwin/data/processed/training
 
+.PHONY: ml.train
 ml.train: env install ## Train Random Forest health risk classifier on exported dataset artifacts
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml train-rf --dataset-dir .geotwin/data/processed/training --output .geotwin/data/processed/models/random_forest
 
+.PHONY: ml.downscaling
 ml.downscaling: env install ## Build neighbourhood AQ downscaling artifacts (grid + residual model)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml build-downscaling --output .geotwin/data/processed/downscaling
 
+.PHONY: ml.validate-eea
 ml.validate-eea: env install ## LabGeo validation report (downscaled/CAMS vs EEA reference)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml validate-eea --downscaling-dir .geotwin/data/processed/downscaling --output .geotwin/ml/validation-reports
 
+.PHONY: ml.assess-fairness
 ml.assess-fairness: env install ## Bias and fairness assessment (geographic, demographic, vulnerability coverage)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml assess-fairness --dataset-dir .geotwin/data/processed/training --model-dir .geotwin/data/processed/models/random_forest --output .geotwin/ml/fairness-reports
 
+.PHONY: governance.seed-proposals
 governance.seed-proposals: env install ## Seed demo proposals for human-oversight review (all 3 AI source types)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml seed-proposals $(if $(FRESH),--fresh,)
 
+.PHONY: cron.start
 cron.start: env install ## Start ingestion scheduler in background (python -m cron start)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m cron start
 
+.PHONY: cron.stop
 cron.stop: env install ## Stop background ingestion scheduler
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m cron stop
 
+.PHONY: cron.status
 cron.status: env install ## Show ingestion scheduler status
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m cron status
 
+.PHONY: cron.list
 cron.list: env install ## List ingestion cron schedules
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m cron list
 
+.PHONY: cron.run-now
 cron.run-now: env install ## Run one ingestion pipeline now (make cron.run-now JOB=cams)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m cron run-now $(JOB)
 
+.PHONY: backup.postgres
 backup.postgres: env ## Dump geotwin Postgres to .geotwin/backups/postgres/
 	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh
 	$(CURDIR)/storage/backup/postgres_dump.sh postgres geotwin
 
+.PHONY: backup.scorpio
 backup.scorpio: env ## Dump Scorpio PostGIS to .geotwin/backups/scorpio/
 	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh
 	$(CURDIR)/storage/backup/postgres_dump.sh scorpio-db scorpio
 
+.PHONY: backup.garage
 backup.garage: env ## Archive Garage Docker volumes to .geotwin/backups/garage/
 	chmod +x $(CURDIR)/storage/backup/garage_archive.sh
 	$(CURDIR)/storage/backup/garage_archive.sh
 
+.PHONY: backup.all
 backup.all: backup.postgres backup.scorpio backup.garage ## Run all local backup scripts
 
+.PHONY: restore.postgres
 restore.postgres: env ## Restore geotwin Postgres from dump (FILE=.geotwin/backups/postgres/...)
 	@test -n "$(FILE)" || (echo 'Usage: make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump' && exit 1)
 	chmod +x $(CURDIR)/storage/backup/postgres_restore.sh
 	$(CURDIR)/storage/backup/postgres_restore.sh "$(FILE)" postgres
 
+.PHONY: scorpio.up
 scorpio.up: ## Start Scorpio NGSI-LD broker (PostGIS, no Kafka)
 	$(COMPOSE) up -d scorpio-db scorpio
 
+.PHONY: scorpio.up.kafka
 scorpio.up.kafka: ## Start Scorpio with Kafka (scaling-ready stack)
 	$(COMPOSE) $(SCORPIO_COMPOSE_KAFKA) up -d scorpio-db scorpio-kafka scorpio
 
+.PHONY: scorpio.down
 scorpio.down: ## Stop Scorpio broker stack
 	-$(COMPOSE) $(SCORPIO_COMPOSE_KAFKA) stop scorpio scorpio-kafka scorpio-db
 	$(COMPOSE) stop scorpio scorpio-db
 
+.PHONY: scorpio.logs
 scorpio.logs: ## Tail Scorpio broker logs
 	$(COMPOSE) logs -f scorpio
 
+.PHONY: keycloak.up
 keycloak.up: ## Start Keycloak dev server
 	$(COMPOSE) up -d keycloak
 	@echo "Keycloak is starting (first boot can take 1-2 minutes). Run: make keycloak.wait"
 
+.PHONY: keycloak.up.solo
 keycloak.up.solo: ## Stop heavy stacks, then start Keycloak (helps on low-memory Docker VMs)
 	-$(COMPOSE) stop scorpio scorpio-db 2>/dev/null
 	$(COMPOSE) up -d keycloak
 	@echo "Heavy services stopped. Run: make keycloak.wait && make keycloak.setup"
 
+.PHONY: keycloak.down
 keycloak.down: ## Stop Keycloak
 	$(COMPOSE) stop keycloak
 
+.PHONY: keycloak.logs
 keycloak.logs: ## Tail Keycloak logs
 	$(COMPOSE) logs -f keycloak
 
+.PHONY: keycloak.wait
 keycloak.wait: ## Block until Keycloak responds on port 8080
 	@echo "Waiting for Keycloak at http://$(KEYCLOAK_BIND_HOST):$(KEYCLOAK_PORT) ..."
 	@for i in $$(seq 1 90); do \
@@ -355,22 +425,28 @@ keycloak.wait: ## Block until Keycloak responds on port 8080
 	echo "Keycloak did not become ready. Check memory usage and run: make keycloak.logs" >&2; \
 	exit 1
 
+.PHONY: keycloak.setup
 keycloak.setup: env keycloak.wait ## Update realm/clients via Admin API (optional if import file is used)
 	$(CURDIR)/scripts/keycloak_setup
 
+.PHONY: keycloak.roles
 keycloak.roles: env keycloak.wait ## Create GeoTwin realm roles and groups (Admin API)
 	PYTHONPATH=$(CURDIR) $(PYTHON) $(CURDIR)/scripts/keycloak_roles_setup.py
 
+.PHONY: keycloak.reimport
 keycloak.reimport: ## Recreate Keycloak container and import nestos+sandanski realms from docker/keycloak/import
 	$(COMPOSE) up -d --force-recreate keycloak
 	@echo "Recreating Keycloak with nestos/sandanski realm import. Run: make keycloak.wait"
 
+.PHONY: infra.up
 infra.up: env ## Start Postgres, Garage, and Scorpio
 	$(COMPOSE) up -d postgres garage scorpio-db scorpio
 
+.PHONY: infra.down
 infra.down: ## Stop Postgres, Garage, and Scorpio
 	-$(COMPOSE) $(SCORPIO_COMPOSE_KAFKA) stop scorpio scorpio-kafka scorpio-db
 	$(COMPOSE) stop postgres garage scorpio scorpio-db
 
+.PHONY: infra.logs
 infra.logs: ## Tail Postgres, Garage, and Scorpio logs
 	$(COMPOSE) logs -f postgres garage scorpio

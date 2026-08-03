@@ -23,18 +23,33 @@ Or install system libraries: `brew install hdf5` (then set `HDF5_DIR=$(brew --pr
 
 ### Setup
 
-Copy the example env file and adjust values if needed:
+After cloning, run the bootstrap script (or `make setup`):
 
 ```bash
-cp .env.example .env
-# or: make env
+./setup
+# or: make setup
 ```
 
-Activate the Python environment (creates `.venv`, installs deps, loads `.env`):
+This creates `.env` / `dashboard/.env.local`, installs Python and dashboard deps, starts Postgres + Garage + Scorpio, applies migrations, configures Garage, and sets up Keycloak. Options: `./setup --help` (e.g. `--skip-infra`, `--skip-dashboard`).
+
+Then activate the environment and start the apps:
 
 ```bash
 source scripts/sourceme
-# or: make sourceme   # prints the command above
+make dev.backend      # http://localhost:8000/docs
+make dev.dashboard    # http://localhost:3000
+```
+
+Manual steps (if you prefer not to use `./setup`):
+
+```bash
+make env
+source scripts/sourceme   # or: make install.dev
+make infra.up
+make migrate
+make garage.setup
+make keycloak.up && make keycloak.wait && make keycloak.setup
+make dashboard.install
 ```
 
 Add a module's dependencies in `<module>/requirements.txt`, then reference it from the root `requirements.txt` with `-r <module>/requirements.txt`.
@@ -45,18 +60,6 @@ Install without sourcing (e.g. CI):
 INSTALL_DEV=1 bash scripts/install-python-deps.sh
 # or: make install.dev
 make test
-```
-
-Start infrastructure (Postgres + Garage + Scorpio):
-
-```bash
-make infra.up
-```
-
-Start the REST API (after `source scripts/sourceme` or `make install`):
-
-```bash
-make dev.backend
 ```
 
 API: http://localhost:8000 — infrastructure links at http://localhost:8000/ — OpenAPI at http://localhost:8000/docs
