@@ -39,6 +39,7 @@ from app.routers.platform import router as platform_router
 from app.routers.privacy import router as privacy_router
 from app.routers.proposals import router as proposals_router
 from app.routers.sharing import router as sharing_router
+from app.routers.twin import router as twin_router
 
 
 @asynccontextmanager
@@ -51,7 +52,7 @@ settings = get_settings()
 app = FastAPI(
     title="GeoTwin API",
     description="Local Digital Twin backend API",
-    version="0.1.0",
+    version=settings.api_version,
     lifespan=lifespan,
 )
 
@@ -66,6 +67,7 @@ app.add_middleware(
 app.add_middleware(AccessLogMiddleware)
 app.add_middleware(AccessAuditMiddleware)
 
+app.include_router(twin_router, prefix="/api")
 app.include_router(me_router, prefix="/api", tags=["user"])
 app.include_router(privacy_router, prefix="/api")
 app.include_router(compliance_router, prefix="/api")
@@ -171,8 +173,25 @@ async def health_check(
         )
     )
 
+    checks = {
+        "postgres": database,
+        "broker": scorpio,
+        "objectStore": garage,
+        "catalog": catalog,
+        "mapLayers": map_layers,
+    }
+    critical = (database, catalog)
+    soft = (scorpio, garage, map_layers)
+    if any(value == "unavailable" for value in critical):
+        overall = "error"
+    elif any(value == "unavailable" for value in soft):
+        overall = "degraded"
+    else:
+        overall = "ok"
+
     return {
-        "status": "ok",
+        "status": overall,
+        "checks": checks,
         "database": database,
         "garage": garage,
         "scorpio": scorpio,

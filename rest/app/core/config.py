@@ -11,11 +11,21 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    api_version: str = Field(
+        default="0.1.0",
+        validation_alias="API_VERSION",
+        description="Platform software version reported by GET /api/twin.",
+    )
     cors_origins: str = Field(
         default="http://localhost:3000",
         validation_alias="CORS_ORIGINS",
     )
     backend_port: int = Field(default=8000, validation_alias="BACKEND_PORT")
+    dashboard_public_url: str = Field(
+        default="http://localhost:3000",
+        validation_alias="DASHBOARD_PUBLIC_URL",
+        description="Public dashboard URL advertised in GET /api/twin links.dashboard.",
+    )
     audit_pepper: str = Field(
         default="geotwin-gdpr-pseudonym-v1",
         validation_alias="AUDIT_PEPPER",

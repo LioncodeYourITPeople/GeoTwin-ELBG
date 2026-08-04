@@ -238,6 +238,14 @@ async def setup_geotwin_subscriptions(
         raise broker_http_exception(exc) from exc
 
 
+@router.post("/subscriptions/bootstrap", response_model=SubscriptionSetupResponse)
+async def bootstrap_subscriptions(
+    _user: Annotated[User, Depends(RequireOperator)],
+) -> SubscriptionSetupResponse:
+    """Generic Twin Manager bootstrap — same as POST /subscriptions/geotwin."""
+    return await setup_geotwin_subscriptions(_user)
+
+
 @router.get("/historization", response_model=HistorizationStatusResponse)
 async def read_historization_status(
     _user: Annotated[User, Depends(RequireAuthenticated)],
