@@ -11,7 +11,7 @@ from sources.pilot_regions import PILOT_REGIONS
 
 from app.core.config import get_settings
 
-TWIN_API_VERSION = "twin-manager.v0"
+TWIN_API_VERSION = "v0"
 TWIN_ID = "geotwin-elbg"
 TWIN_NAME = "GeoTwin-ELBG"
 TWIN_DESCRIPTION = (
