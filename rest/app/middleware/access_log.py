@@ -14,7 +14,9 @@ from db.gdpr import pseudonymize_ip, pseudonymize_sub
 
 logger = logging.getLogger("geotwin.access_log")
 
-_EXCLUDED_PATHS = frozenset({"/health", "/api/twin", "/docs", "/openapi.json", "/redoc"})
+_EXCLUDED_PATHS = frozenset(
+    {"/health", "/api/twin", "/api/auth/login", "/docs", "/openapi.json", "/redoc"}
+)
 
 
 def _extract_user_sub(request: Request) -> str | None:

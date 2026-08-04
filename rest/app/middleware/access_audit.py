@@ -23,6 +23,7 @@ logger = logging.getLogger("geotwin.access_audit")
 _EXCLUDED_PREFIXES = (
     "/health",
     "/api/twin",
+    "/api/auth/login",
     "/docs",
     "/openapi.json",
     "/redoc",

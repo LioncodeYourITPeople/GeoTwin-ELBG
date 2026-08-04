@@ -196,6 +196,21 @@ def find_user_by_username(token: str, realm: str, username: str) -> dict[str, An
     return None
 
 
+def lookup_user_by_username(token: str, realm: str, username: str) -> dict[str, Any] | None:
+    """Exact username lookup. Raises RuntimeError if the Admin API is unavailable."""
+    status, users = _admin_request(
+        "GET",
+        f"/admin/realms/{realm}/users?username={urllib.parse.quote(username)}&exact=true",
+        token,
+    )
+    if status != 200 or not isinstance(users, list):
+        raise RuntimeError(f"Keycloak Admin user lookup failed (HTTP {status})")
+    for user in users:
+        if isinstance(user, dict) and user.get("username") == username:
+            return user
+    return None
+
+
 def assign_realm_roles_to_user(
     token: str,
     realm: str,

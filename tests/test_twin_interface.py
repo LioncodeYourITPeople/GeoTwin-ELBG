@@ -1,10 +1,13 @@
-"""Twin Manager interface: GET /api/twin and health contract."""
+"""Twin Manager interface: GET /api/twin, auth login, and health contract."""
 
 from __future__ import annotations
+
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.services.twin_auth import TwinAuthLoginError, TwinAuthTokens
 from app.twin_descriptor import TWIN_API_VERSION, TWIN_CAPABILITIES, TWIN_ID, TWIN_NAME
 
 
@@ -26,6 +29,8 @@ def test_api_twin_self_description():
     assert len(payload["pilots"][0]["bbox"]) == 4
     assert payload["auth"]["type"] == "oidc"
     assert payload["auth"]["issuerUrls"]
+    assert payload["auth"]["clientId"]
+    assert payload["auth"]["loginPath"] == "/api/auth/login"
     assert payload["entityTypes"]
     assert payload["links"]["health"] == "/health"
     assert payload["links"]["openapi"] == "/openapi.json"
@@ -42,3 +47,80 @@ def test_health_status_is_ok_or_degraded_for_manager():
     assert "broker" in payload["checks"]
     assert "objectStore" in payload["checks"]
     assert "catalog" in payload["checks"]
+
+
+def test_auth_login_user_not_found():
+    client = TestClient(app)
+    with patch(
+        "app.routers.auth.login_with_password",
+        side_effect=TwinAuthLoginError(
+            "user_not_found",
+            "User has not been created on this twin.",
+            detail="missing-user",
+        ),
+    ):
+        response = client.post(
+            "/api/auth/login",
+            json={"username": "missing-user", "password": "x"},
+        )
+    assert response.status_code == 401
+    detail = response.json()["detail"]
+    assert detail["code"] == "user_not_found"
+
+
+def test_auth_login_invalid_credentials():
+    client = TestClient(app)
+    with patch(
+        "app.routers.auth.login_with_password",
+        side_effect=TwinAuthLoginError(
+            "invalid_credentials",
+            "Invalid username or password.",
+        ),
+    ):
+        response = client.post(
+            "/api/auth/login",
+            json={"username": "admin", "password": "wrong"},
+        )
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "invalid_credentials"
+
+
+def test_auth_login_unavailable():
+    client = TestClient(app)
+    with patch(
+        "app.routers.auth.login_with_password",
+        side_effect=TwinAuthLoginError(
+            "auth_unavailable",
+            "Authentication service is unavailable.",
+        ),
+    ):
+        response = client.post(
+            "/api/auth/login",
+            json={"username": "admin", "password": "admin1234"},
+        )
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "auth_unavailable"
+
+
+def test_auth_login_success():
+    client = TestClient(app)
+    tokens = TwinAuthTokens(
+        access_token="tok",
+        token_type="bearer",
+        expires_in=300,
+        refresh_token="ref",
+        username="admin",
+        roles=["admin"],
+    )
+    with patch("app.routers.auth.login_with_password", return_value=tokens):
+        response = client.post(
+            "/api/auth/login",
+            json={"username": "admin", "password": "admin1234"},
+        )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["access_token"] == "tok"
+    assert payload["token_type"] == "bearer"
+    assert payload["expires_in"] == 300
+    assert payload["refresh_token"] == "ref"
+    assert payload["user"] == {"username": "admin", "roles": ["admin"], "exists": True}

@@ -64,7 +64,9 @@ def build_twin_descriptor() -> dict[str, Any]:
         "auth": {
             "type": "oidc",
             "issuerUrls": [auth.issuer_for_realm(realm) for realm in auth.realms],
+            "clientId": auth.keycloak_dashboard_client_id,
             "audience": audience,
+            "loginPath": "/api/auth/login",
         },
         "capabilities": list(TWIN_CAPABILITIES),
         "entityTypes": list(GEOTWIN_ENTITY_TYPES),
