@@ -44,4 +44,4 @@ Catalog distributions:
 | Chronological TREE members | Full immutable page materialisation / retention policies |
 | Catalog + MIM evidence | Push/subscribe event brokers |
 
-Related: [Catalog.md](Catalog.md), [Provenance.md](Provenance.md), [PD3 §7.2](../deliverables/PD3-Pilot-Scope-and-Architecture.md), [PD2 MIM8](../deliverables/PD2-Interoperability-Self-Assessment.md).
+Related: [Catalog.md](Catalog.md), [Provenance.md](Provenance.md).

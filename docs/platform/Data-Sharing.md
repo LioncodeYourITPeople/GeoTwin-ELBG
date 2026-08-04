@@ -2,7 +2,7 @@
 
 Cross-pilot sovereign data exchange is implemented in the FastAPI REST layer — no separate Eclipse Dataspace Connector (EDC) service.
 
-**Governance freeze (PD4):** ODRL policy IDs, IP framework, and post-pilot exploitation rights are defined in [PD4-Governance-Schema.md](../deliverables/PD4-Governance-Schema.md). This page remains the operational API reference.
+**Governance:** ODRL policy templates live in [`catalog/policies/`](../../catalog/policies/). This page is the operational API reference.
 
 ## Components
 

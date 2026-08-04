@@ -56,7 +56,7 @@ GeoTwin може да включва:
 - Всяко AI предложение включва метаданни за прозрачност: версии на модели, нива на увереност и информация за обяснимост
 - Всички AI изходи изискват човешки преглед преди всяко общинско действие
 
-Подробности за граждани/потребители са в ръководството [Прозрачност на AI](ai-transparency.md). Официални документи на проекта: [PD1 Data Management Plan](../../deliverables/PD1-Data-Management-Plan.md), [резюме на Data Management Plan](../../deliverables/Data-Management-Plan.md) и [Ethics Impact Assessment](../../deliverables/Ethics-Impact-Assessment.md).
+Подробности за граждани/потребители са в ръководството [Прозрачност на AI](ai-transparency.md).
 
 ## Навици за сигурност
 

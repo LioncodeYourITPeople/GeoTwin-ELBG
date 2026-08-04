@@ -7,7 +7,7 @@ Index for technical and programme docs. User-facing help lives under [user-manua
 | Audience | Start with |
 | --- | --- |
 | Local development | [platform/Services.md](platform/Services.md) |
-| Grant / pilot narrative | [deliverables/Description.md](deliverables/Description.md) |
+| Grant / pilot narrative | [Description.md](Description.md) |
 | External standards & APIs | [References.md](References.md) |
 | End users (EN / EL / BG) | [user-manuals/en/](user-manuals/en/), [user-manuals/el/](user-manuals/el/), [user-manuals/bg/](user-manuals/bg/) |
 
@@ -20,33 +20,14 @@ Run the browsable docs site: `make dev.docs` → http://localhost:4000
 ```
 docs/
   README.md                 ← this index
+  Description.md            ← project / grant description
   References.md             ← external links hub
-  deliverables/             ← LDT4SSC pilot deliverables (PD*)
   platform/                 ← how the stack works (API, catalog, map, ops)
   ml/                       ← ML training & services
   ingestion/                ← Bonobo / NiFi pipelines
   smart-data-models/        ← NGSI-LD models
-  legal/                    ← DPA, DSA, DGB, RoPA
-  compliance/               ← ISAQ archives, evidence checklists, programme PDFs
   user-manuals/             ← end-user guides (EN / EL / BG)
 ```
-
----
-
-## Deliverables (`deliverables/`)
-
-| Doc | Role |
-| --- | --- |
-| [Description.md](deliverables/Description.md) | Project / grant description |
-| [PD1-Data-Management-Plan.md](deliverables/PD1-Data-Management-Plan.md) | Data management & ethics (M2) |
-| [Data-Management-Plan.md](deliverables/Data-Management-Plan.md) | Short DMP summary → PD1 |
-| [Ethics-Impact-Assessment.md](deliverables/Ethics-Impact-Assessment.md) | Ethics impact |
-| [PD2-Interoperability-Self-Assessment.md](deliverables/PD2-Interoperability-Self-Assessment.md) | MIMs / ISAQ evidence pack |
-| [PD3-Pilot-Scope-and-Architecture.md](deliverables/PD3-Pilot-Scope-and-Architecture.md) | Pilot scope & architecture (M6) |
-| [PD4-Governance-Schema.md](deliverables/PD4-Governance-Schema.md) | ODRL / IP / post-pilot rights (M9) |
-| [Sustainability-and-Adoption.md](deliverables/Sustainability-and-Adoption.md) | Technical input to PD5 |
-
-Official ISAQ XLSX submissions: [compliance/pd2/](compliance/pd2/).
 
 ---
 
@@ -72,8 +53,6 @@ Official ISAQ XLSX submissions: [compliance/pd2/](compliance/pd2/).
 | [ml/](ml/README.md) | Forecast, risk, what-if, fairness, downscaling |
 | [ingestion/](ingestion/README.md) | Pipeline architecture; NiFi mapping |
 | [smart-data-models/](smart-data-models/README.md) | AirQualityObserved, WeatherObserved, POI |
-| [legal/](legal/DGB-Terms-of-Reference.md) | Templates and DGB process |
-| [compliance/](compliance/evidence/README.md) | Evidence checklists & programme PDFs |
 
 ---
 

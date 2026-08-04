@@ -56,7 +56,7 @@ Some results in GeoTwin are produced by artificial intelligence models (LSTM for
 - Each AI proposal includes transparency metadata: model versions, confidence levels, and explainability information
 - All AI outputs require human review before any municipal action is taken
 
-Citizen-facing detail is in the [AI transparency](ai-transparency.md) guide. Formal project documents: [PD1 Data Management Plan](../../deliverables/PD1-Data-Management-Plan.md), [Data Management Plan summary](../../deliverables/Data-Management-Plan.md), and [Ethics Impact Assessment](../../deliverables/Ethics-Impact-Assessment.md).
+Citizen-facing detail is in the [AI transparency](ai-transparency.md) guide.
 
 ## Security habits
 

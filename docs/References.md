@@ -42,7 +42,7 @@
 - [Eclipse Dataspace Connector](https://github.com/eclipse-edc/Connector)
 - [ODRL 2.2](https://www.w3.org/TR/odrl-model/)
 - [SIMPL](https://simpl.org/simpl/platform/)
-- [GeoTwin PD4 Governance Schema](deliverables/PD4-Governance-Schema.md)
+- [Data sharing (REST ODRL)](platform/Data-Sharing.md)
 
 ## Geospatial & Environment
 

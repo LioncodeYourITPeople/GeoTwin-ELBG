@@ -453,6 +453,5 @@ API: `POST /api/proposals/seed` with body `{ "fresh": false }`.
 | NiFi flow mapping (production) | [ingestion/nifi-flows.md](../ingestion/nifi-flows.md) |
 | Cron schedules | [cron/README.md](../../cron/README.md) |
 | NGSI-LD broker | [storage/broker/README.md](../../storage/broker/README.md) |
-| Architecture (project) | [Description.md](../deliverables/Description.md) |
-| Sustainability & adoption (PD5 input) | [Sustainability-and-Adoption.md](../deliverables/Sustainability-and-Adoption.md) |
+| Architecture (project) | [Description.md](../Description.md) |
 | Validation (smoke / perf / E2E) | [Validation.md](Validation.md) |

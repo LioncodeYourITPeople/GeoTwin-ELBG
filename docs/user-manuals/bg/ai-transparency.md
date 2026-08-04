@@ -36,5 +36,4 @@ GeoTwin използва изкуствен интелект, за да помо
 ## Вашите въпроси
 
 - Технически: използвайте **Състояние на системата** или се свържете с координатора на GeoTwin  
-- Поверителност: вижте [Данни и поверителност](data-and-privacy.md) или ДЛЗД на вашата община  
-- Етика на проекта: [Ethics Impact Assessment](../../deliverables/Ethics-Impact-Assessment.md) и [PD1](../../deliverables/PD1-Data-Management-Plan.md)
+- Поверителност: вижте [Данни и поверителност](data-and-privacy.md) или ДЛЗД на вашата община

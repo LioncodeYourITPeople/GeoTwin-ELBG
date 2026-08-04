@@ -62,7 +62,7 @@ def processing_info_for_user(*, roles: list[str]) -> dict[str, Any]:
             "immediate_anonymization": "DELETE /api/me",
         },
         "references": {
-            "pd1": "/docs/deliverables/PD1-Data-Management-Plan.md",
+            "data_and_privacy": "/help/data-and-privacy",
             "ai_transparency": "/help/ai-transparency",
         },
     }

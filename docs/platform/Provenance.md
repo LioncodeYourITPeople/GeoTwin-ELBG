@@ -38,5 +38,4 @@ Extension terms are registered in [`storage/broker/extensions.py`](../../storage
 - Catalog overview: [Catalog.md](Catalog.md)
 - LDES satellite streams: [LDES.md](LDES.md)
 - Cross-border alert origin fields: [Data-Sharing.md](Data-Sharing.md)
-- MIM8 evidence: [PD2-Interoperability-Self-Assessment.md](../deliverables/PD2-Interoperability-Self-Assessment.md) §5.9
 - Deferred: sealed LDES page materialisation / push subscriptions

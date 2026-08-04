@@ -36,5 +36,4 @@ AI proposals must be **approved, adapted, or rejected** by an authorised municip
 ## Your questions
 
 - Technical: use **System health** or contact your GeoTwin coordinator  
-- Privacy: see [Data and privacy](data-and-privacy.md) or your municipality’s DPO  
-- Project ethics: [Ethics Impact Assessment](../../deliverables/Ethics-Impact-Assessment.md) and [PD1](../../deliverables/PD1-Data-Management-Plan.md)
+- Privacy: see [Data and privacy](data-and-privacy.md) or your municipality’s DPO

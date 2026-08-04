@@ -2,7 +2,7 @@
 
 Local Digital Twin platform for smart and sustainable communities.
 
-**Documentation index:** [docs/README.md](docs/README.md) — deliverables, platform guides, ML, legal, and user manuals.
+**Documentation index:** [docs/README.md](docs/README.md) — project description, platform guides, ML, and user manuals.
 
 ## Local development
 
