@@ -6,9 +6,14 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-BackfillSource = Literal["cams", "static", "sentinel", "all"]
+BackfillSource = Literal["cams", "cams-weather", "static", "sentinel", "all"]
 
-DEFAULT_BACKFILL_SOURCES: tuple[BackfillSource, ...] = ("cams", "static", "sentinel")
+DEFAULT_BACKFILL_SOURCES: tuple[BackfillSource, ...] = (
+    "cams",
+    "cams-weather",
+    "static",
+    "sentinel",
+)
 
 
 def default_until() -> datetime:
@@ -38,7 +43,7 @@ class BackfillConfig:
 
     def normalized_sources(self) -> tuple[str, ...]:
         if "all" in self.sources:
-            return ("cams", "static", "sentinel")
+            return ("cams", "cams-weather", "static", "sentinel")
         return tuple(dict.fromkeys(self.sources))
 
     @classmethod

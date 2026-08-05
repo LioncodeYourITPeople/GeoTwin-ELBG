@@ -1,4 +1,8 @@
-"""CAMS demo ingestion graph: ADS extract → NGSI-LD transform → multi-target load."""
+"""Combined CAMS ingestion (air quality then weather). Prefer the split graphs for cron.
+
+Use ``cams_air_quality`` and ``cams_weather`` so meteorology is not blocked on the
+slower ADS air-quality fetch. This graph remains for manual one-shot runs.
+"""
 
 import pipelines._compat  # noqa: F401 — Bonobo on Python 3.12
 import bonobo

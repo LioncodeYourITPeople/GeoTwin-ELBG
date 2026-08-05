@@ -11,7 +11,7 @@ from geotwin_paths import training_dataset_dir
 from ml.data.builder import build_training_dataset
 from ml.data.config import DatasetBuildConfig
 
-from pipelines.backfill.cams import CamsBackfillResult, backfill_cams
+from pipelines.backfill.cams import CamsBackfillResult, backfill_cams, backfill_cams_weather
 from pipelines.backfill.config import BackfillConfig
 from pipelines.backfill.sentinel import SentinelBackfillResult, backfill_sentinel_catalog
 from pipelines.backfill.static import StaticBackfillResult, backfill_static_sources
@@ -24,6 +24,7 @@ class BackfillResult:
     started_at: datetime
     finished_at: datetime | None = None
     cams: CamsBackfillResult | None = None
+    cams_weather: CamsBackfillResult | None = None
     static: StaticBackfillResult | None = None
     sentinel: SentinelBackfillResult | None = None
     dataset_rows: dict[str, int] | None = None
@@ -68,8 +69,15 @@ def run_backfill(config: BackfillConfig) -> BackfillResult:
         try:
             result.cams = backfill_cams(config)
         except Exception as exc:
-            logger.exception("CAMS backfill failed")
+            logger.exception("CAMS air-quality backfill failed")
             result.errors.append(f"cams: {exc}")
+
+    if "cams-weather" in sources:
+        try:
+            result.cams_weather = backfill_cams_weather(config)
+        except Exception as exc:
+            logger.exception("CAMS weather backfill failed")
+            result.errors.append(f"cams-weather: {exc}")
 
     if "static" in sources:
         try:

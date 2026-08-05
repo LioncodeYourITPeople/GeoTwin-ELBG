@@ -17,7 +17,7 @@ datasets:
   license_id: cc-by-4.0
   license_uri: https://creativecommons.org/licenses/by/4.0/
   access_level: open
-  pipeline_graph: cams_demo
+  pipeline_graph: cams_air_quality
   pipeline_job_id: cams
   themes:
   - ENV

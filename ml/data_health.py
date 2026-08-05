@@ -128,11 +128,11 @@ _TRAIN_RF = DataHealthAction(
 
 _RUN_CAMS_PIPELINE = DataHealthAction(
     id="run-cams",
-    label="Run CAMS ingestion now",
-    description="Trigger the scheduled CAMS pipeline for fresh observations.",
+    label="Run CAMS air-quality ingestion now",
+    description="Trigger the scheduled CAMS air-quality pipeline for fresh observations.",
     kind="api",
     api_method="POST",
-    api_path="/api/pipelines/cams_demo",
+    api_path="/api/pipelines/cams_air_quality",
     command="make cron.run-now JOB=cams",
     min_role="admin",
 )
@@ -142,7 +142,7 @@ _BACKFILL_TRAINING = DataHealthAction(
     label="Backfill CAMS and build dataset",
     description="One-shot historization plus dataset rebuild.",
     kind="cli",
-    command="make backfill.training SOURCES=cams",
+    command="make backfill.training SOURCES=cams,cams-weather",
     href="/ml",
     min_role="admin",
 )

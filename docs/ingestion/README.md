@@ -16,7 +16,8 @@ flowchart TB
   end
 
   subgraph etl [Bonobo ETL — storage/pipelines/]
-    G1[cams_demo]
+    G1a[cams_air_quality]
+    G1b[cams_weather]
     G2[sentinel_catalog]
     G2b[sentinel_openeo]
     G3[eea_stations]
@@ -33,7 +34,8 @@ flowchart TB
     PG[PostGIS geotwin]
   end
 
-  CAMS --> G1
+  CAMS --> G1a
+  CAMS --> G1b
   S2 --> G2
   S2 --> G2b
   EEA --> G3
@@ -44,9 +46,12 @@ flowchart TB
   INSPIRE --> G6
   SCORPIO --> G7
 
-  G1 --> SCORPIO
-  G1 --> TS
-  G1 --> GARAGE
+  G1a --> SCORPIO
+  G1a --> TS
+  G1a --> GARAGE
+  G1b --> SCORPIO
+  G1b --> TS
+  G1b --> GARAGE
   G3 --> SCORPIO
   G3 --> TS
   G3 --> GARAGE
@@ -61,7 +66,8 @@ flowchart TB
 
 | Πηγή | Graph | Smart Data Model | Scorpio | TimescaleDB | Garage |
 | --- | --- | --- | --- | --- | --- |
-| CAMS | `cams_demo` | `AirQualityObserved` | ✓ | ✓ | ✓ |
+| CAMS | `cams_air_quality` | `AirQualityObserved` | ✓ | ✓ | ✓ |
+| CAMS | `cams_weather` | `WeatherObserved` | ✓ | ✓ | ✓ |
 | EEA | `eea_stations` | `PointOfInterest` (monitoring station) | ✓ | ✓ | ✓ |
 | Sentinel STAC | `sentinel_catalog` | metadata sidecar | — | — | ✓ |
 | Sentinel openEO | `sentinel_openeo` | raster layer catalog | — | PostGIS | ✓ |
@@ -77,7 +83,9 @@ flowchart TB
 ```bash
 make infra.up migrate
 make pipelines.all          # όλα τα graphs
-make pipelines.cams         # μόνο CAMS
+make pipelines.cams-aq      # CAMS ποιότητα αέρα
+make pipelines.cams-weather # CAMS μετεωρολογία
+make pipelines.cams         # και τα δύο (ξεχωριστά graphs)
 make pipelines.eea          # μόνο EEA
 make pipelines.osm          # μόνο OSM
 make pipelines.eurostat     # μόνο Eurostat
@@ -91,7 +99,8 @@ make pipelines.scorpio-sync       # Scorpio entity locations → PostGIS
 
 ```bash
 PYTHONPATH=.:storage python -m pipelines.run all
-PYTHONPATH=.:storage python -m pipelines.run cams_demo
+PYTHONPATH=.:storage python -m pipelines.run cams_air_quality
+PYTHONPATH=.:storage python -m pipelines.run cams_weather
 ```
 
 ## Χρονοπρογραμματισμός (τοπικός cron daemon)
@@ -104,6 +113,7 @@ make cron.status
 make cron.list
 make cron.stop
 make cron.run-now JOB=cams
+make cron.run-now JOB=cams-weather
 ```
 
 Ή απευθείας:
@@ -116,7 +126,8 @@ PYTHONPATH=.:storage python -m cron stop
 
 | Job | Graph | Προγραμματισμός (UTC) | Σκοπός |
 | --- | --- | --- | --- |
-| `cams` | `cams_demo` | κάθε 6 ώρες | πρόβλεψη ατμοσφαιρικής ρύπανσης |
+| `cams` | `cams_air_quality` | κάθε 6 ώρες | πρόβλεψη ατμοσφαιρικής ρύπανσης |
+| `cams-weather` | `cams_weather` | κάθε 6 ώρες | πρόβλεψη μετεωρολογίας |
 | `sentinel` | `sentinel_catalog` | κάθε 12 ώρες (:15) | κατάλογος STAC S2/S5P |
 | `sentinel-indicators` | `sentinel_openeo` | κάθε Δευτέρα 05:00 | NDVI, NO₂, aerosol, LST composites |
 | `eea` | `eea_stations` | καθημερινά 02:30 | σταθμοί αναφοράς |

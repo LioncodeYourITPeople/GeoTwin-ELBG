@@ -9,7 +9,9 @@ from collections.abc import Callable
 import pipelines._compat  # noqa: F401 — Bonobo on Python 3.12
 import bonobo
 
+from pipelines.graphs.cams_air_quality import get_cams_air_quality_graph
 from pipelines.graphs.cams_demo import get_cams_demo_graph
+from pipelines.graphs.cams_weather import get_cams_weather_graph
 from pipelines.graphs.eea_stations import get_eea_stations_graph
 from pipelines.graphs.eurostat_context import get_eurostat_context_graph
 from pipelines.graphs.osm_roads import get_osm_roads_graph
@@ -20,6 +22,8 @@ from pipelines.graphs.sentinel_openeo import get_sentinel_openeo_graph
 from pipelines.graphs.vulnerable_facilities import get_vulnerable_facilities_graph
 
 GRAPH_BUILDERS: dict[str, Callable[[], bonobo.Graph]] = {
+    "cams_air_quality": get_cams_air_quality_graph,
+    "cams_weather": get_cams_weather_graph,
     "cams_demo": get_cams_demo_graph,
     "eea_stations": get_eea_stations_graph,
     "vulnerable_facilities": get_vulnerable_facilities_graph,
@@ -31,8 +35,10 @@ GRAPH_BUILDERS: dict[str, Callable[[], bonobo.Graph]] = {
     "scorpio_to_postgis": get_scorpio_to_postgis_graph,
 }
 
+# cams_demo is a convenience combined graph; scheduled/all runs use the split graphs.
 ALL_GRAPHS = (
-    "cams_demo",
+    "cams_air_quality",
+    "cams_weather",
     "eea_stations",
     "vulnerable_facilities",
     "osm_roads",
@@ -43,10 +49,13 @@ ALL_GRAPHS = (
     "scorpio_to_postgis",
 )
 
+# Runnable but not part of ``all`` / cron (avoids double-ingesting CAMS).
+CONVENIENCE_GRAPHS = ("cams_demo",)
+
 
 def list_graph_names() -> tuple[str, ...]:
     """Return runnable graph names, including the ``all`` alias."""
-    return ("all",) + ALL_GRAPHS
+    return ("all",) + ALL_GRAPHS + CONVENIENCE_GRAPHS
 
 
 def run_graph(graph_name: str) -> None:

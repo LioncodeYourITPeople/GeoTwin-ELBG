@@ -8,7 +8,9 @@ __all__ = [
     "LoadResult",
     "PipelineSettings",
     "extract_cams_readings",
+    "get_cams_air_quality_graph",
     "get_cams_demo_graph",
+    "get_cams_weather_graph",
     "get_pipeline_settings",
     "get_sentinel_openeo_graph",
     "load_air_quality_entity",
@@ -16,8 +18,20 @@ __all__ = [
 ]
 
 
+def get_cams_air_quality_graph():
+    from pipelines.graphs.cams_air_quality import get_cams_air_quality_graph as _get
+
+    return _get()
+
+
 def get_cams_demo_graph():
     from pipelines.graphs.cams_demo import get_cams_demo_graph as _get
+
+    return _get()
+
+
+def get_cams_weather_graph():
+    from pipelines.graphs.cams_weather import get_cams_weather_graph as _get
 
     return _get()
 

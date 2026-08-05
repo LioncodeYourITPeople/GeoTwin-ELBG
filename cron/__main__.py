@@ -41,7 +41,7 @@ def _build_parser() -> argparse.ArgumentParser:
     run_now = subparsers.add_parser("run-now", help="Run one pipeline immediately")
     run_now.add_argument(
         "target",
-        help="Job id or graph name (e.g. cams, cams_demo)",
+        help="Job id or graph name (e.g. cams, cams-weather, cams_air_quality)",
     )
 
     return parser

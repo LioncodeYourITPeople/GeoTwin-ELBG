@@ -17,7 +17,7 @@ from cron.schedules import (
 
 def test_validate_schedules():
     validate_schedules()
-    assert len(INGESTION_JOBS) == 13
+    assert len(INGESTION_JOBS) == 14
 
 
 def test_municipal_reports_job_command_uses_reports_module():
@@ -34,7 +34,10 @@ def test_municipal_reports_job_command_uses_reports_module():
 
 def test_get_job_by_id_and_graph():
     assert get_job("cams") is not None
-    assert get_job("cams_demo") is not None
+    assert get_job("cams").graph == "cams_air_quality"
+    assert get_job("cams_air_quality") is not None
+    assert get_job("cams-weather") is not None
+    assert get_job("cams_weather") is not None
     assert get_job("ml-dataset") is not None
     assert get_job("missing") is None
 

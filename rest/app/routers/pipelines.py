@@ -42,7 +42,9 @@ class BackfillRequest(BaseModel):
     )
     sources: list[BackfillSource] = Field(
         default_factory=lambda: ["all"],
-        description="Sources to backfill: cams, static, sentinel, or all",
+        description=(
+            "Sources to backfill: cams, cams-weather, static, sentinel, or all"
+        ),
     )
     resume: bool = True
     build_dataset: bool = False
@@ -68,6 +70,7 @@ class BackfillResponse(BaseModel):
     sources: list[str]
     errors: list[str]
     cams: BackfillSourceSummary | None = None
+    cams_weather: BackfillSourceSummary | None = None
     static: BackfillSourceSummary | None = None
     sentinel: BackfillSourceSummary | None = None
     dataset_rows: dict[str, int] | None = None
@@ -75,7 +78,9 @@ class BackfillResponse(BaseModel):
 
 _GRAPH_DESCRIPTIONS: dict[str, str] = {
     "all": "Run every ingestion graph sequentially",
-    "cams_demo": "CAMS ADS forecast to AirQualityObserved",
+    "cams_air_quality": "CAMS ADS forecast to AirQualityObserved",
+    "cams_weather": "CAMS ADS meteorology to WeatherObserved",
+    "cams_demo": "Combined CAMS air-quality then weather (manual convenience)",
     "eea_stations": "EEA reference stations to PointOfInterest",
     "osm_roads": "OSM road network summary sidecar",
     "eurostat_context": "Eurostat demographic snapshot sidecar",
@@ -114,6 +119,14 @@ def _backfill_response(config: BackfillConfig, result: BackfillResult) -> Backfi
             slots_failed=result.cams.slots_failed,
             entities_loaded=result.cams.entities_loaded,
         )
+    cams_weather_summary = None
+    if result.cams_weather is not None:
+        cams_weather_summary = BackfillSourceSummary(
+            slots_attempted=result.cams_weather.slots_attempted,
+            slots_loaded=result.cams_weather.slots_loaded,
+            slots_failed=result.cams_weather.slots_failed,
+            entities_loaded=result.cams_weather.entities_loaded,
+        )
     static_summary = None
     if result.static is not None:
         static_summary = BackfillSourceSummary(
@@ -135,6 +148,7 @@ def _backfill_response(config: BackfillConfig, result: BackfillResult) -> Backfi
         sources=list(config.normalized_sources()),
         errors=result.errors,
         cams=cams_summary,
+        cams_weather=cams_weather_summary,
         static=static_summary,
         sentinel=sentinel_summary,
         dataset_rows=result.dataset_rows,

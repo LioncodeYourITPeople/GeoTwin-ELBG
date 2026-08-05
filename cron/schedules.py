@@ -37,10 +37,17 @@ GDPR_JOBS: tuple[GdprJob, ...] = (
 INGESTION_JOBS: tuple[IngestionJob, ...] = (
     IngestionJob(
         job_id="cams",
-        graph="cams_demo",
+        graph="cams_air_quality",
         schedule="0 */6 * * *",
         source="cams",
         description="CAMS air-quality forecast",
+    ),
+    IngestionJob(
+        job_id="cams-weather",
+        graph="cams_weather",
+        schedule="0 */6 * * *",
+        source="cams",
+        description="CAMS meteorology forecast",
     ),
     IngestionJob(
         job_id="eea",

@@ -167,15 +167,17 @@ Requires core infra + migrations. Does not require Keycloak unless pipelines cal
 ```bash
 make infra.up migrate
 # Set CAMS_API_KEY, CDSE_*, etc. in .env
-make pipelines.cams              # single graph
+make pipelines.cams-aq           # air quality
+make pipelines.cams-weather      # weather (independent)
+make pipelines.cams              # both graphs
 make pipelines.all               # all graphs
 # or:
 make cron.start                  # background scheduler (see cron/schedules.py)
 ```
 
-Pipeline graphs: `cams_demo`, `eea_stations`, `sentinel_catalog`, `sentinel_openeo`, `osm_roads`, `eurostat_context`, `reference_geodata`, `scorpio_to_postgis`.
+Pipeline graphs: `cams_air_quality`, `cams_weather`, `eea_stations`, `sentinel_catalog`, `sentinel_openeo`, `osm_roads`, `eurostat_context`, `reference_geodata`, `scorpio_to_postgis`.
 
-Individual Makefile targets: `pipelines.eea`, `pipelines.osm`, `pipelines.eurostat`, `pipelines.sentinel`, `pipelines.sentinel-openeo`, `pipelines.reference-geodata`, `pipelines.scorpio-sync`.
+Individual Makefile targets: `pipelines.cams-aq`, `pipelines.cams-weather`, `pipelines.eea`, `pipelines.osm`, `pipelines.eurostat`, `pipelines.sentinel`, `pipelines.sentinel-openeo`, `pipelines.reference-geodata`, `pipelines.scorpio-sync`.
 
 ### 5. Everything (workstation / demo)
 
@@ -244,7 +246,9 @@ make validate.dashboard   # Playwright (mock auth by default)
 Pipeline runs:
 
 ```bash
-make pipelines.demo          # cams_demo (alias: pipelines.cams)
+make pipelines.cams-aq
+make pipelines.cams-weather
+make pipelines.cams           # both CAMS graphs
 make pipelines.all
 make pipelines.eea
 make pipelines.osm

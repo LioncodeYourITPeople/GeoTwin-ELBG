@@ -1,9 +1,14 @@
-"""Historical CAMS ingestion for model training backfill."""
+"""Historical CAMS ingestion for model training backfill.
+
+Air quality and weather are independent streams with separate ADS fetches,
+checkpoints, and source ids (``cams`` / ``cams-weather``).
+"""
 
 from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -23,6 +28,8 @@ from sources.cams.models import build_pilot_meteorology_request, resolve_cams_fo
 from sources.cams.service import fetch_pilot_meteorology, fetch_pilot_observations
 
 logger = logging.getLogger(__name__)
+
+SlotLoader = Callable[[str, str, BackfillConfig], int]
 
 
 def _latest_available_forecast_slot(now: datetime | None = None) -> datetime:
@@ -56,11 +63,8 @@ class CamsBackfillResult:
     slots_skipped: int = 0
 
 
-def _load_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
+def _load_air_quality_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
     settings = get_pipeline_settings()
-    aq_entities: list[dict] = []
-    weather_entities: list[dict] = []
-
     observations = run_async(
         fetch_pilot_observations(
             date=date,
@@ -69,9 +73,22 @@ def _load_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
             timeout=config.cams_poll_timeout,
         ),
     )
-    for observation in observations:
-        aq_entities.append(transform_cams_reading(_observation_to_reading(observation)))
+    entities = [
+        transform_cams_reading(_observation_to_reading(observation))
+        for observation in observations
+    ]
+    if not entities:
+        return 0
+    return load_history_entities(
+        entities,
+        sidecar_prefix=settings.cams_sidecar_prefix,
+        write_scorpio_latest=True,
+        replace_existing=True,
+    )
 
+
+def _load_weather_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
+    settings = get_pipeline_settings()
     met_request = build_pilot_meteorology_request(date=date, time=slot_time)
     rows = run_async(
         fetch_pilot_meteorology(
@@ -80,28 +97,20 @@ def _load_live_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
             timeout=config.cams_poll_timeout,
         ),
     )
+    entities = []
     for row in rows:
         reading = _meteorology_row_to_reading(row)
         if reading is None:
             continue
-        weather_entities.append(transform_cams_weather_reading(reading))
-
-    loaded = 0
-    if aq_entities:
-        loaded += load_history_entities(
-            aq_entities,
-            sidecar_prefix=settings.cams_sidecar_prefix,
-            write_scorpio_latest=True,
-            replace_existing=True,
-        )
-    if weather_entities:
-        loaded += load_history_entities(
-            weather_entities,
-            sidecar_prefix=settings.cams_weather_sidecar_prefix,
-            write_scorpio_latest=True,
-            replace_existing=True,
-        )
-    return loaded
+        entities.append(transform_cams_weather_reading(reading))
+    if not entities:
+        return 0
+    return load_history_entities(
+        entities,
+        sidecar_prefix=settings.cams_weather_sidecar_prefix,
+        write_scorpio_latest=True,
+        replace_existing=True,
+    )
 
 
 def _load_slot_with_retries(
@@ -109,21 +118,24 @@ def _load_slot_with_retries(
     *,
     date: str,
     slot_time: str,
+    load_fn: SlotLoader,
+    label: str,
 ) -> int:
     last_error: BaseException | None = None
     attempts = max(1, config.cams_slot_retries)
 
     for attempt in range(1, attempts + 1):
         try:
-            return _load_live_slot(date, slot_time, config)
+            return load_fn(date, slot_time, config)
         except Exception as exc:
             last_error = exc
             if attempt >= attempts or not _is_transient_cams_error(exc):
                 raise
             delay = config.cams_request_delay_seconds * attempt
             logger.warning(
-                "CAMS backfill transient failure for %s %s (attempt %d/%d): %s; "
+                "%s backfill transient failure for %s %s (attempt %d/%d): %s; "
                 "retrying in %.1fs",
+                label,
                 date,
                 slot_time,
                 attempt,
@@ -137,13 +149,19 @@ def _load_slot_with_retries(
     raise last_error
 
 
-def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
+def _backfill_cams_stream(
+    config: BackfillConfig,
+    *,
+    checkpoint_source: str,
+    load_fn: SlotLoader,
+    label: str,
+) -> CamsBackfillResult:
     if not cams_is_configured():
         raise RuntimeError(
             "CAMS ADS client is not configured (set CAMS_API_KEY)",
         )
 
-    checkpoint = BackfillCheckpoint.load(checkpoint_path(), "cams")
+    checkpoint = BackfillCheckpoint.load(checkpoint_path(), checkpoint_source)
     resume_from: datetime | None = None
     if config.resume and checkpoint.last_completed_at:
         resume_from = datetime.fromisoformat(checkpoint.last_completed_at)
@@ -169,8 +187,9 @@ def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
         if observed_at > latest_available:
             slots_skipped += 1
             logger.info(
-                "Skipping CAMS backfill slot %s %s: forecast not published yet "
+                "Skipping %s backfill slot %s %s: forecast not published yet "
                 "(latest available %s)",
+                label,
                 date,
                 slot_time,
                 latest_available.isoformat(),
@@ -183,6 +202,8 @@ def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
                 config,
                 date=date,
                 slot_time=slot_time,
+                load_fn=load_fn,
+                label=label,
             )
             entities_loaded += loaded
             slots_loaded += 1
@@ -190,7 +211,8 @@ def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
             checkpoint.slots_completed += 1
             checkpoint.save(checkpoint_path())
             logger.info(
-                "CAMS backfill slot %s %s loaded %s entities",
+                "%s backfill slot %s %s loaded %s entities",
+                label,
                 date,
                 slot_time,
                 loaded,
@@ -199,7 +221,7 @@ def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
             slots_failed += 1
             checkpoint.slots_failed += 1
             checkpoint.save(checkpoint_path())
-            logger.exception("CAMS backfill failed for %s %s", date, slot_time)
+            logger.exception("%s backfill failed for %s %s", label, date, slot_time)
 
         if config.cams_request_delay_seconds > 0:
             time.sleep(config.cams_request_delay_seconds)
@@ -210,4 +232,24 @@ def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
         slots_failed=slots_failed,
         entities_loaded=entities_loaded,
         slots_skipped=slots_skipped,
+    )
+
+
+def backfill_cams(config: BackfillConfig) -> CamsBackfillResult:
+    """Backfill CAMS air-quality observations only."""
+    return _backfill_cams_stream(
+        config,
+        checkpoint_source="cams",
+        load_fn=_load_air_quality_slot,
+        label="CAMS air-quality",
+    )
+
+
+def backfill_cams_weather(config: BackfillConfig) -> CamsBackfillResult:
+    """Backfill CAMS meteorology observations only."""
+    return _backfill_cams_stream(
+        config,
+        checkpoint_source="cams_weather",
+        load_fn=_load_weather_slot,
+        label="CAMS weather",
     )

@@ -38,7 +38,7 @@ flowchart LR
 
 ## 1. Copernicus CAMS (ατμοσφαιρική ρύπανση)
 
-**Bonobo graph:** `cams_demo`
+**Bonobo graphs:** `cams_air_quality` (AQ) and `cams_weather` (meteorology); `cams_demo` runs both sequentially for manual convenience.
 
 | Βήμα | NiFi processor | Λεπτομέρειες |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ flowchart LR
 | Load TS | `PutDatabaseRecord` / sidecar callback | Historization μέσω subscription ή direct write |
 | Load Garage | `PutS3Object` | `pipelines/cams/{local_id}/{timestamp}.json` |
 
-**Προγραμματισμός:** κάθε 6 ώρες (`cams` job στο `cron/schedules.py`).
+**Προγραμματισμός:** κάθε 6 ώρες (`cams` + `cams-weather` jobs στο `cron/schedules.py`).
 
 **Retries:** HTTP 429/5xx → `RetryFlowFile` (max 3, exponential backoff 1s→30s). ADS task timeout → alert + επόμενο schedule.
 

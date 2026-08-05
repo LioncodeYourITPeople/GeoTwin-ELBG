@@ -219,7 +219,7 @@ data.clear: env install ## Delete all ingested observations and derived artifact
 	$(PYTHON) $(CURDIR)/scripts/clear_collected_data.py --confirm
 
 .PHONY: pipelines.demo
-pipelines.demo: env install ## Run CAMS demo Bonobo pipeline (requires infra.up + migrate)
+pipelines.demo: env install ## Run combined CAMS AQ+weather graph (prefer split targets)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run cams_demo
 
@@ -228,8 +228,18 @@ pipelines.all: env install ## Run all ingestion Bonobo pipelines
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run all
 
+.PHONY: pipelines.cams-aq
+pipelines.cams-aq: env install ## Run CAMS air-quality pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run cams_air_quality
+
+.PHONY: pipelines.cams-weather
+pipelines.cams-weather: env install ## Run CAMS weather pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run cams_weather
+
 .PHONY: pipelines.cams
-pipelines.cams: pipelines.demo ## Alias for CAMS pipeline
+pipelines.cams: pipelines.cams-aq pipelines.cams-weather ## Run CAMS AQ then weather (separate graphs)
 
 .PHONY: pipelines.eea
 pipelines.eea: env install ## Run EEA reference station pipeline

@@ -132,6 +132,8 @@ def test_pipelines_list_for_admin():
         response = client.get("/api/pipelines")
         assert response.status_code == 200
         payload = response.json()
+        assert any(graph["name"] == "cams_air_quality" for graph in payload["graphs"])
+        assert any(graph["name"] == "cams_weather" for graph in payload["graphs"])
         assert any(graph["name"] == "cams_demo" for graph in payload["graphs"])
     finally:
         app.dependency_overrides.clear()

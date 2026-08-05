@@ -19,7 +19,7 @@ def _parse_datetime(value: str) -> datetime:
 
 def _parse_sources(raw: str) -> tuple[BackfillSource, ...]:
     parts = tuple(item.strip() for item in raw.split(",") if item.strip())
-    allowed = {"cams", "static", "sentinel", "all"}
+    allowed = {"cams", "cams-weather", "static", "sentinel", "all"}
     unknown = set(parts) - allowed
     if unknown:
         raise argparse.ArgumentTypeError(
@@ -52,12 +52,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--sources",
         type=_parse_sources,
         default="all",
-        help="Comma-separated sources: cams, static, sentinel, all (default: all)",
+        help=(
+            "Comma-separated sources: cams, cams-weather, static, sentinel, all "
+            "(default: all)"
+        ),
     )
     parser.add_argument(
         "--no-resume",
         action="store_true",
-        help="Ignore CAMS checkpoint and start from --until",
+        help="Ignore CAMS AQ/weather checkpoints and start from --until",
     )
     parser.add_argument(
         "--build-dataset",
@@ -130,6 +133,9 @@ def main(argv: list[str] | None = None) -> int:
             "sources": list(config.normalized_sources()),
             "errors": result.errors,
             "cams": None if result.cams is None else result.cams.__dict__,
+            "cams_weather": (
+                None if result.cams_weather is None else result.cams_weather.__dict__
+            ),
             "static": None if result.static is None else result.static.__dict__,
             "sentinel": None if result.sentinel is None else result.sentinel.__dict__,
             "dataset_rows": result.dataset_rows,
@@ -144,8 +150,16 @@ def main(argv: list[str] | None = None) -> int:
             skipped = getattr(result.cams, "slots_skipped", 0)
             skipped_note = f", {skipped} skipped (unpublished)" if skipped else ""
             print(
-                f"  CAMS: {result.cams.slots_loaded}/{result.cams.slots_attempted} slots, "
+                f"  CAMS AQ: {result.cams.slots_loaded}/{result.cams.slots_attempted} slots, "
                 f"{result.cams.entities_loaded} entities{skipped_note}",
+            )
+        if result.cams_weather:
+            skipped = getattr(result.cams_weather, "slots_skipped", 0)
+            skipped_note = f", {skipped} skipped (unpublished)" if skipped else ""
+            print(
+                f"  CAMS weather: {result.cams_weather.slots_loaded}/"
+                f"{result.cams_weather.slots_attempted} slots, "
+                f"{result.cams_weather.entities_loaded} entities{skipped_note}",
             )
         if result.static:
             print(f"  Static graphs: {', '.join(result.static.graphs_run)}")

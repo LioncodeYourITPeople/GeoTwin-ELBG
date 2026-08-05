@@ -166,7 +166,9 @@ Python ETL graphs for external data ingestion (CAMS, EEA, OSM, Eurostat, Sentine
 ```bash
 make infra.up migrate
 make pipelines.all              # every graph
-make pipelines.cams             # CAMS air quality + weather → Scorpio + TimescaleDB + Garage
+make pipelines.cams-aq          # CAMS air quality
+make pipelines.cams-weather     # CAMS weather (independent of AQ)
+make pipelines.cams             # both graphs, sequentially
 make pipelines.sentinel         # Sentinel STAC catalog metadata
 make pipelines.sentinel-openeo  # openEO NDVI / NO₂ / aerosol / LST composites
 make pipelines.reference-geodata  # OSM / EEA / INSPIRE vectors → PostGIS

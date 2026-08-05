@@ -41,7 +41,7 @@ PYTHONPATH=.:storage python -m cron start --foreground
 | `stop` | Stop the background scheduler (SIGTERM, then SIGKILL if needed) |
 | `status` | JSON status: running pid, log path, next run times |
 | `list` | Human-readable schedule table |
-| `run-now TARGET` | Run one pipeline immediately (`cams`, `cams_demo`, …) |
+| `run-now TARGET` | Run one pipeline immediately (`cams`, `cams-weather`, …) |
 
 Makefile aliases: `make cron.start`, `cron.stop`, `cron.status`, `cron.list`, `make cron.run-now JOB=cams`.
 
@@ -51,7 +51,8 @@ All times are **UTC** (standard 5-field cron syntax).
 
 | Job id | Graph | Schedule | Description |
 | --- | --- | --- | --- |
-| `cams` | `cams_demo` | `0 */6 * * *` | CAMS air-quality forecast |
+| `cams` | `cams_air_quality` | `0 */6 * * *` | CAMS air-quality forecast |
+| `cams-weather` | `cams_weather` | `0 */6 * * *` | CAMS meteorology forecast |
 | `eea` | `eea_stations` | `30 2 * * *` | EEA reference air-quality stations |
 | `osm` | `osm_roads` | `0 3 * * 0` | OSM road network summary (Sundays) |
 | `eurostat` | `eurostat_context` | `0 4 1 * *` | Eurostat demographic snapshot (1st of month) |

@@ -49,7 +49,9 @@ Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_U
 
 | Graph | Description |
 | --- | --- |
-| `cams_demo` | CAMS ADS forecast → `AirQualityObserved` + `WeatherObserved` → Scorpio + TimescaleDB + Garage |
+| `cams_air_quality` | CAMS ADS forecast → `AirQualityObserved` → Scorpio + TimescaleDB + Garage |
+| `cams_weather` | CAMS ADS meteorology → `WeatherObserved` → Scorpio + TimescaleDB + Garage |
+| `cams_demo` | Combined CAMS AQ then weather (manual convenience; not scheduled) |
 | `eea_stations` | EEA reference stations → `PointOfInterest` → Scorpio + TimescaleDB + Garage |
 | `osm_roads` | OSM road network summary → Garage sidecar |
 | `eurostat_context` | Eurostat demographic snapshot → Garage sidecar |
@@ -58,14 +60,16 @@ Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_U
 | `reference_geodata` | OSM roads, EEA land use, INSPIRE admin boundaries → PostGIS (GeoServer) |
 | `scorpio_to_postgis` | Scorpio entity locations → PostGIS `scorpio_locations` (WFS) |
 | `vulnerable_facilities` | Municipal GIS / OSM schools, hospitals, care homes → Scorpio + TimescaleDB |
-| `all` | Run every graph sequentially |
+| `all` | Run every scheduled ingestion graph sequentially |
 
 ## Usage
 
 ```bash
 make infra.up migrate
 make pipelines.all
-make pipelines.cams
+make pipelines.cams-aq
+make pipelines.cams-weather
+make pipelines.cams          # both graphs, sequentially
 make pipelines.eea
 make pipelines.osm
 make pipelines.eurostat
@@ -79,7 +83,8 @@ Or directly:
 
 ```bash
 PYTHONPATH=.:storage python -m pipelines.run all
-PYTHONPATH=.:storage python -m pipelines.run cams_demo
+PYTHONPATH=.:storage python -m pipelines.run cams_air_quality
+PYTHONPATH=.:storage python -m pipelines.run cams_weather
 ```
 
 ## Operational model
