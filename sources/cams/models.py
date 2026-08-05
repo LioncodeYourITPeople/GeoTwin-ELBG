@@ -25,11 +25,19 @@ PILOT_GAS_VARIABLES: tuple[str, ...] = (
     "sulphur_dioxide",
 )
 
-METEOROLOGY_VARIABLES: tuple[str, ...] = (
+METEOROLOGY_SURFACE_VARIABLES: tuple[str, ...] = (
     "2m_temperature",
-    "relative_humidity",
     "10m_u_component_of_wind",
     "10m_v_component_of_wind",
+)
+# Relative humidity is pressure-level only on this ADS dataset (not model-level).
+METEOROLOGY_PRESSURE_LEVEL_VARIABLES: tuple[str, ...] = (
+    "relative_humidity",
+)
+CAMS_SURFACE_PRESSURE_LEVEL = "1000"
+METEOROLOGY_VARIABLES: tuple[str, ...] = (
+    *METEOROLOGY_SURFACE_VARIABLES,
+    *METEOROLOGY_PRESSURE_LEVEL_VARIABLES,
 )
 
 
@@ -213,6 +221,7 @@ def _pilot_retrieve_request(
     time: str | None,
     retrieval_type: str,
     model_level: list[str] | None = None,
+    pressure_level: list[str] | None = None,
 ) -> CamsRetrieveRequest:
     if date is None or time is None:
         resolved_date, resolved_time = resolve_cams_forecast_slot()
@@ -227,6 +236,7 @@ def _pilot_retrieve_request(
         type=[retrieval_type],
         leadtime_hour=[CAMS_DEFAULT_LEADTIME_HOUR],
         model_level=model_level,
+        pressure_level=pressure_level,
         area=list(PILOT_RETRIEVE_AREA),
         data_format="netcdf_zip",
     )
@@ -276,15 +286,52 @@ def build_pilot_forecast_request(
     )
 
 
+def build_pilot_meteorology_requests(
+    *,
+    date: str | None = None,
+    time: str | None = "12:00",
+    retrieval_type: str = CAMS_FORECAST_TYPE,
+) -> list[CamsRetrieveRequest]:
+    """ADS requests for pilot meteorology (split per ADS variable constraints).
+
+    Surface fields (2m temperature, 10m wind) do not take a vertical level.
+    ``relative_humidity`` is pressure-level only on this dataset (use 1000 hPa
+    near-surface); ``model_level`` is rejected by ADS for this variable.
+    """
+    if date is None or time is None:
+        resolved_date, resolved_time = resolve_cams_forecast_slot()
+        date = date or resolved_date
+        time = time or resolved_time
+
+    return [
+        _pilot_retrieve_request(
+            variable=list(METEOROLOGY_SURFACE_VARIABLES),
+            date=date,
+            time=time,
+            retrieval_type=retrieval_type,
+        ),
+        _pilot_retrieve_request(
+            variable=list(METEOROLOGY_PRESSURE_LEVEL_VARIABLES),
+            date=date,
+            time=time,
+            retrieval_type=retrieval_type,
+            pressure_level=[CAMS_SURFACE_PRESSURE_LEVEL],
+        ),
+    ]
+
+
 def build_pilot_meteorology_request(
     *,
     date: str | None = None,
     time: str | None = "12:00",
     retrieval_type: str = CAMS_FORECAST_TYPE,
 ) -> CamsRetrieveRequest:
-    """ADS request for pilot-region meteorology (temperature, humidity, wind)."""
+    """ADS request for pilot-region surface meteorology (temperature + wind).
+
+    Prefer :func:`build_pilot_meteorology_requests` when relative humidity is needed.
+    """
     return _pilot_retrieve_request(
-        variable=list(METEOROLOGY_VARIABLES),
+        variable=list(METEOROLOGY_SURFACE_VARIABLES),
         date=date,
         time=time,
         retrieval_type=retrieval_type,

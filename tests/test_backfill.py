@@ -245,6 +245,8 @@ def test_backfill_weather_slot_fetches_meteorology_only(
     _load_weather_slot("2024-01-01", "12:00", config)
 
     mock_met.assert_awaited_once()
+    assert mock_met.await_args.kwargs["date"] == "2024-01-01"
+    assert mock_met.await_args.kwargs["time"] == "12:00"
 
 
 def test_backfill_cams_skips_unpublished_future_slots(

@@ -13,7 +13,7 @@ from sources.cams.models import (
     CamsObservation,
     CamsRetrieveRequest,
     CamsTask,
-    build_pilot_meteorology_request,
+    build_pilot_meteorology_requests,
     build_pilot_pollutant_requests,
     observed_at_from_request,
 )
@@ -367,23 +367,36 @@ async def fetch_pilot_meteorology(
     *,
     settings: CamsSettings | None = None,
     request: CamsRetrieveRequest | None = None,
+    date: str | None = None,
+    time: str | None = None,
     observed_at: datetime | None = None,
     poll_interval: float = 10.0,
     timeout: float = 600.0,
 ) -> list[dict[str, Any]]:
     """Retrieve CAMS meteorology for pilot municipalities."""
-    from sources.cams.parser import parse_pilot_meteorology
+    from sources.cams.parser import merge_meteorology_rows, parse_pilot_meteorology
 
     cfg = settings or get_cams_settings()
-    retrieve_request = request or build_pilot_meteorology_request()
-    payload = await retrieve_bytes(
-        retrieve_request,
-        settings=cfg,
-        poll_interval=poll_interval,
-        timeout=timeout,
+    retrieve_requests = (
+        [request]
+        if request
+        else build_pilot_meteorology_requests(date=date, time=time)
     )
-    timestamp = observed_at or observed_at_from_request(retrieve_request)
-    return parse_pilot_meteorology(payload, observed_at=timestamp)
+
+    rows: list[dict[str, Any]] | None = None
+    for retrieve_request in retrieve_requests:
+        payload = await retrieve_bytes(
+            retrieve_request,
+            settings=cfg,
+            poll_interval=poll_interval,
+            timeout=timeout,
+        )
+        timestamp = observed_at or observed_at_from_request(retrieve_request)
+        batch = parse_pilot_meteorology(payload, observed_at=timestamp)
+        rows = batch if rows is None else merge_meteorology_rows(rows, batch)
+
+    assert rows is not None
+    return rows
 
 
 async def ping_cams(settings: CamsSettings | None = None) -> None:

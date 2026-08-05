@@ -19,7 +19,8 @@ POLLUTANT_ALIASES: dict[str, tuple[str, ...]] = {
 
 METEOROLOGY_ALIASES: dict[str, tuple[str, ...]] = {
     "temperature": ("t2m", "2m_temperature", "2t"),
-    "relative_humidity": ("r2", "relative_humidity", "2m_relative_humidity"),
+    # CAMS model-level RH short name is ``r`` (not ``r2`` / 2m RH).
+    "relative_humidity": ("r", "r2", "relative_humidity", "2m_relative_humidity"),
     "u_wind": ("u10", "10m_u_component_of_wind"),
     "v_wind": ("v10", "10m_v_component_of_wind"),
 }
@@ -344,3 +345,28 @@ def parse_pilot_meteorology(
             },
         )
     return rows
+
+
+def merge_meteorology_rows(
+    left: list[dict[str, float | str | datetime | None]],
+    right: list[dict[str, float | str | datetime | None]],
+) -> list[dict[str, float | str | datetime | None]]:
+    """Merge meteorology field values from two parse batches keyed by site id."""
+    merged: dict[str, dict[str, float | str | datetime | None]] = {
+        str(row["site_id"]): dict(row) for row in left if row.get("site_id") is not None
+    }
+    for row in right:
+        site_id = row.get("site_id")
+        if site_id is None:
+            continue
+        key = str(site_id)
+        existing = merged.get(key)
+        if existing is None:
+            merged[key] = dict(row)
+            continue
+        for field_name, value in row.items():
+            if value is None:
+                continue
+            if existing.get(field_name) is None or field_name == "observed_at":
+                existing[field_name] = value
+    return list(merged.values())

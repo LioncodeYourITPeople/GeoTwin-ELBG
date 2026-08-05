@@ -294,7 +294,11 @@ def test_cams_retrieve_request_payload() -> None:
 
 
 def test_build_pilot_forecast_request_uses_pilot_bbox() -> None:
-    from sources.cams.models import build_pilot_forecast_request, build_pilot_pollutant_requests
+    from sources.cams.models import (
+        build_pilot_forecast_request,
+        build_pilot_meteorology_requests,
+        build_pilot_pollutant_requests,
+    )
 
     request = build_pilot_forecast_request(date="2024-06-01")
     assert request.dataset == "cams-global-atmospheric-composition-forecasts"
@@ -310,6 +314,18 @@ def test_build_pilot_forecast_request_uses_pilot_bbox() -> None:
         "particulate_matter_10um",
     }
     assert set(gases.variable) == {"nitrogen_dioxide", "ozone", "sulphur_dioxide"}
+
+    surface, humidity = build_pilot_meteorology_requests(date="2024-06-01", time="12:00")
+    assert surface.model_level is None
+    assert surface.pressure_level is None
+    assert humidity.model_level is None
+    assert humidity.pressure_level == ["1000"]
+    assert set(surface.variable) == {
+        "2m_temperature",
+        "10m_u_component_of_wind",
+        "10m_v_component_of_wind",
+    }
+    assert humidity.variable == ["relative_humidity"]
 
 
 def test_resolve_cams_forecast_slot_clamps_unpublished_base_date() -> None:

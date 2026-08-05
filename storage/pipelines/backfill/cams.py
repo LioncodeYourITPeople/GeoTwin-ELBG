@@ -24,7 +24,7 @@ from pipelines.nodes.extract import (
 from pipelines.nodes.load import load_history_entities
 from pipelines.nodes.transform import transform_cams_reading, transform_cams_weather_reading
 from sources.cams import cams_is_configured
-from sources.cams.models import build_pilot_meteorology_request, resolve_cams_forecast_slot
+from sources.cams.models import resolve_cams_forecast_slot
 from sources.cams.service import fetch_pilot_meteorology, fetch_pilot_observations
 
 logger = logging.getLogger(__name__)
@@ -89,10 +89,10 @@ def _load_air_quality_slot(date: str, slot_time: str, config: BackfillConfig) ->
 
 def _load_weather_slot(date: str, slot_time: str, config: BackfillConfig) -> int:
     settings = get_pipeline_settings()
-    met_request = build_pilot_meteorology_request(date=date, time=slot_time)
     rows = run_async(
         fetch_pilot_meteorology(
-            request=met_request,
+            date=date,
+            time=slot_time,
             poll_interval=config.cams_poll_interval,
             timeout=config.cams_poll_timeout,
         ),
@@ -103,6 +103,14 @@ def _load_weather_slot(date: str, slot_time: str, config: BackfillConfig) -> int
         if reading is None:
             continue
         entities.append(transform_cams_weather_reading(reading))
+    if rows and not entities:
+        logger.warning(
+            "CAMS meteorology slot %s %s returned %d row(s) but none were usable "
+            "(missing temperature, humidity, or wind)",
+            date,
+            slot_time,
+            len(rows),
+        )
     if not entities:
         return 0
     return load_history_entities(

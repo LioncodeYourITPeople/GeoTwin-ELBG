@@ -358,7 +358,7 @@ def test_parse_pilot_meteorology_from_sample_netcdf() -> None:
 
     for variable_name, value in (
         ("t2m", 295.0),
-        ("r2", 60.0),
+        ("r", 60.0),
         ("u10", 1.0),
         ("v10", 2.0),
     ):
@@ -378,4 +378,31 @@ def test_parse_pilot_meteorology_from_sample_netcdf() -> None:
     rows = parse_pilot_meteorology(archive.getvalue())
     assert len(rows) == 2
     assert rows[0]["temperature"] == 295.0
+    assert rows[0]["relative_humidity"] == 60.0
     assert rows[0]["wind_speed"] == pytest.approx(2.236, rel=1e-3)
+
+
+def test_merge_meteorology_rows_prefers_non_null_fields() -> None:
+    from sources.cams.parser import merge_meteorology_rows
+
+    left = [
+        {
+            "site_id": "nestos-aq-001",
+            "temperature": 295.0,
+            "relative_humidity": None,
+            "wind_speed": 2.0,
+        },
+    ]
+    right = [
+        {
+            "site_id": "nestos-aq-001",
+            "temperature": None,
+            "relative_humidity": 55.0,
+            "wind_speed": None,
+        },
+    ]
+    merged = merge_meteorology_rows(left, right)
+    assert len(merged) == 1
+    assert merged[0]["temperature"] == 295.0
+    assert merged[0]["relative_humidity"] == 55.0
+    assert merged[0]["wind_speed"] == 2.0
