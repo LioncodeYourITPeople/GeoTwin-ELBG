@@ -30,10 +30,51 @@ def test_api_twin_self_description():
     assert payload["auth"]["type"] == "oidc"
     assert payload["auth"]["issuerUrls"]
     assert payload["auth"]["clientId"]
-    assert payload["auth"]["loginPath"] == "/api/auth/login"
+    assert payload["auth"]["loginPath"] == "/api/tm/auth/login"
     assert payload["entityTypes"]
     assert payload["links"]["health"] == "/health"
     assert payload["links"]["openapi"] == "/openapi.json"
+    assert payload["links"]["tmBase"] == "/api/tm"
+
+
+def test_tm_auth_login_route_exists():
+    client = TestClient(app)
+    with patch(
+        "app.routers.auth.login_with_password",
+        side_effect=TwinAuthLoginError(
+            "user_not_found",
+            "User has not been created on this twin.",
+            detail="missing-user",
+        ),
+    ):
+        response = client.post(
+            "/api/tm/auth/login",
+            json={"username": "missing-user", "password": "x"},
+        )
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "user_not_found"
+
+
+def test_tm_required_capability_routes_exist():
+    """Management routes must exist (auth may fail; 404/405 means missing)."""
+    client = TestClient(app)
+    for path in (
+        "/api/tm/platform/status",
+        "/api/tm/sources",
+        "/api/tm/pipelines",
+        "/api/tm/ngsi-ld/entities",
+        "/api/tm/catalog/datasets",
+        "/api/tm/map/layers",
+        "/api/tm/files/_probe",
+        "/api/tm/alerts/active",
+        "/api/tm/ml/jobs",
+        "/api/tm/scenarios/readiness",
+        "/api/tm/proposals",
+        "/api/tm/sharing/requests",
+        "/api/tm/me",
+    ):
+        response = client.get(path)
+        assert response.status_code not in {404, 405}, f"{path} -> {response.status_code}"
 
 
 def test_health_status_is_ok_or_degraded_for_manager():

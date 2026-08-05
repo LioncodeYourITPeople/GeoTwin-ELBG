@@ -1,4 +1,4 @@
-"""Twin Manager self-description (GET /api/twin) — twin-manager.v0."""
+"""Twin Manager self-description (GET /api/twin) — twin-manager.v1."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from sources.pilot_regions import PILOT_REGIONS
 
 from app.core.config import get_settings
 
-TWIN_API_VERSION = "v0"
+TWIN_API_VERSION = "twin-manager.v1"
 TWIN_ID = "geotwin-elbg"
 TWIN_NAME = "GeoTwin-ELBG"
 TWIN_DESCRIPTION = (
@@ -66,7 +66,7 @@ def build_twin_descriptor() -> dict[str, Any]:
             "issuerUrls": [auth.issuer_for_realm(realm) for realm in auth.realms],
             "clientId": auth.keycloak_dashboard_client_id,
             "audience": audience,
-            "loginPath": "/api/auth/login",
+            "loginPath": "/api/tm/auth/login",
         },
         "capabilities": list(TWIN_CAPABILITIES),
         "entityTypes": list(GEOTWIN_ENTITY_TYPES),
@@ -76,5 +76,6 @@ def build_twin_descriptor() -> dict[str, Any]:
             "catalog": "/catalog.jsonld",
             "dashboard": settings.dashboard_public_url.rstrip("/"),
             "twin": "/api/twin",
+            "tmBase": "/api/tm",
         },
     }

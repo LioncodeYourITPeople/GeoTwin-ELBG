@@ -11,5 +11,5 @@ router = APIRouter(tags=["twin"])
 
 @router.get("/twin")
 async def twin_self_description() -> dict[str, Any]:
-    """Return twin-manager.v0 descriptor (public; used for registration probes)."""
+    """Return twin-manager.v1 descriptor (public; used for registration probes)."""
     return build_twin_descriptor()

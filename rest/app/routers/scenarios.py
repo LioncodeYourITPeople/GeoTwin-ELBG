@@ -58,7 +58,7 @@ from app.schemas.scenarios import (
     SobolResultResponse,
 )
 
-router = APIRouter(prefix="/ml/scenarios", tags=["ml-scenarios"])
+router = APIRouter(prefix="/scenarios", tags=["ml-scenarios"])
 
 
 def _scoped_pilot_cases(user: User, requested: list[str] | None) -> tuple[str, ...]:
