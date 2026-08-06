@@ -46,6 +46,41 @@ def test_tm_extended_capability_routes_exist():
         assert response.status_code not in {404, 405}, f"{method} {path} -> {response.status_code}"
 
 
+def test_tm_platform_options_shape():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        response = client.get("/api/tm/platform/options")
+        assert response.status_code == 200
+        payload = response.json()
+        assert {"pilots", "entityTypes"} <= set(payload)
+        assert all("id" in p and "label" in p for p in payload["pilots"])
+        assert {p["id"] for p in payload["pilots"]} >= {"nestos", "sandanski"}
+        assert all("id" in t and "label" in t for t in payload["entityTypes"])
+        assert any(t["id"] == "AirQualityObserved" for t in payload["entityTypes"])
+        for key in (
+            "mapMetrics",
+            "mapIndicators",
+            "pipelineGraphs",
+            "mlModels",
+            "mlStages",
+            "reportTypes",
+            "scenarioMethods",
+            "sensitivityMethods",
+            "roles",
+            "analyticsSeries",
+        ):
+            assert key in payload
+            assert isinstance(payload[key], list)
+            for item in payload[key]:
+                assert "id" in item and "label" in item
+        assert any(m["id"] == "pm25" for m in payload["mapMetrics"])
+        assert any(r["id"] == "municipal-summary" for r in payload["reportTypes"])
+        assert any(s["id"] == "staging" for s in payload["mlStages"])
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_tm_overview_metrics_shape():
     app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
     client = TestClient(app)

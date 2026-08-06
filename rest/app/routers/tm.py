@@ -242,6 +242,113 @@ async def tm_platform_data_health(
     }
 
 
+@router.get("/platform/options")
+async def tm_platform_options(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    """Closed enums for Twin Manager forms (pilots, metrics, stages, …)."""
+    from auth.keycloak_roles import GEOTWIN_REALM_ROLES
+    from broker.context import GEOTWIN_ENTITY_TYPES
+    from ml.ops.models import MODEL_LSTM_FORECAST, MODEL_RANDOM_FOREST_RISK, ModelStage
+    from app.routers.pipelines import _GRAPH_DESCRIPTIONS
+
+    _ENTITY_LABELS = {
+        "AirQualityObserved": "Air quality observed",
+        "WeatherObserved": "Weather observed",
+        "PointOfInterest": "Point of interest",
+    }
+
+    graphs = [name for name in list_graph_names() if name != "all"]
+    return {
+        "pilots": [
+            {
+                "id": region.region_id,
+                "label": region.municipality,
+                "description": f"{region.country_code} pilot",
+            }
+            for region in PILOT_REGIONS
+        ],
+        "entityTypes": [
+            {"id": t, "label": _ENTITY_LABELS.get(t, t)} for t in GEOTWIN_ENTITY_TYPES
+        ],
+        "mapMetrics": [
+            {"id": "pm25", "label": "PM2.5"},
+            {"id": "pm10", "label": "PM10"},
+            {"id": "no2", "label": "NO₂"},
+            {"id": "o3", "label": "O₃"},
+            {"id": "so2", "label": "SO₂"},
+        ],
+        "mapIndicators": [
+            {"id": "ndvi", "label": "Vegetation index (NDVI)"},
+            {"id": "no2", "label": "Nitrogen dioxide (NO₂)"},
+            {"id": "aerosol", "label": "Aerosol optical depth"},
+            {"id": "lst", "label": "Land surface temperature"},
+        ],
+        "pipelineGraphs": [
+            {
+                "id": g,
+                "label": g.replace("_", " "),
+                "description": _GRAPH_DESCRIPTIONS.get(g),
+            }
+            for g in graphs
+        ],
+        "mlModels": [
+            {"id": MODEL_LSTM_FORECAST, "label": "LSTM pollution forecast"},
+            {"id": MODEL_RANDOM_FOREST_RISK, "label": "Random Forest risk"},
+        ],
+        "mlStages": [
+            {"id": ModelStage.STAGING.value, "label": "Staging"},
+            {"id": ModelStage.PRODUCTION.value, "label": "Production"},
+            {"id": ModelStage.ARCHIVED.value, "label": "Archived"},
+        ],
+        "reportTypes": [
+            {"id": "municipal-summary", "label": "Municipal summary"},
+        ],
+        "scenarioMethods": [
+            {"id": "what_if", "label": "What-if"},
+        ],
+        "sensitivityMethods": [
+            {"id": "oat", "label": "One-at-a-time (OAT)"},
+            {"id": "sobol", "label": "Sobol"},
+        ],
+        "roles": [
+            {
+                "id": "admin",
+                "label": "Admin",
+                "description": next(
+                    (r["description"] for r in GEOTWIN_REALM_ROLES if r["name"] == "admin"),
+                    None,
+                ),
+            },
+            {
+                "id": "municipal-employee",
+                "label": "Municipal employee",
+                "description": next(
+                    (
+                        r["description"]
+                        for r in GEOTWIN_REALM_ROLES
+                        if r["name"] == "municipal-employee"
+                    ),
+                    None,
+                ),
+            },
+            {
+                "id": "researcher",
+                "label": "Researcher",
+                "description": next(
+                    (r["description"] for r in GEOTWIN_REALM_ROLES if r["name"] == "researcher"),
+                    None,
+                ),
+            },
+        ],
+        "analyticsSeries": [
+            {"id": "observations_by_day", "label": "Observations by day"},
+            {"id": "historized_by_entity_type", "label": "Historized by entity type"},
+            {"id": "live_by_entity_type", "label": "Live entities by type"},
+        ],
+    }
+
+
 @router.get("/platform/analytics")
 async def tm_platform_analytics(
     user: Annotated[User, Depends(RequireAuthenticated)],

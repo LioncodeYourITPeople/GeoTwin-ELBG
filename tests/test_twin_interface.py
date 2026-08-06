@@ -75,6 +75,7 @@ def test_tm_required_capability_routes_exist():
         "/api/tm/map/stations",
         "/api/tm/map/basemap",
         "/api/tm/compliance/ai-notice",
+        "/api/tm/platform/options",
     ):
         response = client.get(path)
         assert response.status_code not in {404, 405}, f"{path} -> {response.status_code}"
