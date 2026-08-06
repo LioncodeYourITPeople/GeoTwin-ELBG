@@ -10,27 +10,32 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
+from auth.pilot_scope import allowed_pilot_cases
 from broker.historization import count_observations_by_entity_type
+from broker.service import broker_is_configured, ping_broker
+from catalog.map_layers import get_map_layer, layer_to_dict
 from files.service import garage_is_configured
 from map.facility_alerts import DEFAULT_ALERT_MAX_AGE_HOURS, fetch_active_alerts
 from pipelines.run import list_graph_names
 from sources.health import check_source
-from sources.registry import external_api_sources, get_reference, list_references
+from sources.pilot_regions import PILOT_REGIONS
+from sources.registry import external_api_sources, get_reference
 
 from app.data_health import build_platform_data_health
 from app.dependencies.database import get_async_session
-from app.dependencies.roles import RequireAdmin, RequireAuthenticated
+from app.dependencies.roles import RequireAdmin, RequireAuthenticated, RequireOperator
 from app.municipal_reports import generate_municipal_report, list_municipal_reports
 from app.platform_analytics import build_platform_analytics
 from app.platform_health import check_platform_dependencies
 from app.platform_overview import build_platform_overview
 from app.routers import alerts as alerts_mod
 from app.routers import broker as broker_mod
+from app.routers import catalog as catalog_mod
 from app.routers import ml as ml_mod
 from app.routers import ngsi_ld as ngsi_ld_mod
 from app.routers import pipelines as pipelines_mod
@@ -47,6 +52,7 @@ from app.routers.catalog import router as catalog_router
 from app.routers.compliance import router as compliance_router
 from app.routers.files import router as files_router
 from app.routers.layers import router as layers_router
+from app.routers.map import list_map_layers
 from app.routers.map import router as map_router
 from app.routers.me import router as me_router
 from app.routers.ml import router as ml_router
@@ -59,24 +65,47 @@ from app.routers.scenarios import router as scenarios_router
 from app.routers.sharing import router as sharing_router
 from app.routers.sources import router as sources_router
 from app.schemas.auth import TwinLoginRequest, TwinLoginResponse
+from app.schemas.ml import (
+    BuildDatasetRequest,
+    InferenceRunRequest,
+    LstmPathsRequest,
+    LstmTuneRequest,
+    PromoteModelRequest,
+    RandomForestPathsRequest,
+    ScoreRandomForestRequest,
+    TrainLstmRequest,
+    TrainRandomForestRequest,
+)
+from app.schemas.proposals import CreateProposalRequest, DecideProposalRequest
+from app.schemas.scenarios import ScenarioCompareRequest, ScenarioRunRequest
+from app.schemas.sharing import (
+    CreateShareRequestBody,
+    DecideShareRequestBody,
+    RevokeGrantBody,
+)
+from app.tm_normalize import (
+    alert_id_from_raw,
+    coords_from_entity,
+    dump,
+    entity_name,
+    entity_pilot,
+    iso_now,
+    map_overall_status,
+    metric_from_entity,
+    pick,
+    to_tm_alert,
+    to_tm_dataset,
+    to_tm_observation,
+    to_tm_proposal,
+    to_tm_scenario_run,
+    to_tm_share_grant,
+    to_tm_share_request,
+)
 
 router = APIRouter(tags=["twin-manager"])
 
-
-def _dump(model: Any) -> Any:
-    if hasattr(model, "model_dump"):
-        return model.model_dump(mode="json")
-    return model
-
-
-def _map_overall_status(value: str | None) -> str:
-    if value in {"ok", "healthy", "up", "success"}:
-        return "ok"
-    if value in {"degraded", "warn", "warning"}:
-        return "degraded"
-    if value in {"error", "unhealthy", "critical", "down", "fail", "failed"}:
-        return "error"
-    return "degraded"
+# Process-local alert ack/dismiss state (best-effort for Manager UX).
+_ALERT_STATE: dict[str, dict[str, Any]] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +123,16 @@ def tm_login(body: TwinLoginRequest) -> TwinLoginResponse:
 # ---------------------------------------------------------------------------
 
 
+async def _broker_status() -> str:
+    if not broker_is_configured():
+        return "degraded"
+    try:
+        await ping_broker()
+        return "ok"
+    except Exception:
+        return "error"
+
+
 @router.get("/platform/status")
 async def tm_platform_status(
     _user: Annotated[User, Depends(RequireAuthenticated)],
@@ -101,11 +140,16 @@ async def tm_platform_status(
     status_map = await check_platform_dependencies()
     dataspace = status_map.get("dataspace")
     ds = dataspace if isinstance(dataspace, dict) else {}
-    aggregate = _map_overall_status(str(ds.get("status") or "ok"))
+    broker_st = await _broker_status()
+    aggregate = map_overall_status(str(ds.get("status") or "ok"))
+    if broker_st == "error":
+        aggregate = "error"
+    elif broker_st == "degraded" and aggregate == "ok":
+        aggregate = "degraded"
     return {
         "status": aggregate,
         "dataspace": ds,
-        "broker": {"status": "ok"},
+        "broker": {"status": broker_st},
         "features": {"ml": True, "sharing": True, "scenarios": True},
     }
 
@@ -133,7 +177,9 @@ async def tm_platform_overview(
     alert_total = 0
     try:
         records = await fetch_active_alerts(session, max_age_hours=DEFAULT_ALERT_MAX_AGE_HOURS)
-        alert_total = len(records)
+        alert_total = len(
+            [r for r in records if alert_id_from_raw(r) not in _ALERT_STATE or not _ALERT_STATE[alert_id_from_raw(r)].get("dismissedAt")]
+        )
     except Exception:
         alert_total = 0
 
@@ -159,7 +205,7 @@ async def tm_platform_overview(
     ]
     return {
         "metrics": metrics,
-        "updatedAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "updatedAt": iso_now(),
     }
 
 
@@ -170,24 +216,23 @@ async def tm_platform_data_health(
 ) -> dict[str, Any]:
     report = await build_platform_data_health(session, user)
     product = platform_mod._data_health_response(report)
-    payload = _dump(product)
+    payload = dump(product)
     feeds = [
         {
             "id": check["id"],
             "label": check["label"],
-            "status": _map_overall_status(check.get("status")),
+            "status": map_overall_status(check.get("status")),
             "detail": check.get("detail"),
         }
         for check in payload.get("checks") or []
     ]
     return {
-        "status": _map_overall_status(payload.get("overall")),
+        "status": map_overall_status(payload.get("overall")),
         "feeds": feeds,
         "historization": {"status": "ok"},
         "pipelines": {
-            "status": _map_overall_status(payload.get("overall")),
+            "status": map_overall_status(payload.get("overall")),
         },
-        # Product fields retained as extras for richer Twin Manager clients.
         "overall": payload.get("overall"),
         "checked_at": payload.get("checked_at"),
         "checks": payload.get("checks"),
@@ -203,7 +248,7 @@ async def tm_platform_analytics(
     session: AsyncSession = Depends(get_async_session),
 ) -> dict[str, Any]:
     analytics = await build_platform_analytics(session, user)
-    raw = _dump(analytics)
+    raw = dump(analytics)
     series: list[dict[str, Any]] = []
     for key, label in (
         ("observations_by_day", "Observations by day"),
@@ -225,7 +270,7 @@ async def tm_platform_analytics(
         series.append({"id": key, "label": label, "points": points})
     return {
         "series": series,
-        "updatedAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "updatedAt": iso_now(),
         **raw,
     }
 
@@ -239,7 +284,7 @@ async def tm_platform_reports(
     reports = await list_municipal_reports(user, pilot_case=pilot_case, limit=limit)
     items = []
     for entry in reports.items:
-        raw = _dump(entry)
+        raw = dump(entry)
         items.append(
             {
                 "id": raw.get("report_id") or raw.get("id"),
@@ -278,7 +323,7 @@ async def tm_platform_reports_generate(
         entry = await generate_municipal_report(session, user, pilot_case=pilot)
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
-    raw = _dump(entry)
+    raw = dump(entry)
     return {
         "accepted": True,
         "reportId": raw.get("report_id"),
@@ -299,7 +344,7 @@ async def tm_list_sources(
     product = await sources_mod.list_sources(_user=_user)
     items = []
     for src in product.sources:
-        raw = _dump(src)
+        raw = dump(src)
         items.append(
             {
                 "id": raw["id"],
@@ -317,7 +362,7 @@ async def tm_sources_registry(
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> dict[str, Any]:
     refs = await sources_mod.list_source_registry(_user=_user)
-    return {"items": [_dump(ref) for ref in refs]}
+    return {"items": [dump(ref) for ref in refs]}
 
 
 @router.get("/sources/{source_id}/health")
@@ -340,7 +385,7 @@ async def tm_source_health(
     return {
         "id": source_id,
         "status": src_status,
-        "checkedAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "checkedAt": iso_now(),
         "detail": health.detail,
         "configured": health.configured,
         "reachable": health.reachable,
@@ -358,7 +403,7 @@ async def tm_list_pipelines(
     _user: Annotated[User, Depends(RequireAdmin)],
 ) -> dict[str, Any]:
     product = await pipelines_mod.list_pipelines(_user=_user)
-    return {"items": [_dump(g) for g in product.graphs]}
+    return {"items": [dump(g) for g in product.graphs]}
 
 
 class TmBackfillBody(BaseModel):
@@ -389,7 +434,6 @@ async def tm_pipelines_backfill(
 
     sources = body.sources
     if not sources and body.graph and body.graph != "all":
-        # Best-effort: treat named graph as a backfill source hint when product supports it.
         sources = ["all"]
 
     product_body = BackfillRequest(
@@ -401,7 +445,7 @@ async def tm_pipelines_backfill(
         dataset_output=body.dataset_output,
     )
     result = await pipelines_mod.backfill_sources(body=product_body, _user=user)
-    raw = _dump(result)
+    raw = dump(result)
     return {
         "accepted": True,
         "graph": body.graph or "all",
@@ -417,12 +461,12 @@ async def tm_run_pipeline(
     user: Annotated[User, Depends(RequireAdmin)],
 ) -> dict[str, Any]:
     result = await pipelines_mod.run_pipeline(graph_name=graph_name, _user=user)
-    raw = _dump(result)
+    raw = dump(result)
     return {"accepted": True, "graph": graph_name, **raw}
 
 
 # ---------------------------------------------------------------------------
-# NGSI-LD list envelope
+# NGSI-LD
 # ---------------------------------------------------------------------------
 
 
@@ -469,7 +513,7 @@ async def tm_historization(
     user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> dict[str, Any]:
     product = await ngsi_ld_mod.read_historization_status(_user=user)
-    raw = _dump(product)
+    raw = dump(product)
     components = [raw.get("timescale"), raw.get("postgis")]
     if any(c in {"unavailable", "error"} for c in components if isinstance(c, str)):
         aggregate = "error"
@@ -495,7 +539,7 @@ async def tm_subscriptions_bootstrap(
     user: Annotated[User, Depends(RequireAdmin)],
 ) -> dict[str, Any]:
     product = await ngsi_ld_mod.bootstrap_subscriptions(_user=user)
-    raw = _dump(product)
+    raw = dump(product)
     return {
         "registered": raw.get("registered", 0),
         "callbackUrl": raw.get("callback_url") or raw.get("callbackUrl"),
@@ -503,9 +547,121 @@ async def tm_subscriptions_bootstrap(
     }
 
 
+@router.get("/ngsi-ld/observations")
+async def tm_observations(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+    type: str | None = None,
+    pilotCase: str | None = None,
+    from_: str | None = Query(default=None, alias="from"),
+    to: str | None = None,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    product = await ngsi_ld_mod.read_observations(
+        user=user,
+        session=session,
+        entity_type=type,
+        pilot_case=pilotCase,
+        since=from_,
+        until=to,
+        limit=limit,
+        offset=offset,
+    )
+    raw = dump(product)
+    items = [to_tm_observation(dump(item) if not isinstance(item, dict) else item) for item in (raw.get("items") or [])]
+    return {
+        "items": items,
+        "total": raw.get("total", len(items)),
+        "limit": raw.get("limit", limit),
+        "offset": raw.get("offset", offset),
+    }
+
+
+@router.get("/ngsi-ld/observations/summary")
+async def tm_observations_summary(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+) -> dict[str, Any]:
+    product = await ngsi_ld_mod.read_observations_summary(user=user, session=session)
+    raw = dump(product)
+    by_type = []
+    for row in raw.get("by_type") or []:
+        if not isinstance(row, dict):
+            row = dump(row)
+        by_type.append(
+            {
+                "entityType": pick(row, "entity_type", "entityType"),
+                "count": pick(row, "count"),
+                "latestObservedAt": pick(row, "latest_observed_at", "latestObservedAt"),
+                **row,
+            }
+        )
+    return {
+        "total": raw.get("total", 0),
+        "byType": by_type,
+        "pilotCases": raw.get("pilot_cases") or raw.get("pilotCases") or [],
+        **raw,
+    }
+
+
+@router.post("/ngsi-ld/seed")
+async def tm_seed(
+    user: Annotated[User, Depends(RequireOperator)],
+) -> dict[str, Any]:
+    product = await ngsi_ld_mod.seed_entities(_user=user)
+    raw = dump(product)
+    return {
+        "seeded": raw.get("seeded", 0),
+        "entityIds": raw.get("entity_ids") or raw.get("entityIds") or [],
+        **raw,
+    }
+
+
+@router.post("/ngsi-ld/flow-test")
+async def tm_flow_test(
+    user: Annotated[User, Depends(RequireAdmin)],
+    session: AsyncSession = Depends(get_async_session),
+) -> dict[str, Any]:
+    product = await ngsi_ld_mod.run_flow_test(_user=user, session=session)
+    raw = dump(product)
+    return {
+        "startedAt": pick(raw, "started_at", "startedAt"),
+        "finishedAt": pick(raw, "finished_at", "finishedAt"),
+        "overall": pick(raw, "overall"),
+        "steps": pick(raw, "steps", default=[]),
+        "entitiesSeeded": pick(raw, "entities_seeded", "entitiesSeeded"),
+        "subscriptionsRegistered": pick(raw, "subscriptions_registered", "subscriptionsRegistered"),
+        **raw,
+    }
+
+
 # ---------------------------------------------------------------------------
-# Alerts / ML / governance / sharing list envelopes
+# Alerts
 # ---------------------------------------------------------------------------
+
+
+async def _collect_tm_alerts(
+    user: User,
+    session: AsyncSession,
+    *,
+    max_age_hours: int,
+    include_dismissed: bool = False,
+) -> list[dict[str, Any]]:
+    product = await alerts_mod.list_active_alerts(
+        user=user,
+        session=session,
+        max_age_hours=max_age_hours,
+    )
+    items: list[dict[str, Any]] = []
+    for alert in product.items:
+        raw = dump(alert)
+        alert_id = alert_id_from_raw(raw)
+        state = _ALERT_STATE.get(alert_id) or {}
+        if state.get("dismissedAt") and not include_dismissed:
+            continue
+        items.append(to_tm_alert(raw, overrides=state))
+    return items
 
 
 @router.get("/alerts/active")
@@ -514,34 +670,122 @@ async def tm_alerts_active(
     session: AsyncSession = Depends(get_async_session),
     max_age_hours: int = Query(DEFAULT_ALERT_MAX_AGE_HOURS, ge=1, le=168),
 ) -> dict[str, Any]:
-    product = await alerts_mod.list_active_alerts(
-        user=user,
-        session=session,
+    items = await _collect_tm_alerts(user, session, max_age_hours=max_age_hours)
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/alerts/{alert_id}")
+async def tm_alert_get(
+    alert_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+    max_age_hours: int = Query(DEFAULT_ALERT_MAX_AGE_HOURS, ge=1, le=168),
+) -> dict[str, Any]:
+    items = await _collect_tm_alerts(
+        user,
+        session,
         max_age_hours=max_age_hours,
+        include_dismissed=True,
     )
-    items = []
-    for alert in product.items:
-        raw = _dump(alert)
-        severity = str(raw.get("risk_level") or "warning").lower()
-        if severity in {"high", "critical"}:
-            severity = "critical"
-        elif severity in {"medium", "moderate", "warning"}:
-            severity = "warning"
-        else:
-            severity = "info"
-        title = f"{raw.get('pollutant', 'Alert')} ({raw.get('risk_level', 'alert')})"
-        items.append(
-            {
-                "id": raw.get("entity_id") or f"{raw.get('pilot_case')}-{raw.get('pollutant')}",
-                "severity": severity,
-                "title": title,
-                "entityId": raw.get("entity_id"),
-                "startedAt": raw.get("observed_at"),
-                "pilotCase": raw.get("pilot_case"),
-                **raw,
-            }
-        )
-    return {"items": items, "total": product.total}
+    for item in items:
+        if item.get("id") == alert_id:
+            return item
+    # Also check state-only (dismissed after expiry from source).
+    if alert_id in _ALERT_STATE:
+        return {"id": alert_id, **_ALERT_STATE[alert_id]}
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
+
+
+class TmAlertNoteBody(BaseModel):
+    note: str | None = None
+
+
+@router.post("/alerts/{alert_id}/acknowledge")
+async def tm_alert_acknowledge(
+    alert_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+    body: TmAlertNoteBody | None = None,
+) -> dict[str, Any]:
+    items = await _collect_tm_alerts(
+        user,
+        session,
+        max_age_hours=DEFAULT_ALERT_MAX_AGE_HOURS,
+        include_dismissed=True,
+    )
+    found = next((item for item in items if item.get("id") == alert_id), None)
+    if found is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
+    state = {
+        **(_ALERT_STATE.get(alert_id) or {}),
+        "acknowledgedAt": iso_now(),
+        "detail": (body.note if body else None),
+    }
+    _ALERT_STATE[alert_id] = state
+    return to_tm_alert(found, overrides=state)
+
+
+@router.post("/alerts/{alert_id}/dismiss")
+async def tm_alert_dismiss(
+    alert_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+    body: TmAlertNoteBody | None = None,
+) -> dict[str, Any]:
+    items = await _collect_tm_alerts(
+        user,
+        session,
+        max_age_hours=DEFAULT_ALERT_MAX_AGE_HOURS,
+        include_dismissed=True,
+    )
+    found = next((item for item in items if item.get("id") == alert_id), None)
+    if found is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
+    state = {
+        **(_ALERT_STATE.get(alert_id) or {}),
+        "dismissedAt": iso_now(),
+        "detail": (body.note if body else None),
+    }
+    _ALERT_STATE[alert_id] = state
+    return to_tm_alert(found, overrides=state)
+
+
+@router.post("/alerts/{alert_id}/proposals", status_code=status.HTTP_201_CREATED)
+async def tm_alert_create_proposal(
+    alert_id: str,
+    user: Annotated[User, Depends(RequireOperator)],
+    session: AsyncSession = Depends(get_async_session),
+    body: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    items = await _collect_tm_alerts(
+        user,
+        session,
+        max_age_hours=DEFAULT_ALERT_MAX_AGE_HOURS,
+        include_dismissed=True,
+    )
+    found = next((item for item in items if item.get("id") == alert_id), None)
+    if found is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
+    body = body or {}
+    request = CreateProposalRequest(
+        source_type="inference_alert",
+        source_id=alert_id,
+        pilot_case=str(found.get("pilotCase") or found.get("pilot_case") or "nestos"),
+        title=str(body.get("title") or found.get("title") or f"Alert {alert_id}"),
+        summary=str(body.get("summary") or found.get("detail") or ""),
+        source_payload=found,
+    )
+    product = await proposals_mod.create_proposal_route(
+        request=request,
+        session=session,
+        user=user,
+    )
+    return to_tm_proposal(dump(product))
+
+
+# ---------------------------------------------------------------------------
+# ML
+# ---------------------------------------------------------------------------
 
 
 @router.get("/ml/jobs")
@@ -549,7 +793,247 @@ async def tm_ml_jobs(
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> dict[str, Any]:
     product = await ml_mod.list_ml_jobs(_user=_user)
-    return {"items": [_dump(job) for job in product.jobs]}
+    return {"items": [dump(job) for job in product.jobs]}
+
+
+class TmMlJobRunBody(BaseModel):
+    params: dict[str, Any] = Field(default_factory=dict)
+    pilotCases: list[str] | None = None
+    pilot_cases: list[str] | None = None
+
+
+_INFERENCE_JOB_IDS = frozenset({"run-inference", "inference-forecast", "inference-score"})
+
+
+@router.post("/ml/jobs/{job_id}/run")
+async def tm_ml_job_run(
+    job_id: str,
+    user: Annotated[User, Depends(RequireAdmin)],
+    body: TmMlJobRunBody | None = None,
+) -> dict[str, Any]:
+    known = {job.id for job in (await ml_mod.list_ml_jobs(_user=user)).jobs}
+    if job_id not in known:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown job: {job_id}")
+
+    params = dict((body.params if body else None) or {})
+    pilots = (body.pilotCases if body else None) or (body.pilot_cases if body else None)
+    if pilots:
+        params.setdefault("pilot_cases", pilots)
+
+    result: Any
+    if job_id == "build-dataset":
+        result = await ml_mod.build_dataset(request=BuildDatasetRequest(**params), _user=user)
+    elif job_id == "train-lstm":
+        result = await ml_mod.train_lstm_model(request=TrainLstmRequest(**params), _user=user)
+    elif job_id == "tune-lstm":
+        result = await ml_mod.tune_lstm_model(request=LstmTuneRequest(**params), _user=user)
+    elif job_id == "evaluate-lstm":
+        result = await ml_mod.evaluate_lstm_model(request=LstmPathsRequest(**params), _user=user)
+    elif job_id == "backtest-lstm":
+        result = await ml_mod.backtest_lstm_model(request=LstmPathsRequest(**params), _user=user)
+    elif job_id == "train-random-forest":
+        result = await ml_mod.train_random_forest_model(
+            request=TrainRandomForestRequest(**params),
+            _user=user,
+        )
+    elif job_id == "evaluate-random-forest":
+        result = await ml_mod.evaluate_random_forest_model(
+            request=RandomForestPathsRequest(**params),
+            _user=user,
+        )
+    elif job_id == "score-random-forest":
+        result = await ml_mod.score_random_forest_model(
+            request=ScoreRandomForestRequest(**params),
+            _user=user,
+        )
+    elif job_id == "run-inference":
+        result = await ml_mod.run_inference(request=InferenceRunRequest(**params), _user=user)
+    elif job_id == "inference-forecast":
+        result = await ml_mod.run_inference_forecast(request=InferenceRunRequest(**params), _user=user)
+    elif job_id == "inference-score":
+        result = await ml_mod.run_inference_score(request=InferenceRunRequest(**params), _user=user)
+    else:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown job: {job_id}")
+
+    raw = dump(result)
+    run_id = pick(raw, "run_id", "runId")
+    return {
+        "accepted": True,
+        "jobId": job_id,
+        "runId": run_id,
+        "status": pick(raw, "status", default="ok"),
+        **raw,
+    }
+
+
+@router.get("/ml/jobs/{job_id}/runs")
+async def tm_ml_job_runs(
+    job_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    known = {job.id for job in (await ml_mod.list_ml_jobs(_user=user)).jobs}
+    if job_id not in known:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown job: {job_id}")
+
+    items: list[dict[str, Any]] = []
+    if job_id in _INFERENCE_JOB_IDS:
+        product = await ml_mod.list_inference_run_history(_user=user, limit=limit)
+        for run in product.runs:
+            raw = dump(run)
+            items.append(
+                {
+                    "runId": pick(raw, "run_id", "runId"),
+                    "jobId": job_id,
+                    "status": pick(raw, "status"),
+                    "startedAt": pick(raw, "started_at", "startedAt"),
+                    "finishedAt": pick(raw, "finished_at", "finishedAt"),
+                    **raw,
+                }
+            )
+    else:
+        product = await ml_mod.list_ml_runs(_user=user, experiment=None, limit=limit)
+        for run in product.runs:
+            raw = dump(run)
+            items.append(
+                {
+                    "runId": pick(raw, "id", "run_id", "runId"),
+                    "jobId": job_id,
+                    "status": pick(raw, "status"),
+                    "startedAt": pick(raw, "created_at", "startedAt", "started_at"),
+                    "finishedAt": pick(raw, "ended_at", "finishedAt", "finished_at"),
+                    **raw,
+                }
+            )
+    return {"items": items}
+
+
+@router.get("/ml/jobs/{job_id}/runs/{run_id}")
+async def tm_ml_job_run_detail(
+    job_id: str,
+    run_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    known = {job.id for job in (await ml_mod.list_ml_jobs(_user=user)).jobs}
+    if job_id not in known:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown job: {job_id}")
+
+    if job_id in _INFERENCE_JOB_IDS:
+        try:
+            detail = await ml_mod.get_inference_run_detail(run_id=run_id, _user=user)
+        except Exception as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found") from exc
+        raw = dump(detail)
+        return {
+            "runId": pick(raw, "run_id", "runId"),
+            "jobId": job_id,
+            "status": pick(raw, "status"),
+            "startedAt": pick(raw, "started_at", "startedAt"),
+            "finishedAt": pick(raw, "finished_at", "finishedAt"),
+            "message": None,
+            "metrics": pick(raw, "metrics", default={}),
+            **raw,
+        }
+
+    product = await ml_mod.list_ml_runs(_user=user, experiment=None, limit=500)
+    for run in product.runs:
+        raw = dump(run)
+        if pick(raw, "id", "run_id", "runId") == run_id:
+            return {
+                "runId": run_id,
+                "jobId": job_id,
+                "status": pick(raw, "status"),
+                "startedAt": pick(raw, "created_at", "startedAt"),
+                "finishedAt": pick(raw, "ended_at", "finishedAt"),
+                "message": None,
+                "metrics": {},
+                **raw,
+            }
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+
+
+@router.get("/ml/ops/models/{name}/versions")
+async def tm_ml_model_versions(
+    name: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    limit: int = 100,
+) -> dict[str, Any]:
+    product = await ml_mod.list_model_registry_versions(model_name=name, _user=user, limit=limit)
+    raw = dump(product)
+    items = []
+    for ver in raw.get("versions") or []:
+        if not isinstance(ver, dict):
+            ver = dump(ver)
+        items.append(
+            {
+                "version": pick(ver, "version"),
+                "stage": pick(ver, "stage"),
+                "runId": pick(ver, "run_id", "runId"),
+                "createdAt": pick(ver, "created_at", "createdAt"),
+                "metrics": pick(ver, "metrics_summary", "metrics", default={}),
+                **ver,
+            }
+        )
+    return {"modelName": name, "items": items, **raw}
+
+
+@router.post("/ml/ops/models/{name}/versions/{v}/promote")
+async def tm_ml_model_promote(
+    name: str,
+    v: int,
+    user: Annotated[User, Depends(RequireAdmin)],
+    body: PromoteModelRequest | None = None,
+) -> dict[str, Any]:
+    request = body or PromoteModelRequest()
+    product = await ml_mod.promote_model_registry_version(
+        model_name=name,
+        version=v,
+        request=request,
+        user=user,
+    )
+    raw = dump(product)
+    return {
+        "modelName": pick(raw, "model_name", "modelName", default=name),
+        "version": pick(raw, "version", default=v),
+        "stage": pick(raw, "stage"),
+        "status": pick(raw, "status", default="completed"),
+        **raw,
+    }
+
+
+@router.post("/ml/inference/run")
+async def tm_inference_run(
+    user: Annotated[User, Depends(RequireAdmin)],
+    body: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    body = body or {}
+    params = {
+        "mode": body.get("mode", "full"),
+        "publish": body.get("publish", False),
+        "check_alerts": body.get("check_alerts", body.get("checkAlerts", True)),
+        "pilot_cases": body.get("pilot_cases") or body.get("pilotCases") or ["nestos", "sandanski"],
+    }
+    for key in ("lstm_model_dir", "rf_model_dir", "dataset_dir"):
+        if key in body:
+            params[key] = body[key]
+        camel = "".join(p.capitalize() if i else p for i, p in enumerate(key.split("_")))
+        # lstmModelDir style
+        parts = key.split("_")
+        camel_key = parts[0] + "".join(p.title() for p in parts[1:])
+        if camel_key in body:
+            params[key] = body[camel_key]
+    product = await ml_mod.run_inference(request=InferenceRunRequest(**params), _user=user)
+    raw = dump(product)
+    return {
+        "runId": pick(raw, "run_id", "runId"),
+        "mode": pick(raw, "mode"),
+        "status": pick(raw, "status"),
+        "startedAt": pick(raw, "started_at", "startedAt"),
+        "finishedAt": pick(raw, "finished_at", "finishedAt"),
+        "errors": pick(raw, "errors", default=[]),
+        "warnings": pick(raw, "warnings", default=[]),
+        **raw,
+    }
 
 
 @router.get("/ml/inference/status")
@@ -557,13 +1041,20 @@ async def tm_inference_status(
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> dict[str, Any]:
     product = await ml_mod.get_inference_status(_user=_user)
-    raw = _dump(product)
+    raw = dump(product)
     models = {
         "lstm": bool(raw.get("lstm_model_available")),
         "randomForest": bool(raw.get("rf_model_available")),
     }
     aggregate = "ok" if any(models.values()) else "degraded"
     latest = raw.get("latest_run")
+    if isinstance(latest, dict):
+        latest = {
+            "runId": pick(latest, "run_id", "runId"),
+            "status": pick(latest, "status"),
+            "finishedAt": pick(latest, "finished_at", "finishedAt"),
+            **latest,
+        }
     return {
         "status": aggregate,
         "modelsAvailable": models,
@@ -572,12 +1063,17 @@ async def tm_inference_status(
     }
 
 
+# ---------------------------------------------------------------------------
+# Scenarios
+# ---------------------------------------------------------------------------
+
+
 @router.get("/scenarios/readiness")
 async def tm_scenario_readiness(
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> dict[str, Any]:
     product = await scenarios_mod.get_scenario_readiness(_user=_user)
-    raw = _dump(product)
+    raw = dump(product)
     return {
         "ready": bool(raw.get("ready")),
         "checks": {
@@ -588,6 +1084,131 @@ async def tm_scenario_readiness(
         "detail": raw.get("message"),
         **raw,
     }
+
+
+@router.post("/scenarios/run")
+async def tm_scenario_run(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    background_tasks: BackgroundTasks,
+    body: dict[str, Any],
+) -> dict[str, Any]:
+    # Accept camelCase or snake_case.
+    scenario = body.get("scenario") or {}
+    if isinstance(scenario, dict):
+        interventions = []
+        for item in scenario.get("interventions") or []:
+            if not isinstance(item, dict):
+                continue
+            interventions.append(
+                {
+                    "type": item.get("type"),
+                    "pilot_cases": item.get("pilot_cases") or item.get("pilotCases"),
+                    "params": item.get("params") or {},
+                }
+            )
+        scenario_payload = {
+            "name": scenario.get("name"),
+            "description": scenario.get("description") or "",
+            "interventions": interventions,
+        }
+    else:
+        scenario_payload = scenario
+    request_data = {
+        "scenario": scenario_payload,
+        "pilot_cases": body.get("pilot_cases") or body.get("pilotCases") or ["nestos", "sandanski"],
+        "forecast_horizons_hours": body.get("forecast_horizons_hours")
+        or body.get("forecastHorizonsHours")
+        or [48, 72],
+        "lstm_model_dir": body.get("lstm_model_dir") or body.get("lstmModelDir"),
+        "rf_model_dir": body.get("rf_model_dir") or body.get("rfModelDir"),
+        "dataset_dir": body.get("dataset_dir") or body.get("datasetDir"),
+        "history_days": body.get("history_days") or body.get("historyDays") or 90,
+    }
+    request = ScenarioRunRequest.model_validate(request_data)
+    product = await scenarios_mod.run_scenario(
+        request=request,
+        background_tasks=background_tasks,
+        _user=user,
+    )
+    return to_tm_scenario_run(dump(product))
+
+
+@router.get("/scenarios/runs")
+async def tm_scenario_runs(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict[str, Any]:
+    product = await scenarios_mod.list_scenario_run_history(_user=user, limit=limit)
+    raw = dump(product)
+    runs = raw.get("runs") or raw.get("items") or []
+    items = [to_tm_scenario_run(dump(r) if not isinstance(r, dict) else r) for r in runs]
+    return {"items": items}
+
+
+@router.get("/scenarios/runs/{run_id}")
+async def tm_scenario_run_detail(
+    run_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    product = await scenarios_mod.get_scenario_run_detail(run_id=run_id, _user=user)
+    raw = dump(product)
+    out = to_tm_scenario_run(raw)
+    if "scenario_definition" in raw:
+        out["scenarioDefinition"] = raw["scenario_definition"]
+    return out
+
+
+@router.post("/scenarios/compare")
+async def tm_scenario_compare(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    body: dict[str, Any],
+) -> dict[str, Any]:
+    request = ScenarioCompareRequest.model_validate(
+        {
+            "baseline_run_id": body.get("baseline_run_id") or body.get("baselineRunId"),
+            "scenario_run_ids": body.get("scenario_run_ids") or body.get("scenarioRunIds") or [],
+        }
+    )
+    product = await scenarios_mod.compare_scenarios(request=request, _user=user)
+    raw = dump(product)
+    entries = []
+    for entry in raw.get("entries") or []:
+        if not isinstance(entry, dict):
+            entry = dump(entry)
+        entries.append(
+            {
+                "runId": pick(entry, "run_id", "runId"),
+                "scenarioName": pick(entry, "scenario_name", "scenarioName"),
+                "status": pick(entry, "status"),
+                "summary": {
+                    "avgDeltaPm25": pick(entry, "avg_delta_pm25"),
+                    "avgDeltaNo2": pick(entry, "avg_delta_no2"),
+                    "improvedCount": pick(entry, "improved_count"),
+                    "worsenedCount": pick(entry, "worsened_count"),
+                },
+                **entry,
+            }
+        )
+    return {
+        "baselineRunId": pick(raw, "baseline_run_id", "baselineRunId"),
+        "entries": entries,
+        **raw,
+    }
+
+
+@router.get("/scenarios/runs/{run_id}/export")
+async def tm_scenario_export(
+    run_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    format: str = Query(default="json"),
+) -> Any:
+    fmt = format if format in {"csv", "json"} else "json"
+    return await scenarios_mod.export_scenario_run(run_id=run_id, _user=user, format=fmt)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# Governance / sharing
+# ---------------------------------------------------------------------------
 
 
 @router.get("/proposals")
@@ -607,19 +1228,85 @@ async def tm_list_proposals(
         pilot_case=pilot_case,
         limit=limit,
     )
-    items = []
-    for proposal in product.proposals:
-        raw = _dump(proposal)
-        items.append(
+    items = [to_tm_proposal(dump(p)) for p in product.proposals]
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/proposals/{proposal_id}")
+async def tm_get_proposal(
+    proposal_id: str,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    product = await proposals_mod.get_proposal_route(
+        proposal_id=proposal_id,
+        session=session,
+        _user=user,
+    )
+    raw = dump(product)
+    out = to_tm_proposal(raw)
+    comments = []
+    for comment in raw.get("comments") or []:
+        if not isinstance(comment, dict):
+            comment = dump(comment)
+        comments.append(
             {
-                "id": raw.get("proposal_id") or raw.get("id"),
-                "title": raw.get("title"),
-                "status": raw.get("status"),
-                "createdAt": raw.get("created_at"),
-                **raw,
+                "id": pick(comment, "comment_id", "id"),
+                "body": pick(comment, "body"),
+                "createdAt": pick(comment, "created_at", "createdAt"),
+                **comment,
             }
         )
-    return {"items": items, "total": len(items)}
+    out["comments"] = comments
+    return out
+
+
+@router.post("/proposals", status_code=status.HTTP_201_CREATED)
+async def tm_create_proposal(
+    body: dict[str, Any],
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    user: Annotated[User, Depends(RequireOperator)],
+) -> dict[str, Any]:
+    request = CreateProposalRequest.model_validate(
+        {
+            "source_type": body.get("source_type") or body.get("sourceType") or "inference_alert",
+            "source_id": body.get("source_id") or body.get("sourceId") or "manual",
+            "pilot_case": body.get("pilot_case") or body.get("pilotCase") or "nestos",
+            "title": body.get("title"),
+            "summary": body.get("summary") or "",
+            "source_payload": body.get("source_payload") or body.get("sourcePayload") or {},
+            "transparency": body.get("transparency"),
+        }
+    )
+    product = await proposals_mod.create_proposal_route(
+        request=request,
+        session=session,
+        user=user,
+    )
+    return to_tm_proposal(dump(product))
+
+
+@router.post("/proposals/{proposal_id}/decide")
+async def tm_decide_proposal(
+    proposal_id: str,
+    body: dict[str, Any],
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    user: Annotated[User, Depends(RequireOperator)],
+) -> dict[str, Any]:
+    request = DecideProposalRequest.model_validate(
+        {
+            "action": body.get("action"),
+            "rationale": body.get("rationale") or "",
+            "adapted_payload": body.get("adapted_payload") or body.get("adaptedPayload"),
+        }
+    )
+    product = await proposals_mod.decide_proposal_route(
+        proposal_id=proposal_id,
+        request=request,
+        session=session,
+        user=user,
+    )
+    return to_tm_proposal(dump(product))
 
 
 @router.get("/notifications")
@@ -633,17 +1320,17 @@ async def tm_list_notifications(
         user=user,
         limit=limit,
     )
-    raw = _dump(product)
+    raw = dump(product)
     notes = raw.get("notifications") or raw.get("items") or []
     items = []
     for note in notes:
         if not isinstance(note, dict):
-            note = _dump(note)
+            note = dump(note)
         items.append(
             {
                 "id": note.get("notification_id") or note.get("id"),
                 "title": note.get("title") or note.get("body") or "Notification",
-                "read": bool(note.get("read") or note.get("is_read")),
+                "read": bool(note.get("read") or note.get("is_read") or note.get("read_at")),
                 "createdAt": note.get("created_at"),
                 "href": None,
                 **note,
@@ -665,26 +1352,49 @@ async def tm_sharing_requests(
         status_filter=status_filter,
         limit=limit,
     )
-    raw = _dump(product)
+    raw = dump(product)
     requests = raw.get("requests") or []
-    items = []
-    for req in requests:
-        if not isinstance(req, dict):
-            req = _dump(req)
-        items.append(
-            {
-                "id": req.get("request_id") or req.get("id"),
-                "datasetId": req.get("dataset_id"),
-                "providerPilot": req.get("provider_pilot"),
-                "consumerPilot": req.get("consumer_pilot"),
-                "purpose": req.get("purpose"),
-                "status": req.get("status"),
-                "createdAt": req.get("created_at"),
-                "updatedAt": req.get("updated_at"),
-                **req,
-            }
-        )
+    items = [to_tm_share_request(dump(r) if not isinstance(r, dict) else r) for r in requests]
     return {"items": items, "total": raw.get("total", len(items))}
+
+
+@router.post("/sharing/requests", status_code=status.HTTP_201_CREATED)
+async def tm_sharing_create_request(
+    body: dict[str, Any],
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    product_body = CreateShareRequestBody(
+        dataset_id=body.get("datasetId") or body.get("dataset_id"),
+        consumer_pilot=body.get("consumerPilot") or body.get("consumer_pilot"),
+        purpose=body.get("purpose") or "cross-border-research",
+    )
+    product = await sharing_mod.post_share_request(
+        body=product_body,
+        user=user,
+        session=session,
+    )
+    return to_tm_share_request(dump(product))
+
+
+@router.post("/sharing/requests/{request_id}/decide")
+async def tm_sharing_decide(
+    request_id: str,
+    body: dict[str, Any],
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    product_body = DecideShareRequestBody(
+        action=body.get("action", "approve"),
+        rationale=body.get("rationale"),
+    )
+    product = await sharing_mod.post_decide_share_request(
+        request_id=request_id,
+        body=product_body,
+        user=user,
+        session=session,
+    )
+    return to_tm_share_request(dump(product))
 
 
 @router.get("/sharing/grants")
@@ -698,26 +1408,27 @@ async def tm_sharing_grants(
         session=session,
         dataset_id=dataset_id,
     )
-    raw = _dump(product)
+    raw = dump(product)
     grants = raw.get("grants") or []
-    items = []
-    for grant in grants:
-        if not isinstance(grant, dict):
-            grant = _dump(grant)
-        items.append(
-            {
-                "id": grant.get("grant_id") or grant.get("id"),
-                "requestId": grant.get("request_id"),
-                "datasetId": grant.get("dataset_id"),
-                "providerPilot": grant.get("provider_pilot"),
-                "consumerPilot": grant.get("consumer_pilot"),
-                "expiresAt": grant.get("expires_at"),
-                "revokedAt": grant.get("revoked_at"),
-                "createdAt": grant.get("created_at"),
-                **grant,
-            }
-        )
+    items = [to_tm_share_grant(dump(g) if not isinstance(g, dict) else g) for g in grants]
     return {"items": items, "total": raw.get("total", len(items))}
+
+
+@router.post("/sharing/grants/{grant_id}/revoke")
+async def tm_sharing_revoke(
+    grant_id: str,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    body: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    product_body = RevokeGrantBody(rationale=(body or {}).get("rationale"))
+    product = await sharing_mod.post_revoke_grant(
+        grant_id=grant_id,
+        body=product_body,
+        user=user,
+        session=session,
+    )
+    return to_tm_share_grant(dump(product))
 
 
 @router.get("/sharing/audit")
@@ -733,12 +1444,12 @@ async def tm_sharing_audit(
         request_id=request_id,
         limit=limit,
     )
-    raw = _dump(product)
+    raw = dump(product)
     events = raw.get("events") or raw.get("items") or []
     items = []
     for evt in events:
         if not isinstance(evt, dict):
-            evt = _dump(evt)
+            evt = dump(evt)
         items.append(
             {
                 "id": evt.get("event_id") or evt.get("id"),
@@ -752,6 +1463,304 @@ async def tm_sharing_audit(
             }
         )
     return {"items": items}
+
+
+# ---------------------------------------------------------------------------
+# Catalog / map
+# ---------------------------------------------------------------------------
+
+
+@router.get("/catalog/datasets")
+async def tm_catalog_datasets(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    # Open datasets are public on product API; still require auth on /api/tm.
+    product = await catalog_mod.list_open_datasets()
+    items = [to_tm_dataset(dump(ds)) for ds in product.items]
+    return {"items": items, "total": product.total}
+
+
+@router.get("/catalog/datasets/{dataset_id}")
+async def tm_catalog_dataset(
+    dataset_id: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    product = await catalog_mod.read_open_dataset(dataset_id=dataset_id)
+    return to_tm_dataset(dump(product))
+
+
+@router.get("/map/layers")
+async def tm_map_layers(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+    group: str | None = None,
+    pilot_region: str | None = None,
+    kind: str | None = None,
+) -> dict[str, Any]:
+    product = await list_map_layers(group=group, pilot_region=pilot_region, kind=kind)
+    items = []
+    for layer in product.get("items") or []:
+        raw = dict(layer)
+        items.append(
+            {
+                "id": raw.get("id"),
+                "name": raw.get("title") or raw.get("name") or raw.get("id"),
+                "kind": raw.get("kind"),
+                "pilotCase": raw.get("pilot_region") or raw.get("pilotCase"),
+                "href": raw.get("geojson_url") or raw.get("tiles_url_template") or raw.get("href"),
+                **raw,
+            }
+        )
+    return {"items": items, "total": len(items), "layer_groups": product.get("layer_groups")}
+
+
+@router.get("/map/layers/{layer_id}")
+async def tm_map_layer_detail(
+    layer_id: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    layer = get_map_layer(layer_id)
+    if layer is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found")
+    raw = layer_to_dict(layer)
+    href = raw.get("geojson_url") or raw.get("tiles_url_template")
+    return {
+        "id": raw.get("id"),
+        "name": raw.get("title") or raw.get("id"),
+        "kind": raw.get("kind"),
+        "pilotCase": raw.get("pilot_region"),
+        "href": href,
+        "tileUrlTemplate": raw.get("tiles_url_template"),
+        "bbox": None,
+        "style": raw.get("style"),
+        "legend": None,
+        **raw,
+    }
+
+
+@router.get("/map/stations")
+async def tm_map_stations(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+    pilotCase: str | None = None,
+    type: str | None = Query(default="AirQualityObserved,PointOfInterest"),
+) -> dict[str, Any]:
+    types = [t.strip() for t in (type or "").split(",") if t.strip()] or [
+        "AirQualityObserved",
+        "PointOfInterest",
+    ]
+    items: list[dict[str, Any]] = []
+    for entity_type in types:
+        try:
+            entities = await broker_mod.list_entities(
+                user=user,
+                session=session,
+                type=entity_type,
+                id=None,
+                attrs=None,
+                q=None,
+                limit=200,
+                offset=None,
+                geometry=None,
+                georel=None,
+                coordinates=None,
+                geoproperty=None,
+                timerel=None,
+                timeAt=None,
+                endTimeAt=None,
+            )
+        except HTTPException:
+            continue
+        for entity in entities:
+            coords = coords_from_entity(entity)
+            if coords is None:
+                continue
+            lon, lat = coords
+            pilot = entity_pilot(entity)
+            if pilotCase and pilot and pilot != pilotCase:
+                continue
+            items.append(
+                {
+                    "id": entity.get("id"),
+                    "name": entity_name(entity),
+                    "type": entity.get("type") or entity_type,
+                    "lon": lon,
+                    "lat": lat,
+                    "pilotCase": pilot,
+                }
+            )
+    return {"items": items}
+
+
+@router.get("/map/heatmap")
+async def tm_map_heatmap(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+    metric: str = Query(...),
+    from_: str | None = Query(default=None, alias="from"),
+    to: str | None = None,
+    pilotCase: str | None = None,
+) -> dict[str, Any]:
+    items: list[dict[str, Any]] = []
+    try:
+        entities = await broker_mod.list_entities(
+            user=user,
+            session=session,
+            type="AirQualityObserved",
+            id=None,
+            attrs=None,
+            q=None,
+            limit=200,
+            offset=None,
+            geometry=None,
+            georel=None,
+            coordinates=None,
+            geoproperty=None,
+            timerel=None,
+            timeAt=None,
+            endTimeAt=None,
+        )
+    except HTTPException:
+        entities = []
+    for entity in entities:
+        coords = coords_from_entity(entity)
+        if coords is None:
+            continue
+        value = metric_from_entity(entity, metric)
+        if value is None:
+            continue
+        pilot = entity_pilot(entity)
+        if pilotCase and pilot and pilot != pilotCase:
+            continue
+        items.append({"lon": coords[0], "lat": coords[1], "value": value})
+    return {
+        "metric": metric,
+        "from": from_,
+        "to": to,
+        "items": items,
+    }
+
+
+@router.get("/map/basemap")
+async def tm_map_basemap(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+    pilotCase: str | None = None,
+) -> dict[str, Any]:
+    region = next((r for r in PILOT_REGIONS if r.region_id == (pilotCase or "nestos")), PILOT_REGIONS[0])
+    bbox = [region.bbox.west, region.bbox.south, region.bbox.east, region.bbox.north]
+    center = [
+        (region.bbox.west + region.bbox.east) / 2,
+        (region.bbox.south + region.bbox.north) / 2,
+    ]
+    return {"center": center, "zoom": 11, "bbox": bbox}
+
+
+# ---------------------------------------------------------------------------
+# Privacy / me / compliance / audit
+# ---------------------------------------------------------------------------
+
+
+@router.get("/me")
+async def tm_me(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    return {
+        "username": user.username or user.sub,
+        "roles": sorted(user.roles),
+        "pilotCases": list(allowed_pilot_cases(user)),
+        "sub": user.sub,
+        "email": user.email,
+        "name": user.name,
+    }
+
+
+@router.get("/privacy/me/export")
+async def tm_privacy_export(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+) -> dict[str, Any]:
+    from db.gdpr import export_user_data
+
+    data = await export_user_data(session, user.sub)
+    return {
+        "exportedAt": data.get("exported_at") or iso_now(),
+        "subject": user.username or user.sub,
+        "data": data,
+    }
+
+
+@router.post("/privacy/me/erasure-request", status_code=status.HTTP_202_ACCEPTED)
+async def tm_privacy_erasure(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+    body: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    from app.routers.privacy import request_erasure
+    from app.schemas.privacy import ErasureRequestBody
+
+    rationale = (body or {}).get("rationale") or (body or {}).get("reason")
+    product = await request_erasure(
+        body=ErasureRequestBody(reason=rationale),
+        user=user,
+        session=session,
+    )
+    raw = dump(product)
+    return {
+        "accepted": True,
+        "requestId": pick(raw, "request_id", "requestId"),
+        "status": pick(raw, "status", default="queued"),
+        **raw,
+    }
+
+
+@router.get("/compliance/ai-notice")
+async def tm_ai_notice(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    from app.routers.compliance import get_ai_notice
+
+    product = await get_ai_notice()
+    raw = dump(product)
+    return {
+        "title": "AI system notice",
+        "body": pick(raw, "disclaimer_en", "disclaimer", "body")
+        or "Advisory outputs only; human review required.",
+        "regulationRefs": pick(raw, "regulation_refs", "regulationRefs", default=["EU AI Act — limited risk"]),
+        "updatedAt": "2026-01-01T00:00:00Z",
+        **raw,
+    }
+
+
+@router.get("/admin/audit/access")
+async def tm_admin_audit_access(
+    user: Annotated[User, Depends(RequireAdmin)],
+    session: AsyncSession = Depends(get_async_session),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    from app.routers.admin_audit import list_access_audit
+
+    product = await list_access_audit(
+        _admin=user,
+        session=session,
+        limit=limit,
+        offset=offset,
+    )
+    raw = dump(product)
+    items = []
+    for evt in raw.get("items") or []:
+        if not isinstance(evt, dict):
+            evt = dump(evt)
+        items.append(
+            {
+                "id": pick(evt, "event_id", "id"),
+                "actor": pick(evt, "actor_sub_hash", "actor"),
+                "action": pick(evt, "method", "action"),
+                "resource": pick(evt, "path", "resource", "resource_id"),
+                "createdAt": pick(evt, "created_at", "createdAt"),
+                **evt,
+            }
+        )
+    return {"items": items, "total": raw.get("total", len(items))}
 
 
 # ---------------------------------------------------------------------------

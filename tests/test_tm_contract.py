@@ -1,0 +1,333 @@
+"""Twin Manager v1 management route and shape smoke tests."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from fastapi.testclient import TestClient
+
+from auth.models import User
+from app.dependencies.roles import RequireAdmin, RequireAuthenticated
+from app.main import app
+from app.routers import tm as tm_mod
+
+
+def _override_user(*roles: str, pilot_case: str = "nestos"):
+    user = User(
+        sub="test-user",
+        username="tester",
+        roles=frozenset(roles),
+        claims={"pilotCase": pilot_case},
+    )
+
+    def dependency() -> User:
+        return user
+
+    return dependency
+
+
+def test_tm_extended_capability_routes_exist():
+    client = TestClient(app)
+    for method, path in (
+        ("GET", "/api/tm/alerts/some-id"),
+        ("POST", "/api/tm/alerts/some-id/acknowledge"),
+        ("POST", "/api/tm/alerts/some-id/dismiss"),
+        ("POST", "/api/tm/ml/jobs/train-lstm/run"),
+        ("GET", "/api/tm/ml/jobs/train-lstm/runs"),
+        ("GET", "/api/tm/map/layers/some-layer"),
+        ("GET", "/api/tm/map/stations"),
+        ("GET", "/api/tm/map/heatmap?metric=pm25"),
+        ("GET", "/api/tm/map/basemap"),
+        ("GET", "/api/tm/scenarios/runs"),
+        ("GET", "/api/tm/privacy/me/export"),
+        ("GET", "/api/tm/compliance/ai-notice"),
+    ):
+        response = client.request(method, path)
+        assert response.status_code not in {404, 405}, f"{method} {path} -> {response.status_code}"
+
+
+def test_tm_overview_metrics_shape():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        with (
+            patch("app.routers.tm.build_platform_overview", new_callable=AsyncMock) as overview,
+            patch(
+                "app.routers.tm.count_observations_by_entity_type",
+                new_callable=AsyncMock,
+                return_value={},
+            ),
+            patch("app.routers.tm.fetch_active_alerts", new_callable=AsyncMock, return_value=[]),
+            patch("app.routers.tm.list_graph_names", return_value=["all", "eea"]),
+            patch("app.routers.tm.external_api_sources", return_value=[object(), object()]),
+        ):
+            overview.return_value = MagicMock(groups=[])
+            response = client.get("/api/tm/platform/overview")
+        assert response.status_code == 200
+        payload = response.json()
+        assert isinstance(payload["metrics"], list)
+        assert all("id" in m and "label" in m and "value" in m for m in payload["metrics"])
+        assert "updatedAt" in payload
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_sources_items_envelope():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        source = MagicMock()
+        source.model_dump = MagicMock(
+            return_value={"id": "ecmwf", "name": "ECMWF", "configured": True}
+        )
+        with patch(
+            "app.routers.tm.sources_mod.list_sources",
+            new_callable=AsyncMock,
+            return_value=MagicMock(sources=[source]),
+        ):
+            response = client.get("/api/tm/sources")
+        assert response.status_code == 200
+        payload = response.json()
+        assert "items" in payload
+        assert payload["items"][0]["id"] == "ecmwf"
+        assert payload["items"][0]["name"] == "ECMWF"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_me_includes_pilot_cases():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("admin", pilot_case="nestos")
+    client = TestClient(app)
+    try:
+        with patch(
+            "app.routers.tm.allowed_pilot_cases",
+            return_value=("nestos", "sandanski"),
+        ):
+            response = client.get("/api/tm/me")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["username"] == "tester"
+        assert "admin" in payload["roles"]
+        assert payload["pilotCases"] == ["nestos", "sandanski"]
+        assert payload["sub"] == "test-user"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_privacy_erasure_accepted():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        with patch(
+            "app.routers.privacy.request_erasure",
+            new_callable=AsyncMock,
+            return_value=MagicMock(
+                model_dump=MagicMock(
+                    return_value={
+                        "request_id": "er-1",
+                        "status": "pending",
+                        "message": "queued",
+                    }
+                )
+            ),
+        ):
+            response = client.post("/api/tm/privacy/me/erasure-request", json={"rationale": "test"})
+        assert response.status_code == 202
+        payload = response.json()
+        assert payload["accepted"] is True
+        assert payload["requestId"] == "er-1"
+        assert payload["status"] == "pending"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_map_layers_have_name():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        with patch(
+            "app.routers.tm.list_map_layers",
+            new_callable=AsyncMock,
+            return_value={
+                "items": [{"id": "ndvi-nestos", "title": "NDVI Nestos", "kind": "raster_cog"}],
+                "layer_groups": [],
+                "total": 1,
+            },
+        ):
+            response = client.get("/api/tm/map/layers")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["items"][0]["name"] == "NDVI Nestos"
+        assert payload["items"][0]["id"] == "ndvi-nestos"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_map_basemap():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        response = client.get("/api/tm/map/basemap")
+        assert response.status_code == 200
+        payload = response.json()
+        assert len(payload["center"]) == 2
+        assert len(payload["bbox"]) == 4
+        assert isinstance(payload["zoom"], int | float)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_map_stations_passes_broker_offset():
+    """Direct calls to broker handlers must not leak FastAPI Query defaults."""
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+
+    async def _list_entities(**kwargs):
+        from fastapi.params import Query as QueryParam
+
+        assert not isinstance(kwargs.get("offset"), QueryParam)
+        assert not isinstance(kwargs.get("limit"), QueryParam)
+        assert kwargs.get("offset") is None or isinstance(kwargs.get("offset"), int)
+        return []
+
+    try:
+        with patch("app.routers.tm.broker_mod.list_entities", side_effect=_list_entities):
+            response = client.get("/api/tm/map/stations")
+        assert response.status_code == 200
+        assert response.json() == {"items": []}
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_alerts_ack_dismiss_flow():
+    tm_mod._ALERT_STATE.clear()
+    app.dependency_overrides[RequireAuthenticated] = _override_user("municipal-employee")
+    client = TestClient(app)
+
+    alert_item = MagicMock()
+    alert_item.model_dump = MagicMock(
+        return_value={
+            "entity_id": "urn:ngsi-ld:Alert:1",
+            "pilot_case": "nestos",
+            "pollutant": "pm25",
+            "risk_level": "high",
+            "observed_at": "2026-08-04T10:00:00Z",
+            "origin_pilot": "nestos",
+            "federation_kind": "local",
+            "source": "inference",
+            "value": 48.0,
+            "threshold": 25.0,
+        }
+    )
+
+    async def _list_active(**_kwargs):
+        return MagicMock(items=[alert_item], total=1)
+
+    try:
+        with patch("app.routers.tm.alerts_mod.list_active_alerts", side_effect=_list_active):
+            active = client.get("/api/tm/alerts/active")
+            assert active.status_code == 200
+            items = active.json()["items"]
+            assert len(items) == 1
+            assert items[0]["id"] == "urn:ngsi-ld:Alert:1"
+            assert items[0]["severity"] == "critical"
+
+            ack = client.post("/api/tm/alerts/urn:ngsi-ld:Alert:1/acknowledge", json={"note": "seen"})
+            assert ack.status_code == 200
+            assert ack.json()["acknowledgedAt"]
+
+            dismiss = client.post("/api/tm/alerts/urn:ngsi-ld:Alert:1/dismiss", json={})
+            assert dismiss.status_code == 200
+            assert dismiss.json()["dismissedAt"]
+
+            active2 = client.get("/api/tm/alerts/active")
+            assert active2.status_code == 200
+            assert active2.json()["items"] == []
+    finally:
+        tm_mod._ALERT_STATE.clear()
+        app.dependency_overrides.clear()
+
+
+def test_tm_scenarios_runs_items_envelope():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+
+    class _Run:
+        def model_dump(self, mode: str = "json"):
+            return {
+                "run_id": "sc-1",
+                "scenario_name": "traffic-reduction",
+                "status": "ok",
+                "started_at": "2026-08-04T12:00:00Z",
+                "finished_at": "2026-08-04T12:05:00Z",
+                "errors": [],
+                "warnings": [],
+                "impacts": [],
+            }
+
+    class _List:
+        runs = [_Run()]
+
+        def model_dump(self, mode: str = "json"):
+            return {"runs": [r.model_dump(mode=mode) for r in self.runs]}
+
+    try:
+        with patch(
+            "app.routers.tm.scenarios_mod.list_scenario_run_history",
+            new_callable=AsyncMock,
+            return_value=_List(),
+        ):
+            response = client.get("/api/tm/scenarios/runs")
+        assert response.status_code == 200
+        payload = response.json()
+        assert "items" in payload
+        assert payload["items"][0]["runId"] == "sc-1"
+        assert payload["items"][0]["scenarioName"] == "traffic-reduction"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_compliance_ai_notice_shape():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        with patch(
+            "app.routers.compliance.get_ai_notice",
+            new_callable=AsyncMock,
+            return_value=MagicMock(
+                model_dump=MagicMock(
+                    return_value={
+                        "disclaimer_en": "Advisory only.",
+                        "regulation_refs": ["eu-ai-act"],
+                        "processing_purpose": "air quality",
+                    }
+                )
+            ),
+        ):
+            response = client.get("/api/tm/compliance/ai-notice")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["title"] == "AI system notice"
+        assert payload["body"] == "Advisory only."
+        assert payload["regulationRefs"] == ["eu-ai-act"]
+        assert "updatedAt" in payload
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_ml_job_run_unknown_404():
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+    app.dependency_overrides[RequireAuthenticated] = _override_user("admin")
+    client = TestClient(app)
+    try:
+        job = MagicMock()
+        job.id = "train-lstm"
+        with patch(
+            "app.routers.tm.ml_mod.list_ml_jobs",
+            new_callable=AsyncMock,
+            return_value=MagicMock(jobs=[job]),
+        ):
+            response = client.post("/api/tm/ml/jobs/no-such-job/run", json={})
+        assert response.status_code == 404
+    finally:
+        app.dependency_overrides.clear()

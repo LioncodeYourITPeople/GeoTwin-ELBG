@@ -24,6 +24,7 @@ _EXCLUDED_PREFIXES = (
     "/health",
     "/api/twin",
     "/api/auth/login",
+    "/api/tm/auth/login",
     "/docs",
     "/openapi.json",
     "/redoc",
