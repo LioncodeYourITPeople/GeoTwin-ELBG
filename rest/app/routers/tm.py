@@ -1579,10 +1579,24 @@ async def tm_sharing_audit(
 
 @router.get("/catalog/datasets")
 async def tm_catalog_datasets(
-    _user: Annotated[User, Depends(RequireAuthenticated)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+    q: str | None = None,
+    theme: str | None = None,
+    pilot_case: str | None = None,
+    upstream_source: str | None = None,
 ) -> dict[str, Any]:
-    # Open datasets are public on product API; still require auth on /api/tm.
-    product = await catalog_mod.list_open_datasets()
+    # Pass format=None explicitly — calling the FastAPI route with default
+    # Query(...) leaves a truthy Query object that filters every dataset out.
+    product = await catalog_mod.list_all_datasets(
+        user=user,
+        session=session,
+        q=q,
+        theme=theme,
+        format=None,
+        pilot_case=pilot_case,
+        upstream_source=upstream_source,
+    )
     items = [to_tm_dataset(dump(ds)) for ds in product.items]
     return {"items": items, "total": product.total}
 
@@ -1590,10 +1604,26 @@ async def tm_catalog_datasets(
 @router.get("/catalog/datasets/{dataset_id}")
 async def tm_catalog_dataset(
     dataset_id: str,
-    _user: Annotated[User, Depends(RequireAuthenticated)],
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
 ) -> dict[str, Any]:
-    product = await catalog_mod.read_open_dataset(dataset_id=dataset_id)
-    return to_tm_dataset(dump(product))
+    from catalog.dcat import AccessLevel, get_dataset
+    from sharing.access import can_access_dataset
+
+    dataset = get_dataset(dataset_id)
+    if dataset is None or dataset.access_level == AccessLevel.CONFIDENTIAL:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Dataset not found: {dataset_id}",
+        )
+    if dataset.access_level != AccessLevel.OPEN:
+        decision = await can_access_dataset(session, user, dataset.id)
+        if not decision.allowed:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Dataset not found: {dataset_id}",
+            )
+    return to_tm_dataset(dump(catalog_mod._serialize_dataset(dataset)))
 
 
 @router.get("/map/layers")
