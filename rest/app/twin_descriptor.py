@@ -67,6 +67,7 @@ def build_twin_descriptor() -> dict[str, Any]:
             "clientId": auth.keycloak_dashboard_client_id,
             "audience": audience,
             "loginPath": "/api/tm/auth/login",
+            "refreshPath": "/api/tm/auth/refresh",
         },
         "capabilities": list(TWIN_CAPABILITIES),
         "entityTypes": list(GEOTWIN_ENTITY_TYPES),

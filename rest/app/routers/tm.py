@@ -46,7 +46,7 @@ from app.routers import sharing as sharing_mod
 from app.routers import sources as sources_mod
 from app.routers.admin_audit import router as admin_audit_router
 from app.routers.alerts import router as alerts_router
-from app.routers.auth import twin_manager_login
+from app.routers.auth import twin_manager_login, twin_manager_refresh
 from app.routers.broker import router as broker_router
 from app.routers.catalog import router as catalog_router
 from app.routers.compliance import router as compliance_router
@@ -64,7 +64,11 @@ from app.routers.proposals import router as proposals_router
 from app.routers.scenarios import router as scenarios_router
 from app.routers.sharing import router as sharing_router
 from app.routers.sources import router as sources_router
-from app.schemas.auth import TwinLoginRequest, TwinLoginResponse
+from app.schemas.auth import (
+    TwinLoginRequest,
+    TwinLoginResponse,
+    TwinRefreshRequest,
+)
 from app.schemas.ml import (
     BuildDatasetRequest,
     InferenceRunRequest,
@@ -95,6 +99,7 @@ from app.tm_normalize import (
     pick,
     to_tm_alert,
     to_tm_dataset,
+    to_tm_map_layer,
     to_tm_observation,
     to_tm_proposal,
     to_tm_scenario_run,
@@ -116,6 +121,11 @@ _ALERT_STATE: dict[str, dict[str, Any]] = {}
 @router.post("/auth/login", response_model=TwinLoginResponse, summary="Twin Manager password login")
 def tm_login(body: TwinLoginRequest) -> TwinLoginResponse:
     return twin_manager_login(body)
+
+
+@router.post("/auth/refresh", response_model=TwinLoginResponse, summary="Twin Manager token refresh")
+def tm_refresh(body: TwinRefreshRequest) -> TwinLoginResponse:
+    return twin_manager_refresh(body)
 
 
 # ---------------------------------------------------------------------------
@@ -1634,19 +1644,7 @@ async def tm_map_layers(
     kind: str | None = None,
 ) -> dict[str, Any]:
     product = await list_map_layers(group=group, pilot_region=pilot_region, kind=kind)
-    items = []
-    for layer in product.get("items") or []:
-        raw = dict(layer)
-        items.append(
-            {
-                "id": raw.get("id"),
-                "name": raw.get("title") or raw.get("name") or raw.get("id"),
-                "kind": raw.get("kind"),
-                "pilotCase": raw.get("pilot_region") or raw.get("pilotCase"),
-                "href": raw.get("geojson_url") or raw.get("tiles_url_template") or raw.get("href"),
-                **raw,
-            }
-        )
+    items = [to_tm_map_layer(dict(layer)) for layer in (product.get("items") or [])]
     return {"items": items, "total": len(items), "layer_groups": product.get("layer_groups")}
 
 
@@ -1658,20 +1656,7 @@ async def tm_map_layer_detail(
     layer = get_map_layer(layer_id)
     if layer is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found")
-    raw = layer_to_dict(layer)
-    href = raw.get("geojson_url") or raw.get("tiles_url_template")
-    return {
-        "id": raw.get("id"),
-        "name": raw.get("title") or raw.get("id"),
-        "kind": raw.get("kind"),
-        "pilotCase": raw.get("pilot_region"),
-        "href": href,
-        "tileUrlTemplate": raw.get("tiles_url_template"),
-        "bbox": None,
-        "style": raw.get("style"),
-        "legend": None,
-        **raw,
-    }
+    return to_tm_map_layer(layer_to_dict(layer))
 
 
 @router.get("/map/stations")

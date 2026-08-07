@@ -8,6 +8,10 @@ class TwinLoginRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
+class TwinRefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1)
+
+
 class TwinLoginUser(BaseModel):
     username: str
     roles: list[str] = Field(default_factory=list)

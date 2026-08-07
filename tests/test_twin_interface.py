@@ -26,15 +26,55 @@ def test_api_twin_self_description():
     )
     assert len(payload["pilots"]) >= 1
     assert payload["pilots"][0]["id"]
-    assert len(payload["pilots"][0]["bbox"]) == 4
     assert payload["auth"]["type"] == "oidc"
     assert payload["auth"]["issuerUrls"]
     assert payload["auth"]["clientId"]
     assert payload["auth"]["loginPath"] == "/api/tm/auth/login"
+    assert payload["auth"]["refreshPath"] == "/api/tm/auth/refresh"
     assert payload["entityTypes"]
     assert payload["links"]["health"] == "/health"
     assert payload["links"]["openapi"] == "/openapi.json"
     assert payload["links"]["tmBase"] == "/api/tm"
+    assert all(len(p["bbox"]) == 4 for p in payload["pilots"])
+
+
+def test_tm_auth_refresh_route_exists():
+    client = TestClient(app)
+    with patch(
+        "app.routers.auth.refresh_with_token",
+        side_effect=TwinAuthLoginError(
+            "invalid_credentials",
+            "Refresh token is invalid or expired.",
+        ),
+    ):
+        response = client.post(
+            "/api/tm/auth/refresh",
+            json={"refresh_token": "bad"},
+        )
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "invalid_credentials"
+
+
+def test_tm_auth_refresh_success():
+    client = TestClient(app)
+    tokens = TwinAuthTokens(
+        access_token="tok2",
+        token_type="bearer",
+        expires_in=300,
+        refresh_token="ref2",
+        username="admin",
+        roles=["admin"],
+    )
+    with patch("app.routers.auth.refresh_with_token", return_value=tokens):
+        response = client.post(
+            "/api/tm/auth/refresh",
+            json={"refresh_token": "ref"},
+        )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["access_token"] == "tok2"
+    assert payload["refresh_token"] == "ref2"
+    assert payload["user"]["username"] == "admin"
 
 
 def test_tm_auth_login_route_exists():

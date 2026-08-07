@@ -194,6 +194,7 @@ def metric_from_entity(entity: dict[str, Any], metric: str) -> float | None:
         "pm10": ("pm10", "PM10"),
         "no2": ("no2", "NO2"),
         "o3": ("o3", "O3"),
+        "so2": ("so2", "SO2"),
     }
     keys = aliases.get(metric.lower(), (metric,))
     for key in keys:
@@ -205,3 +206,90 @@ def metric_from_entity(entity: dict[str, Any], metric: str) -> float | None:
         except (TypeError, ValueError):
             continue
     return None
+
+
+def tm_map_kind(kind: str | None) -> str | None:
+    if not kind:
+        return None
+    lowered = str(kind).lower()
+    if "raster" in lowered or "cog" in lowered or "tile" in lowered:
+        return "raster" if "tile" not in lowered else "tile"
+    if "vector" in lowered:
+        return "vector"
+    return kind
+
+
+def tm_layer_style_hints(raw: dict[str, Any]) -> dict[str, Any] | None:
+    hints: dict[str, Any] = {}
+    layer_id = str(raw.get("id") or "")
+    entity_type = None
+    filt = raw.get("filter")
+    if isinstance(filt, dict):
+        entity_type = filt.get("entity_type")
+    if layer_id == "aq_observations" or entity_type == "AirQualityObserved":
+        hints["metricProperty"] = "pm25"
+        hints["heatmap"] = True
+    elif layer_id == "poi_vulnerability" or entity_type == "PointOfInterest":
+        hints["metricProperty"] = "vulnerability_score"
+        hints["heatmap"] = False
+    indicator = raw.get("indicator")
+    if indicator and "metricProperty" not in hints:
+        hints["metricProperty"] = str(indicator)
+    return hints or None
+
+
+def tm_layer_default_enabled(raw: dict[str, Any]) -> bool:
+    layer_id = str(raw.get("id") or "")
+    return layer_id in {"aq_observations", "poi_vulnerability"}
+
+
+def tm_layer_bbox(raw: dict[str, Any]) -> list[float] | None:
+    from sources.pilot_regions import PILOT_REGIONS
+
+    pilot = raw.get("pilot_region") or raw.get("pilotCase")
+    if not pilot:
+        return None
+    for region in PILOT_REGIONS:
+        if region.region_id == pilot:
+            return [
+                region.bbox.west,
+                region.bbox.south,
+                region.bbox.east,
+                region.bbox.north,
+            ]
+    return None
+
+
+def to_tm_map_layer(raw: dict[str, Any]) -> dict[str, Any]:
+    kind = tm_map_kind(raw.get("kind"))
+    geometry = raw.get("geometry")
+    href = raw.get("geojson_url") or raw.get("tiles_url_template") or raw.get("href")
+    tile_template = raw.get("tiles_url_template") or raw.get("tileUrlTemplate")
+    style_hints = tm_layer_style_hints(raw)
+    item = {
+        "id": raw.get("id"),
+        "name": raw.get("title") or raw.get("name") or raw.get("id"),
+        "kind": kind,
+        "geometry": geometry,
+        "group": raw.get("group"),
+        "defaultEnabled": tm_layer_default_enabled(raw),
+        "pilotCase": raw.get("pilot_region") or raw.get("pilotCase"),
+        "href": href,
+        "tileUrlTemplate": tile_template,
+        "bbox": tm_layer_bbox(raw),
+        "style": raw.get("style"),
+        "styleHints": style_hints,
+        "legend": raw.get("legend"),
+        **raw,
+    }
+    # Prefer contract field names when both exist.
+    item["kind"] = kind
+    item["name"] = raw.get("title") or raw.get("name") or raw.get("id")
+    item["pilotCase"] = raw.get("pilot_region") or raw.get("pilotCase")
+    item["defaultEnabled"] = tm_layer_default_enabled(raw)
+    if style_hints is not None:
+        item["styleHints"] = style_hints
+    bbox = tm_layer_bbox(raw)
+    if bbox is not None:
+        item["bbox"] = bbox
+    return item

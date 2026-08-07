@@ -184,16 +184,43 @@ def test_tm_map_layers_have_name():
             "app.routers.tm.list_map_layers",
             new_callable=AsyncMock,
             return_value={
-                "items": [{"id": "ndvi-nestos", "title": "NDVI Nestos", "kind": "raster_cog"}],
+                "items": [
+                    {
+                        "id": "aq_observations",
+                        "title": "Air quality observations",
+                        "kind": "vector_points",
+                        "group": "environmental",
+                        "geometry": "point",
+                        "filter": {"entity_type": "AirQualityObserved"},
+                    },
+                    {
+                        "id": "sentinel_ndvi_nestos",
+                        "title": "Sentinel NDVI (Nestos)",
+                        "kind": "raster_cog",
+                        "group": "environmental",
+                        "pilot_region": "nestos",
+                        "indicator": "ndvi",
+                    },
+                ],
                 "layer_groups": [],
-                "total": 1,
+                "total": 2,
             },
         ):
             response = client.get("/api/tm/map/layers")
         assert response.status_code == 200
         payload = response.json()
-        assert payload["items"][0]["name"] == "NDVI Nestos"
-        assert payload["items"][0]["id"] == "ndvi-nestos"
+        aq = next(i for i in payload["items"] if i["id"] == "aq_observations")
+        assert aq["name"] == "Air quality observations"
+        assert aq["kind"] == "vector"
+        assert aq["geometry"] == "point"
+        assert aq["group"] == "environmental"
+        assert aq["defaultEnabled"] is True
+        assert aq["styleHints"]["metricProperty"] == "pm25"
+        assert aq["styleHints"]["heatmap"] is True
+        ndvi = next(i for i in payload["items"] if i["id"] == "sentinel_ndvi_nestos")
+        assert ndvi["kind"] == "raster"
+        assert ndvi["defaultEnabled"] is False
+        assert ndvi["bbox"] == [24.55, 41.05, 24.85, 41.25]
     finally:
         app.dependency_overrides.clear()
 
