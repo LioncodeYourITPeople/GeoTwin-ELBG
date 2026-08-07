@@ -293,3 +293,177 @@ def to_tm_map_layer(raw: dict[str, Any]) -> dict[str, Any]:
     if bbox is not None:
         item["bbox"] = bbox
     return item
+
+
+# ---------------------------------------------------------------------------
+# Sensitivity (twin-manager.v1 §5.10)
+# ---------------------------------------------------------------------------
+
+_SENSITIVITY_PARAM_ALIASES: dict[str, tuple[str, str]] = {
+    "traffic_cut": ("traffic_reduction", "percent"),
+    "traffic_reduction": ("traffic_reduction", "percent"),
+    "greening": ("greening", "percent"),
+    "industrial_cut": ("industrial_reduction", "percent"),
+    "industrial_reduction": ("industrial_reduction", "percent"),
+    "ndvi": ("greening", "ndvi_delta"),
+}
+
+
+def _map_sensitivity_status(value: str | None) -> str:
+    if value in {"ok", "success", "completed", "passed"}:
+        return "ok"
+    if value in {"error", "failed", "fail"}:
+        return "error"
+    if value in {"running", "queued", "pending"}:
+        return value if value == "running" else "queued"
+    if value == "partial":
+        return "degraded"
+    return value or "degraded"
+
+
+def resolve_sensitivity_lever(param_id: str) -> tuple[str, str]:
+    """Map a contract parameter id to (intervention_type, param_key)."""
+    key = (param_id or "").strip()
+    if key in _SENSITIVITY_PARAM_ALIASES:
+        return _SENSITIVITY_PARAM_ALIASES[key]
+    if "." in key:
+        intervention_type, param_key = key.split(".", 1)
+        return intervention_type, param_key
+    return key, "percent"
+
+
+def tm_sensitivity_request_from_body(body: dict[str, Any]) -> dict[str, Any]:
+    """Convert twin-manager POST /sensitivity/run body to product SensitivityStudyRequest fields."""
+    method = body.get("method") or "oat"
+    methods = body.get("methods")
+    if not methods:
+        methods = [method] if isinstance(method, str) else ["oat"]
+
+    parameters: list[dict[str, Any]] = []
+    baselines: list[float] = []
+    for item in body.get("parameters") or []:
+        if not isinstance(item, dict):
+            continue
+        param_id = str(item.get("id") or item.get("parameterId") or "")
+        intervention_type, param_key = resolve_sensitivity_lever(param_id)
+        if item.get("intervention_type") or item.get("interventionType"):
+            intervention_type = str(
+                item.get("intervention_type") or item.get("interventionType")
+            )
+        if item.get("param_key") or item.get("paramKey"):
+            param_key = str(item.get("param_key") or item.get("paramKey"))
+        low = item.get("low")
+        high = item.get("high")
+        bounds = item.get("bounds")
+        if bounds is None and low is not None and high is not None:
+            bounds = [float(low), float(high)]
+        spec: dict[str, Any] = {
+            "intervention_type": intervention_type,
+            "param_key": param_key,
+        }
+        if bounds is not None:
+            spec["bounds"] = bounds
+        parameters.append(spec)
+        if item.get("baseline") is not None:
+            baselines.append(float(item["baseline"]))
+
+    output_metrics = body.get("outputMetrics") or body.get("output_metrics") or []
+    output_metric = body.get("output_metric") or body.get("outputMetric")
+    if not output_metric and output_metrics:
+        output_metric = output_metrics[0]
+    if not output_metric:
+        output_metric = "delta_pm25_pct"
+
+    reference = body.get("reference_percent")
+    if reference is None:
+        reference = body.get("referencePercent")
+    if reference is None and baselines:
+        reference = baselines[0]
+    if reference is None:
+        reference = 20.0
+
+    pilot_cases = (
+        body.get("pilotCases")
+        or body.get("pilot_cases")
+        or ["nestos", "sandanski"]
+    )
+
+    return {
+        "name": body.get("name") or "Sensitivity study",
+        "parameters": parameters,
+        "methods": list(methods),
+        "output_metric": str(output_metric),
+        "reference_percent": float(reference),
+        "pilot_cases": list(pilot_cases),
+        "oat_steps": int(body.get("oat_steps") or body.get("oatSteps") or 11),
+        "sobol_samples": int(body.get("sobol_samples") or body.get("sobolSamples") or 128),
+        "ranking_method": body.get("ranking_method")
+        or body.get("rankingMethod")
+        or "combined",
+    }
+
+
+def to_tm_sensitivity_run(raw: dict[str, Any]) -> dict[str, Any]:
+    """Normalize a product sensitivity study to twin-manager.v1 shape."""
+    methods = pick(raw, "methods", default=[]) or []
+    method = methods[0] if methods else pick(raw, "method", default="oat")
+
+    rankings_out: list[dict[str, Any]] = []
+    for row in pick(raw, "rankings", default=[]) or []:
+        if not isinstance(row, dict):
+            row = dump(row)
+        rankings_out.append(
+            {
+                "parameterId": pick(row, "factor_id", "parameterId", "parameter"),
+                "score": pick(row, "score"),
+                **row,
+            }
+        )
+
+    sobol_indices: list[dict[str, Any]] = []
+    sobol = pick(raw, "sobol_result", "sobolResult", "sobolIndices")
+    if isinstance(sobol, dict) and "first_order" in sobol:
+        first_order = sobol.get("first_order") or {}
+        total_order = sobol.get("total_order") or {}
+        params = sobol.get("parameters") or list(first_order.keys())
+        for name in params:
+            sobol_indices.append(
+                {
+                    "parameterId": name,
+                    "S1": first_order.get(name),
+                    "ST": total_order.get(name),
+                }
+            )
+    elif isinstance(sobol, list):
+        sobol_indices = list(sobol)
+
+    summary = pick(raw, "summary", "decisionBrief")
+    decision_brief = None
+    if isinstance(summary, dict):
+        bullets = pick(summary, "bullets", "recommendations", default=[]) or []
+        decision_brief = {
+            "title": pick(summary, "headline", "title") or "",
+            "summary": pick(summary, "summary")
+            or (" ".join(str(b) for b in bullets) if bullets else ""),
+            "recommendations": list(bullets),
+            **summary,
+        }
+
+    started = pick(raw, "started_at", "startedAt")
+    finished = pick(raw, "finished_at", "finishedAt")
+    if hasattr(started, "isoformat"):
+        started = started.isoformat().replace("+00:00", "Z")
+    if hasattr(finished, "isoformat"):
+        finished = finished.isoformat().replace("+00:00", "Z")
+
+    return {
+        **raw,
+        "runId": pick(raw, "study_id", "runId", "id"),
+        "method": method,
+        "status": _map_sensitivity_status(str(pick(raw, "status") or "")),
+        "startedAt": started,
+        "finishedAt": finished,
+        "rankings": rankings_out,
+        "sobolIndices": sobol_indices,
+        "decisionBrief": decision_brief,
+    }

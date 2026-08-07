@@ -393,3 +393,234 @@ def test_tm_ml_job_run_unknown_404():
         assert response.status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_tm_sensitivity_and_users_routes_exist():
+    client = TestClient(app)
+    for method, path in (
+        ("POST", "/api/tm/sensitivity/run"),
+        ("GET", "/api/tm/sensitivity/runs"),
+        ("GET", "/api/tm/sensitivity/runs/sens-1"),
+        ("GET", "/api/tm/sensitivity/runs/sens-1/export"),
+        ("GET", "/api/tm/admin/users"),
+        ("POST", "/api/tm/admin/users"),
+        ("GET", "/api/tm/admin/users/demo"),
+        ("PATCH", "/api/tm/admin/users/demo"),
+        ("POST", "/api/tm/admin/users/demo/reset-password"),
+    ):
+        response = client.request(method, path, json={} if method in {"POST", "PATCH"} else None)
+        assert response.status_code not in {404, 405}, f"{method} {path} -> {response.status_code}"
+
+
+def test_tm_sensitivity_run_envelope():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        product = MagicMock()
+        product.model_dump = MagicMock(
+            return_value={
+                "study_id": "sens-42",
+                "name": "Study",
+                "status": "success",
+                "started_at": "2026-08-04T12:00:00Z",
+                "finished_at": "2026-08-04T12:40:00Z",
+                "methods": ["oat"],
+                "rankings": [{"factor_id": "traffic_reduction.percent", "score": 0.62}],
+                "sobol_result": None,
+                "summary": {
+                    "headline": "Traffic dominates",
+                    "bullets": ["Cut traffic near schools"],
+                    "caveat": "Advisory",
+                    "locale": "en",
+                },
+            }
+        )
+        with patch(
+            "app.routers.tm.scenarios_mod.run_sensitivity_study_endpoint",
+            new_callable=AsyncMock,
+            return_value=product,
+        ):
+            response = client.post(
+                "/api/tm/sensitivity/run",
+                json={
+                    "method": "oat",
+                    "parameters": [
+                        {"id": "traffic_cut", "low": 0, "high": 40, "baseline": 20}
+                    ],
+                    "pilotCases": ["nestos"],
+                },
+            )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["runId"] == "sens-42"
+        assert payload["method"] == "oat"
+        assert payload["status"] == "ok"
+        assert payload["rankings"][0]["parameterId"] == "traffic_reduction.percent"
+        assert payload["decisionBrief"]["title"] == "Traffic dominates"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_sensitivity_runs_list_and_export():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        summary = MagicMock()
+        summary.model_dump = MagicMock(
+            return_value={
+                "study_id": "sens-1",
+                "name": "S1",
+                "status": "success",
+                "started_at": "2026-08-04T12:00:00Z",
+                "finished_at": None,
+                "methods": ["sobol"],
+                "headline": "ok",
+            }
+        )
+        detail = MagicMock()
+        detail.model_dump = MagicMock(
+            return_value={
+                "study_id": "sens-1",
+                "name": "S1",
+                "status": "success",
+                "started_at": "2026-08-04T12:00:00Z",
+                "finished_at": "2026-08-04T12:10:00Z",
+                "methods": ["sobol"],
+                "rankings": [],
+                "sobol_result": {
+                    "parameters": ["traffic_reduction.percent"],
+                    "labels": ["Traffic"],
+                    "first_order": {"traffic_reduction.percent": 0.41},
+                    "total_order": {"traffic_reduction.percent": 0.55},
+                    "first_order_conf": {},
+                    "total_order_conf": {},
+                    "n_samples": 128,
+                },
+                "summary": None,
+            }
+        )
+        with (
+            patch(
+                "app.routers.tm.scenarios_mod.list_sensitivity_study_history",
+                new_callable=AsyncMock,
+                return_value=MagicMock(
+                    model_dump=MagicMock(return_value={"studies": [summary.model_dump()]})
+                ),
+            ),
+            patch(
+                "app.routers.tm.scenarios_mod.get_sensitivity_study_endpoint",
+                new_callable=AsyncMock,
+                return_value=detail,
+            ),
+        ):
+            listed = client.get("/api/tm/sensitivity/runs")
+            exported = client.get("/api/tm/sensitivity/runs/sens-1/export")
+        assert listed.status_code == 200
+        assert listed.json()["items"][0]["runId"] == "sens-1"
+        assert exported.status_code == 200
+        assert exported.json()["runId"] == "sens-1"
+        assert exported.json()["format"] == "json"
+        assert exported.json()["data"]["runId"] == "sens-1"
+        assert exported.json()["data"]["sobolIndices"][0]["parameterId"] == (
+            "traffic_reduction.percent"
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_admin_users_list_and_create():
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+    client = TestClient(app)
+    try:
+        managed = {
+            "username": "operator1",
+            "email": "op@example.org",
+            "enabled": True,
+            "roles": ["municipal-employee"],
+            "pilotCases": ["nestos"],
+        }
+        with (
+            patch("auth.keycloak_admin.fetch_admin_token", return_value="tok"),
+            patch(
+                "auth.keycloak_admin.configured_realms",
+                return_value=["nestos"],
+            ),
+            patch(
+                "auth.keycloak_admin.list_managed_users",
+                return_value=[managed],
+            ),
+            patch(
+                "auth.keycloak_admin.create_managed_user",
+                return_value=managed,
+            ) as create,
+        ):
+            listed = client.get("/api/tm/admin/users?pilotCase=nestos")
+            created = client.post(
+                "/api/tm/admin/users",
+                json={
+                    "username": "operator1",
+                    "email": "op@example.org",
+                    "roles": ["municipal-employee"],
+                    "pilotCases": ["nestos"],
+                    "temporaryPassword": "TempPass123",
+                },
+            )
+        assert listed.status_code == 200
+        assert listed.json()["items"][0]["username"] == "operator1"
+        assert created.status_code == 201
+        assert created.json()["username"] == "operator1"
+        create.assert_called_once()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_admin_users_get_patch_reset():
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+    client = TestClient(app)
+    try:
+        managed = {
+            "id": "uid-1",
+            "username": "operator1",
+            "email": "op@example.org",
+            "enabled": True,
+            "roles": ["municipal-employee"],
+            "pilotCases": ["nestos"],
+        }
+        with (
+            patch("auth.keycloak_admin.fetch_admin_token", return_value="tok"),
+            patch(
+                "auth.keycloak_admin.configured_realms",
+                return_value=["nestos"],
+            ),
+            patch(
+                "auth.keycloak_admin.get_managed_user_by_username",
+                return_value=managed,
+            ),
+            patch(
+                "auth.keycloak_admin.find_user_by_username",
+                return_value={"id": "uid-1", "username": "operator1"},
+            ),
+            patch(
+                "auth.keycloak_admin.update_managed_user",
+                return_value={**managed, "enabled": False},
+            ),
+            patch("auth.keycloak_admin.reset_user_password") as reset,
+        ):
+            got = client.get("/api/tm/admin/users/operator1")
+            patched = client.patch(
+                "/api/tm/admin/users/operator1",
+                json={"enabled": False},
+            )
+            reset_resp = client.post(
+                "/api/tm/admin/users/operator1/reset-password",
+                json={"temporaryPassword": "NewTemp123", "temporary": True},
+            )
+        assert got.status_code == 200
+        assert got.json()["username"] == "operator1"
+        assert patched.status_code == 200
+        assert patched.json()["enabled"] is False
+        assert reset_resp.status_code == 200
+        assert reset_resp.json() == {"accepted": True}
+        reset.assert_called_once()
+    finally:
+        app.dependency_overrides.clear()

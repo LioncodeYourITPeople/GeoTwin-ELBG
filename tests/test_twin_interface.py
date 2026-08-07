@@ -24,6 +24,8 @@ def test_api_twin_self_description():
     assert {c for c in ("health", "platform", "sources", "pipelines", "ngsi-ld")} <= set(
         payload["capabilities"]
     )
+    assert "sensitivity" in payload["capabilities"]
+    assert "users" in payload["capabilities"]
     assert len(payload["pilots"]) >= 1
     assert payload["pilots"][0]["id"]
     assert payload["auth"]["type"] == "oidc"
@@ -116,6 +118,8 @@ def test_tm_required_capability_routes_exist():
         "/api/tm/map/basemap",
         "/api/tm/compliance/ai-notice",
         "/api/tm/platform/options",
+        "/api/tm/sensitivity/runs",
+        "/api/tm/admin/users",
     ):
         response = client.get(path)
         assert response.status_code not in {404, 405}, f"{path} -> {response.status_code}"

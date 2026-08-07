@@ -1,9 +1,10 @@
-"""Keycloak Admin API helpers for local GeoTwin bootstrap."""
+"""Keycloak Admin API helpers for local GeoTwin bootstrap and TM user admin."""
 
 from __future__ import annotations
 
 import json
 import os
+import secrets
 import sys
 import time
 import urllib.error
@@ -15,7 +16,20 @@ from auth.keycloak_roles import (
     DEMO_USER_REALM_ROLES,
     GEOTWIN_GROUPS,
     GEOTWIN_REALM_ROLES,
+    ROLE_MUNICIPAL_EMPLOYEE,
 )
+
+MANAGEABLE_ROLE_NAMES: frozenset[str] = frozenset(
+    role["name"] for role in GEOTWIN_REALM_ROLES
+)
+DEFAULT_MANAGED_ROLE = ROLE_MUNICIPAL_EMPLOYEE
+
+
+def filter_manageable_roles(roles: list[str] | None) -> list[str]:
+    """Keep only GeoTwin realm roles that admins may assign."""
+    if not roles:
+        return []
+    return [name for name in roles if name in MANAGEABLE_ROLE_NAMES]
 
 
 def _env(name: str, default: str) -> str:
@@ -247,6 +261,288 @@ def set_user_attributes(
     )
     if code not in (200, 204):
         raise RuntimeError(f"Failed to update user {user_id}: {detail}")
+
+
+def _attr_first(attributes: Any, key: str) -> str | None:
+    if not isinstance(attributes, dict):
+        return None
+    values = attributes.get(key)
+    if isinstance(values, list) and values:
+        return str(values[0])
+    if isinstance(values, str) and values.strip():
+        return values
+    return None
+
+
+def to_managed_user(user: dict[str, Any], roles: list[str]) -> dict[str, Any]:
+    """Normalize a Keycloak user + roles to twin-manager.v1 ``users`` shape."""
+    pilot = _attr_first(user.get("attributes"), "pilotCase")
+    return {
+        "id": user.get("id"),
+        "username": str(user.get("username") or ""),
+        "email": user.get("email") or "",
+        "enabled": bool(user.get("enabled", False)),
+        "roles": list(roles),
+        "pilotCases": [pilot] if pilot else [],
+        "firstName": user.get("firstName") or "",
+        "lastName": user.get("lastName") or "",
+    }
+
+
+def list_realm_users(
+    token: str,
+    realm: str,
+    *,
+    search: str | None = None,
+    first: int = 0,
+    max_results: int = 50,
+) -> list[dict[str, Any]]:
+    params = {
+        "first": str(first),
+        "max": str(max_results),
+    }
+    if search and search.strip():
+        params["search"] = search.strip()
+    query = urllib.parse.urlencode(params)
+    status, users = _admin_request(
+        "GET",
+        f"/admin/realms/{realm}/users?{query}",
+        token,
+    )
+    if status != 200 or not isinstance(users, list):
+        raise RuntimeError(f"Failed to list users in {realm} (HTTP {status})")
+    return [u for u in users if isinstance(u, dict)]
+
+
+def get_user_by_id(token: str, realm: str, user_id: str) -> dict[str, Any] | None:
+    status, user = _admin_request(
+        "GET",
+        f"/admin/realms/{realm}/users/{user_id}",
+        token,
+    )
+    if status == 404:
+        return None
+    if status != 200 or not isinstance(user, dict):
+        raise RuntimeError(f"Failed to load user {user_id} (HTTP {status})")
+    return user
+
+
+def get_user_realm_roles(token: str, realm: str, user_id: str) -> list[str]:
+    status, roles = _admin_request(
+        "GET",
+        f"/admin/realms/{realm}/users/{user_id}/role-mappings/realm",
+        token,
+    )
+    if status != 200 or not isinstance(roles, list):
+        raise RuntimeError(f"Failed to load roles for user {user_id} (HTTP {status})")
+    names = [
+        str(role.get("name"))
+        for role in roles
+        if isinstance(role, dict) and role.get("name")
+    ]
+    return filter_manageable_roles(names)
+
+
+def remove_realm_roles_from_user(
+    token: str,
+    realm: str,
+    user_id: str,
+    role_names: list[str],
+) -> None:
+    if not role_names:
+        return
+    role_payload = [get_realm_role(token, realm, name) for name in role_names]
+    code, detail = _admin_request(
+        "DELETE",
+        f"/admin/realms/{realm}/users/{user_id}/role-mappings/realm",
+        token,
+        role_payload,
+    )
+    if code not in (200, 204):
+        raise RuntimeError(f"Failed to remove roles from user {user_id}: {detail}")
+
+
+def set_user_realm_roles(
+    token: str,
+    realm: str,
+    user_id: str,
+    role_names: list[str],
+) -> None:
+    desired = filter_manageable_roles(role_names)
+    current = get_user_realm_roles(token, realm, user_id)
+    to_remove = [name for name in current if name not in desired]
+    to_add = [name for name in desired if name not in current]
+    remove_realm_roles_from_user(token, realm, user_id, to_remove)
+    if to_add:
+        assign_realm_roles_to_user(token, realm, user_id, to_add)
+
+
+def reset_user_password(
+    token: str,
+    realm: str,
+    user_id: str,
+    password: str,
+    *,
+    temporary: bool = True,
+) -> None:
+    code, detail = _admin_request(
+        "PUT",
+        f"/admin/realms/{realm}/users/{user_id}/reset-password",
+        token,
+        {
+            "type": "password",
+            "value": password,
+            "temporary": temporary,
+        },
+    )
+    if code not in (200, 204):
+        raise RuntimeError(f"Failed to reset password for {user_id}: {detail}")
+
+
+def get_managed_user(token: str, realm: str, user_id: str) -> dict[str, Any]:
+    user = get_user_by_id(token, realm, user_id)
+    if user is None:
+        raise LookupError(f"User not found: {user_id}")
+    roles = get_user_realm_roles(token, realm, user_id)
+    return to_managed_user(user, roles)
+
+
+def get_managed_user_by_username(
+    token: str,
+    realm: str,
+    username: str,
+) -> dict[str, Any]:
+    user = lookup_user_by_username(token, realm, username)
+    if user is None or not user.get("id"):
+        raise LookupError(f"User not found: {username}")
+    return get_managed_user(token, realm, str(user["id"]))
+
+
+def list_managed_users(
+    token: str,
+    realm: str,
+    *,
+    search: str | None = None,
+    first: int = 0,
+    max_results: int = 50,
+) -> list[dict[str, Any]]:
+    users = list_realm_users(
+        token,
+        realm,
+        search=search,
+        first=first,
+        max_results=max_results,
+    )
+    out: list[dict[str, Any]] = []
+    for user in users:
+        user_id = user.get("id")
+        if not user_id:
+            continue
+        roles = get_user_realm_roles(token, realm, str(user_id))
+        out.append(to_managed_user(user, roles))
+    return out
+
+
+def create_managed_user(
+    token: str,
+    realm: str,
+    *,
+    username: str,
+    email: str | None = None,
+    password: str | None = None,
+    roles: list[str] | None = None,
+    pilot_case: str | None = None,
+    enabled: bool = True,
+    first_name: str | None = None,
+    last_name: str | None = None,
+) -> dict[str, Any]:
+    if not username or not username.strip():
+        raise ValueError("username is required")
+    pilot = (pilot_case or realm).strip()
+    temporary_password = password or secrets.token_urlsafe(12)
+    payload: dict[str, Any] = {
+        "username": username.strip(),
+        "email": (email or "").strip() or f"{username.strip()}@example.invalid",
+        "firstName": (first_name or username).strip(),
+        "lastName": (last_name or "").strip(),
+        "enabled": enabled,
+        "emailVerified": True,
+        "attributes": {"pilotCase": [pilot]},
+    }
+    code, detail = _admin_request(
+        "POST",
+        f"/admin/realms/{realm}/users",
+        token,
+        payload,
+    )
+    if code == 409:
+        raise RuntimeError("An account with this email or username already exists")
+    if code not in (201, 204):
+        raise RuntimeError(f"Failed to create user {username}: {detail}")
+
+    created = lookup_user_by_username(token, realm, username.strip())
+    if created is None or not created.get("id"):
+        raise RuntimeError(f"User {username} was created but could not be loaded")
+    user_id = str(created["id"])
+    reset_user_password(
+        token,
+        realm,
+        user_id,
+        temporary_password,
+        temporary=password is None,
+    )
+    desired_roles = filter_manageable_roles(roles) or [DEFAULT_MANAGED_ROLE]
+    set_user_realm_roles(token, realm, user_id, desired_roles)
+    return get_managed_user(token, realm, user_id)
+
+
+def update_managed_user(
+    token: str,
+    realm: str,
+    user_id: str,
+    *,
+    email: str | None = None,
+    enabled: bool | None = None,
+    roles: list[str] | None = None,
+    pilot_cases: list[str] | None = None,
+    first_name: str | None = None,
+    last_name: str | None = None,
+) -> dict[str, Any]:
+    existing = get_user_by_id(token, realm, user_id)
+    if existing is None:
+        raise LookupError(f"User not found: {user_id}")
+
+    next_pilot = None
+    if pilot_cases is not None:
+        next_pilot = pilot_cases[0] if pilot_cases else realm
+    else:
+        next_pilot = _attr_first(existing.get("attributes"), "pilotCase") or realm
+
+    attributes = dict(existing.get("attributes") or {})
+    attributes["pilotCase"] = [next_pilot]
+
+    payload = {
+        "username": existing.get("username"),
+        "email": email if email is not None else existing.get("email"),
+        "firstName": first_name if first_name is not None else existing.get("firstName"),
+        "lastName": last_name if last_name is not None else existing.get("lastName"),
+        "enabled": enabled if enabled is not None else existing.get("enabled", True),
+        "emailVerified": existing.get("emailVerified", True),
+        "attributes": attributes,
+    }
+    code, detail = _admin_request(
+        "PUT",
+        f"/admin/realms/{realm}/users/{user_id}",
+        token,
+        payload,
+    )
+    if code not in (200, 204):
+        raise RuntimeError(f"Failed to update user {user_id}: {detail}")
+
+    if roles is not None:
+        set_user_realm_roles(token, realm, user_id, roles)
+
+    return get_managed_user(token, realm, user_id)
 
 
 def configured_realms() -> list[str]:

@@ -97,12 +97,14 @@ from app.tm_normalize import (
     map_overall_status,
     metric_from_entity,
     pick,
+    tm_sensitivity_request_from_body,
     to_tm_alert,
     to_tm_dataset,
     to_tm_map_layer,
     to_tm_observation,
     to_tm_proposal,
     to_tm_scenario_run,
+    to_tm_sensitivity_run,
     to_tm_share_grant,
     to_tm_share_request,
 )
@@ -1883,6 +1885,291 @@ async def tm_admin_audit_access(
             }
         )
     return {"items": items, "total": raw.get("total", len(items))}
+
+
+# ---------------------------------------------------------------------------
+# Sensitivity (capability: sensitivity) — before scenarios remount
+# ---------------------------------------------------------------------------
+
+
+@router.post("/sensitivity/run")
+async def tm_sensitivity_run(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    body: dict[str, Any],
+) -> dict[str, Any]:
+    from app.schemas.scenarios import SensitivityStudyRequest
+
+    mapped = tm_sensitivity_request_from_body(body or {})
+    request = SensitivityStudyRequest(**mapped)
+    product = await scenarios_mod.run_sensitivity_study_endpoint(
+        request=request,
+        _user=user,
+    )
+    return to_tm_sensitivity_run(dump(product))
+
+
+@router.get("/sensitivity/runs")
+async def tm_sensitivity_runs(
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict[str, Any]:
+    product = await scenarios_mod.list_sensitivity_study_history(
+        _user=user,
+        limit=limit,
+    )
+    raw = dump(product)
+    studies = raw.get("studies") or raw.get("items") or []
+    items = [
+        to_tm_sensitivity_run(dump(s) if not isinstance(s, dict) else s)
+        for s in studies
+    ]
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/sensitivity/runs/{run_id}")
+async def tm_sensitivity_run_get(
+    run_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    product = await scenarios_mod.get_sensitivity_study_endpoint(
+        study_id=run_id,
+        _user=user,
+    )
+    return to_tm_sensitivity_run(dump(product))
+
+
+@router.get("/sensitivity/runs/{run_id}/export")
+async def tm_sensitivity_export(
+    run_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    product = await scenarios_mod.get_sensitivity_study_endpoint(
+        study_id=run_id,
+        _user=user,
+    )
+    data = dump(product)
+    normalized = to_tm_sensitivity_run(data)
+    return {
+        "runId": normalized.get("runId") or run_id,
+        "format": "json",
+        "data": normalized,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Users (capability: users)
+# ---------------------------------------------------------------------------
+
+
+def _resolve_admin_realm(pilot_case: str | None) -> str:
+    from auth.keycloak_admin import configured_realms
+
+    realms = configured_realms()
+    if pilot_case and pilot_case.strip():
+        candidate = pilot_case.strip()
+        if candidate in realms:
+            return candidate
+        # Still allow explicit realm names even if env list is stale.
+        return candidate
+    return realms[0]
+
+
+def _keycloak_http_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, LookupError):
+        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    if isinstance(exc, ValueError):
+        return HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        )
+    message = str(exc)
+    if "already exists" in message.lower():
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=message)
+    return HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail={"code": "keycloak_admin_error", "message": message},
+    )
+
+
+@router.get("/admin/users")
+async def tm_admin_users_list(
+    _user: Annotated[User, Depends(RequireAdmin)],
+    pilotCase: str | None = Query(default=None),
+) -> dict[str, Any]:
+    from auth import keycloak_admin as kc
+
+    try:
+        token = kc.fetch_admin_token()
+        if pilotCase:
+            realm = _resolve_admin_realm(pilotCase)
+            items = kc.list_managed_users(token, realm)
+            # Extra filter by attribute when listing a realm that hosts multiple pilots.
+            items = [
+                u
+                for u in items
+                if not u.get("pilotCases") or pilotCase in (u.get("pilotCases") or [])
+            ]
+        else:
+            items = []
+            for realm in kc.configured_realms():
+                items.extend(kc.list_managed_users(token, realm))
+        return {"items": items, "total": len(items)}
+    except Exception as exc:
+        raise _keycloak_http_error(exc) from exc
+
+
+@router.post("/admin/users", status_code=status.HTTP_201_CREATED)
+async def tm_admin_users_create(
+    _user: Annotated[User, Depends(RequireAdmin)],
+    body: dict[str, Any],
+) -> dict[str, Any]:
+    from auth import keycloak_admin as kc
+
+    username = (body or {}).get("username")
+    pilot_cases = (body or {}).get("pilotCases") or (body or {}).get("pilot_cases") or []
+    pilot = pilot_cases[0] if pilot_cases else None
+    realm = _resolve_admin_realm(pilot)
+    try:
+        token = kc.fetch_admin_token()
+        return kc.create_managed_user(
+            token,
+            realm,
+            username=str(username or ""),
+            email=(body or {}).get("email"),
+            password=(body or {}).get("temporaryPassword")
+            or (body or {}).get("temporary_password")
+            or (body or {}).get("password"),
+            roles=(body or {}).get("roles"),
+            pilot_case=pilot or realm,
+            enabled=bool((body or {}).get("enabled", True)),
+            first_name=(body or {}).get("firstName") or (body or {}).get("first_name"),
+            last_name=(body or {}).get("lastName") or (body or {}).get("last_name"),
+        )
+    except Exception as exc:
+        raise _keycloak_http_error(exc) from exc
+
+
+@router.get("/admin/users/{username}")
+async def tm_admin_users_get(
+    username: str,
+    _user: Annotated[User, Depends(RequireAdmin)],
+    pilotCase: str | None = Query(default=None),
+) -> dict[str, Any]:
+    from auth import keycloak_admin as kc
+
+    try:
+        token = kc.fetch_admin_token()
+        realms = (
+            [_resolve_admin_realm(pilotCase)]
+            if pilotCase
+            else kc.configured_realms()
+        )
+        last_error: Exception | None = None
+        for realm in realms:
+            try:
+                return kc.get_managed_user_by_username(token, realm, username)
+            except LookupError as exc:
+                last_error = exc
+                continue
+        raise last_error or LookupError(f"User not found: {username}")
+    except Exception as exc:
+        raise _keycloak_http_error(exc) from exc
+
+
+@router.patch("/admin/users/{username}")
+async def tm_admin_users_patch(
+    username: str,
+    _user: Annotated[User, Depends(RequireAdmin)],
+    body: dict[str, Any],
+    pilotCase: str | None = Query(default=None),
+) -> dict[str, Any]:
+    from auth import keycloak_admin as kc
+
+    try:
+        token = kc.fetch_admin_token()
+        realms = (
+            [_resolve_admin_realm(pilotCase)]
+            if pilotCase
+            else kc.configured_realms()
+        )
+        found_realm: str | None = None
+        user_id: str | None = None
+        for realm in realms:
+            existing = kc.find_user_by_username(token, realm, username)
+            if existing and existing.get("id"):
+                found_realm = realm
+                user_id = str(existing["id"])
+                break
+        if not found_realm or not user_id:
+            raise LookupError(f"User not found: {username}")
+
+        pilot_cases = (body or {}).get("pilotCases")
+        if pilot_cases is None:
+            pilot_cases = (body or {}).get("pilot_cases")
+
+        return kc.update_managed_user(
+            token,
+            found_realm,
+            user_id,
+            email=(body or {}).get("email"),
+            enabled=(body or {}).get("enabled"),
+            roles=(body or {}).get("roles"),
+            pilot_cases=pilot_cases,
+            first_name=(body or {}).get("firstName") or (body or {}).get("first_name"),
+            last_name=(body or {}).get("lastName") or (body or {}).get("last_name"),
+        )
+    except Exception as exc:
+        raise _keycloak_http_error(exc) from exc
+
+
+@router.post("/admin/users/{username}/reset-password")
+async def tm_admin_users_reset_password(
+    username: str,
+    _user: Annotated[User, Depends(RequireAdmin)],
+    body: dict[str, Any] | None = None,
+    pilotCase: str | None = Query(default=None),
+) -> dict[str, Any]:
+    from auth import keycloak_admin as kc
+    import secrets as _secrets
+
+    body = body or {}
+    try:
+        token = kc.fetch_admin_token()
+        realms = (
+            [_resolve_admin_realm(pilotCase)]
+            if pilotCase
+            else kc.configured_realms()
+        )
+        found_realm: str | None = None
+        user_id: str | None = None
+        for realm in realms:
+            existing = kc.find_user_by_username(token, realm, username)
+            if existing and existing.get("id"):
+                found_realm = realm
+                user_id = str(existing["id"])
+                break
+        if not found_realm or not user_id:
+            raise LookupError(f"User not found: {username}")
+
+        password = (
+            body.get("temporaryPassword")
+            or body.get("temporary_password")
+            or body.get("password")
+            or _secrets.token_urlsafe(12)
+        )
+        temporary = body.get("temporary")
+        if temporary is None:
+            temporary = True
+        kc.reset_user_password(
+            token,
+            found_realm,
+            user_id,
+            str(password),
+            temporary=bool(temporary),
+        )
+        return {"accepted": True}
+    except Exception as exc:
+        raise _keycloak_http_error(exc) from exc
 
 
 # ---------------------------------------------------------------------------
