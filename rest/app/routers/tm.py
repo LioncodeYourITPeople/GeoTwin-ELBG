@@ -352,6 +352,14 @@ async def tm_platform_options(
                 "unit": "%",
             },
         ],
+        "sensitivityOutputMetrics": [
+            {"id": "delta_pm25_pct", "label": "Δ PM2.5 (%)"},
+            {"id": "delta_no2_pct", "label": "Δ NO₂ (%)"},
+            {"id": "delta_pm25", "label": "Δ PM2.5 (absolute)"},
+            {"id": "delta_no2", "label": "Δ NO₂ (absolute)"},
+            {"id": "pm25", "label": "PM2.5 (alias → Δ %)"},
+            {"id": "no2", "label": "NO₂ (alias → Δ %)"},
+        ],
         "scenarioInterventionTypes": [
             {"id": "traffic_reduction", "label": "Traffic reduction"},
             {"id": "greening", "label": "Greening / tree planting"},
