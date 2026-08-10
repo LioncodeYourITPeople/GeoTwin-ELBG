@@ -32,7 +32,8 @@ class _HorizonTargetHead(nn.Module):
 
     def forward(self, features: Tensor) -> Tensor:
         outputs = self.model(features)
-        return outputs[:, self.step_idx, self.target_idx]
+        # GradientExplainer indexes outputs[:, idx]; keep a trailing dim.
+        return outputs[:, self.step_idx, self.target_idx].unsqueeze(-1)
 
 
 def _load_trainable_lstm(model_dir: Path, config: LstmConfig, n_features: int, n_targets: int) -> EncoderDecoderLSTM | None:
@@ -105,6 +106,9 @@ def explain_lstm_windows(
         return {}
 
     shap_array = np.asarray(shap_values, dtype=np.float64)
+    # Single-output GradientExplainer may append a trailing singleton dim.
+    if shap_array.ndim == 4 and shap_array.shape[-1] == 1:
+        shap_array = shap_array[..., 0]
     # Expected shape: (n_samples, lookback, n_features)
     if shap_array.ndim != 3:
         logger.warning("Unexpected LSTM SHAP shape: %s", shap_array.shape)

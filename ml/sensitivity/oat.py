@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from ml.sensitivity.problem import SensitivityProblem
+from ml.sensitivity.problem import SensitivityProblem, normalize_output_metric
 from ml.sensitivity.types import OATEvaluator, SensitivityOutput
 
 
@@ -60,6 +60,7 @@ def run_oat(
     if steps < 2:
         raise ValueError("steps must be at least 2")
 
+    output_metric = normalize_output_metric(problem.output_metric)
     baseline_values = {
         param.name: param.baseline_value for param in problem.parameters
     }
@@ -77,7 +78,7 @@ def run_oat(
             param_values[param.name] = float(value)
             impact = evaluator.evaluate(param_values)
             impact_outputs.append(_impact_to_dict(impact))
-            outputs.append(impact.metric_value(problem.output_metric))
+            outputs.append(impact.metric_value(output_metric))
             pct_samples_per_value.append(impact.pm25_pct_samples)
             abs_samples_per_value.append(impact.pm25_abs_samples)
 
@@ -93,4 +94,4 @@ def run_oat(
             ),
         )
 
-    return OATResult(curves=tuple(curves), output_metric=problem.output_metric)
+    return OATResult(curves=tuple(curves), output_metric=output_metric)

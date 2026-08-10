@@ -60,3 +60,29 @@ def test_run_oat_monotonic_traffic_reduction_improves_pollution() -> None:
     )
     outputs = np.array(traffic_curve.outputs)
     assert np.all(np.diff(outputs) < 0)
+
+
+def test_run_oat_accepts_pm25_output_metric_alias() -> None:
+    problem = default_sensitivity_problem()
+    # Simulate a twin-manager / client alias that bypassed factory normalization.
+    aliased = type(problem)(
+        parameters=problem.parameters,
+        output_metric="pm25",  # type: ignore[arg-type]
+        reference_value=problem.reference_value,
+    )
+
+    def response(values: dict[str, float]) -> SensitivityOutput:
+        traffic = values.get("traffic_reduction.percent", 0.0)
+        return SensitivityOutput(
+            delta_pm25=-traffic * 0.1,
+            delta_no2=-traffic * 0.05,
+            delta_pm25_pct=-traffic * 0.5,
+            delta_no2_pct=-traffic * 0.25,
+        )
+
+    result = run_oat(_mock_evaluator(aliased, response), aliased, steps=3)
+    assert result.output_metric == "delta_pm25_pct"
+    traffic_curve = next(
+        curve for curve in result.curves if curve.parameter == "traffic_reduction.percent"
+    )
+    assert traffic_curve.outputs == [-0.0, -25.0, -50.0]

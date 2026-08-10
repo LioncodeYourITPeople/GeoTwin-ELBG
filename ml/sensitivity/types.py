@@ -7,7 +7,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from ml.sensitivity.problem import OutputMetric
+from ml.sensitivity.problem import OutputMetric, normalize_output_metric
 
 NEGLIGIBLE_PM25_PCT = 0.05
 NEGLIGIBLE_PM25_ABS = 0.01
@@ -24,8 +24,9 @@ class SensitivityOutput:
     pm25_pct_samples: tuple[float, ...] | None = None
     pm25_abs_samples: tuple[float, ...] | None = None
 
-    def metric_value(self, metric: OutputMetric) -> float:
-        value = getattr(self, metric)
+    def metric_value(self, metric: OutputMetric | str) -> float:
+        resolved = normalize_output_metric(str(metric))
+        value = getattr(self, resolved)
         if value is None:
             return 0.0
         return float(value)

@@ -373,6 +373,10 @@ def tm_sensitivity_request_from_body(body: dict[str, Any]) -> dict[str, Any]:
         output_metric = output_metrics[0]
     if not output_metric:
         output_metric = "delta_pm25_pct"
+    else:
+        from ml.sensitivity.problem import normalize_output_metric
+
+        output_metric = normalize_output_metric(str(output_metric))
 
     reference = body.get("reference_percent")
     if reference is None:

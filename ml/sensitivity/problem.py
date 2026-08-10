@@ -9,7 +9,38 @@ from ml.whatif.interventions import INTERVENTION_TYPES, Intervention
 
 OutputMetric = Literal["delta_pm25", "delta_no2", "delta_pm25_pct", "delta_no2_pct"]
 
+OUTPUT_METRICS: frozenset[str] = frozenset(
+    {"delta_pm25", "delta_no2", "delta_pm25_pct", "delta_no2_pct"},
+)
+
+# Twin-manager / clients often send pollutant ids instead of delta field names.
+_OUTPUT_METRIC_ALIASES: dict[str, OutputMetric] = {
+    "pm25": "delta_pm25_pct",
+    "no2": "delta_no2_pct",
+    "pm25_pct": "delta_pm25_pct",
+    "no2_pct": "delta_no2_pct",
+    "delta_pm25": "delta_pm25",
+    "delta_no2": "delta_no2",
+    "delta_pm25_pct": "delta_pm25_pct",
+    "delta_no2_pct": "delta_no2_pct",
+}
+
 NUMERIC_PARAM_TYPES = frozenset({"float", "int"})
+
+
+def normalize_output_metric(metric: str) -> OutputMetric:
+    """Map client aliases to SensitivityOutput field names."""
+    key = (metric or "").strip()
+    resolved = _OUTPUT_METRIC_ALIASES.get(key)
+    if resolved is not None:
+        return resolved
+    if key in OUTPUT_METRICS:
+        return key  # type: ignore[return-value]
+    raise ValueError(
+        f"Unsupported output_metric {metric!r}; expected one of "
+        f"{sorted(OUTPUT_METRICS)} (aliases: pm25, no2)",
+    )
+
 
 DEFAULT_NUMERIC_LEVERS: tuple[tuple[str, str], ...] = (
     ("traffic_reduction", "percent"),
@@ -118,7 +149,7 @@ def parameter_from_intervention(
 
 def default_sensitivity_problem(
     *,
-    output_metric: OutputMetric = "delta_pm25_pct",
+    output_metric: OutputMetric | str = "delta_pm25_pct",
     reference_value: float = 20.0,
 ) -> SensitivityProblem:
     """Default problem with the three main percent-based policy levers."""
@@ -129,7 +160,7 @@ def default_sensitivity_problem(
             parameters.append(param)
     return SensitivityProblem(
         parameters=tuple(parameters),
-        output_metric=output_metric,
+        output_metric=normalize_output_metric(str(output_metric)),
         reference_value=reference_value,
     )
 
@@ -137,13 +168,14 @@ def default_sensitivity_problem(
 def problem_from_specs(
     specs: list[dict[str, Any]],
     *,
-    output_metric: OutputMetric = "delta_pm25_pct",
+    output_metric: OutputMetric | str = "delta_pm25_pct",
     reference_value: float = 20.0,
 ) -> SensitivityProblem:
     """Build a problem from API/CLI parameter specifications."""
+    resolved_metric = normalize_output_metric(str(output_metric))
     if not specs:
         return default_sensitivity_problem(
-            output_metric=output_metric,
+            output_metric=resolved_metric,
             reference_value=reference_value,
         )
 
@@ -168,7 +200,7 @@ def problem_from_specs(
 
     return SensitivityProblem(
         parameters=tuple(parameters),
-        output_metric=output_metric,
+        output_metric=resolved_metric,
         reference_value=reference_value,
     )
 
