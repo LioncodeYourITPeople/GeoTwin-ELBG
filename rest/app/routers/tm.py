@@ -323,6 +323,40 @@ async def tm_platform_options(
             {"id": "oat", "label": "One-at-a-time (OAT)"},
             {"id": "sobol", "label": "Sobol"},
         ],
+        "sensitivityParameters": [
+            {
+                "id": "traffic_reduction",
+                "label": "Traffic reduction",
+                "description": "Percent cut in traffic / mobility proxy",
+                "low": 0,
+                "high": 40,
+                "baseline": 0,
+                "unit": "%",
+            },
+            {
+                "id": "greening",
+                "label": "Greening",
+                "description": "Vegetation / greening percent lever",
+                "low": 0,
+                "high": 40,
+                "baseline": 0,
+                "unit": "%",
+            },
+            {
+                "id": "industrial_reduction",
+                "label": "Industrial reduction",
+                "description": "Percent cut in industrial emissions proxy",
+                "low": 0,
+                "high": 40,
+                "baseline": 0,
+                "unit": "%",
+            },
+        ],
+        "scenarioInterventionTypes": [
+            {"id": "traffic_reduction", "label": "Traffic reduction"},
+            {"id": "greening", "label": "Greening / tree planting"},
+            {"id": "industrial_reduction", "label": "Industrial reduction"},
+        ],
         "roles": [
             {
                 "id": "admin",
