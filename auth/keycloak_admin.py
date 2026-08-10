@@ -546,14 +546,24 @@ def update_managed_user(
 
 
 def configured_realms() -> list[str]:
-    """Pilot Keycloak realms from KEYCLOAK_REALMS or legacy KEYCLOAK_REALM."""
-    raw = _env("KEYCLOAK_REALMS", "").strip()
-    if raw:
-        return [part.strip() for part in raw.split(",") if part.strip()]
-    legacy = _env("KEYCLOAK_REALM", "").strip()
-    if legacy:
-        return [legacy]
-    return ["nestos", "sandanski"]
+    """Pilot Keycloak realms — same resolution as AuthSettings.realms.
+
+    Important: default KEYCLOAK_REALMS to nestos,sandanski (not empty). An empty
+    default previously fell through to legacy KEYCLOAK_REALM=geotwin and broke
+    /api/tm/admin/users when that realm no longer exists.
+    """
+    try:
+        from auth.config import get_auth_settings
+
+        return list(get_auth_settings().realms)
+    except Exception:
+        raw = _env("KEYCLOAK_REALMS", "nestos,sandanski").strip()
+        if raw:
+            return [part.strip() for part in raw.split(",") if part.strip()]
+        legacy = _env("KEYCLOAK_REALM", "").strip()
+        if legacy:
+            return [legacy]
+        return ["nestos", "sandanski"]
 
 
 def bootstrap_geotwin_roles_and_groups(
