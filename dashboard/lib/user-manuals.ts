@@ -5,17 +5,22 @@ import "server-only";
 
 import {
   normalizeUserManualLocale,
+  parseManualFrontmatter,
   titleFromMarkdown,
+  userCanAccessManual,
   type UserManualEntry,
   type UserManualLocale,
+  type UserManualMinRole,
 } from "@/lib/user-manuals-shared";
 
 export type { UserManualEntry, UserManualLocale } from "@/lib/user-manuals-shared";
 export {
   manualHref,
   normalizeUserManualLocale,
+  parseManualFrontmatter,
   rewriteManualHref,
   stripLeadingHeading,
+  userCanAccessManual,
   USER_MANUAL_LOCALES,
 } from "@/lib/user-manuals-shared";
 
@@ -74,6 +79,20 @@ async function localeDirExists(locale: UserManualLocale): Promise<boolean> {
   }
 }
 
+function toManualEntry(
+  filename: string,
+  content: string,
+): UserManualEntry {
+  const { body, minRole } = parseManualFrontmatter(content);
+  const slug = slugFromFilename(filename);
+  return {
+    slug,
+    title: titleFromMarkdown(body, slug),
+    filename,
+    minRole,
+  };
+}
+
 async function listUserManualsForLocale(
   locale: UserManualLocale,
 ): Promise<UserManualEntry[]> {
@@ -87,12 +106,7 @@ async function listUserManualsForLocale(
     }
     const filePath = path.join(dir, entry.name);
     const content = await readFile(filePath, "utf8");
-    const slug = slugFromFilename(entry.name);
-    manuals.push({
-      slug,
-      title: titleFromMarkdown(content, slug),
-      filename: entry.name,
-    });
+    manuals.push(toManualEntry(entry.name, content));
   }
 
   return manuals.sort((a, b) => {
@@ -102,45 +116,61 @@ async function listUserManualsForLocale(
   });
 }
 
-export async function listUserManuals(locale: string): Promise<UserManualEntry[]> {
+export async function listUserManuals(
+  locale: string,
+  userRoles: string[] = [],
+): Promise<UserManualEntry[]> {
   const manualLocale = normalizeUserManualLocale(locale);
+  let manuals: UserManualEntry[] = [];
 
   if (await localeDirExists(manualLocale)) {
     try {
-      return await listUserManualsForLocale(manualLocale);
+      manuals = await listUserManualsForLocale(manualLocale);
     } catch {
-      // Fall through to English if the locale directory cannot be read.
+      manuals = [];
     }
   }
 
-  if (await localeDirExists("en")) {
+  if (manuals.length === 0 && (await localeDirExists("en"))) {
     try {
-      return await listUserManualsForLocale("en");
+      manuals = await listUserManualsForLocale("en");
     } catch {
       return [];
     }
   }
 
-  return [];
+  return manuals.filter((manual) => userCanAccessManual(manual, userRoles));
 }
 
 async function readUserManualForLocale(
   slug: string,
   locale: UserManualLocale,
-): Promise<{ content: string; title: string; slug: string }> {
+): Promise<{
+  content: string;
+  title: string;
+  slug: string;
+  minRole?: UserManualMinRole;
+}> {
   const filePath = await findUserManualFilePath(slug, locale);
-  const content = await readFile(filePath, "utf8");
+  const raw = await readFile(filePath, "utf8");
+  const { body, minRole } = parseManualFrontmatter(raw);
   return {
-    content,
-    title: titleFromMarkdown(content, slug),
+    content: body,
+    title: titleFromMarkdown(body, slug),
     slug: slug.toLowerCase(),
+    minRole,
   };
 }
 
 export async function readUserManual(
   slug: string,
   locale: string,
-): Promise<{ content: string; title: string; slug: string }> {
+): Promise<{
+  content: string;
+  title: string;
+  slug: string;
+  minRole?: UserManualMinRole;
+}> {
   const manualLocale = normalizeUserManualLocale(locale);
 
   try {

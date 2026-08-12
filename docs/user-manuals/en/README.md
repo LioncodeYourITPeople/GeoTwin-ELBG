@@ -21,6 +21,8 @@ GeoTwin helps municipalities monitor air quality, explore future scenarios, and 
 | [Data and privacy](data-and-privacy.md) | What data is collected, who can see it, and your rights |
 | [AI transparency](ai-transparency.md) | How AI is used, limitations, and human review |
 
+Administrators with access to ML operations also see an extra guide in the list below for **training and using ML models**.
+
 ## Need more help?
 
 If something is unclear or not working as expected, contact your municipality’s GeoTwin coordinator. They can escalate issues to the project team when needed.

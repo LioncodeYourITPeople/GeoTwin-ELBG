@@ -2,7 +2,13 @@ import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
 
 import { UserManualPage } from "@/components/help/user-manuals-panel";
-import { listUserManuals, readUserManual, stripLeadingHeading } from "@/lib/user-manuals";
+import { getCurrentUser } from "@/lib/session";
+import {
+  listUserManuals,
+  readUserManual,
+  stripLeadingHeading,
+  userCanAccessManual,
+} from "@/lib/user-manuals";
 
 type HelpManualPageProps = {
   params: Promise<{ slug: string }>;
@@ -10,7 +16,8 @@ type HelpManualPageProps = {
 
 export async function generateStaticParams() {
   try {
-    const manuals = await listUserManuals("en");
+    // Include role-gated manuals in the static param list; access is enforced at request time.
+    const manuals = await listUserManuals("en", ["admin"]);
     return manuals
       .filter((manual) => manual.slug !== "readme")
       .map((manual) => ({ slug: manual.slug }));
@@ -22,6 +29,8 @@ export async function generateStaticParams() {
 export default async function HelpManualPage({ params }: HelpManualPageProps) {
   const { slug } = await params;
   const locale = await getLocale();
+  const user = await getCurrentUser();
+  const userRoles = user?.roles ?? [];
 
   if (slug.toLowerCase() === "readme") {
     notFound();
@@ -31,6 +40,10 @@ export default async function HelpManualPage({ params }: HelpManualPageProps) {
   try {
     manual = await readUserManual(slug, locale);
   } catch {
+    notFound();
+  }
+
+  if (!userCanAccessManual(manual, userRoles)) {
     notFound();
   }
 

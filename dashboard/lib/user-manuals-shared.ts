@@ -1,12 +1,71 @@
+import type { ApiTestRole } from "@/lib/api-test-types";
+import { userHasMinRole } from "@/lib/api-test-roles";
+
 export const USER_MANUAL_LOCALES = ["en", "el", "bg"] as const;
 
 export type UserManualLocale = (typeof USER_MANUAL_LOCALES)[number];
+
+export type UserManualMinRole = ApiTestRole;
 
 export type UserManualEntry = {
   slug: string;
   title: string;
   filename: string;
+  /** When set, only users who meet this role can see or open the guide. */
+  minRole?: UserManualMinRole;
 };
+
+const MANUAL_MIN_ROLES = new Set<UserManualMinRole>([
+  "authenticated",
+  "operator",
+  "admin",
+]);
+
+/**
+ * Parse optional YAML-like frontmatter (`---` … `---`) from a manual.
+ * Only `minRole` is recognized today.
+ */
+export function parseManualFrontmatter(content: string): {
+  body: string;
+  minRole?: UserManualMinRole;
+} {
+  const normalized = content.replace(/^\uFEFF/, "");
+  if (!normalized.startsWith("---")) {
+    return { body: content };
+  }
+
+  const end = normalized.indexOf("\n---", 3);
+  if (end === -1) {
+    return { body: content };
+  }
+
+  const rawMatter = normalized.slice(3, end).trim();
+  const body = normalized.slice(end + 4).replace(/^\r?\n/, "");
+  let minRole: UserManualMinRole | undefined;
+
+  for (const line of rawMatter.split("\n")) {
+    const match = /^\s*minRole\s*:\s*(.+?)\s*$/i.exec(line);
+    if (!match) {
+      continue;
+    }
+    const value = match[1].replace(/^["']|["']$/g, "").trim().toLowerCase();
+    if (MANUAL_MIN_ROLES.has(value as UserManualMinRole)) {
+      minRole = value as UserManualMinRole;
+    }
+  }
+
+  return { body, minRole };
+}
+
+export function userCanAccessManual(
+  entry: Pick<UserManualEntry, "minRole">,
+  userRoles: string[],
+): boolean {
+  if (!entry.minRole || entry.minRole === "authenticated") {
+    return true;
+  }
+  return userHasMinRole(userRoles, entry.minRole);
+}
 
 /**
  * Map UI locale → markdown manuals under docs/user-manuals/{locale}/.
