@@ -69,7 +69,7 @@ def evaluate_split(
     eval_horizons: tuple[int, ...],
     device: torch.device,
 ) -> dict[str, Any]:
-    y_true, y_pred = _predict_loader(model, loader, device)
+    y_pred, y_true = _predict_loader(model, loader, device)
     if y_true.size == 0:
         return {"n_samples": 0, "metrics": {}}
     metrics = compute_metrics(
@@ -146,7 +146,7 @@ def backtest_lstm(
         batch_size=1,
         shuffle=False,
     )
-    y_true, y_pred = _predict_loader(model, loader, device)
+    y_pred, y_true = _predict_loader(model, loader, device)
     metrics = compute_metrics(
         y_true,
         y_pred,

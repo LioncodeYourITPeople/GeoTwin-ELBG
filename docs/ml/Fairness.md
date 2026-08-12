@@ -71,16 +71,17 @@ When per-pilot LSTM evaluation metrics are available, they populate `by_pilot` a
 python -m ml assess-fairness \
   --dataset-dir .geotwin/data/processed/training \
   --model-dir .geotwin/data/processed/models/random_forest \
+  --facility-geojson path/to/facilities.geojson \
   --output .geotwin/ml/fairness-reports
 
-# CI/fixtures mode (synthetic data, no live ingestion)
+# CI/fixtures mode (packaged demo facilities; still needs dataset + RF model)
 python -m ml assess-fairness --fixtures --output /tmp/fairness
 
-# Make target
+# Make target (passes --fixtures)
 make ml.assess-fairness
 
 # Fail CI on any disparity flag
-python -m ml assess-fairness --fail-on-flags
+python -m ml assess-fairness --fixtures --fail-on-flags
 ```
 
 ## Thresholds and Flags

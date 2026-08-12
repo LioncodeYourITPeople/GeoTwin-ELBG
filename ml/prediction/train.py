@@ -166,7 +166,7 @@ def train_lstm(
             teacher_forcing=config.teacher_forcing,
         )
 
-        y_true, y_pred = _predict_loader(model, val_loader, device)
+        y_pred, y_true = _predict_loader(model, val_loader, device)
         if y_true.size == 0:
             val_rmse = train_loss
         else:

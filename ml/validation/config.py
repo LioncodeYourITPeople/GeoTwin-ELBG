@@ -14,3 +14,4 @@ class ValidationConfig:
     output_dir: Path = field(default_factory=validation_reports_dir)
     pollutants: tuple[str, ...] = ("pm25", "no2")
     max_pair_distance_km: float = 15.0
+    use_synthetic_covariates: bool = False

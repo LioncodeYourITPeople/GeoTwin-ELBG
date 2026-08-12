@@ -1,0 +1,49 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [24.70, 41.13] },
+      "properties": {
+        "name": "Nestos Demo School",
+        "pilot_case": "nestos",
+        "facility_type": "school",
+        "risk_level": "moderate",
+        "alert_active": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [24.71, 41.14] },
+      "properties": {
+        "name": "Nestos Demo Clinic",
+        "pilot_case": "nestos",
+        "facility_type": "healthcare",
+        "risk_level": "high",
+        "alert_active": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.28, 41.57] },
+      "properties": {
+        "name": "Sandanski Demo School",
+        "pilot_case": "sandanski",
+        "facility_type": "school",
+        "risk_level": "low",
+        "alert_active": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [23.29, 41.58] },
+      "properties": {
+        "name": "Sandanski Demo Care Home",
+        "pilot_case": "sandanski",
+        "facility_type": "elderly_care",
+        "risk_level": "high",
+        "alert_active": false
+      }
+    }
+  ]
+}

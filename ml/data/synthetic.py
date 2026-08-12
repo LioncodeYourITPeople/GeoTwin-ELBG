@@ -19,6 +19,7 @@ from ml.data.clean import clean_frame
 from ml.data.config import BuildResult, DatasetBuildConfig, QualityGates
 from ml.data.export import export_dataset
 from ml.data.features import engineer_features
+from ml.data.labels import snapshot_label_columns
 from ml.data.load_sources import SourceFrames
 from ml.data.quality import validate_quality
 from ml.data.schema import SATELLITE_INDICATORS
@@ -359,6 +360,7 @@ def build_dummy_dataset(
     if featured.empty:
         raise ValueError("Feature engineering removed all synthetic rows")
 
+    featured = snapshot_label_columns(featured)
     splits = split_and_scale(featured, build_config)
     warnings = list(sources.warnings)
     warnings.extend(validate_quality(featured, splits, build_config))

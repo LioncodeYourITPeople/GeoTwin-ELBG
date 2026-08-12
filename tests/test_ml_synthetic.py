@@ -13,6 +13,7 @@ from ml.data.synthetic import (
     build_synthetic_source_frames,
     generate_pollution_frame,
 )
+from ml.data.labels import has_label_raw_snapshots, label_raw_column
 from ml.prediction.config import LstmConfig
 from ml.prediction.sequences import build_sequences, sequence_warnings
 
@@ -44,6 +45,20 @@ def test_build_dummy_dataset_exports_artifacts(tmp_path: Path) -> None:
     manifest = json.loads((output / "dataset_manifest.json").read_text(encoding="utf-8"))
     assert "pm25" in manifest["target_columns"]
     assert manifest["row_counts"]["train"] == result.train_rows
+
+
+def test_build_dummy_dataset_includes_label_raw_snapshots(tmp_path: Path) -> None:
+    import pandas as pd
+
+    output = tmp_path / "training"
+    build_dummy_dataset(DummyDatasetConfig(output_dir=output, history_days=60))
+    train = pd.read_parquet(output / "train.parquet")
+
+    assert has_label_raw_snapshots(train)
+    assert label_raw_column("pm25") in train.columns
+    assert label_raw_column("eurostat_elderly_share") in train.columns
+    # Snapshots stay in physical units while feature columns are scaled.
+    assert float(train[label_raw_column("pm25")].abs().max()) > 1.0
 
 
 def test_dummy_dataset_has_enough_lstm_windows(tmp_path: Path) -> None:

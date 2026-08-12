@@ -16,11 +16,15 @@ Service 1 (Description §1.8) requires neighbourhood-scale air quality from CAMS
 ## CLI
 
 ```bash
-python -m ml build-downscaling --output .geotwin/data/processed/downscaling
-python -m ml validate-eea --rebuild
+# Offline / CI (synthetic covariates + mock EEA references)
+python -m ml build-downscaling --synthetic --output .geotwin/data/processed/downscaling
+python -m ml validate-eea --synthetic --rebuild
 # or
 make ml.downscaling
 make ml.validate-eea
+
+# Live path (requires real EEA ingest + covariates — not yet wired)
+python -m ml build-downscaling --output .geotwin/data/processed/downscaling
 ```
 
 Artifacts:

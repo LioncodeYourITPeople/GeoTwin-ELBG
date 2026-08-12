@@ -18,9 +18,33 @@ from ml.explainability.types import AttributionBundle
 from ml.forest.risk import RiskLabelConfig, classifier_feature_columns
 from ml.forest.score import score_risk_zones
 from ml.inference.errors import ModelNotFoundError
-from ml.inference.features import latest_rows_per_pilot
+from ml.inference.features import latest_rows_per_pilot, scale_features
 
 logger = logging.getLogger(__name__)
+
+
+def _optional_float(value: object) -> float | None:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    try:
+        return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _pollutant_by_pilot(frame: pd.DataFrame, column: str) -> dict[str, float | None]:
+    if column not in frame.columns or "pilot_case" not in frame.columns:
+        return {}
+    values: dict[str, float | None] = {}
+    for row in frame.itertuples(index=False):
+        pilot = str(getattr(row, "pilot_case", ""))
+        values[pilot] = _optional_float(getattr(row, column, None))
+    return values
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,9 +102,15 @@ def run_risk_scoring(
             warnings=["No rows available for risk scoring"],
         )
 
+    # Scale with the training StandardScaler (same as LSTM inference). Score on
+    # the scaled copy; keep unscaled pollutant values for published display.
+    scaled_latest = scale_features(latest, dataset.feature_columns, dataset.scaler)
+    unscaled_pm25 = _pollutant_by_pilot(latest, "pm25")
+    unscaled_no2 = _pollutant_by_pilot(latest, "no2")
+
     scored = score_risk_zones(
         model,
-        latest,
+        scaled_latest,
         feature_columns,
         risk_config=risk_config,
     )
@@ -103,14 +133,12 @@ def run_risk_scoring(
             if hasattr(observed_at, "to_pydatetime"):
                 observed_at = observed_at.to_pydatetime()
 
-            pm25_val = getattr(row, "pm25", None)
-            no2_val = getattr(row, "no2", None)
             point = RiskScorePoint(
                 pilot_case=pilot_case,
                 predicted_risk_level=str(row.predicted_risk_level),
                 vulnerability_score=float(row.vulnerability_score),
-                pm25=float(pm25_val) if pm25_val is not None and pd.notna(pm25_val) else None,
-                no2=float(no2_val) if no2_val is not None and pd.notna(no2_val) else None,
+                pm25=unscaled_pm25.get(pilot_case),
+                no2=unscaled_no2.get(pilot_case),
                 observed_at=observed_at,
                 longitude=float(getattr(row, "longitude", 0.0)),
                 latitude=float(getattr(row, "latitude", 0.0)),

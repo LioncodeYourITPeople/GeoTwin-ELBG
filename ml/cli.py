@@ -534,6 +534,7 @@ def _build_downscaling_command(args: argparse.Namespace) -> int:
         pilot_cases=tuple(args.pilot_case),
         grid_deg=args.grid_deg,
         random_seed=args.seed,
+        use_synthetic_covariates=args.synthetic,
     )
     try:
         result = run_downscaling_pipeline(config)
@@ -557,12 +558,23 @@ def _assess_fairness_command(args: argparse.Namespace) -> int:
     from ml.fairness.config import FairnessConfig
     from ml.fairness.orchestrator import run_fairness_assessment
 
+    facility_paths: list[Path] = [Path(p) for p in (args.facility_geojson or [])]
+    if args.fixtures:
+        fixture = (
+            Path(__file__).resolve().parent / "fairness" / "fixtures" / "demo_facilities.geojson"
+        )
+        if not fixture.is_file():
+            logging.error("Fairness fixtures not found: %s", fixture)
+            return 1
+        facility_paths.append(fixture)
+
     config = FairnessConfig(
         dataset_dir=Path(args.dataset_dir),
         model_dir=Path(args.model_dir),
         output_dir=Path(args.output),
         pilot_cases=tuple(args.pilot_case),
         fail_on_flags=args.fail_on_flags,
+        facility_geojson_paths=tuple(facility_paths),
     )
     try:
         result = run_fairness_assessment(config)
@@ -584,6 +596,7 @@ def _validate_eea_command(args: argparse.Namespace) -> int:
         downscaling_dir=Path(args.downscaling_dir),
         output_dir=Path(args.output),
         max_pair_distance_km=args.max_distance_km,
+        use_synthetic_covariates=args.synthetic,
     )
     try:
         result = run_eea_validation(config, rebuild_downscaling=args.rebuild)
@@ -1034,6 +1047,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Neighbourhood cell size in degrees (~1 km at 41°N)",
     )
     build_downscaling.add_argument("--seed", type=int, default=42)
+    build_downscaling.add_argument(
+        "--synthetic",
+        action="store_true",
+        help="Use synthetic covariates and EEA references (offline / CI)",
+    )
     build_downscaling.set_defaults(handler=_build_downscaling_command)
 
     validate_eea = subparsers.add_parser(
@@ -1061,6 +1079,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Rebuild downscaling artifacts before validating",
     )
+    validate_eea.add_argument(
+        "--synthetic",
+        action="store_true",
+        help="When rebuilding, use synthetic covariates and EEA references",
+    )
     validate_eea.set_defaults(handler=_validate_eea_command)
 
     assess_fairness = subparsers.add_parser(
@@ -1087,6 +1110,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=["nestos", "sandanski"],
         help="Pilot case to include (repeatable)",
+    )
+    assess_fairness.add_argument(
+        "--facility-geojson",
+        action="append",
+        default=[],
+        help="Vulnerable-facility GeoJSON path (repeatable)",
+    )
+    assess_fairness.add_argument(
+        "--fixtures",
+        action="store_true",
+        help="Use packaged demo facility GeoJSON (offline / CI)",
     )
     assess_fairness.add_argument(
         "--fail-on-flags",

@@ -320,17 +320,17 @@ ml.train: env install ## Train Random Forest health risk classifier on exported 
 .PHONY: ml.downscaling
 ml.downscaling: env install ## Build neighbourhood AQ downscaling artifacts (grid + residual model)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m ml build-downscaling --output .geotwin/data/processed/downscaling
+	$(PYTHON) -m ml build-downscaling --synthetic --output .geotwin/data/processed/downscaling
 
 .PHONY: ml.validate-eea
 ml.validate-eea: env install ## LabGeo validation report (downscaled/CAMS vs EEA reference)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m ml validate-eea --downscaling-dir .geotwin/data/processed/downscaling --output .geotwin/ml/validation-reports
+	$(PYTHON) -m ml validate-eea --synthetic --rebuild --downscaling-dir .geotwin/data/processed/downscaling --output .geotwin/ml/validation-reports
 
 .PHONY: ml.assess-fairness
 ml.assess-fairness: env install ## Bias and fairness assessment (geographic, demographic, vulnerability coverage)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m ml assess-fairness --dataset-dir .geotwin/data/processed/training --model-dir .geotwin/data/processed/models/random_forest --output .geotwin/ml/fairness-reports
+	$(PYTHON) -m ml assess-fairness --fixtures --dataset-dir .geotwin/data/processed/training --model-dir .geotwin/data/processed/models/random_forest --output .geotwin/ml/fairness-reports
 
 .PHONY: governance.seed-proposals
 governance.seed-proposals: env install ## Seed demo proposals for human-oversight review (all 3 AI source types)

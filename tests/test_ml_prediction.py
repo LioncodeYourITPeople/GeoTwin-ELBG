@@ -160,6 +160,32 @@ def test_metrics_rmse_mae() -> None:
     assert "12" in report["by_horizon"] or "6" in report["by_horizon"]
 
 
+def test_predict_loader_returns_predictions_then_truths() -> None:
+    """Regression: callers must unpack as y_pred, y_true = _predict_loader(...)."""
+    from torch.utils.data import DataLoader, TensorDataset
+
+    from ml.prediction.train import _predict_loader
+
+    n_samples, lookback, forecast, n_features, n_targets = 4, 8, 4, 3, 2
+    features = torch.randn(n_samples, lookback, n_features)
+    truths = torch.full((n_samples, forecast, n_targets), 42.0)
+    loader = DataLoader(TensorDataset(features, truths), batch_size=2)
+
+    model = EncoderDecoderLSTM(
+        n_features=n_features,
+        n_targets=n_targets,
+        forecast_steps=forecast,
+        hidden_units=8,
+        encoder_layers=1,
+        decoder_layers=1,
+        dropout=0.0,
+    )
+    preds, returned_truths = _predict_loader(model, loader, torch.device("cpu"))
+    assert returned_truths.shape == (n_samples, forecast, n_targets)
+    assert np.allclose(returned_truths, 42.0)
+    assert not np.allclose(preds, 42.0)
+
+
 def test_train_lstm_reduces_loss(tmp_path: Path) -> None:
     paths = _write_synthetic_dataset(tmp_path, n_rows=200)
     config = LstmConfig(

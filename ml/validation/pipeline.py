@@ -37,7 +37,12 @@ def run_eea_validation(
     used_existing = reference_path.is_file() and predictions_path.is_file()
 
     if rebuild_downscaling or not used_existing:
-        run_downscaling_pipeline(DownscaleConfig(output_dir=down_dir))
+        run_downscaling_pipeline(
+            DownscaleConfig(
+                output_dir=down_dir,
+                use_synthetic_covariates=cfg.use_synthetic_covariates,
+            ),
+        )
         used_existing = False
 
     reference = pd.read_parquet(reference_path)

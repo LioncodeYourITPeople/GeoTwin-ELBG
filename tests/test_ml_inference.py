@@ -184,14 +184,18 @@ def test_run_lstm_forecast_roundtrip(tmp_path: Path) -> None:
     train_lstm(paths, config, output_dir=model_dir)
     export_model_bundle(paths, model_dir, output_dir=model_dir)
 
-    frame = pd.read_parquet(paths.train_path)
+    # Train parquet is already scaled; inverse to simulate live unscaled features.
+    scaled_frame = pd.read_parquet(paths.train_path)
     manifest = json.loads(paths.manifest_path.read_text(encoding="utf-8"))
     feature_columns = tuple(manifest["feature_columns"])
     scaler = joblib.load(paths.scaler_path)
-    scaled = scale_features(frame, feature_columns, scaler)
+    unscaled = scaled_frame.copy()
+    unscaled.loc[:, list(feature_columns)] = scaler.inverse_transform(
+        scaled_frame[list(feature_columns)].astype(float),
+    )
 
     result = run_lstm_forecast(
-        scaled,
+        unscaled,
         model_dir=model_dir,
         dataset_dir=paths.dataset_dir,
         forecast_horizons_hours=(48,),
@@ -202,28 +206,79 @@ def test_run_lstm_forecast_roundtrip(tmp_path: Path) -> None:
 
 def test_run_risk_scoring_with_trained_model(tmp_path: Path) -> None:
     paths = _write_synthetic_dataset(tmp_path, n_rows=120)
-    frame = pd.read_parquet(paths.train_path)
+    scaled_frame = pd.read_parquet(paths.train_path)
     feature_columns = tuple(
         json.loads((paths.dataset_dir / "dataset_manifest.json").read_text())["feature_columns"],
     )
     from ml.forest.risk import classifier_feature_columns
 
     clf_features = classifier_feature_columns(feature_columns)
-    labels = np.random.randint(0, 3, len(frame))
+    labels = np.random.randint(0, 3, len(scaled_frame))
     model = RandomForestClassifier(n_estimators=10, random_state=42)
-    model.fit(frame[list(clf_features)], labels)
+    model.fit(scaled_frame[list(clf_features)], labels)
 
     model_dir = tmp_path / "rf"
     model_dir.mkdir()
     joblib.dump(model, model_dir / "model.joblib")
 
+    scaler = joblib.load(paths.scaler_path)
+    unscaled = scaled_frame.copy()
+    unscaled.loc[:, list(feature_columns)] = scaler.inverse_transform(
+        scaled_frame[list(feature_columns)].astype(float),
+    )
+
     result = run_risk_scoring(
-        frame,
+        unscaled,
         model_dir=model_dir,
         dataset_dir=paths.dataset_dir,
     )
     assert len(result.scores) == 1
     assert result.scores[0].pilot_case == "nestos"
+
+
+def test_run_risk_scoring_scales_unscaled_live_frame(tmp_path: Path) -> None:
+    """RF inference must apply the training scaler; caller passes unscaled features."""
+    from ml.forest.risk import classifier_feature_columns
+    from ml.forest.score import score_risk_zones
+    from ml.inference.features import latest_rows_per_pilot
+
+    paths = _write_synthetic_dataset(tmp_path, n_rows=120)
+    scaled_frame = pd.read_parquet(paths.train_path)
+    feature_columns = tuple(
+        json.loads((paths.dataset_dir / "dataset_manifest.json").read_text())["feature_columns"],
+    )
+    clf_features = classifier_feature_columns(feature_columns)
+    labels = np.random.default_rng(0).integers(0, 3, len(scaled_frame))
+    model = RandomForestClassifier(n_estimators=20, random_state=0)
+    model.fit(scaled_frame[list(clf_features)], labels)
+
+    model_dir = tmp_path / "rf"
+    model_dir.mkdir()
+    joblib.dump(model, model_dir / "model.joblib")
+
+    scaler = joblib.load(paths.scaler_path)
+    unscaled = scaled_frame.copy()
+    unscaled.loc[:, list(feature_columns)] = scaler.inverse_transform(
+        scaled_frame[list(feature_columns)].astype(float),
+    )
+    # Distinctive physical pollutant for display parity.
+    unscaled.loc[:, "pm25"] = 37.5
+
+    expected = score_risk_zones(
+        model,
+        latest_rows_per_pilot(scaled_frame),
+        clf_features,
+    )
+    result = run_risk_scoring(
+        unscaled,
+        model_dir=model_dir,
+        dataset_dir=paths.dataset_dir,
+    )
+    assert len(result.scores) == 1
+    assert result.scores[0].predicted_risk_level == str(
+        expected["predicted_risk_level"].iloc[0],
+    )
+    assert result.scores[0].pm25 == pytest.approx(37.5)
 
 
 @patch("ml.inference.orchestrator.build_inference_frame")
