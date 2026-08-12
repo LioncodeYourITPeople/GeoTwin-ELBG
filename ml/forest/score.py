@@ -89,7 +89,10 @@ def score_risk_zones(
 
     if risk_config is not None:
         true_labels = derive_risk_labels(scored, config=risk_config)
-        scored["true_risk_level"] = [risk_level_name(int(value)) for value in true_labels]
+        scored["true_risk_level"] = [
+            risk_level_name(int(value)) if pd.notna(value) else None
+            for value in true_labels
+        ]
 
     return scored
 

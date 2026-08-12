@@ -29,22 +29,39 @@ class PublishResult:
     entity_ids: list[str] = field(default_factory=list)
 
 
-def _pilot_case_enum(pilot_case: str) -> PilotCase:
+def _pilot_case_enum(pilot_case: str) -> PilotCase | None:
     try:
         return PilotCase(pilot_case)
     except ValueError:
-        return PilotCase.NESTOS
+        return None
 
 
-def _country_code(value: str) -> CountryCode:
+def _country_code(value: str) -> CountryCode | None:
     try:
         return CountryCode(value)
     except ValueError:
-        return CountryCode.GR
+        return None
 
 
 def _aqi_from_pm25(pm25: float) -> int:
     return min(500, max(0, round(pm25 * 2.5)))
+
+
+def _require_pilot_and_country(
+    *,
+    pilot_case: str,
+    country_code: str,
+) -> tuple[PilotCase, CountryCode]:
+    pilot = _pilot_case_enum(pilot_case)
+    country = _country_code(country_code)
+    errors: list[str] = []
+    if pilot is None:
+        errors.append(f"unknown pilot_case={pilot_case!r}")
+    if country is None:
+        errors.append(f"unknown country_code={country_code!r}")
+    if errors:
+        raise ValueError("; ".join(errors))
+    return pilot, country
 
 
 def forecast_entity(
@@ -53,12 +70,16 @@ def forecast_entity(
     provenance: InferenceProvenance | None = None,
 ) -> dict[str, Any]:
     """Build an NGSI-LD AirQualityObserved entity for a forecast point."""
+    pilot, country = _require_pilot_and_country(
+        pilot_case=point.pilot_case,
+        country_code=point.country_code,
+    )
     local_id = f"forecast-{point.pilot_case}-{point.horizon_hours}h"
     entity = build_air_quality_observed(
         local_id,
         municipality=point.municipality,
-        pilot_case=_pilot_case_enum(point.pilot_case),
-        country_code=_country_code(point.country_code),
+        pilot_case=pilot,
+        country_code=country,
         data_source=DataSource.FORECAST,
         coordinates=(point.longitude, point.latitude),
         pm25=point.pm25,
@@ -77,12 +98,16 @@ def risk_entity(
     provenance: InferenceProvenance | None = None,
 ) -> dict[str, Any]:
     """Build an NGSI-LD AirQualityObserved entity for a risk score."""
+    pilot, country = _require_pilot_and_country(
+        pilot_case=point.pilot_case,
+        country_code=point.country_code,
+    )
     local_id = f"risk-{point.pilot_case}"
     entity = build_air_quality_observed(
         local_id,
         municipality=point.municipality,
-        pilot_case=_pilot_case_enum(point.pilot_case),
-        country_code=_country_code(point.country_code),
+        pilot_case=pilot,
+        country_code=country,
         data_source=DataSource.FORECAST,
         coordinates=(point.longitude, point.latitude),
         pm25=point.pm25 or 0.0,
@@ -125,18 +150,44 @@ async def _publish_entities(entities: list[dict[str, Any]]) -> PublishResult:
     return result
 
 
+def _build_entities(
+    points: list[Any],
+    builder,
+    *,
+    provenance: InferenceProvenance | None,
+    kind: str,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    entities: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for point in points:
+        try:
+            entities.append(builder(point, provenance=provenance))
+        except ValueError as exc:
+            message = f"{kind} {getattr(point, 'pilot_case', '?')}: {exc}"
+            logger.warning("Skipping publish for invalid identity: %s", message)
+            errors.append(message)
+    return entities, errors
+
+
 def publish_forecasts(
     forecast: LstmForecastResult,
     *,
     provenance: InferenceProvenance | None = None,
 ) -> PublishResult:
     """Publish LSTM forecast entities to Scorpio and TimescaleDB."""
-    entities = [
-        forecast_entity(point, provenance=provenance) for point in forecast.forecasts
-    ]
+    entities, build_errors = _build_entities(
+        forecast.forecasts,
+        forecast_entity,
+        provenance=provenance,
+        kind="forecast",
+    )
     if not entities:
-        return PublishResult(errors=["No forecast entities to publish"])
-    return run_async(_publish_entities(entities))
+        return PublishResult(
+            errors=build_errors or ["No forecast entities to publish"],
+        )
+    result = run_async(_publish_entities(entities))
+    result.errors = build_errors + result.errors
+    return result
 
 
 def publish_risk_scores(
@@ -145,7 +196,16 @@ def publish_risk_scores(
     provenance: InferenceProvenance | None = None,
 ) -> PublishResult:
     """Publish RF risk score entities to Scorpio and TimescaleDB."""
-    entities = [risk_entity(point, provenance=provenance) for point in risk.scores]
+    entities, build_errors = _build_entities(
+        risk.scores,
+        risk_entity,
+        provenance=provenance,
+        kind="risk",
+    )
     if not entities:
-        return PublishResult(errors=["No risk score entities to publish"])
-    return run_async(_publish_entities(entities))
+        return PublishResult(
+            errors=build_errors or ["No risk score entities to publish"],
+        )
+    result = run_async(_publish_entities(entities))
+    result.errors = build_errors + result.errors
+    return result

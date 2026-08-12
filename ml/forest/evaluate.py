@@ -117,8 +117,14 @@ def evaluate_split(
         return classification_metrics([], [])
 
     labels = derive_risk_labels(frame, config=config)
-    predictions = model.predict(frame[list(feature_columns)])
-    return classification_metrics(labels, predictions)
+    labeled_mask = labels.notna()
+    if not labeled_mask.any():
+        return classification_metrics([], [])
+
+    labeled_frame = frame.loc[labeled_mask]
+    labeled = labels.loc[labeled_mask].astype(int)
+    predictions = model.predict(labeled_frame[list(feature_columns)])
+    return classification_metrics(labeled, predictions)
 
 
 def evaluate_random_forest(

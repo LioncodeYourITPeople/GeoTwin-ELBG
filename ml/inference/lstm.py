@@ -26,6 +26,23 @@ logger = logging.getLogger(__name__)
 STEP_HOURS = 6
 
 
+def freq_to_step_hours(freq: str | None, *, default: int = STEP_HOURS) -> int:
+    """Parse a pandas-style frequency string (e.g. ``6h``) into step hours."""
+    if not freq:
+        logger.warning("Missing dataset freq; defaulting step_hours=%s", default)
+        return default
+    text = str(freq).strip().lower()
+    if text.endswith("h"):
+        try:
+            hours = int(text[:-1])
+        except ValueError:
+            hours = 0
+        if hours > 0:
+            return hours
+    logger.warning("Unrecognized dataset freq %r; defaulting step_hours=%s", freq, default)
+    return default
+
+
 def resolve_forecast_horizons(
     forecast_horizons_hours: tuple[int, ...],
     *,
@@ -137,9 +154,11 @@ def run_lstm_forecast(
     if not feature_columns:
         raise ModelNotFoundError("prediction_manifest.json is missing feature_columns")
 
+    step_hours = freq_to_step_hours(manifest.get("freq"))
     resolved_horizons, horizon_warnings = resolve_forecast_horizons(
         forecast_horizons_hours,
         forecast_steps=config.forecast_steps,
+        step_hours=step_hours,
     )
 
     scaler = load_scaler(DatasetPaths.from_dir(dataset_dir))
@@ -182,7 +201,7 @@ def run_lstm_forecast(
 
         for horizon_hours in resolved_horizons:
             try:
-                step = _horizon_to_step(horizon_hours)
+                step = _horizon_to_step(horizon_hours, step_hours=step_hours)
             except ValueError as exc:
                 result.warnings.append(str(exc))
                 continue
@@ -195,7 +214,7 @@ def run_lstm_forecast(
             step_idx = step - 1
             pm25 = float(predictions[idx, step_idx, target_index["pm25"]])
             no2 = float(predictions[idx, step_idx, target_index["no2"]])
-            forecast_at = _step_to_datetime(origin, step)
+            forecast_at = _step_to_datetime(origin, step, step_hours=step_hours)
 
             result.forecasts.append(
                 ForecastPoint(
@@ -218,7 +237,7 @@ def run_lstm_forecast(
         len(windows.pilot_cases),
     )
 
-    explain_horizon = resolved_horizons[0] if resolved_horizons else 48
+    explain_horizon = resolved_horizons[0] if resolved_horizons else step_hours * config.forecast_steps
     try:
         result.attributions = explain_lstm_windows(
             model_dir=model_dir,
@@ -228,7 +247,7 @@ def run_lstm_forecast(
             target_columns=target_columns,
             target="pm25",
             horizon_hours=explain_horizon,
-            step_hours=STEP_HOURS,
+            step_hours=step_hours,
         )
     except Exception as exc:
         logger.warning("LSTM SHAP attributions unavailable: %s", exc)

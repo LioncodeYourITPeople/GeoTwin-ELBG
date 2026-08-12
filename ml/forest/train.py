@@ -87,12 +87,23 @@ def train_random_forest(
     feature_columns, _ = _prepare_features(dataset)
 
     train_labels = derive_risk_labels(dataset.train, config=risk_config)
+    labeled_mask = train_labels.notna()
+    dropped = int((~labeled_mask).sum())
+    if dropped:
+        logger.warning(
+            "Dropping %s training rows with missing PM2.5 and NO₂ (no risk label)",
+            dropped,
+        )
+    train_frame = dataset.train.loc[labeled_mask]
+    train_labels = train_labels.loc[labeled_mask].astype(int)
+    if train_frame.empty:
+        raise TrainError("No training rows remain after dropping unlabeled observations")
     if train_labels.nunique() < 2:
         raise TrainError("Training labels contain fewer than two risk classes")
 
     quality_warnings = check_training_quality(
         dataset.train,
-        train_labels,
+        derive_risk_labels(dataset.train, config=risk_config),
         manifest=dataset.manifest,
     )
     for message in quality_warnings:
@@ -106,13 +117,13 @@ def train_random_forest(
         n_jobs=-1,
     )
     model.fit(
-        dataset.train[list(feature_columns)],
+        train_frame[list(feature_columns)],
         train_labels,
     )
 
     train_metrics = evaluate_split(
         model,
-        dataset.train,
+        train_frame,
         feature_columns,
         config=risk_config,
     )
@@ -137,7 +148,8 @@ def train_random_forest(
         "excluded_classifier_columns": [
             col for col in dataset.feature_columns if col not in feature_columns
         ],
-        "train_rows": len(dataset.train),
+        "train_rows": len(train_frame),
+        "train_rows_dropped_unlabeled": dropped,
         "val_rows": len(dataset.val),
         "test_rows": len(dataset.test),
         "label_distribution": {

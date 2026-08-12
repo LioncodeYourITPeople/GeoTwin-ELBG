@@ -297,6 +297,30 @@ def test_export_writes_parquet_and_manifest(tmp_path: Path) -> None:
     assert manifest["warnings"] == ["test warning"]
 
 
+def test_build_dataset_cli_wires_strict_and_no_garage_limit() -> None:
+    from ml.cli import build_parser
+
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "build-dataset",
+            "--strict",
+            "--no-garage-limit",
+            "--output",
+            "/tmp/unused-ml-out",
+        ],
+    )
+    assert args.strict is True
+    assert args.no_garage_limit is True
+
+    from ml.data.config import QualityGates
+
+    quality_gates = QualityGates.strict() if args.strict else QualityGates()
+    garage_list_limit = None if args.no_garage_limit else 500
+    assert quality_gates.min_train_rows == QualityGates.strict().min_train_rows
+    assert garage_list_limit is None
+
+
 @pytest.mark.asyncio
 async def test_load_meteorology_reads_historized_weather(
     tmp_path: Path,

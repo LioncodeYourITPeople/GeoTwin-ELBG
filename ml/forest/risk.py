@@ -1,4 +1,9 @@
-"""Health risk level definitions and rule-based label derivation."""
+"""Health risk level definitions and rule-based label derivation.
+
+Labels are WHO/EU-inspired pollutant threshold rules with optional demographic
+boosts — not clinical health outcomes. Rows missing both PM2.5 and NO₂ do not
+receive a label.
+"""
 
 from __future__ import annotations
 
@@ -58,14 +63,24 @@ def risk_level_name(level: RiskLevel | int) -> str:
     return RISK_LEVEL_NAMES[int(level)]
 
 
+def _is_missing(value: float | None) -> bool:
+    if value is None:
+        return True
+    try:
+        return bool(np.isnan(value))
+    except (TypeError, ValueError):
+        return False
+
+
 def _pollutant_tier(
     value: float | None,
     *,
     low: float,
     moderate: float,
-) -> RiskLevel:
-    if value is None or (isinstance(value, float) and np.isnan(value)):
-        return RiskLevel.LOW
+) -> RiskLevel | None:
+    if _is_missing(value):
+        return None
+    assert value is not None
     if value >= moderate:
         return RiskLevel.HIGH
     if value >= low:
@@ -78,8 +93,8 @@ def pollution_risk_index(
     no2: float | None,
     *,
     thresholds: RiskThresholds | None = None,
-) -> RiskLevel:
-    """Return the worst pollutant tier for the observation."""
+) -> RiskLevel | None:
+    """Return the worst pollutant tier, or None when both pollutants are missing."""
     cfg = thresholds or RiskThresholds()
     pm25_tier = _pollutant_tier(
         pm25,
@@ -91,6 +106,12 @@ def pollution_risk_index(
         low=cfg.no2_low,
         moderate=cfg.no2_moderate,
     )
+    if pm25_tier is None and no2_tier is None:
+        return None
+    if pm25_tier is None:
+        return no2_tier
+    if no2_tier is None:
+        return pm25_tier
     return RiskLevel(max(pm25_tier, no2_tier))
 
 
@@ -141,13 +162,16 @@ def derive_risk_level(
     row: pd.Series,
     *,
     config: RiskLabelConfig | None = None,
-) -> RiskLevel:
+) -> RiskLevel | None:
+    """Derive a risk level, or None when both PM2.5 and NO₂ are missing."""
     cfg = config or RiskLabelConfig()
     base = pollution_risk_index(
         _column_value(row, "pm25"),
         _column_value(row, "no2"),
         thresholds=cfg.thresholds,
     )
+    if base is None:
+        return None
     return apply_vulnerability_adjustment(
         base,
         row,
@@ -160,13 +184,15 @@ def derive_risk_labels(
     *,
     config: RiskLabelConfig | None = None,
 ) -> pd.Series:
-    """Return integer risk labels (0=low, 1=moderate, 2=high) for each row."""
+    """Return nullable integer risk labels (0/1/2); NaN when pollutants are missing."""
     if frame.empty:
-        return pd.Series(dtype=int)
-    return frame.apply(
-        lambda row: int(derive_risk_level(row, config=config)),
-        axis=1,
-    )
+        return pd.Series(dtype="Int64")
+
+    values: list[int | pd.NA] = []
+    for _, row in frame.iterrows():
+        level = derive_risk_level(row, config=config)
+        values.append(int(level) if level is not None else pd.NA)
+    return pd.Series(values, index=frame.index, dtype="Int64")
 
 
 def classifier_feature_columns(feature_columns: tuple[str, ...]) -> tuple[str, ...]:
@@ -182,7 +208,7 @@ def classifier_feature_columns(feature_columns: tuple[str, ...]) -> tuple[str, .
 
 
 def label_distribution(labels: pd.Series) -> dict[str, int]:
-    counts = labels.value_counts().to_dict()
+    counts = labels.dropna().astype(int).value_counts().to_dict()
     return {
         risk_level_name(level): int(counts.get(level, 0))
         for level in range(len(RISK_LEVEL_NAMES))

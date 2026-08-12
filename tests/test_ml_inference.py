@@ -27,7 +27,7 @@ from ml.inference.features import (
 )
 from ml.inference.lstm import ForecastPoint, run_lstm_forecast
 from ml.inference.orchestrator import run_inference_pipeline
-from ml.inference.publish import forecast_entity, risk_entity
+from ml.inference.publish import forecast_entity, publish_forecasts, risk_entity
 from ml.inference.risk import RiskScorePoint, run_risk_scoring
 from ml.prediction.config import DatasetPaths, LstmConfig
 from ml.prediction.export import export_model_bundle
@@ -138,6 +138,51 @@ def test_risk_entity_includes_extensions() -> None:
     entity = risk_entity(point)
     assert entity["vulnerabilityScore"]["value"] == 0.85
     assert entity["predictedRiskLevel"]["value"] == "high"
+
+
+def test_publish_forecasts_skips_unknown_pilot_without_nestos_fallback() -> None:
+    from ml.inference.lstm import LstmForecastResult
+
+    forecast = LstmForecastResult(
+        model_dir=Path("."),
+        model_version="1",
+        forecasts=[
+            ForecastPoint(
+                pilot_case="unknown-city",
+                horizon_hours=48,
+                pm25=42.0,
+                no2=30.0,
+                origin_at=datetime(2025, 6, 1, tzinfo=UTC),
+                forecast_at=datetime(2025, 6, 3, tzinfo=UTC),
+                longitude=24.692,
+                latitude=41.129,
+                municipality="Unknown",
+                country_code="GR",
+            ),
+        ],
+    )
+    result = publish_forecasts(forecast)
+    assert result.entities_published == 0
+    assert result.entity_ids == []
+    assert any("unknown pilot_case" in err for err in result.errors)
+    assert not any("nestos" in err.lower() for err in result.errors)
+
+
+def test_forecast_entity_rejects_unknown_pilot() -> None:
+    point = ForecastPoint(
+        pilot_case="not-a-pilot",
+        horizon_hours=48,
+        pm25=42.0,
+        no2=30.0,
+        origin_at=datetime(2025, 6, 1, tzinfo=UTC),
+        forecast_at=datetime(2025, 6, 3, tzinfo=UTC),
+        longitude=24.692,
+        latitude=41.129,
+        municipality="Unknown",
+        country_code="GR",
+    )
+    with pytest.raises(ValueError, match="unknown pilot_case"):
+        forecast_entity(point)
 
 
 def test_collect_threshold_breaches_from_forecast() -> None:

@@ -17,7 +17,7 @@ from geotwin_paths import (
     validation_reports_dir,
 )
 from ml.data.builder import DatasetBuildError, build_training_dataset
-from ml.data.config import DatasetBuildConfig, default_date_range
+from ml.data.config import DatasetBuildConfig, QualityGates, default_date_range
 from ml.data.synthetic import DummyDatasetConfig, build_dummy_dataset
 from ml.downscaling import DownscaleConfig, run_downscaling_pipeline
 from ml.forest.evaluate import evaluate_random_forest
@@ -93,6 +93,8 @@ def _build_dataset_command(args: argparse.Namespace) -> int:
         freq=args.freq,
         cache_dir=Path(args.cache_dir),
         drop_rows_without_weather=args.drop_rows_without_weather,
+        quality_gates=QualityGates.strict() if args.strict else QualityGates(),
+        garage_list_limit=None if args.no_garage_limit else 500,
     )
 
     try:
@@ -674,6 +676,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--drop-rows-without-weather",
         action="store_true",
         help="Drop rows with missing meteorology columns",
+    )
+    build.add_argument(
+        "--strict",
+        action="store_true",
+        help="Enforce production quality gates (min rows, weather coverage, covariates)",
+    )
+    build.add_argument(
+        "--no-garage-limit",
+        action="store_true",
+        help="Do not truncate Garage object listings (use full history)",
     )
     build.set_defaults(handler=_build_dataset_command)
 

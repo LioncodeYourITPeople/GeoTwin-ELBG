@@ -16,11 +16,17 @@ def pilot_case_baseline_accuracy(
     if frame.empty or "pilot_case" not in frame.columns:
         return None
 
+    valid = labels.notna()
+    if not valid.any():
+        return None
+    labeled_frame = frame.loc[valid]
+    labeled = labels.loc[valid].astype(int)
+
     mode_by_pilot: dict[str, int] = {}
-    for pilot, group in frame.groupby("pilot_case", sort=False):
-        mode_by_pilot[pilot] = int(labels.loc[group.index].mode().iloc[0])
-    predictions = frame["pilot_case"].map(mode_by_pilot)
-    return float((predictions == labels).mean())
+    for pilot, group in labeled_frame.groupby("pilot_case", sort=False):
+        mode_by_pilot[pilot] = int(labeled.loc[group.index].mode().iloc[0])
+    predictions = labeled_frame["pilot_case"].map(mode_by_pilot)
+    return float((predictions == labeled).mean())
 
 
 def check_training_quality(
@@ -30,9 +36,21 @@ def check_training_quality(
     manifest: dict | None = None,
 ) -> list[str]:
     """Return human-readable warnings about degenerate or leaky training setups."""
-    warnings: list[str] = []
+    warnings: list[str] = [
+        "Risk labels are WHO/EU pollutant threshold rules with demographic boosts, "
+        "not clinical health outcomes.",
+    ]
 
-    distribution = label_distribution(train_labels)
+    unlabeled = int(train_labels.isna().sum())
+    if unlabeled:
+        fraction = unlabeled / max(len(train_labels), 1)
+        warnings.append(
+            f"{unlabeled} training rows ({fraction:.1%}) lack PM2.5 and NO₂ "
+            "and were excluded from labeling.",
+        )
+
+    labeled = train_labels.dropna()
+    distribution = label_distribution(labeled)
     missing_classes = [name for name, count in distribution.items() if count == 0]
     if missing_classes:
         warnings.append(

@@ -28,8 +28,23 @@ def test_pollution_risk_index_uses_worst_pollutant() -> None:
 
 
 def test_pollution_risk_index_handles_missing_values() -> None:
-    assert pollution_risk_index(None, None) == RiskLevel.LOW
+    assert pollution_risk_index(None, None) is None
+    assert pollution_risk_index(float("nan"), float("nan")) is None
     assert pollution_risk_index(float("nan"), 60.0) == RiskLevel.HIGH
+    assert pollution_risk_index(40.0, None) == RiskLevel.HIGH
+
+
+def test_derive_risk_labels_null_when_both_pollutants_missing() -> None:
+    frame = pd.DataFrame(
+        {
+            "pm25": [float("nan"), 10.0],
+            "no2": [float("nan"), 10.0],
+            "eurostat_elderly_share": [0.30, 0.10],
+        },
+    )
+    labels = derive_risk_labels(frame)
+    assert pd.isna(labels.iloc[0])
+    assert labels.iloc[1] == 0
 
 
 def test_vulnerability_adjustment_boosts_high_risk_populations() -> None:
