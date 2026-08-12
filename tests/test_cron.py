@@ -17,7 +17,9 @@ from cron.schedules import (
 
 def test_validate_schedules():
     validate_schedules()
-    assert len(INGESTION_JOBS) == 14
+    assert len(INGESTION_JOBS) == 16
+    job_ids = {job.job_id for job in INGESTION_JOBS}
+    assert {"eea-measurements", "dem"}.issubset(job_ids)
 
 
 def test_municipal_reports_job_command_uses_reports_module():
@@ -38,6 +40,10 @@ def test_get_job_by_id_and_graph():
     assert get_job("cams_air_quality") is not None
     assert get_job("cams-weather") is not None
     assert get_job("cams_weather") is not None
+    assert get_job("eea-measurements") is not None
+    assert get_job("eea_measurements") is not None
+    assert get_job("dem") is not None
+    assert get_job("dem_openeo") is not None
     assert get_job("ml-dataset") is not None
     assert get_job("missing") is None
 
