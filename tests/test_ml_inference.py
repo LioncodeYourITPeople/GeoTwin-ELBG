@@ -185,6 +185,73 @@ def test_forecast_entity_rejects_unknown_pilot() -> None:
         forecast_entity(point)
 
 
+def test_alert_entity_rejects_unknown_pilot() -> None:
+    from ml.inference.alerts import ThresholdBreach, alert_entity
+
+    breach = ThresholdBreach(
+        pilot_case="not-a-pilot",
+        pollutant="pm25",
+        value=48.0,
+        threshold=35.0,
+        risk_level="high",
+        source="lstm-forecast",
+        municipality="Unknown",
+        country_code="GR",
+        longitude=24.692,
+        latitude=41.129,
+        observed_at=datetime(2025, 6, 1, tzinfo=UTC),
+    )
+    with pytest.raises(ValueError, match="unknown pilot_case"):
+        alert_entity(breach)
+
+
+def test_check_risk_thresholds_skips_unknown_pilot_without_nestos_fallback() -> None:
+    from ml.inference.alerts import ThresholdBreach, check_risk_thresholds
+    from ml.inference.lstm import LstmForecastResult
+
+    forecast = LstmForecastResult(
+        model_dir=Path("."),
+        model_version="1",
+        forecasts=[
+            ForecastPoint(
+                pilot_case="unknown-city",
+                horizon_hours=48,
+                pm25=80.0,
+                no2=30.0,
+                origin_at=datetime(2025, 6, 1, tzinfo=UTC),
+                forecast_at=datetime(2025, 6, 3, tzinfo=UTC),
+                longitude=24.692,
+                latitude=41.129,
+                municipality="Unknown",
+                country_code="GR",
+            ),
+        ],
+    )
+    with patch(
+        "ml.inference.alerts.collect_threshold_breaches",
+        return_value=[
+            ThresholdBreach(
+                pilot_case="unknown-city",
+                pollutant="pm25",
+                value=80.0,
+                threshold=35.0,
+                risk_level="high",
+                source="lstm-forecast",
+                municipality="Unknown",
+                country_code="GR",
+                longitude=24.692,
+                latitude=41.129,
+                observed_at=datetime(2025, 6, 3, tzinfo=UTC),
+            ),
+        ],
+    ), patch("ml.inference.alerts._recent_alert_entity_ids", return_value=False):
+        result = check_risk_thresholds(forecasts=forecast)
+
+    assert result.alerts_published == 0
+    assert any("unknown pilot_case" in err for err in result.errors)
+    assert not any("nestos" in err.lower() for err in result.errors)
+
+
 def test_collect_threshold_breaches_from_forecast() -> None:
     from ml.inference.lstm import LstmForecastResult
 

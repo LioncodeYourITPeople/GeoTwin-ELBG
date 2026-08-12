@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from ml.sensitivity.oat import OATCurve, OATResult
 from ml.sensitivity.problem import default_sensitivity_problem
 from ml.sensitivity.quantify import quantify_from_oat, quantify_oat_impact
@@ -186,3 +188,45 @@ def test_quantify_oat_impact_combines_bracketing_samples_off_grid() -> None:
     assert pct_ci.n_samples == 4
     assert pct_ci.lower <= -4.0
     assert pct_ci.upper >= -4.0
+
+
+def test_interpolate_sparse_none_pct_keeps_x_alignment() -> None:
+    """None pct values must not shift remaining points onto the wrong x-axis."""
+    from ml.sensitivity.quantify import _interpolate_impact
+
+    curve = OATCurve(
+        parameter="traffic_reduction.percent",
+        label="Traffic reduction (percent)",
+        values=[0.0, 10.0, 20.0, 30.0],
+        outputs=[0.0, -5.0, -10.0, -15.0],
+        impact_outputs=[
+            {
+                "delta_pm25": 0.0,
+                "delta_no2": 0.0,
+                "delta_pm25_pct": None,
+                "delta_no2_pct": None,
+            },
+            {
+                "delta_pm25": -2.0,
+                "delta_no2": -1.0,
+                "delta_pm25_pct": -5.0,
+                "delta_no2_pct": -2.5,
+            },
+            {
+                "delta_pm25": -4.0,
+                "delta_no2": -2.0,
+                "delta_pm25_pct": None,
+                "delta_no2_pct": None,
+            },
+            {
+                "delta_pm25": -6.0,
+                "delta_no2": -3.0,
+                "delta_pm25_pct": -15.0,
+                "delta_no2_pct": -7.5,
+            },
+        ],
+    )
+    impact = _interpolate_impact(curve, 20.0)
+    # Paired points are (10,-5) and (30,-15); at x=20 → -10, not -15 from skewed axes.
+    assert impact["delta_pm25_pct"] == pytest.approx(-10.0)
+    assert impact["delta_no2_pct"] == pytest.approx(-5.0)

@@ -33,6 +33,30 @@ class QuantifiedImpact:
         return asdict(self)
 
 
+def _paired_interp(
+    at_value: float,
+    values: np.ndarray,
+    y_values: list[float | None],
+) -> float | None:
+    """Interpolate using only finite y points paired with their x values."""
+    xs: list[float] = []
+    ys: list[float] = []
+    for x, y in zip(values.tolist(), y_values, strict=True):
+        if y is None:
+            continue
+        try:
+            y_f = float(y)
+        except (TypeError, ValueError):
+            continue
+        if not np.isfinite(y_f):
+            continue
+        xs.append(float(x))
+        ys.append(y_f)
+    if len(xs) < 2:
+        return None
+    return float(np.interp(at_value, xs, ys))
+
+
 def _interpolate_impact(curve: OATCurve, at_value: float) -> dict[str, float | None]:
     values = np.array(curve.values, dtype=float)
     if at_value <= values[0]:
@@ -50,25 +74,15 @@ def _interpolate_impact(curve: OATCurve, at_value: float) -> dict[str, float | N
             values,
             [item["delta_no2"] for item in curve.impact_outputs],
         )
-        pm25_pct_values = [
-            item["delta_pm25_pct"]
-            for item in curve.impact_outputs
-            if item["delta_pm25_pct"] is not None
-        ]
-        no2_pct_values = [
-            item["delta_no2_pct"]
-            for item in curve.impact_outputs
-            if item["delta_no2_pct"] is not None
-        ]
-        pm25_pct = (
-            float(np.interp(at_value, values[: len(pm25_pct_values)], pm25_pct_values))
-            if pm25_pct_values
-            else None
+        pm25_pct = _paired_interp(
+            at_value,
+            values,
+            [item["delta_pm25_pct"] for item in curve.impact_outputs],
         )
-        no2_pct = (
-            float(np.interp(at_value, values[: len(no2_pct_values)], no2_pct_values))
-            if no2_pct_values
-            else None
+        no2_pct = _paired_interp(
+            at_value,
+            values,
+            [item["delta_no2_pct"] for item in curve.impact_outputs],
         )
         return {
             "delta_pm25": float(pm25),

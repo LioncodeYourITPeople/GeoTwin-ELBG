@@ -123,6 +123,15 @@ def export_model_bundle(
     if not scaler_dest.exists():
         shutil.copy2(paths.scaler_path, scaler_dest)
 
+    shap_background_name: str | None = None
+    if sequences.train.n_samples > 0:
+        from ml.explainability.lstm_shap import SHAP_BACKGROUND_FILENAME, write_shap_background
+
+        write_shap_background(sequences.train.features, output_dir, seed=config.seed)
+        shap_background_name = SHAP_BACKGROUND_FILENAME
+        if output_dir.resolve() != model_dir.resolve():
+            write_shap_background(sequences.train.features, model_dir, seed=config.seed)
+
     version_record: ModelVersionRecord | None = None
     resolved_version = model_version
     if run is not None and resolved_version is None:
@@ -147,6 +156,7 @@ def export_model_bundle(
             "state_dict": str(model_path.name),
             "torchscript": str(scripted_path.name),
             "scaler": str(scaler_dest.name),
+            **({"shap_background": shap_background_name} if shap_background_name else {}),
         },
         "dataset_dir": str(paths.dataset_dir),
         "config": asdict(config),
@@ -185,6 +195,7 @@ def export_model_bundle(
                 "prediction_manifest.json",
                 "best_model.pt",
                 "training_meta.json",
+                *(["shap_background.npy"] if shap_background_name else []),
             ],
         )
         if version_record.version > 0:

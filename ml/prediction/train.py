@@ -200,6 +200,11 @@ def train_lstm(
     checkpoint_path = output_dir / "best_model.pt"
     torch.save(best_state, checkpoint_path)
 
+    if sequences.train.n_samples > 0:
+        from ml.explainability.lstm_shap import write_shap_background
+
+        write_shap_background(sequences.train.features, output_dir, seed=config.seed)
+
     training_meta = {
         "config": asdict(config),
         "feature_columns": list(sequences.feature_columns),

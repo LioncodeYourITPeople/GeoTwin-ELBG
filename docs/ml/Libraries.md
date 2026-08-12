@@ -59,11 +59,13 @@ The scikit-learn usage splits across four areas:
 
 - `ml/explainability/rf_shap.py` — `shap.TreeExplainer` on the Random Forest (local + global attributions)
 - `ml/explainability/lstm_shap.py` — `shap.GradientExplainer` on the LSTM encoder/decoder
+- LSTM train/export writes `shap_background.npy` beside `best_model.pt`. At serve time the explainer loads that artifact, else samples from the current scaled windows, else zeros with a warning. `base_value` comes from the explainer expected value when available.
 - Attribution results feed `ml/explainability/types.py` (`AttributionBundle`, `FeatureAttribution`)
 
 ## SALib — global sensitivity analysis
 
 - `ml/sensitivity/sobol.py` — Sobol sampling (`SALib.sample.sobol`) and first/total-order indices (`SALib.analyze.sobol`) for parameter-sensitivity studies on scenarios / what-if runs.
+- Interactive defaults are **OAT-only**; Sobol is opt-in (`--method sobol` / API body). Default `sobol_samples=64`. Saltelli sampling costs **N×(D+2)** full LSTM+RF evaluations.
 
 ## geopandas + shapely — spatial alignment
 

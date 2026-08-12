@@ -65,6 +65,7 @@ def _lstm_artifact_names() -> list[str]:
         "model_scripted.pt",
         "scaler.joblib",
         "prediction_manifest.json",
+        "shap_background.npy",
     ]
 
 

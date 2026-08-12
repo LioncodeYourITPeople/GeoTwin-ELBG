@@ -431,7 +431,7 @@ export function SensitivityPanel({
         parameters,
         methods,
         oat_steps: Number.parseInt(oatSteps, 10) || 11,
-        sobol_samples: 128,
+        sobol_samples: 64,
         reference_percent: Number.parseFloat(referencePercent) || 20,
         output_metric: "delta_pm25_pct",
         ranking_method: "combined",

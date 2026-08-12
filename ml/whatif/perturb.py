@@ -40,58 +40,75 @@ def _scale_columns(
     columns: list[str],
     mask: pd.Series,
     factor: float,
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, list[str]]:
     result = frame.copy()
+    warnings: list[str] = []
     for column in columns:
         if column not in result.columns:
-            logger.warning("Column %s not found; skipping perturbation", column)
+            message = f"Column {column} not found; skipping perturbation"
+            logger.warning(message)
+            warnings.append(message)
             continue
         values = result.loc[mask, column].astype(float)
         result.loc[mask, column] = _clamp_non_negative(values * factor)
-    return result
+    return result, warnings
 
 
 def _apply_traffic_reduction(
     frame: pd.DataFrame,
     mask: pd.Series,
     params: dict[str, Any],
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, list[str]]:
     percent = float(params.get("percent", 0.0))
     if percent < 0 or percent > 100:
         raise InvalidInterventionError("traffic_reduction percent must be between 0 and 100")
+    columns = _osm_columns(frame)
+    if not columns:
+        raise InvalidInterventionError(
+            "traffic_reduction requires osm_road_count or osm_hwy_* columns",
+        )
     factor = 1.0 - (percent / 100.0)
-    return _scale_columns(frame, _osm_columns(frame), mask, factor)
+    return _scale_columns(frame, columns, mask, factor)
 
 
 def _apply_road_closure(
     frame: pd.DataFrame,
     mask: pd.Series,
     params: dict[str, Any],
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, list[str]]:
     highway_types = params.get("highway_types")
     if not highway_types:
         raise InvalidInterventionError("road_closure requires highway_types")
     result = frame.copy()
+    warnings: list[str] = []
+    applied = 0
     for highway in highway_types:
         safe_name = str(highway).replace(" ", "_").lower()
         column = f"osm_hwy_{safe_name}"
         if column not in result.columns:
-            logger.warning("Highway column %s not found; skipping", column)
+            message = f"Highway column {column} not found; skipping"
+            logger.warning(message)
+            warnings.append(message)
             continue
         result.loc[mask, column] = 0.0
-    return result
+        applied += 1
+    if applied == 0:
+        raise InvalidInterventionError(
+            "road_closure matched no highway columns "
+            f"(requested={list(highway_types)})",
+        )
+    return result, warnings
 
 
 def _apply_greening(
     frame: pd.DataFrame,
     mask: pd.Series,
     params: dict[str, Any],
-) -> pd.DataFrame:
-    result = frame.copy()
-    if "sat_ndvi_mean" not in result.columns:
-        logger.warning("sat_ndvi_mean not found; skipping greening")
-        return result
+) -> tuple[pd.DataFrame, list[str]]:
+    if "sat_ndvi_mean" not in frame.columns:
+        raise InvalidInterventionError("greening requires sat_ndvi_mean column")
 
+    result = frame.copy()
     ndvi_delta = params.get("ndvi_delta")
     percent = params.get("percent")
     if ndvi_delta is None and percent is None:
@@ -109,27 +126,36 @@ def _apply_greening(
         result.loc[mask, "sat_ndvi_std"] = _clamp_non_negative(
             std_values * (1.0 + float(percent) / 100.0),
         )
-    return result
+    return result, []
 
 
 def _apply_industrial_reduction(
     frame: pd.DataFrame,
     mask: pd.Series,
     params: dict[str, Any],
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, list[str]]:
     percent = float(params.get("percent", 0.0))
     if percent < 0 or percent > 100:
         raise InvalidInterventionError("industrial_reduction percent must be between 0 and 100")
     factor = 1.0 - (percent / 100.0)
-    columns = [col for col in ("sat_no2_mean", "sat_aerosol_mean") if col in frame.columns]
-    return _scale_columns(frame, columns, mask, factor)
+    wanted = ("sat_no2_mean", "sat_aerosol_mean")
+    columns = [col for col in wanted if col in frame.columns]
+    if not columns:
+        raise InvalidInterventionError(
+            "industrial_reduction requires sat_no2_mean or sat_aerosol_mean columns",
+        )
+    result, warnings = _scale_columns(frame, columns, mask, factor)
+    missing = [col for col in wanted if col not in frame.columns]
+    for col in missing:
+        warnings.append(f"Column {col} not found; skipping industrial_reduction on that target")
+    return result, warnings
 
 
 def _apply_column_scale(
     frame: pd.DataFrame,
     mask: pd.Series,
     params: dict[str, Any],
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, list[str]]:
     column = params.get("column")
     factor = params.get("factor")
     if not column or factor is None:
@@ -144,7 +170,7 @@ def _apply_column_scale(
     elif column.startswith("osm_") or column.startswith("sat_"):
         values = _clamp_non_negative(values)
     result.loc[mask, column] = values
-    return result
+    return result, []
 
 
 _APPLIERS = {
@@ -156,18 +182,25 @@ _APPLIERS = {
 }
 
 
-def apply_intervention(frame: pd.DataFrame, intervention: Intervention) -> pd.DataFrame:
-    """Apply a single intervention to a featured frame."""
+def apply_intervention(
+    frame: pd.DataFrame,
+    intervention: Intervention,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Apply a single intervention to a featured frame.
+
+    Returns ``(frame, warnings)``. Raises ``InvalidInterventionError`` when the
+    lever has no applicable target columns.
+    """
     if "pilot_case" not in frame.columns:
         raise InvalidInterventionError("frame must contain pilot_case column")
     mask = _pilot_mask(frame, intervention.pilot_cases)
     if not mask.any():
-        logger.warning(
-            "No rows matched pilot_cases=%s for intervention %s",
-            intervention.pilot_cases,
-            intervention.type,
+        message = (
+            f"No rows matched pilot_cases={intervention.pilot_cases} "
+            f"for intervention {intervention.type}"
         )
-        return frame.copy()
+        logger.warning(message)
+        return frame.copy(), [message]
 
     applier = _APPLIERS.get(intervention.type)
     if applier is None:
@@ -178,12 +211,14 @@ def apply_intervention(frame: pd.DataFrame, intervention: Intervention) -> pd.Da
 def apply_interventions(
     frame: pd.DataFrame,
     interventions: tuple[Intervention, ...],
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, list[str]]:
     """Apply interventions sequentially to produce a counterfactual feature frame."""
     result = frame.copy()
+    warnings: list[str] = []
     for intervention in interventions:
-        result = apply_intervention(result, intervention)
-    return result
+        result, step_warnings = apply_intervention(result, intervention)
+        warnings.extend(step_warnings)
+    return result, warnings
 
 
 def perturbation_summary(

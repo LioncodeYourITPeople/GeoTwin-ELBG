@@ -148,9 +148,9 @@ class SensitivityParameterSpec(BaseModel):
 class SensitivityStudyRequest(BaseModel):
     name: str = "Sensitivity study"
     parameters: list[SensitivityParameterSpec] = Field(default_factory=list)
-    methods: list[str] = Field(default_factory=lambda: ["oat", "sobol"])
+    methods: list[str] = Field(default_factory=lambda: ["oat"])
     oat_steps: int = 11
-    sobol_samples: int = 128
+    sobol_samples: int = 64
     reference_percent: float = 20.0
     output_metric: str = "delta_pm25_pct"
     ranking_method: str = "combined"

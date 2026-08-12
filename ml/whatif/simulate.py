@@ -53,12 +53,13 @@ def run_simulation(config: WhatIfConfig) -> SimulationResult:
         inference_cfg,
         lookback_steps=lookback_steps,
     )
-    scenario_frame = apply_interventions(
+    scenario_frame, perturb_warnings = apply_interventions(
         baseline_frame,
         config.scenario.interventions,
     )
 
     warnings: list[str] = list(frame_warnings)
+    warnings.extend(perturb_warnings)
     if not _model_available(config.lstm_model_dir, lstm=True):
         raise ModelNotFoundError(f"LSTM model not found in {config.lstm_model_dir}")
     if not _model_available(config.rf_model_dir, lstm=False):

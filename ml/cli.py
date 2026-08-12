@@ -950,12 +950,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--method",
         action="append",
         dest="method",
-        default=["oat", "sobol"],
+        default=["oat"],
         choices=["oat", "sobol"],
-        help="Analysis method (repeatable)",
+        help=(
+            "Analysis method (repeatable). Default: oat. "
+            "Sobol is opt-in (--method sobol); Saltelli cost is N×(D+2) full LSTM+RF evals"
+        ),
     )
     sensitivity_study.add_argument("--oat-steps", type=int, default=11)
-    sensitivity_study.add_argument("--sobol-samples", type=int, default=128)
+    sensitivity_study.add_argument(
+        "--sobol-samples",
+        type=int,
+        default=64,
+        help="Saltelli base sample size N (evals ≈ N×(D+2); min 64)",
+    )
     sensitivity_study.add_argument("--reference-percent", type=float, default=20.0)
     sensitivity_study.add_argument(
         "--output-metric",

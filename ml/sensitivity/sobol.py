@@ -34,7 +34,7 @@ def run_sobol(
     evaluator: BatchEvaluator,
     problem: SensitivityProblem,
     *,
-    n_samples: int = 128,
+    n_samples: int = 64,
     calc_second_order: bool = False,
 ) -> SobolResult:
     """Run Saltelli sampling and Sobol variance decomposition."""

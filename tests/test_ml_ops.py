@@ -222,3 +222,34 @@ def test_resolve_model_version_label_falls_back_to_production(
     assert resolve_model_version_label(MODEL_LSTM_FORECAST, "unregistered") == str(record.version)
     assert resolve_model_version_label(MODEL_LSTM_FORECAST, "unknown") == str(record.version)
     assert resolve_model_version_label(MODEL_LSTM_FORECAST, "3") == "3"
+
+
+def test_concurrent_register_unique_versions(mlops_root: Path, tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    store = get_store()
+    run = store.create_run("lstm-forecast")
+
+    def _register(index: int) -> tuple[int, str]:
+        source = tmp_path / f"bundle-{index}"
+        source.mkdir()
+        (source / "model.pt").write_bytes(b"x")
+        record = register_model_version(
+            MODEL_LSTM_FORECAST,
+            run.id,
+            source_dir=source,
+            metrics_summary={"idx": index},
+            manifest={"idx": index},
+            artifact_names=["model.pt"],
+        )
+        return record.version, Path(record.artifact_dir).name
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(_register, i) for i in range(8)]
+        results = [future.result() for future in as_completed(futures)]
+
+    versions = [version for version, _ in results]
+    assert len(versions) == len(set(versions))
+    for version, dirname in results:
+        assert dirname == str(version)
+        assert (mlops_root / "models" / MODEL_LSTM_FORECAST / "versions" / dirname / "model.pt").is_file()

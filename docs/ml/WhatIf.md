@@ -41,6 +41,8 @@ If models are missing, the API returns **503** with an actionable message.
 - Map markers use pilot municipality centroids; spatial detail is at pilot × horizon aggregation.
 - The `column_scale` intervention is visible only to **admin** users.
 - Form drafts persist in `sessionStorage` until cleared.
+- Interventions that match **no** applicable feature columns fail loudly (`InvalidInterventionError`). Partial column skips are collected into `SimulationResult.warnings` (not logger-only).
+- Sensitivity interactive defaults are **OAT-only**. Sobol is opt-in and costs **N×(D+2)** full model evaluations (default `N=64`).
 
 ## Related
 
@@ -48,3 +50,4 @@ If models are missing, the API returns **503** with an actionable message.
 - Printable brief: `/scenarios/runs/{run_id}/brief`
 - Sensitivity analysis: Sensitivity tab on the same page
 - Governance proposals: `source_type=scenario_run` linked from run results
+- Libraries / SALib notes: [Libraries.md](Libraries.md)

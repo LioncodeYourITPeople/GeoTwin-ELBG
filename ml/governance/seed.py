@@ -77,7 +77,7 @@ def _demo_specs() -> list[DemoProposalSpec]:
                     "name": "Peak-hour traffic reduction",
                     "description": "Reduce peak traffic 20% in Nestos centre",
                     "interventions": [
-                        {"type": "traffic_reduction", "params": {"factor": 0.2}},
+                        {"type": "traffic_reduction", "params": {"percent": 20.0}},
                     ],
                 },
                 "impacts": [
@@ -116,7 +116,7 @@ def _demo_specs() -> list[DemoProposalSpec]:
                 "rankings": [
                     {
                         "rank": 1,
-                        "factor_id": "traffic_reduction",
+                        "factor_id": "traffic_reduction.percent",
                         "label": "Peak traffic reduction",
                         "impact_pm25_pct": -14.2,
                         "direction": "reduces",
@@ -135,7 +135,7 @@ def _demo_specs() -> list[DemoProposalSpec]:
                     },
                     {
                         "rank": 2,
-                        "factor_id": "industrial_curtailment",
+                        "factor_id": "industrial_reduction.percent",
                         "label": "Industrial curtailment on high-AQI days",
                         "impact_pm25_pct": -9.1,
                         "direction": "reduces",
@@ -166,7 +166,7 @@ def _demo_specs() -> list[DemoProposalSpec]:
                 confidence_intervals=[
                     {
                         "metric": "delta_pm25_pct",
-                        "factor_id": "traffic_reduction",
+                        "factor_id": "traffic_reduction.percent",
                         "label": "Peak traffic reduction",
                         "point": -14.2,
                         "lower": -17.8,

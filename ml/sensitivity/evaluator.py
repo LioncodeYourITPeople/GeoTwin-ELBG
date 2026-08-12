@@ -122,7 +122,7 @@ class ScenarioEvaluator:
         assert self._baseline_risk is not None
 
         interventions = interventions_from_values(self.problem, param_values)
-        scenario_frame = apply_interventions(self._baseline_frame, interventions)
+        scenario_frame, _perturb_warnings = apply_interventions(self._baseline_frame, interventions)
 
         scenario_forecast = run_lstm_forecast(
             scenario_frame,

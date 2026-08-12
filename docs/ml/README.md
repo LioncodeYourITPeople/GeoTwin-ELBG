@@ -344,6 +344,8 @@ GeoTwin ships a **native model registry** in `ml/ops/` (SQLite + filesystem unde
 
 Registered models: `lstm-forecast`, `random-forest-risk`. Stages: `none` → `staging` → `production`.
 
+Version numbers are allocated inside a single SQLite transaction (`BEGIN IMMEDIATE`) with retry on `UNIQUE(model_name, version)` conflicts. Artifacts are copied to a staging UUID directory, then renamed to `versions/<n>/` after the version is assigned.
+
 Training via CLI or REST automatically opens an MLOps run, logs params/metrics, and registers a new version.
 
 ### CLI

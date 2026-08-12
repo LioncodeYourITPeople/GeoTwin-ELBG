@@ -7,6 +7,7 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from ml.ops.config import MlOpsSettings, get_mlops_settings
 from ml.ops.models import ModelStage, ModelVersionRecord
@@ -43,40 +44,70 @@ def register_model_version(
         )
 
     store = get_store(resolved)
-    version = store.next_model_version(model_name)
-    version_dir = resolved.resolve_registry_root() / "models" / model_name / "versions" / str(version)
-    version_dir.mkdir(parents=True, exist_ok=True)
-
     source_dir = Path(source_dir)
     selected = artifact_names or [path.name for path in source_dir.iterdir() if path.is_file()]
+
+    staging_root = resolved.resolve_registry_root() / "models" / model_name / "staging"
+    staging_root.mkdir(parents=True, exist_ok=True)
+    staging_dir = staging_root / uuid4().hex
+    staging_dir.mkdir(parents=True, exist_ok=False)
+
     copied: list[str] = []
-    for name in selected:
-        src = source_dir / name
-        if not src.exists():
-            continue
-        shutil.copy2(src, version_dir / name)
-        copied.append(name)
+    try:
+        for name in selected:
+            src = source_dir / name
+            if not src.exists():
+                continue
+            shutil.copy2(src, staging_dir / name)
+            copied.append(name)
 
-    registry_manifest = {
-        **manifest,
-        "model_name": model_name,
-        "version": version,
-        "run_id": run_id,
-        "source_dir": str(source_dir),
-        "artifacts": copied,
-    }
-    (version_dir / "registry_manifest.json").write_text(
-        json.dumps(registry_manifest, indent=2, default=str),
-        encoding="utf-8",
-    )
+        registry_manifest = {
+            **manifest,
+            "model_name": model_name,
+            "run_id": run_id,
+            "source_dir": str(source_dir),
+            "artifacts": copied,
+        }
+        (staging_dir / "registry_manifest.json").write_text(
+            json.dumps(registry_manifest, indent=2, default=str),
+            encoding="utf-8",
+        )
 
-    return store.register_model_version(
-        model_name,
-        run_id,
-        artifact_dir=version_dir,
-        metrics_summary=metrics_summary,
-        manifest=registry_manifest,
-    )
+        record = store.register_model_version(
+            model_name,
+            run_id,
+            artifact_dir=staging_dir,
+            metrics_summary=metrics_summary,
+            manifest=registry_manifest,
+        )
+
+        versions_root = resolved.resolve_registry_root() / "models" / model_name / "versions"
+        versions_root.mkdir(parents=True, exist_ok=True)
+        final_dir = versions_root / str(record.version)
+        if final_dir.exists():
+            shutil.rmtree(final_dir)
+        staging_dir.rename(final_dir)
+
+        registry_manifest = {
+            **registry_manifest,
+            "version": record.version,
+        }
+        (final_dir / "registry_manifest.json").write_text(
+            json.dumps(registry_manifest, indent=2, default=str),
+            encoding="utf-8",
+        )
+        updated = store.update_model_version_artifact(
+            record.id,
+            artifact_dir=final_dir,
+            manifest=registry_manifest,
+        )
+        return updated or record.model_copy(
+            update={"artifact_dir": str(final_dir), "manifest": registry_manifest},
+        )
+    except Exception:
+        if staging_dir.exists():
+            shutil.rmtree(staging_dir, ignore_errors=True)
+        raise
 
 
 def list_model_versions(

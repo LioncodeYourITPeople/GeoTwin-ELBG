@@ -24,18 +24,35 @@ ALERT_SOURCE = "ml-inference-alert"
 SUBSCRIPTION_NAME = "geotwin-ml-risk-alerts"
 
 
-def _pilot_case_enum(pilot_case: str) -> PilotCase:
+def _pilot_case_enum(pilot_case: str) -> PilotCase | None:
     try:
         return PilotCase(pilot_case)
     except ValueError:
-        return PilotCase.NESTOS
+        return None
 
 
-def _country_code(value: str) -> CountryCode:
+def _country_code(value: str) -> CountryCode | None:
     try:
         return CountryCode(value)
     except ValueError:
-        return CountryCode.GR
+        return None
+
+
+def _require_pilot_and_country(
+    *,
+    pilot_case: str,
+    country_code: str,
+) -> tuple[PilotCase, CountryCode]:
+    pilot = _pilot_case_enum(pilot_case)
+    country = _country_code(country_code)
+    errors: list[str] = []
+    if pilot is None:
+        errors.append(f"unknown pilot_case={pilot_case!r}")
+    if country is None:
+        errors.append(f"unknown country_code={country_code!r}")
+    if errors:
+        raise ValueError("; ".join(errors))
+    return pilot, country
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,12 +212,16 @@ def collect_threshold_breaches(
 
 def alert_entity(breach: ThresholdBreach) -> dict[str, Any]:
     """Build an NGSI-LD alert entity for a threshold breach."""
+    pilot, country = _require_pilot_and_country(
+        pilot_case=breach.pilot_case,
+        country_code=breach.country_code,
+    )
     local_id = f"alert-{breach.pilot_case}"
     entity = build_air_quality_observed(
         local_id,
         municipality=breach.municipality,
-        pilot_case=_pilot_case_enum(breach.pilot_case),
-        country_code=_country_code(breach.country_code),
+        pilot_case=pilot,
+        country_code=country,
         data_source=DataSource.FORECAST,
         coordinates=(breach.longitude, breach.latitude),
         pm25=breach.value if breach.pollutant == "pm25" else 0.0,
@@ -263,8 +284,8 @@ def check_risk_thresholds(
             result.alerts_skipped_dedup += 1
             continue
         seen_pilots.add(breach.pilot_case)
-        entity = alert_entity(breach)
         try:
+            entity = alert_entity(breach)
             run_async(_publish_alert(entity))
             result.alerts_published += 1
             from ml.governance.proposals import create_proposal_from_alert_sync

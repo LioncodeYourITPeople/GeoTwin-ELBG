@@ -400,7 +400,7 @@ def tm_sensitivity_request_from_body(body: dict[str, Any]) -> dict[str, Any]:
         "reference_percent": float(reference),
         "pilot_cases": list(pilot_cases),
         "oat_steps": int(body.get("oat_steps") or body.get("oatSteps") or 11),
-        "sobol_samples": int(body.get("sobol_samples") or body.get("sobolSamples") or 128),
+        "sobol_samples": int(body.get("sobol_samples") or body.get("sobolSamples") or 64),
         "ranking_method": body.get("ranking_method")
         or body.get("rankingMethod")
         or "combined",

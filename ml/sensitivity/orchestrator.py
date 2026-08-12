@@ -54,9 +54,9 @@ def run_sensitivity_study(
     problem: SensitivityProblem,
     *,
     name: str = "Sensitivity study",
-    methods: tuple[SensitivityMethod, ...] = ("oat", "sobol"),
+    methods: tuple[SensitivityMethod, ...] = ("oat",),
     oat_steps: int = 11,
-    sobol_samples: int = 128,
+    sobol_samples: int = 64,
     ranking_method: str = "combined",
 ) -> SensitivityStudyResult:
     """Run OAT and/or Sobol sensitivity analysis and persist results."""

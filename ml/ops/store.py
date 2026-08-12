@@ -106,6 +106,7 @@ class MlOpsStore:
     def _transaction(self) -> Iterator[sqlite3.Connection]:
         conn = self._connect()
         try:
+            conn.execute("BEGIN IMMEDIATE")
             yield conn
             conn.commit()
         except Exception:
@@ -310,6 +311,7 @@ class MlOpsStore:
         ]
 
     def next_model_version(self, model_name: str) -> int:
+        """Peek next version (non-authoritative; prefer atomic register)."""
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT MAX(version) AS max_version FROM model_versions WHERE model_name = ?",
@@ -326,40 +328,81 @@ class MlOpsStore:
         artifact_dir: Path,
         metrics_summary: dict[str, Any],
         manifest: dict[str, Any],
+        max_attempts: int = 8,
     ) -> ModelVersionRecord:
-        version = self.next_model_version(model_name)
+        """Allocate version and insert atomically (retries UNIQUE conflicts)."""
         now = _utc_now()
+        last_error: Exception | None = None
+        for _ in range(max_attempts):
+            try:
+                with self._transaction() as conn:
+                    row = conn.execute(
+                        "SELECT MAX(version) AS max_version FROM model_versions WHERE model_name = ?",
+                        (model_name,),
+                    ).fetchone()
+                    current = row["max_version"] if row and row["max_version"] is not None else 0
+                    version = int(current) + 1
+                    cursor = conn.execute(
+                        """
+                        INSERT INTO model_versions (
+                            model_name, version, run_id, stage, artifact_dir,
+                            metrics_summary_json, manifest_json, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            model_name,
+                            version,
+                            run_id,
+                            ModelStage.NONE.value,
+                            str(artifact_dir),
+                            json.dumps(metrics_summary, default=str),
+                            json.dumps(manifest, default=str),
+                            _iso(now),
+                        ),
+                    )
+                    record_id = int(cursor.lastrowid)
+                return ModelVersionRecord(
+                    id=record_id,
+                    model_name=model_name,
+                    version=version,
+                    run_id=run_id,
+                    stage=ModelStage.NONE,
+                    artifact_dir=str(artifact_dir),
+                    metrics_summary=metrics_summary,
+                    manifest=manifest,
+                    created_at=now,
+                )
+            except sqlite3.IntegrityError as exc:
+                last_error = exc
+                continue
+        raise RuntimeError(
+            f"Failed to register model version for {model_name} after {max_attempts} attempts",
+        ) from last_error
+
+    def update_model_version_artifact(
+        self,
+        record_id: int,
+        *,
+        artifact_dir: Path,
+        manifest: dict[str, Any],
+    ) -> ModelVersionRecord | None:
+        """Update artifact path/manifest after staging rename."""
         with self._transaction() as conn:
-            cursor = conn.execute(
+            conn.execute(
                 """
-                INSERT INTO model_versions (
-                    model_name, version, run_id, stage, artifact_dir,
-                    metrics_summary_json, manifest_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                UPDATE model_versions
+                SET artifact_dir = ?, manifest_json = ?
+                WHERE id = ?
                 """,
-                (
-                    model_name,
-                    version,
-                    run_id,
-                    ModelStage.NONE.value,
-                    str(artifact_dir),
-                    json.dumps(metrics_summary, default=str),
-                    json.dumps(manifest, default=str),
-                    _iso(now),
-                ),
+                (str(artifact_dir), json.dumps(manifest, default=str), record_id),
             )
-            record_id = int(cursor.lastrowid)
-        return ModelVersionRecord(
-            id=record_id,
-            model_name=model_name,
-            version=version,
-            run_id=run_id,
-            stage=ModelStage.NONE,
-            artifact_dir=str(artifact_dir),
-            metrics_summary=metrics_summary,
-            manifest=manifest,
-            created_at=now,
-        )
+            row = conn.execute(
+                "SELECT * FROM model_versions WHERE id = ?",
+                (record_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return self._row_to_version(row)
 
     def get_model_version(self, model_name: str, version: int) -> ModelVersionRecord | None:
         with self._connect() as conn:
