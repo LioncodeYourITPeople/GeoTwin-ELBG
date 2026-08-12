@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pandas as pd
+
 from ml.downscaling.apply import downscale_to_grid, grid_to_geojson
 from ml.downscaling.config import DownscaleConfig
 from ml.downscaling.features import FEATURE_COLUMNS, attach_covariates
@@ -65,6 +67,8 @@ def run_downscaling_pipeline(config: DownscaleConfig | None = None) -> Downscale
         on="station_id",
         how="left",
     )
+    if "cams_baseline" in training.columns:
+        training = training.dropna(subset=["cams_baseline"]).copy()
     if len(training) < cfg.min_training_rows:
         raise ValueError(
             f"Need at least {cfg.min_training_rows} training rows, got {len(training)}",
@@ -81,11 +85,19 @@ def run_downscaling_pipeline(config: DownscaleConfig | None = None) -> Downscale
         random_seed=cfg.random_seed,
     )
 
+    observation_times = sorted(pd.to_datetime(training["observed_at"], utc=True).unique())
+    # Cap apply timestamps to keep artifacts bounded while covering the training window.
+    if len(observation_times) > 48:
+        step = max(1, len(observation_times) // 48)
+        observation_times = observation_times[::step]
+    stamps = [ts.to_pydatetime() for ts in observation_times]
+
     predictions = downscale_to_grid(
         model_path=model_result.model_path,
         pilot_cases=cfg.pilot_cases,
         grid_deg=cfg.grid_deg,
         pollutants=cfg.pollutants,
+        observation_times=stamps,
         hour_index=12,
         use_synthetic_covariates=cfg.use_synthetic_covariates,
     )

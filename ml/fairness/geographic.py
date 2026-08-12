@@ -51,13 +51,15 @@ def rf_geographic_breakdown(
         return {"overall": _subset_classification_metrics(frame, pd.Series(dtype=int), pd.Series(dtype=int)), "by_pilot": {}, "flags": []}
 
     labels = derive_risk_labels(frame, config=config)
-    exclude = {"municipality", "country_code"}
-    feature_cols_in_frame = [
-        c for c in feature_columns
-        if c in frame.columns and c not in exclude and pd.api.types.is_numeric_dtype(frame[c])
-    ]
+    missing = [c for c in feature_columns if c not in frame.columns]
+    if missing:
+        raise ValueError(
+            "RF fairness predict requires training feature_columns in order; "
+            f"missing: {', '.join(missing)}",
+        )
+    # Exact training column order — do not re-filter/reorder (train/serve skew).
     predictions = pd.Series(
-        model.predict(frame[feature_cols_in_frame].values),
+        model.predict(frame[list(feature_columns)].values),
         index=frame.index,
     )
 
@@ -129,13 +131,14 @@ def rf_demographic_breakdown(
         return {"elderly": {}, "children": {}, "flags": []}
 
     labels = derive_risk_labels(frame, config=config)
-    exclude = {"municipality", "country_code"}
-    feature_cols_in_frame = [
-        c for c in feature_columns
-        if c in frame.columns and c not in exclude and pd.api.types.is_numeric_dtype(frame[c])
-    ]
+    missing = [c for c in feature_columns if c not in frame.columns]
+    if missing:
+        raise ValueError(
+            "RF fairness predict requires training feature_columns in order; "
+            f"missing: {', '.join(missing)}",
+        )
     predictions = pd.Series(
-        model.predict(frame[feature_cols_in_frame].values),
+        model.predict(frame[list(feature_columns)].values),
         index=frame.index,
     )
 
@@ -202,3 +205,53 @@ def rf_demographic_breakdown(
                 )
 
     return result
+
+
+def lstm_geographic_breakdown(
+    evaluation_report: dict[str, Any],
+    *,
+    error_ratio_threshold: float = 1.5,
+) -> dict[str, Any]:
+    """Build LSTM fairness section from evaluation_report ``by_pilot`` metrics."""
+    by_pilot_raw = evaluation_report.get("by_pilot") or {}
+    if not by_pilot_raw and "splits" in evaluation_report:
+        # Prefer test-split by_pilot when evaluate_lstm nested it.
+        test = (evaluation_report.get("splits") or {}).get("test") or {}
+        by_pilot_raw = test.get("by_pilot") or evaluation_report.get("by_pilot") or {}
+
+    by_pilot: dict[str, dict[str, Any]] = {}
+    for pilot, stats in by_pilot_raw.items():
+        if not isinstance(stats, dict):
+            continue
+        metrics = stats.get("metrics") if isinstance(stats.get("metrics"), dict) else stats
+        overall = metrics.get("overall") if isinstance(metrics.get("overall"), dict) else metrics
+        by_pilot[str(pilot)] = {
+            "n": int(stats.get("n") or stats.get("n_samples") or 0),
+            "rmse": overall.get("rmse") if isinstance(overall, dict) else stats.get("rmse"),
+            "mae": overall.get("mae") if isinstance(overall, dict) else stats.get("mae"),
+        }
+
+    flags: list[str] = []
+    rmse_values = [
+        (pilot, stats["rmse"])
+        for pilot, stats in by_pilot.items()
+        if stats.get("rmse") is not None and stats.get("n", 0) > 0
+    ]
+    if len(rmse_values) >= 2:
+        max_pilot, max_rmse = max(rmse_values, key=lambda item: float(item[1]))
+        min_pilot, min_rmse = min(rmse_values, key=lambda item: float(item[1]))
+        if min_rmse and float(min_rmse) > 0:
+            ratio = float(max_rmse) / float(min_rmse)
+            if ratio > error_ratio_threshold:
+                flags.append(
+                    f"LSTM geographic error ratio {max_pilot}/{min_pilot}="
+                    f"{ratio:.2f} exceeds threshold {error_ratio_threshold:g}",
+                )
+
+    return {
+        "status": "ok" if by_pilot else "skipped",
+        "reason": None if by_pilot else "no by_pilot metrics in evaluation report",
+        "by_pilot": by_pilot,
+        "error_ratio_threshold": error_ratio_threshold,
+        "flags": flags,
+    }

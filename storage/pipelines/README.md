@@ -52,7 +52,10 @@ Requires the same env as broker, db, and files modules (`SCORPIO_*`, `DATABASE_U
 | `cams_air_quality` | CAMS ADS forecast → `AirQualityObserved` → Scorpio + TimescaleDB + Garage |
 | `cams_weather` | CAMS ADS meteorology → `WeatherObserved` → Scorpio + TimescaleDB + Garage |
 | `cams_demo` | Combined CAMS AQ then weather (manual convenience; not scheduled) |
+| `sentinel_openeo` | openEO NDVI / NO₂ / aerosol / LST → COG → Garage + PostGIS |
+| `dem_openeo` | Copernicus DEM GLO-30 → COG → Garage + PostGIS (`indicator=dem`) |
 | `eea_stations` | EEA reference stations → `PointOfInterest` → Scorpio + TimescaleDB + Garage |
+| `eea_measurements` | EEA pollutant series → `AirQualityObserved` (`dataSource=EEA`) → Scorpio + TimescaleDB + Garage |
 | `osm_roads` | OSM road network summary → Garage sidecar |
 | `eurostat_context` | Eurostat demographic snapshot → Garage sidecar |
 | `sentinel_catalog` | Sentinel-2 / Sentinel-5P STAC metadata → Garage sidecar |

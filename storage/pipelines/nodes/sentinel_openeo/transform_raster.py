@@ -66,6 +66,8 @@ def _value_range_ok(indicator: str, min_value: float, max_value: float) -> bool:
         return min_value >= -1.5 and max_value <= 1.5
     if indicator == "lst":
         return min_value >= 200 and max_value <= 400
+    if indicator == "dem":
+        return min_value >= -500 and max_value <= 9000
     if indicator in {"no2", "aerosol"}:
         return True
     return True

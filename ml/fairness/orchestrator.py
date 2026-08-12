@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,7 +14,12 @@ import pandas as pd
 from ml.data.dataset import load_training_dataset
 from ml.fairness.config import FairnessConfig
 from ml.fairness.demographic import risk_label_rates_by_demo_bin
-from ml.fairness.geographic import rf_demographic_breakdown, rf_geographic_breakdown
+from ml.fairness.facilities_export import resolve_facility_geojson_paths
+from ml.fairness.geographic import (
+    lstm_geographic_breakdown,
+    rf_demographic_breakdown,
+    rf_geographic_breakdown,
+)
 from ml.fairness.report import (
     build_fairness_report,
     fairness_report_to_markdown,
@@ -52,7 +58,34 @@ def _load_rf_model(config: FairnessConfig) -> Any:
     return None
 
 
-def run_fairness_assessment(config: FairnessConfig) -> FairnessReportResult:
+def _load_lstm_section(config: FairnessConfig) -> dict[str, Any] | None:
+    candidates = [
+        Path(config.model_dir) / "evaluation_report.json",
+        Path(config.dataset_dir).parent / "models" / "lstm" / "evaluation_report.json",
+        Path(".geotwin/data/processed/models/lstm/evaluation_report.json"),
+    ]
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            logger.warning("Failed to read LSTM evaluation report %s: %s", path, exc)
+            continue
+        section = lstm_geographic_breakdown(
+            payload,
+            error_ratio_threshold=config.error_ratio_threshold,
+        )
+        if section.get("by_pilot"):
+            return section
+    return None
+
+
+def run_fairness_assessment(
+    config: FairnessConfig,
+    *,
+    use_fixtures: bool = False,
+) -> FairnessReportResult:
     train, val, test, feature_columns = _load_dataset(config)
     feature_columns_filtered = classifier_feature_columns(feature_columns)
     frame = pd.concat([train, val, test], ignore_index=True)
@@ -115,21 +148,24 @@ def run_fairness_assessment(config: FairnessConfig) -> FairnessReportResult:
         else:
             limitations.append(f"Column {col} not in dataset; {dim} risk-rate slice skipped.")
 
-    geojson_paths = config.facility_geojson_paths
-    if not geojson_paths:
-        raise ValueError(
-            "facility_geojson_paths is required for fairness assessment "
-            "(provide live municipal / OSM facility GeoJSON exports)",
-        )
+    geojson_paths = resolve_facility_geojson_paths(
+        config.facility_geojson_paths,
+        use_fixtures=use_fixtures,
+    )
     vuln = coverage_from_geojson_files(
         geojson_paths, coverage_gap_threshold=config.coverage_gap_threshold,
     )
+
+    lstm = _load_lstm_section(config)
+    if lstm is None:
+        limitations.append("No LSTM evaluation_report.json with by_pilot metrics found.")
 
     report = build_fairness_report(
         geo_rf=geo_rf,
         demo_rf=demo_rf,
         demo_risk_rates=demo_risk_rates,
         vulnerability=vuln,
+        lstm=lstm,
         limitations=limitations,
     )
 

@@ -35,6 +35,9 @@ def test_pair_reference_to_predictions_finds_nearest_cell(tmp_path: Path) -> Non
     assert not pairs.empty
     assert (pairs["distance_km"] <= 20.0).all()
     assert {"reference_value", "downscaled_value", "cams_baseline"}.issubset(pairs.columns)
+    # Multi-time apply should produce pairs across more than one observed_at when refs are a series.
+    if "observed_at" in pairs.columns and pairs["observed_at"].notna().any():
+        assert pairs["observed_at"].nunique() >= 2
 
 
 def test_run_eea_validation_writes_report(tmp_path: Path) -> None:

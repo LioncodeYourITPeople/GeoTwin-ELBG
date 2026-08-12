@@ -73,6 +73,15 @@ class EeaSettings(SourceClientSettings):
         validation_alias="EEA_MAX_STATION_DISTANCE_KM",
         description="Max distance from a pilot centroid when assigning reference stations.",
     )
+    measurements_lookback_hours: int = Field(
+        default=168,
+        validation_alias="EEA_MEASUREMENTS_LOOKBACK_HOURS",
+        description="Hours of EEA pollutant history to download per ingest run.",
+    )
+    parquet_download_path: str = Field(
+        default="/DownloadParquetFiles",
+        validation_alias="EEA_PARQUET_DOWNLOAD_PATH",
+    )
 
     @computed_field
     @property

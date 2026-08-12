@@ -51,6 +51,7 @@ def run_eea_validation(
         reference,
         predictions,
         max_distance_km=cfg.max_pair_distance_km,
+        time_tolerance_hours=cfg.time_tolerance_hours,
     )
     report = write_validation_report(
         pairs,

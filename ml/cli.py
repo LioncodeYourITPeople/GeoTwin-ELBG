@@ -561,15 +561,6 @@ def _assess_fairness_command(args: argparse.Namespace) -> int:
     from ml.fairness.orchestrator import run_fairness_assessment
 
     facility_paths: list[Path] = [Path(p) for p in (args.facility_geojson or [])]
-    if args.fixtures:
-        fixture = (
-            Path(__file__).resolve().parent / "fairness" / "fixtures" / "demo_facilities.geojson"
-        )
-        if not fixture.is_file():
-            logging.error("Fairness fixtures not found: %s", fixture)
-            return 1
-        facility_paths.append(fixture)
-
     config = FairnessConfig(
         dataset_dir=Path(args.dataset_dir),
         model_dir=Path(args.model_dir),
@@ -579,7 +570,7 @@ def _assess_fairness_command(args: argparse.Namespace) -> int:
         facility_geojson_paths=tuple(facility_paths),
     )
     try:
-        result = run_fairness_assessment(config)
+        result = run_fairness_assessment(config, use_fixtures=bool(args.fixtures))
     except Exception as exc:
         logging.error("Fairness assessment failed: %s", exc)
         return 1

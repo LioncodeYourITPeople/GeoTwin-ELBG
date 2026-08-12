@@ -246,6 +246,16 @@ pipelines.eea: env install ## Run EEA reference station pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m pipelines.run eea_stations
 
+.PHONY: pipelines.eea-measurements
+pipelines.eea-measurements: env install ## Run EEA pollutant measurement pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run eea_measurements
+
+.PHONY: pipelines.dem
+pipelines.dem: env install ## Run Copernicus DEM openEO pipeline
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m pipelines.run dem_openeo
+
 .PHONY: pipelines.osm
 pipelines.osm: env install ## Run OSM road network pipeline
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
@@ -322,15 +332,30 @@ ml.downscaling: env install ## Build neighbourhood AQ downscaling artifacts (gri
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml build-downscaling --synthetic --output .geotwin/data/processed/downscaling
 
+.PHONY: ml.downscaling.live
+ml.downscaling.live: env install ## Live LabGeo downscaling (EEA + DEM/OSM/Sentinel + CAMS; no --synthetic)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml build-downscaling --output .geotwin/data/processed/downscaling
+
 .PHONY: ml.validate-eea
 ml.validate-eea: env install ## LabGeo validation report (downscaled/CAMS vs EEA reference)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml validate-eea --synthetic --rebuild --downscaling-dir .geotwin/data/processed/downscaling --output .geotwin/ml/validation-reports
 
+.PHONY: ml.validate-eea.live
+ml.validate-eea.live: env install ## Live LabGeo validation (no --synthetic)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml validate-eea --rebuild --downscaling-dir .geotwin/data/processed/downscaling --output .geotwin/ml/validation-reports
+
 .PHONY: ml.assess-fairness
 ml.assess-fairness: env install ## Bias and fairness assessment (geographic, demographic, vulnerability coverage)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml assess-fairness --fixtures --dataset-dir .geotwin/data/processed/training --model-dir .geotwin/data/processed/models/random_forest --output .geotwin/ml/fairness-reports
+
+.PHONY: ml.assess-fairness.live
+ml.assess-fairness.live: env install ## Fairness assessment using live poi_vulnerability export (no --fixtures)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml assess-fairness --dataset-dir .geotwin/data/processed/training --model-dir .geotwin/data/processed/models/random_forest --output .geotwin/ml/fairness-reports
 
 .PHONY: governance.seed-proposals
 governance.seed-proposals: env install ## Seed demo proposals for human-oversight review (all 3 AI source types)

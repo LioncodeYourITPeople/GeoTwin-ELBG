@@ -101,4 +101,7 @@ def attach_covariates(grid: pd.DataFrame, *, use_synthetic: bool) -> pd.DataFram
     """Attach covariates for the selected mode (synthetic opt-in vs live)."""
     if use_synthetic:
         return attach_synthetic_covariates(grid)
-    return require_live_covariates(grid)
+    from ml.downscaling.live_covariates import attach_live_covariates
+
+    featured = attach_live_covariates(grid)
+    return require_live_covariates(featured)

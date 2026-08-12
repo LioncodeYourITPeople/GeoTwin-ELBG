@@ -28,3 +28,8 @@ S5P_BAND_AOD = S3_BAND_AOD
 S3_BAND_LST = "LST"
 
 INDICATOR_NAMES = frozenset({"ndvi", "no2", "aerosol", "lst"})
+
+# Copernicus DEM GLO-30 (orthometric height) on CDSE openEO
+COPERNICUS_30 = "COPERNICUS_30"
+DEM_BAND = "DEM"
+DEM_INDICATOR = "dem"

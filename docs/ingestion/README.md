@@ -69,8 +69,10 @@ flowchart TB
 | CAMS | `cams_air_quality` | `AirQualityObserved` | ✓ | ✓ | ✓ |
 | CAMS | `cams_weather` | `WeatherObserved` | ✓ | ✓ | ✓ |
 | EEA | `eea_stations` | `PointOfInterest` (monitoring station) | ✓ | ✓ | ✓ |
+| EEA | `eea_measurements` | `AirQualityObserved` (`dataSource=EEA`) | ✓ | ✓ | ✓ |
 | Sentinel STAC | `sentinel_catalog` | metadata sidecar | — | — | ✓ |
 | Sentinel openEO | `sentinel_openeo` | raster layer catalog | — | PostGIS | ✓ |
+| DEM openEO | `dem_openeo` | Copernicus DEM GLO-30 COG | — | PostGIS | ✓ |
 | OSM | `osm_roads` | road-network summary sidecar | — | — | ✓ |
 | Eurostat | `eurostat_context` | demographic sidecar | — | — | ✓ |
 | Reference geodata | `reference_geodata` | vector features (roads, land use, admin) | — | PostGIS | — |
@@ -131,6 +133,8 @@ PYTHONPATH=.:storage python -m cron stop
 | `sentinel` | `sentinel_catalog` | κάθε 12 ώρες (:15) | κατάλογος STAC S2/S5P |
 | `sentinel-indicators` | `sentinel_openeo` | κάθε Δευτέρα 05:00 | NDVI, NO₂, aerosol, LST composites |
 | `eea` | `eea_stations` | καθημερινά 02:30 | σταθμοί αναφοράς |
+| `eea-measurements` | `eea_measurements` | καθημερινά 02:45 | σειρές ρύπων EEA |
+| `dem` | `dem_openeo` | μηνιαία 1η 05:00 | Copernicus DEM |
 | `osm` | `osm_roads` | κάθε Κυριακή 03:00 | οδικό δίκτυο |
 | `eurostat` | `eurostat_context` | 1η του μήνα 04:00 | δημογραφικά |
 | `reference-geodata` | `reference_geodata` | κάθε Κυριακή 03:00 | χωρικά επίπεδα αναφοράς → PostGIS |

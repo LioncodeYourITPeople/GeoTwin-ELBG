@@ -12,6 +12,8 @@ import bonobo
 from pipelines.graphs.cams_air_quality import get_cams_air_quality_graph
 from pipelines.graphs.cams_demo import get_cams_demo_graph
 from pipelines.graphs.cams_weather import get_cams_weather_graph
+from pipelines.graphs.dem_openeo import get_dem_openeo_graph
+from pipelines.graphs.eea_measurements import get_eea_measurements_graph
 from pipelines.graphs.eea_stations import get_eea_stations_graph
 from pipelines.graphs.eurostat_context import get_eurostat_context_graph
 from pipelines.graphs.osm_roads import get_osm_roads_graph
@@ -26,11 +28,13 @@ GRAPH_BUILDERS: dict[str, Callable[[], bonobo.Graph]] = {
     "cams_weather": get_cams_weather_graph,
     "cams_demo": get_cams_demo_graph,
     "eea_stations": get_eea_stations_graph,
+    "eea_measurements": get_eea_measurements_graph,
     "vulnerable_facilities": get_vulnerable_facilities_graph,
     "osm_roads": get_osm_roads_graph,
     "eurostat_context": get_eurostat_context_graph,
     "sentinel_catalog": get_sentinel_catalog_graph,
     "sentinel_openeo": get_sentinel_openeo_graph,
+    "dem_openeo": get_dem_openeo_graph,
     "reference_geodata": get_reference_geodata_graph,
     "scorpio_to_postgis": get_scorpio_to_postgis_graph,
 }
@@ -40,11 +44,13 @@ ALL_GRAPHS = (
     "cams_air_quality",
     "cams_weather",
     "eea_stations",
+    "eea_measurements",
     "vulnerable_facilities",
     "osm_roads",
     "eurostat_context",
     "sentinel_catalog",
     "sentinel_openeo",
+    "dem_openeo",
     "reference_geodata",
     "scorpio_to_postgis",
 )

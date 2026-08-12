@@ -57,6 +57,13 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
         description="EEA reference air-quality stations",
     ),
     IngestionJob(
+        job_id="eea-measurements",
+        graph="eea_measurements",
+        schedule="45 2 * * *",
+        source="eea",
+        description="EEA pollutant measurement time series",
+    ),
+    IngestionJob(
         job_id="osm",
         graph="osm_roads",
         schedule="0 3 * * 0",
@@ -83,6 +90,13 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
         schedule="0 5 * * 1",
         source="openeo",
         description="Sentinel openEO environmental indicator composites",
+    ),
+    IngestionJob(
+        job_id="dem",
+        graph="dem_openeo",
+        schedule="0 5 1 * *",
+        source="openeo",
+        description="Copernicus DEM GLO-30 via openEO",
     ),
     IngestionJob(
         job_id="reference-geodata",

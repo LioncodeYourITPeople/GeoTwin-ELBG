@@ -68,17 +68,38 @@ def evaluate_split(
     target_columns: tuple[str, ...],
     eval_horizons: tuple[int, ...],
     device: torch.device,
+    pilot_cases: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     y_pred, y_true = _predict_loader(model, loader, device)
     if y_true.size == 0:
-        return {"n_samples": 0, "metrics": {}}
+        return {"n_samples": 0, "metrics": {}, "by_pilot": {}}
     metrics = compute_metrics(
         y_true,
         y_pred,
         target_columns=target_columns,
         eval_horizons=eval_horizons,
     )
-    return {"n_samples": int(y_true.shape[0]), "metrics": metrics}
+    by_pilot: dict[str, dict[str, Any]] = {}
+    if pilot_cases is not None and len(pilot_cases) == y_true.shape[0]:
+        for pilot in sorted(set(pilot_cases)):
+            idxs = [i for i, p in enumerate(pilot_cases) if p == pilot]
+            if not idxs:
+                continue
+            sub_true = y_true[idxs]
+            sub_pred = y_pred[idxs]
+            by_pilot[pilot] = {
+                "n": len(idxs),
+                "n_samples": len(idxs),
+                "metrics": compute_metrics(
+                    sub_true,
+                    sub_pred,
+                    target_columns=target_columns,
+                    eval_horizons=eval_horizons,
+                ),
+                "rmse": float(np.sqrt(np.mean((sub_true - sub_pred) ** 2))),
+                "mae": float(np.mean(np.abs(sub_true - sub_pred))),
+            }
+    return {"n_samples": int(y_true.shape[0]), "metrics": metrics, "by_pilot": by_pilot}
 
 
 def evaluate_lstm(
@@ -107,13 +128,17 @@ def evaluate_lstm(
         ("test", sequences.test),
     ):
         loader = make_dataloader(batch, config=config, shuffle=False)
-        report["splits"][split_name] = evaluate_split(
+        split_report = evaluate_split(
             model,
             loader,
             target_columns=sequences.target_columns,
             eval_horizons=config.eval_horizons,
             device=device,
+            pilot_cases=batch.pilot_cases,
         )
+        report["splits"][split_name] = split_report
+    # Promote test by_pilot for fairness consumers.
+    report["by_pilot"] = (report["splits"].get("test") or {}).get("by_pilot") or {}
     return report
 
 
@@ -154,16 +179,36 @@ def backtest_lstm(
         eval_horizons=config.eval_horizons,
     )
 
-    by_pilot: dict[str, int] = {}
+    by_pilot_counts: dict[str, int] = {}
     for pilot in test_batch.pilot_cases:
-        by_pilot[pilot] = by_pilot.get(pilot, 0) + 1
+        by_pilot_counts[pilot] = by_pilot_counts.get(pilot, 0) + 1
+
+    by_pilot_metrics: dict[str, dict[str, Any]] = {}
+    if len(test_batch.pilot_cases) == y_true.shape[0]:
+        for pilot in sorted(set(test_batch.pilot_cases)):
+            idxs = [i for i, p in enumerate(test_batch.pilot_cases) if p == pilot]
+            sub_true = y_true[idxs]
+            sub_pred = y_pred[idxs]
+            by_pilot_metrics[pilot] = {
+                "n": len(idxs),
+                "n_samples": len(idxs),
+                "rmse": float(np.sqrt(np.mean((sub_true - sub_pred) ** 2))),
+                "mae": float(np.mean(np.abs(sub_true - sub_pred))),
+                "metrics": compute_metrics(
+                    sub_true,
+                    sub_pred,
+                    target_columns=sequences.target_columns,
+                    eval_horizons=config.eval_horizons,
+                ),
+            }
 
     return {
         "model_dir": str(model_dir),
         "dataset_dir": str(paths.dataset_dir),
         "n_origins": test_batch.n_samples,
         "pilot_cases": manifest.pilot_cases,
-        "origins_by_pilot": by_pilot,
+        "origins_by_pilot": by_pilot_counts,
+        "by_pilot": by_pilot_metrics,
         "first_origin": str(test_batch.observed_at[0]) if test_batch.observed_at else None,
         "last_origin": str(test_batch.observed_at[-1]) if test_batch.observed_at else None,
         "metrics": metrics,

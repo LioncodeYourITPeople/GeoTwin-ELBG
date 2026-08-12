@@ -67,22 +67,29 @@ When per-pilot LSTM evaluation metrics are available, they populate `by_pilot` a
 ## Running
 
 ```bash
-# With existing dataset and model
+# Live path (auto-exports poi_vulnerability with fairness aliases when --facility-geojson omitted)
 python -m ml assess-fairness \
   --dataset-dir .geotwin/data/processed/training \
   --model-dir .geotwin/data/processed/models/random_forest \
-  --facility-geojson path/to/facilities.geojson \
   --output .geotwin/ml/fairness-reports
+# or
+make ml.assess-fairness.live
+
+# Explicit facility GeoJSON
+python -m ml assess-fairness \
+  --facility-geojson .geotwin/ml/fairness-facilities/poi_vulnerability.geojson
 
 # CI/fixtures mode (packaged demo facilities; still needs dataset + RF model)
 python -m ml assess-fairness --fixtures --output /tmp/fairness
-
-# Make target (passes --fixtures)
 make ml.assess-fairness
 
 # Fail CI on any disparity flag
 python -m ml assess-fairness --fixtures --fail-on-flags
 ```
+
+Live facilities come from PostGIS map layer `poi_vulnerability` (alert-enriched via `scorpio_to_postgis`), exported under `.geotwin/ml/fairness-facilities/` with aliases `facility_type`, `pilot_case`, `alert_active`, `risk_level`.
+
+LSTM `by_pilot` RMSE/MAE is loaded from `evaluation_report.json` (written by `evaluate_lstm` / backtest) and flagged when the max/min RMSE ratio exceeds `error_ratio_threshold` (default 1.5).
 
 ## Thresholds and Flags
 
@@ -96,13 +103,14 @@ All thresholds are configurable via `FairnessConfig` fields.
 | Demo-bin F1 spread | `f1_gap_threshold` (reused) | 0.10 | Performance varies by demographic context |
 | High-risk share spread | `high_risk_spread_threshold` | 0.15 | Unequal risk assignment by demographic context |
 | Coverage gap | `coverage_gap_threshold` | 0.20 | Unequal alert/facility coverage |
+| LSTM error ratio | `error_ratio_threshold` | 1.5 | Unequal forecast error across pilots |
 
 ## Limitations
 
 - Uses aggregate Eurostat municipality-level shares, not individual demographics
-- Synthetic fixtures in CI mode; re-run with live data for production conclusions
+- Synthetic fixtures in CI mode (`--fixtures`); live path auto-resolves `poi_vulnerability`
 - Vulnerability coverage counts facilities with active alert or high/critical `risk_level` from GeoJSON properties; joining RF risk scores onto POIs by proximity is not implemented
-- LSTM section emits `skipped` unless evaluation artifacts with per-pilot metrics are available
+- LSTM section emits `skipped` unless `evaluation_report.json` contains `by_pilot` metrics
 - Does not retrain or modify models — report and flags only
 - All flags propagate from nested sub-blocks (including demographic risk-rate bins) to the top-level `flags` array and affect `--fail-on-flags`
 

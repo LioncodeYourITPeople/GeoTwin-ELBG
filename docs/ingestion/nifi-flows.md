@@ -79,13 +79,15 @@ flowchart LR
 | Load Garage | `PutS3Object` | `pipelines/sentinel/cog/{indicator}/{region}/{date}.tif` |
 | Load PostGIS | `PutDatabaseRecord` / GDAL | `environmental_raster_layers` + raster tile |
 
-**Προγραμματισμός:** κάθε 12 ώρες (catalog, `sentinel`) + κάθε Δευτέρα 05:00 UTC (indicators, `sentinel-indicators`).
+**Προγραμματισμός:** κάθε 12 ώρες (catalog, `sentinel`) + κάθε Δευτέρα 05:00 UTC (indicators, `sentinel-indicators`) + μηνιαία 1η του μήνα 05:00 UTC (`dem` / `dem_openeo` για Copernicus DEM GLO-30).
 
 ---
 
 ## 3. EEA (περιβαλλοντικοί δείκτες / σταθμοί αναφοράς)
 
-**Bonobo graph:** `eea_stations`
+**Bonobo graphs:** `eea_stations`, `eea_measurements`
+
+### 3a. Stations (`eea_stations`)
 
 | Βήμα | NiFi processor | Λεπτομέρειες |
 | --- | --- | --- |
@@ -97,6 +99,19 @@ flowchart LR
 **Προγραμματισμός:** καθημερινά 02:30 UTC.
 
 **Σημείωση:** Το downloads API (`GetCountryCitySpos`) δεν επιστρέφει συντεταγμένες· η χωρική ανάθεση γίνεται από το ArcGIS MapServer. Οι σταθμοί Nestos/Sandanski είναι οι πλησιέστεροι εκτός δημοτικού bbox (Kavala / Blagoevgrad).
+
+### 3b. Pollutant measurements (`eea_measurements`)
+
+| Βήμα | NiFi processor | Λεπτομέρειες |
+| --- | --- | --- |
+| Resolve stations | (reuse `eea_stations` nearest-station assignment) | EoI codes + coordinates per pilot |
+| Download series | `InvokeHTTP` POST EEA Downloads `/ParquetFile` | UTD/E2a hourly PM2.5 / NO₂ (lookback `EEA_MEASUREMENTS_LOOKBACK_HOURS`) |
+| Transform | `ExecuteScript` | → `AirQualityObserved` with `dataSource=EEA` |
+| Load | Scorpio + Timescale historization + Garage sidecar | Same load path as CAMS AQ (`load_eea_entity`) |
+
+**Προγραμματισμός:** καθημερινά 02:45 UTC (after stations).
+
+**Σημείωση:** Τα measurements historize ως NGSI-LD `AirQualityObserved` (όχι μόνο parquet sidecars) ώστε το live downscaling / LabGeo validation να φορτώνει από Timescale.
 
 ---
 

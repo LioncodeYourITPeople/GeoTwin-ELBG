@@ -107,17 +107,27 @@ def write_validation_report(
     latest_path = output_dir / "eea_validation_latest.json"
 
     summary = summarize_pairs(pairs, pollutants=config.pollutants)
+    synthetic = bool(getattr(config, "use_synthetic_covariates", False))
+    notes = (
+        "Offline CI validation using synthetic EEA references and covariate proxies."
+        if synthetic
+        else (
+            "LabGeo validation: time-tolerant nearest-cell pairing of downscaled "
+            "neighbourhood predictions against historized EEA AirQualityObserved "
+            "(dataSource=EEA) and CAMS baselines."
+        )
+    )
     payload = {
         "created_at": datetime.now(UTC).isoformat(),
         "git_commit": git_commit(),
-        "method": "nearest-neighbourhood-cell vs EEA reference stations",
+        "method": (
+            "nearest-neighbourhood-cell vs EEA reference stations "
+            f"(±{getattr(config, 'time_tolerance_hours', 3.0):g}h time tolerance)"
+        ),
         "max_pair_distance_km": config.max_pair_distance_km,
         "n_pairs": int(len(pairs)),
         "metrics": summary,
-        "notes": (
-            "Automated LabGeo-style validation scaffold. Replace synthetic EEA "
-            "reference with live measurements when the EEA time-series ingest lands."
-        ),
+        "notes": notes,
         **(extra_meta or {}),
     }
     if not pairs.empty:

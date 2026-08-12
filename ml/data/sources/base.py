@@ -93,6 +93,8 @@ def flatten_air_quality_entity(entity: dict[str, Any]) -> dict[str, Any] | None:
         "o3": _to_float(ngsi_property_value(entity, "o3")),
         "so2": _to_float(ngsi_property_value(entity, "so2")),
         "air_quality_index": _to_float(ngsi_property_value(entity, "airQualityIndex")),
+        "data_source": ngsi_property_value(entity, "dataSource"),
+        "entity_id": entity.get("id"),
     }
     return row
 

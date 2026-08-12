@@ -54,10 +54,12 @@ All times are **UTC** (standard 5-field cron syntax).
 | `cams` | `cams_air_quality` | `0 */6 * * *` | CAMS air-quality forecast |
 | `cams-weather` | `cams_weather` | `0 */6 * * *` | CAMS meteorology forecast |
 | `eea` | `eea_stations` | `30 2 * * *` | EEA reference air-quality stations |
+| `eea-measurements` | `eea_measurements` | `45 2 * * *` | EEA pollutant measurement time series |
 | `osm` | `osm_roads` | `0 3 * * 0` | OSM road network summary (Sundays) |
 | `eurostat` | `eurostat_context` | `0 4 1 * *` | Eurostat demographic snapshot (1st of month) |
 | `sentinel` | `sentinel_catalog` | `15 */12 * * *` | Sentinel STAC catalog metadata |
 | `sentinel-indicators` | `sentinel_openeo` | `0 5 * * 1` | openEO NDVI / NO₂ / aerosol / LST composites (Mondays) |
+| `dem` | `dem_openeo` | `0 5 1 * *` | Copernicus DEM GLO-30 via openEO (monthly) |
 | `reference-geodata` | `reference_geodata` | `0 3 * * 0` | Reference vector layers for GeoServer (OSM, EEA, INSPIRE) |
 | `scorpio-sync` | `scorpio_to_postgis` | `30 2 * * *` | Sync Scorpio entity locations to PostGIS for WFS |
 | `ml-dataset` | `build-dataset` | `0 6 * * *` | Rebuild unified ML training dataset |
