@@ -1,4 +1,4 @@
-"""Twin Manager v1 management route and shape smoke tests."""
+"""Twin Manager v2 management route and shape smoke tests."""
 
 from __future__ import annotations
 
@@ -68,15 +68,68 @@ def test_tm_platform_options_shape():
             "scenarioMethods",
             "sensitivityMethods",
             "roles",
-            "analyticsSeries",
         ):
             assert key in payload
             assert isinstance(payload[key], list)
             for item in payload[key]:
                 assert "id" in item and "label" in item
+        assert "analyticsSeries" not in payload
         assert any(m["id"] == "pm25" for m in payload["mapMetrics"])
         assert any(r["id"] == "municipal-summary" for r in payload["reportTypes"])
         assert any(s["id"] == "staging" for s in payload["mlStages"])
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_platform_analytics_components_shape():
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    analytics = MagicMock()
+    analytics.model_dump = MagicMock(
+        return_value={
+            "summary": {
+                "live_entities": 12,
+                "total_historized_observations": 100,
+                "total_layers": 4,
+            },
+            "observations_by_day": [
+                {"name": "Aug 01", "value": 3, "category": "2026-08-01"},
+            ],
+            "historized_by_entity_type": [
+                {"name": "AirQualityObserved", "value": 80, "category": "AirQualityObserved"},
+            ],
+            "live_by_entity_type": [
+                {"name": "AirQualityObserved", "value": 5, "category": "AirQualityObserved"},
+            ],
+        }
+    )
+    try:
+        with patch(
+            "app.routers.tm.build_platform_analytics",
+            new_callable=AsyncMock,
+            return_value=analytics,
+        ) as build:
+            response = client.get(
+                "/api/tm/platform/analytics",
+                params={"from": "2026-08-01T00:00:00Z", "to": "2026-08-07T23:59:59Z"},
+            )
+        assert response.status_code == 200
+        payload = response.json()
+        assert "series" not in payload
+        assert "components" in payload
+        assert "updatedAt" in payload
+        by_id = {c["id"]: c for c in payload["components"]}
+        assert by_id["live_entities"]["type"] == "kpi"
+        assert by_id["live_entities"]["data"] == [{"value": 12}]
+        assert by_id["live_entities"]["encoding"] == {"value": "value"}
+        assert by_id["observations_by_day"]["type"] == "line"
+        assert by_id["observations_by_day"]["title"] == "Observations by day"
+        assert by_id["observations_by_day"]["data"] == [{"t": "2026-08-01", "v": 3}]
+        assert by_id["observations_by_day"]["encoding"] == {"x": "t", "y": "v"}
+        assert by_id["historized_by_entity_type"]["type"] == "bar"
+        assert by_id["live_by_entity_type"]["type"] == "bar"
+        build.assert_awaited_once()
+        assert build.await_args.kwargs["days"] == 7
     finally:
         app.dependency_overrides.clear()
 

@@ -1,4 +1,4 @@
-"""Twin Manager self-description (GET /api/twin) — twin-manager.v1."""
+"""Twin Manager self-description (GET /api/twin) — twin-manager.v2."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from sources.pilot_regions import PILOT_REGIONS
 
 from app.core.config import get_settings
 
-TWIN_API_VERSION = "twin-manager.v1"
+TWIN_API_VERSION = "twin-manager.v2"
 TWIN_ID = "geotwin-elbg"
 TWIN_NAME = "GeoTwin-ELBG"
 TWIN_DESCRIPTION = (

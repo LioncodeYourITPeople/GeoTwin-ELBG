@@ -1,13 +1,13 @@
-"""Twin Manager v1 management surface under ``/api/tm/…``.
+"""Twin Manager v2 management surface under ``/api/tm/…``.
 
 Thin adapters over the same services/handlers used by product ``/api/…`` routes.
-Product response shapes stay unchanged; management routes return normative v1
-envelopes (see twin-manager ``docs/contract/v1.md``).
+Product response shapes stay unchanged; management routes return normative v2
+envelopes (see twin-manager ``docs/contract/v2.md``).
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
@@ -31,6 +31,7 @@ from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated, RequireOperator
 from app.municipal_reports import generate_municipal_report, list_municipal_reports
 from app.platform_analytics import (
+    ANALYTICS_WINDOW_DAYS,
     DEFAULT_ANALYTICS_WINDOW_DAYS,
     build_platform_analytics,
     resolve_analytics_window_days,
@@ -103,6 +104,7 @@ from app.tm_normalize import (
     pick,
     tm_sensitivity_request_from_body,
     to_tm_alert,
+    to_tm_analytics_components,
     to_tm_dataset,
     to_tm_map_layer,
     to_tm_observation,
@@ -117,6 +119,35 @@ router = APIRouter(tags=["twin-manager"])
 
 # Process-local alert ack/dismiss state (best-effort for Manager UX).
 _ALERT_STATE: dict[str, dict[str, Any]] = {}
+
+
+def _parse_iso_datetime(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed
+
+
+def _resolve_tm_analytics_days(
+    days: int | None,
+    from_: str | None,
+    to: str | None,
+) -> int:
+    """Resolve analytics window from contract ``from``/``to`` or legacy ``days``."""
+    if from_ is not None or to is not None:
+        end = _parse_iso_datetime(to) if to else datetime.now(UTC)
+        start = (
+            _parse_iso_datetime(from_)
+            if from_
+            else end - timedelta(days=DEFAULT_ANALYTICS_WINDOW_DAYS - 1)
+        )
+        if end < start:
+            raise ValueError("to must be greater than or equal to from")
+        span = max(1, (end.date() - start.date()).days + 1)
+        return min(ANALYTICS_WINDOW_DAYS, key=lambda allowed: abs(allowed - span))
+    return resolve_analytics_window_days(
+        days if days is not None else DEFAULT_ANALYTICS_WINDOW_DAYS
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -399,11 +430,6 @@ async def tm_platform_options(
                 ),
             },
         ],
-        "analyticsSeries": [
-            {"id": "observations_by_day", "label": "Observations by day"},
-            {"id": "historized_by_entity_type", "label": "Historized by entity type"},
-            {"id": "live_by_entity_type", "label": "Live entities by type"},
-        ],
     }
 
 
@@ -411,37 +437,19 @@ async def tm_platform_options(
 async def tm_platform_analytics(
     user: Annotated[User, Depends(RequireAuthenticated)],
     session: AsyncSession = Depends(get_async_session),
-    days: int = Query(default=DEFAULT_ANALYTICS_WINDOW_DAYS),
+    days: int | None = Query(default=None),
+    from_: str | None = Query(default=None, alias="from"),
+    to: str | None = Query(default=None),
 ) -> dict[str, Any]:
     try:
-        window_days = resolve_analytics_window_days(days)
+        window_days = _resolve_tm_analytics_days(days, from_, to)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     analytics = await build_platform_analytics(session, user, days=window_days)
     raw = dump(analytics)
-    series: list[dict[str, Any]] = []
-    for key, label in (
-        ("observations_by_day", "Observations by day"),
-        ("historized_by_entity_type", "Historized by entity type"),
-        ("live_by_entity_type", "Live entities by type"),
-    ):
-        points_raw = raw.get(key) or []
-        if not isinstance(points_raw, list):
-            continue
-        points = []
-        for p in points_raw:
-            if not isinstance(p, dict):
-                continue
-            t = p.get("category") or p.get("name") or p.get("t")
-            v = p.get("value") if "value" in p else p.get("v")
-            if t is None or v is None:
-                continue
-            points.append({"t": str(t), "v": v})
-        series.append({"id": key, "label": label, "points": points})
     return {
-        "series": series,
+        "components": to_tm_analytics_components(raw),
         "updatedAt": iso_now(),
-        **raw,
     }
 
 

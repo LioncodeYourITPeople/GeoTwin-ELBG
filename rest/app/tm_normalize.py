@@ -1,4 +1,4 @@
-"""CamelCase / items-envelope helpers for Twin Manager v1 adapters."""
+"""CamelCase / items-envelope helpers for Twin Manager v2 adapters."""
 
 from __future__ import annotations
 
@@ -20,6 +20,58 @@ def dump(model: Any) -> Any:
 
 def iso_now() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
+
+
+def to_tm_analytics_components(raw: dict[str, Any]) -> list[dict[str, Any]]:
+    """Map product analytics aggregates to twin-manager.v2 page components."""
+    components: list[dict[str, Any]] = []
+    summary = raw.get("summary")
+    if isinstance(summary, dict):
+        for key, title in (
+            ("live_entities", "Live entities"),
+            ("total_historized_observations", "Historized observations"),
+            ("total_layers", "Raster layers"),
+        ):
+            value = summary.get(key)
+            if value is None:
+                continue
+            components.append(
+                {
+                    "id": key,
+                    "type": "kpi",
+                    "title": title,
+                    "data": [{"value": value}],
+                    "encoding": {"value": "value"},
+                }
+            )
+
+    for key, chart_type, title in (
+        ("observations_by_day", "line", "Observations by day"),
+        ("historized_by_entity_type", "bar", "Historized by entity type"),
+        ("live_by_entity_type", "bar", "Live entities by type"),
+    ):
+        points_raw = raw.get(key) or []
+        if not isinstance(points_raw, list):
+            continue
+        data: list[dict[str, Any]] = []
+        for point in points_raw:
+            if not isinstance(point, dict):
+                continue
+            t = point.get("category") or point.get("name") or point.get("t")
+            v = point.get("value") if "value" in point else point.get("v")
+            if t is None or v is None:
+                continue
+            data.append({"t": str(t), "v": v})
+        components.append(
+            {
+                "id": key,
+                "type": chart_type,
+                "title": title,
+                "data": data,
+                "encoding": {"x": "t", "y": "v"},
+            }
+        )
+    return components
 
 
 def map_overall_status(value: str | None) -> str:
@@ -296,7 +348,7 @@ def to_tm_map_layer(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Sensitivity (twin-manager.v1 §5.10)
+# Sensitivity (twin-manager.v2 / v1 §5.10)
 # ---------------------------------------------------------------------------
 
 _SENSITIVITY_PARAM_ALIASES: dict[str, tuple[str, str]] = {
@@ -408,7 +460,7 @@ def tm_sensitivity_request_from_body(body: dict[str, Any]) -> dict[str, Any]:
 
 
 def to_tm_sensitivity_run(raw: dict[str, Any]) -> dict[str, Any]:
-    """Normalize a product sensitivity study to twin-manager.v1 shape."""
+    """Normalize a product sensitivity study to twin-manager contract shape."""
     methods = pick(raw, "methods", default=[]) or []
     method = methods[0] if methods else pick(raw, "method", default="oat")
 
