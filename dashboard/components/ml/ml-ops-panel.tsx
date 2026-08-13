@@ -6,7 +6,6 @@ import {
   ArrowUpCircle,
   CircleAlert,
   GitBranch,
-  Layers,
   LoaderCircle,
   RefreshCw,
 } from "lucide-react";
@@ -14,15 +13,8 @@ import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { PageHeader } from "@/components/page-header";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { roleLabel, userHasMinRole } from "@/lib/api-test-roles";
 import { MLOPS_EXPERIMENTS, MLOPS_MODELS, MLOPS_STAGES } from "@/lib/ml-ops";
 import type {
@@ -62,13 +54,13 @@ function formatMetric(value: unknown): string {
 function stageBadgeClass(stage: string): string {
   switch (stage) {
     case "production":
-      return "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300";
+      return "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300";
     case "staging":
-      return "bg-amber-500/15 text-amber-800 dark:text-amber-200";
+      return "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200";
     case "archived":
-      return "bg-muted text-muted-foreground";
+      return "border-border bg-muted text-muted-foreground";
     default:
-      return "bg-slate-500/10 text-slate-700 dark:text-slate-300";
+      return "border-border bg-background text-muted-foreground";
   }
 }
 
@@ -136,7 +128,7 @@ function StageBadge({ stage }: { stage: string }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize",
+        "inline-flex border px-1.5 py-0.5 text-[11px] font-medium capitalize",
         stageBadgeClass(stage),
       )}
     >
@@ -167,6 +159,11 @@ export function MlOpsPanel({
 
   const versions = registry[selectedModel] ?? [];
 
+  const productionVersion = useMemo(
+    () => versions.find((version) => version.stage === "production"),
+    [versions],
+  );
+
   const refreshAll = useCallback(async () => {
     setIsRefreshing(true);
     setError(null);
@@ -184,14 +181,20 @@ export function MlOpsPanel({
       });
       setRegistry(nextRegistry);
     } catch (exc) {
-      setError(exc instanceof Error ? exc.message : "Refresh failed");
+      setError(exc instanceof Error ? exc.message : t("refresh_failed"));
     } finally {
       setIsRefreshing(false);
     }
-  }, [experimentFilter]);
+  }, [experimentFilter, t]);
 
   const handlePromote = useCallback(
     async (modelName: string, version: number, stage: string) => {
+      if (stage === "production") {
+        const confirmed = window.confirm(t("promote_production_confirm", { version }));
+        if (!confirmed) {
+          return;
+        }
+      }
       const key = `${modelName}:${version}:${stage}`;
       setPromotingKey(key);
       setError(null);
@@ -200,291 +203,301 @@ export function MlOpsPanel({
         const updated = await fetchVersions(modelName);
         setRegistry((current) => ({ ...current, [modelName]: updated }));
       } catch (exc) {
-        setError(exc instanceof Error ? exc.message : "Promotion failed");
+        setError(exc instanceof Error ? exc.message : t("promotion_failed"));
       } finally {
         setPromotingKey(null);
       }
     },
-    [],
+    [t],
   );
 
+  const applyExperimentFilter = (experiment: string) => {
+    setExperimentFilter(experiment);
+    void fetchRuns(experiment === "all" ? undefined : experiment)
+      .then(setRuns)
+      .catch((exc) => {
+        setError(exc instanceof Error ? exc.message : t("load_runs_failed"));
+      });
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         icon={GitBranch}
-        title={t('page_title')}
-        description={t('page_desc')}
+        title={t("page_title")}
+        description={t("ops_page_desc")}
         meta={
           <>
-            {t('view_access', { role: roleLabel("authenticated") })}
-            {t('promotion_admin')}
+            {t("view_access", { role: roleLabel("authenticated") })}
+            {t("promotion_admin")}
           </>
         }
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void refreshAll()}
-            disabled={isRefreshing || promotingKey !== null}
-          >
-            {isRefreshing ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <RefreshCw className="size-4" />
-            )}
-            Refresh
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/ml"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              {t("train_hint_link")}
+            </Link>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void refreshAll()}
+              disabled={isRefreshing || promotingKey !== null}
+            >
+              {isRefreshing ? (
+                <LoaderCircle className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
+              {t("refresh")}
+            </Button>
+          </div>
         }
       />
 
       {error ? (
         <Alert variant="destructive">
           <CircleAlert className="size-4" />
-          <AlertTitle>Operation failed</AlertTitle>
+          <AlertTitle>{t("operation_failed")}</AlertTitle>
           <AlertDescription className="whitespace-pre-wrap">{error}</AlertDescription>
         </Alert>
       ) : null}
 
-      <Card className="border-border/70">
-        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 text-sm text-muted-foreground">
-          <span>{t('train_hint')}</span>
-          <Link href="/ml" className="underline-offset-4 hover:text-foreground hover:underline">
-            {t('train_hint_link')}
-          </Link>
-        </CardContent>
-      </Card>
-
-      <Tabs defaultValue="runs" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="runs">{t('tab_runs')}</TabsTrigger>
-          <TabsTrigger value="registry">{t('tab_registry')}</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="runs" className="space-y-4">
-          <Card className="border-border/70">
-            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle>{t('runs_title')}</CardTitle>
-                <CardDescription>
-                  {t('runs_desc')}
-                </CardDescription>
-              </div>
-              <div className="flex flex-wrap gap-2">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className="border border-border/70">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
+            <div>
+              <h2 className="text-sm font-medium">{t("runs_title")}</h2>
+              <p className="text-xs text-muted-foreground">{t("runs_desc")}</p>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={experimentFilter === "all" ? "default" : "outline"}
+                className="h-7 px-2 text-xs"
+                onClick={() => applyExperimentFilter("all")}
+              >
+                {t("filter_all")}
+              </Button>
+              {MLOPS_EXPERIMENTS.map((experiment) => (
                 <Button
+                  key={experiment.id}
                   type="button"
                   size="sm"
-                  variant={experimentFilter === "all" ? "default" : "outline"}
-                  onClick={() => {
-                    setExperimentFilter("all");
-                    void fetchRuns().then(setRuns).catch((exc) => {
-                      setError(exc instanceof Error ? exc.message : "Failed to load runs");
-                    });
-                  }}
+                  variant={
+                    experimentFilter === experiment.id ? "default" : "outline"
+                  }
+                  className="h-7 px-2 text-xs"
+                  onClick={() => applyExperimentFilter(experiment.id)}
                 >
-                  All
+                  {t(experiment.tKey)}
                 </Button>
-                {MLOPS_EXPERIMENTS.map((experiment) => (
-                  <Button
-                    key={experiment.id}
-                    type="button"
-                    size="sm"
-                    variant={
-                      experimentFilter === experiment.id ? "default" : "outline"
-                    }
-                    onClick={() => {
-                      setExperimentFilter(experiment.id);
-                      void fetchRuns(experiment.id)
-                        .then(setRuns)
-                        .catch((exc) => {
-                          setError(
-                            exc instanceof Error ? exc.message : "Failed to load runs",
-                          );
-                        });
-                    }}
-                  >
-                    {t(experiment.tKey)}
-                  </Button>
-                ))}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {runs.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {t('no_runs')}
-                </p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-sm">
-                    <thead>
-                      <tr className="border-b text-muted-foreground">
-                        <th className="py-2 pr-3 font-medium">{t('run')}</th>
-                        <th className="py-2 pr-3 font-medium">{t('experiment')}</th>
-                        <th className="py-2 pr-3 font-medium">{t('status')}</th>
-                        <th className="py-2 pr-3 font-medium">{t('created')}</th>
-                        <th className="py-2 pr-3 font-medium">{t('git')}</th>
-                        <th className="py-2 font-medium">{t('run_id')}</th>
+              ))}
+            </div>
+          </div>
+          <div className="px-1 py-1">
+            {runs.length === 0 ? (
+              <p className="px-2 py-4 text-sm text-muted-foreground">
+                {t("no_runs")}{" "}
+                <Link href="/ml" className="underline-offset-4 hover:underline">
+                  {t("train_hint_link")}
+                </Link>
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b text-muted-foreground">
+                      <th className="px-2 py-1.5 font-medium">{t("run")}</th>
+                      <th className="px-2 py-1.5 font-medium">{t("experiment")}</th>
+                      <th className="px-2 py-1.5 font-medium">{t("status")}</th>
+                      <th className="px-2 py-1.5 font-medium">{t("created")}</th>
+                      <th className="px-2 py-1.5 font-medium">{t("git")}</th>
+                      <th className="px-2 py-1.5 font-medium">{t("run_id")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {runs.map((run) => (
+                      <tr
+                        key={run.id}
+                        className="border-b border-border/50 last:border-0"
+                      >
+                        <td className="px-2 py-2 align-top">
+                          <p className="font-medium">{run.run_name ?? "—"}</p>
+                          {run.parent_run_id ? (
+                            <p className="font-mono text-[10px] text-muted-foreground">
+                              parent {run.parent_run_id.slice(0, 8)}…
+                            </p>
+                          ) : null}
+                        </td>
+                        <td className="px-2 py-2 align-top">{run.experiment_name}</td>
+                        <td className="px-2 py-2 align-top capitalize">{run.status}</td>
+                        <td className="px-2 py-2 align-top whitespace-nowrap">
+                          {formatTimestamp(run.created_at)}
+                        </td>
+                        <td className="px-2 py-2 align-top font-mono">
+                          {run.tags.git_commit?.slice(0, 8) ?? "—"}
+                        </td>
+                        <td className="px-2 py-2 align-top font-mono">{run.id}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {runs.map((run) => (
-                        <tr key={run.id} className="border-b border-border/60 last:border-0">
-                          <td className="py-3 pr-3 align-top">
-                            <p className="font-medium">{run.run_name ?? "—"}</p>
-                            {run.parent_run_id ? (
-                              <p className="text-xs text-muted-foreground">
-                                parent {run.parent_run_id.slice(0, 8)}…
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="border border-border/70">
+          <div className="space-y-2 border-b border-border/70 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-medium">{t("tab_registry")}</h2>
+                <p className="text-xs text-muted-foreground">
+                  {modelInfo
+                    ? t(modelInfo.tDescKey ?? modelInfo.description)
+                    : null}
+                </p>
+              </div>
+              {productionVersion ? (
+                <span className="border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-900 dark:text-emerald-300">
+                  {t("current_production", { version: productionVersion.version })}
+                </span>
+              ) : (
+                <span className="border border-border px-2 py-1 text-[11px] text-muted-foreground">
+                  {t("no_production")}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {MLOPS_MODELS.map((model) => (
+                <Button
+                  key={model.id}
+                  type="button"
+                  size="sm"
+                  variant={selectedModel === model.id ? "default" : "outline"}
+                  className="h-7 px-2 text-xs"
+                  onClick={() => setSelectedModel(model.id)}
+                >
+                  {t(model.tKey ?? model.label)}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="px-1 py-1">
+            {versions.length === 0 ? (
+              <p className="px-2 py-4 text-sm text-muted-foreground">
+                {t("no_versions")}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b text-muted-foreground">
+                      <th className="px-2 py-1.5 font-medium">{t("version")}</th>
+                      <th className="px-2 py-1.5 font-medium">{t("stage")}</th>
+                      <th className="px-2 py-1.5 font-medium">
+                        {modelInfo
+                          ? t(modelInfo.tMetricKey ?? modelInfo.metricLabel)
+                          : t("metric")}
+                      </th>
+                      <th className="px-2 py-1.5 font-medium">{t("run")}</th>
+                      <th className="px-2 py-1.5 font-medium">{t("created")}</th>
+                      <th className="px-2 py-1.5 font-medium">{t("promoted")}</th>
+                      <th className="px-2 py-1.5 font-medium">{t("actions")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {versions.map((record) => {
+                      const metricKey = modelInfo?.metricKey ?? "";
+                      const promoteStagingKey = `${record.model_name}:${record.version}:staging`;
+                      const promoteProductionKey = `${record.model_name}:${record.version}:production`;
+                      return (
+                        <tr
+                          key={`${record.model_name}-${record.version}`}
+                          className="border-b border-border/50 last:border-0"
+                        >
+                          <td className="px-2 py-2 align-top font-medium">
+                            v{record.version}
+                          </td>
+                          <td className="px-2 py-2 align-top">
+                            <StageBadge stage={record.stage} />
+                          </td>
+                          <td className="px-2 py-2 align-top font-mono">
+                            {formatMetric(record.metrics_summary[metricKey])}
+                          </td>
+                          <td className="px-2 py-2 align-top font-mono">
+                            {record.run_id.slice(0, 12)}…
+                          </td>
+                          <td className="px-2 py-2 align-top whitespace-nowrap">
+                            {formatTimestamp(record.created_at)}
+                          </td>
+                          <td className="px-2 py-2 align-top">
+                            <p className="whitespace-nowrap">
+                              {formatTimestamp(record.promoted_at)}
+                            </p>
+                            {record.promoted_by ? (
+                              <p className="text-[10px] text-muted-foreground">
+                                {t("promoted_by", { name: record.promoted_by })}
                               </p>
                             ) : null}
                           </td>
-                          <td className="py-3 pr-3 align-top">{run.experiment_name}</td>
-                          <td className="py-3 pr-3 align-top capitalize">{run.status}</td>
-                          <td className="py-3 pr-3 align-top whitespace-nowrap">
-                            {formatTimestamp(run.created_at)}
+                          <td className="px-2 py-2 align-top">
+                            {isAdmin ? (
+                              <div className="flex flex-wrap gap-1">
+                                {MLOPS_STAGES.filter(
+                                  (stage) =>
+                                    stage === "staging" || stage === "production",
+                                ).map((stage) => (
+                                  <Button
+                                    key={stage}
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 text-xs"
+                                    disabled={
+                                      record.stage === stage ||
+                                      promotingKey !== null
+                                    }
+                                    onClick={() =>
+                                      void handlePromote(
+                                        record.model_name,
+                                        record.version,
+                                        stage,
+                                      )
+                                    }
+                                  >
+                                    {promotingKey ===
+                                    (stage === "staging"
+                                      ? promoteStagingKey
+                                      : promoteProductionKey) ? (
+                                      <LoaderCircle className="size-3 animate-spin" />
+                                    ) : (
+                                      <ArrowUpCircle className="size-3" />
+                                    )}
+                                    {t(stage)}
+                                  </Button>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
                           </td>
-                          <td className="py-3 pr-3 align-top font-mono text-xs">
-                            {run.tags.git_commit?.slice(0, 8) ?? "—"}
-                          </td>
-                          <td className="py-3 align-top font-mono text-xs">{run.id}</td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="registry" className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {MLOPS_MODELS.map((model) => (
-              <Button
-                key={model.id}
-                type="button"
-                size="sm"
-                variant={selectedModel === model.id ? "default" : "outline"}
-                onClick={() => setSelectedModel(model.id)}
-              >
-                {t(model.tKey ?? model.label)}
-              </Button>
-            ))}
-          </div>
-
-          <Card className="border-border/70">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Layers className="size-4 text-primary" />
-                <CardTitle>{modelInfo ? t(modelInfo.tKey ?? modelInfo.label) : selectedModel}</CardTitle>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-              <CardDescription>{modelInfo ? t(modelInfo.tDescKey ?? modelInfo.description) : null}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {versions.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {t('no_versions')}
-                </p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[800px] text-left text-sm">
-                    <thead>
-                      <tr className="border-b text-muted-foreground">
-                        <th className="py-2 pr-3 font-medium">{t('version')}</th>
-                        <th className="py-2 pr-3 font-medium">{t('stage')}</th>
-                        <th className="py-2 pr-3 font-medium">
-                          {modelInfo ? t(modelInfo.tMetricKey ?? modelInfo.metricLabel) : t('metric')}
-                        </th>
-                        <th className="py-2 pr-3 font-medium">{t('run')}</th>
-                        <th className="py-2 pr-3 font-medium">{t('created')}</th>
-                        <th className="py-2 pr-3 font-medium">{t('promoted')}</th>
-                        <th className="py-2 font-medium">{t('actions')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {versions.map((record) => {
-                        const metricKey = modelInfo?.metricKey ?? "";
-                        const promoteStagingKey = `${record.model_name}:${record.version}:staging`;
-                        const promoteProductionKey = `${record.model_name}:${record.version}:production`;
-                        return (
-                          <tr
-                            key={`${record.model_name}-${record.version}`}
-                            className="border-b border-border/60 last:border-0"
-                          >
-                            <td className="py-3 pr-3 align-top font-medium">
-                              v{record.version}
-                            </td>
-                            <td className="py-3 pr-3 align-top">
-                              <StageBadge stage={record.stage} />
-                            </td>
-                            <td className="py-3 pr-3 align-top font-mono text-xs">
-                              {formatMetric(record.metrics_summary[metricKey])}
-                            </td>
-                            <td className="py-3 pr-3 align-top font-mono text-xs">
-                              {record.run_id.slice(0, 12)}…
-                            </td>
-                            <td className="py-3 pr-3 align-top whitespace-nowrap">
-                              {formatTimestamp(record.created_at)}
-                            </td>
-                            <td className="py-3 pr-3 align-top">
-                              <p className="whitespace-nowrap">
-                                {formatTimestamp(record.promoted_at)}
-                              </p>
-                              {record.promoted_by ? (
-                                  <p className="text-xs text-muted-foreground">
-                                    {t('promoted_by', { name: record.promoted_by })}
-                                  </p>
-                              ) : null}
-                            </td>
-                            <td className="py-3 align-top">
-                              {isAdmin ? (
-                                <div className="flex flex-wrap gap-1">
-                                  {MLOPS_STAGES.filter(
-                                    (stage) =>
-                                      stage === "staging" || stage === "production",
-                                  ).map((stage) => (
-                                    <Button
-                                      key={stage}
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={
-                                        record.stage === stage ||
-                                        promotingKey !== null
-                                      }
-                                      onClick={() =>
-                                        void handlePromote(
-                                          record.model_name,
-                                          record.version,
-                                          stage,
-                                        )
-                                      }
-                                    >
-                                      {promotingKey ===
-                                      (stage === "staging"
-                                        ? promoteStagingKey
-                                        : promoteProductionKey) ? (
-                                        <LoaderCircle className="size-3 animate-spin" />
-                                      ) : (
-                                        <ArrowUpCircle className="size-3" />
-                                      )}
-                                      {t(stage)}
-                                    </Button>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">—</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
