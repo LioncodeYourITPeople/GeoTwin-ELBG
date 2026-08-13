@@ -43,6 +43,17 @@ from sources.pilot_regions import PILOT_REGIONS
 
 from app.platform_overview import _artifact_ready, _lstm_ready
 
+ANALYTICS_WINDOW_DAYS = frozenset({7, 14, 30, 90})
+DEFAULT_ANALYTICS_WINDOW_DAYS = 30
+
+
+def resolve_analytics_window_days(days: int) -> int:
+    """Return a supported analytics window or raise ValueError."""
+    if days not in ANALYTICS_WINDOW_DAYS:
+        allowed = ", ".join(str(value) for value in sorted(ANALYTICS_WINDOW_DAYS))
+        raise ValueError(f"days must be one of: {allowed}")
+    return days
+
 
 class ChartDataPoint(BaseModel):
     name: str
@@ -85,6 +96,7 @@ class PlatformAnalyticsResponse(BaseModel):
     profile: str
     allowed_pilot_cases: list[str]
     primary_pilot_case: str | None = None
+    window_days: int = DEFAULT_ANALYTICS_WINDOW_DAYS
     summary: AnalyticsSummary
     layers_by_indicator: list[ChartDataPoint]
     historized_by_entity_type: list[ChartDataPoint]
@@ -103,7 +115,7 @@ class PlatformAnalyticsResponse(BaseModel):
 def _observations_timeline(
     counts_by_day: dict[str, int],
     *,
-    days: int = 14,
+    days: int = DEFAULT_ANALYTICS_WINDOW_DAYS,
 ) -> list[ChartDataPoint]:
     today = datetime.now(UTC).date()
     points: list[ChartDataPoint] = []
@@ -120,7 +132,7 @@ def _observations_timeline(
 def _regional_observation_trends(
     counts_by_pilot: dict[str, dict[str, int]],
     *,
-    days: int = 14,
+    days: int = DEFAULT_ANALYTICS_WINDOW_DAYS,
 ) -> list[RegionalTrendPoint]:
     today = datetime.now(UTC).date()
     points: list[RegionalTrendPoint] = []
@@ -280,7 +292,10 @@ def _build_regional_comparison(
 async def build_platform_analytics(
     session: AsyncSession,
     user: User,
+    *,
+    days: int = DEFAULT_ANALYTICS_WINDOW_DAYS,
 ) -> PlatformAnalyticsResponse:
+    window_days = resolve_analytics_window_days(days)
     profile = dashboard_profile(user)
     pilot_cases = allowed_pilot_cases(user)
     primary_pilot = extract_pilot_case(user) if profile == DashboardProfile.MUNICIPAL else None
@@ -302,15 +317,19 @@ async def build_platform_analytics(
     historized = await count_observations_by_entity_type(session)
     observations_by_day = await count_observations_by_day(
         session,
-        days=14,
+        days=window_days,
         pilot_cases=pilot_cases if not include_platform else None,
     )
     regional_day_counts = await count_observations_by_day_and_pilot(
         session,
-        days=14,
+        days=window_days,
         pilot_cases=pilot_cases,
     )
-    aq_kpis = await air_quality_kpis_by_pilot(session, pilot_cases=pilot_cases)
+    aq_kpis = await air_quality_kpis_by_pilot(
+        session,
+        pilot_cases=pilot_cases,
+        days=window_days,
+    )
     scorpio_summary = await scorpio_summary_by_pilot_region(session, pilot_regions=pilot_cases)
     live_by_pilot = await _live_entity_counts_by_pilot()
     live_counts = await _live_entity_counts()
@@ -332,6 +351,7 @@ async def build_platform_analytics(
         profile=profile.value,
         allowed_pilot_cases=list(pilot_cases),
         primary_pilot_case=primary_pilot,
+        window_days=window_days,
         summary=AnalyticsSummary(
             total_layers=total_layers,
             total_historized_observations=sum(
@@ -363,7 +383,10 @@ async def build_platform_analytics(
             ChartDataPoint(name=entity_type, value=live_counts.get(entity_type, 0))
             for entity_type in GEOTWIN_ENTITY_TYPES
         ],
-        observations_by_day=_observations_timeline(observations_by_day),
+        observations_by_day=_observations_timeline(
+            observations_by_day,
+            days=window_days,
+        ),
         ml_artifacts=ml_artifacts,
         data_models=[
             ChartDataPoint(
@@ -381,7 +404,10 @@ async def build_platform_analytics(
             )
             for job in INGESTION_JOBS
         ] if include_platform else [],
-        regional_observation_trends=_regional_observation_trends(regional_day_counts),
+        regional_observation_trends=_regional_observation_trends(
+            regional_day_counts,
+            days=window_days,
+        ),
         regional_comparison=_build_regional_comparison(
             pilot_cases=pilot_cases,
             aq_kpis=aq_kpis,

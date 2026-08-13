@@ -30,7 +30,11 @@ from app.data_health import build_platform_data_health
 from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated, RequireOperator
 from app.municipal_reports import generate_municipal_report, list_municipal_reports
-from app.platform_analytics import build_platform_analytics
+from app.platform_analytics import (
+    DEFAULT_ANALYTICS_WINDOW_DAYS,
+    build_platform_analytics,
+    resolve_analytics_window_days,
+)
 from app.platform_health import check_platform_dependencies
 from app.platform_overview import build_platform_overview
 from app.routers import alerts as alerts_mod
@@ -407,8 +411,13 @@ async def tm_platform_options(
 async def tm_platform_analytics(
     user: Annotated[User, Depends(RequireAuthenticated)],
     session: AsyncSession = Depends(get_async_session),
+    days: int = Query(default=DEFAULT_ANALYTICS_WINDOW_DAYS),
 ) -> dict[str, Any]:
-    analytics = await build_platform_analytics(session, user)
+    try:
+        window_days = resolve_analytics_window_days(days)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    analytics = await build_platform_analytics(session, user, days=window_days)
     raw = dump(analytics)
     series: list[dict[str, Any]] = []
     for key, label in (

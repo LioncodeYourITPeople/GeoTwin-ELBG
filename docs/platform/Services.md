@@ -358,11 +358,14 @@ Role-based analytics dashboards and scheduled CSV reports (no separate BI server
 | Surface | Path |
 | --- | --- |
 | Dashboard | `/analytics` (nav: **Analytics & reports**) |
-| Analytics JSON | `GET /api/platform/analytics` |
-| CSV export | `GET /api/platform/analytics/export` (`municipal-employee`, `admin`) |
+| Analytics JSON | `GET /api/platform/analytics?days=` (`7`, `14`, `30` default, `90`) |
+| CSV export | `GET /api/platform/analytics/export` (`municipal-employee`, `admin`; same `days` presets) |
+| KPI evidence | `GET /api/platform/kpi-evidence` (admin); also shown on `/analytics` for admins |
 | Report list | `GET /api/platform/reports` |
 | Generate report | `POST /api/platform/reports/generate` |
 | Scheduled reports | Cron job `municipal-reports` (Mondays 08:00 UTC) → `python -m reports generate-all` |
+
+The dashboard time-window control drives both observation trends and pollutant KPI averages for the selected lookback.
 
 Manual report generation:
 

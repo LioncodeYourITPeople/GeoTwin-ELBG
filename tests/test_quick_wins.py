@@ -95,3 +95,31 @@ def test_kpi_evidence_for_admin():
         assert assets["pipeline_graphs"] >= 1
     finally:
         app.dependency_overrides.clear()
+
+
+def test_platform_analytics_rejects_invalid_days():
+    from app.dependencies.roles import RequireAuthenticated
+
+    app.dependency_overrides[RequireAuthenticated] = _override_admin
+    try:
+        client = TestClient(app)
+        response = client.get("/api/platform/analytics", params={"days": 15})
+        assert response.status_code == 422
+        assert "days must be one of" in str(response.json())
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_platform_analytics_accepts_days_preset():
+    from app.dependencies.roles import RequireAuthenticated
+
+    app.dependency_overrides[RequireAuthenticated] = _override_admin
+    try:
+        client = TestClient(app)
+        response = client.get("/api/platform/analytics", params={"days": 7})
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["window_days"] == 7
+        assert len(payload["observations_by_day"]) == 7
+    finally:
+        app.dependency_overrides.clear()

@@ -36,6 +36,7 @@ import {
 import { ChartWithTable } from "@/components/ui/chart-with-table";
 import { AiNoticeBanner } from "@/components/compliance/ai-notice-banner";
 import { IngestionSchedulesPanel } from "@/components/analytics/ingestion-schedules-panel";
+import { KpiEvidencePanel } from "@/components/analytics/kpi-evidence-panel";
 import { MlArtifactReadiness } from "@/components/analytics/ml-artifact-readiness";
 import { DataHealthPanel } from "@/components/data-health/data-health-panel";
 import {
@@ -55,18 +56,22 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { Separator } from "@/components/ui/separator";
 import type {
+  AnalyticsWindowDays,
   MunicipalReportList,
   PlatformAnalytics,
   RegionalComparisonRow,
   RegionalTrendPoint,
 } from "@/lib/analytics-types";
+import { ANALYTICS_WINDOW_DAYS } from "@/lib/analytics-types";
 import type { PlatformHealth, ServiceStatus } from "@/lib/health-types";
 import {
   canExportAnalytics,
   PROFILE_DESC_TKEYS,
   PROFILE_TKEYS,
+  userIsAdmin,
 } from "@/lib/roles";
 import { highlightIconClass } from "@/lib/theme-highlights";
 import type { AuthUser } from "@/lib/session";
@@ -79,6 +84,9 @@ type AnalyticsDashboardProps = {
   user: AuthUser;
   reports: MunicipalReportList;
   loadError?: string | null;
+  days: AnalyticsWindowDays;
+  onDaysChange: (days: AnalyticsWindowDays) => void;
+  refreshing?: boolean;
 };
 
 type KpiCard = {
@@ -115,6 +123,7 @@ function pivotRegionalTrends(points: RegionalTrendPoint[]) {
 function buildRegionalKpiCards(
   rows: RegionalComparisonRow[],
   profile: PlatformAnalytics["profile"],
+  days: number,
   t: (key: string, values?: Record<string, string | number | Date>) => string,
 ): KpiCard[] {
   const primary = rows[0];
@@ -136,7 +145,7 @@ function buildRegionalKpiCards(
       {
         label: t('combined_obs'),
         value: formatNumber(totalObs),
-        description: t('combined_obs_desc'),
+        description: t('combined_obs_desc', { days }),
         icon: Database,
       },
       {
@@ -156,15 +165,15 @@ function buildRegionalKpiCards(
 
   return [
     {
-      label: t('pm25_30d'),
+      label: t('pm25_avg_window', { days }),
       value: `${formatPollutant(primary.pm25_avg)} µg/m³`,
-      description: t('pm25_30d_desc', { municipality: primary.municipality }),
+      description: t('pm25_avg_window_desc', { municipality: primary.municipality }),
       icon: Wind,
     },
     {
-      label: t('no2_30d'),
+      label: t('no2_avg_window', { days }),
       value: `${formatPollutant(primary.no2_avg)} µg/m³`,
-      description: t('no2_30d_desc', { municipality: primary.municipality }),
+      description: t('no2_avg_window_desc', { municipality: primary.municipality }),
       icon: Activity,
     },
     {
@@ -316,11 +325,20 @@ export function AnalyticsDashboard({
   user,
   reports,
   loadError,
+  days,
+  onDaysChange,
+  refreshing = false,
 }: AnalyticsDashboardProps) {
   const t = useTranslations("analytics");
   const tr = useTranslations("roles");
   const [exporting, setExporting] = useState(false);
-  const regionalKpis = buildRegionalKpiCards(analytics.regional_comparison, analytics.profile, t);
+  const windowDays = analytics.window_days || days;
+  const regionalKpis = buildRegionalKpiCards(
+    analytics.regional_comparison,
+    analytics.profile,
+    windowDays,
+    t,
+  );
   const adminKpis = analytics.show_platform_operations
     ? buildAdminKpiCards(analytics.summary, t)
     : [];
@@ -336,14 +354,18 @@ export function AnalyticsDashboard({
   const entityComparison = buildEntityComparison(analytics);
   const healthBreakdown = buildHealthBreakdown(health, t);
   const showRegionalComparison = analytics.regional_comparison.length > 1;
+  const isAdmin = userIsAdmin(user.roles);
 
   const exportCsv = useCallback(async () => {
     setExporting(true);
     try {
-      const query = analytics.primary_pilot_case
-        ? `?pilot_case=${encodeURIComponent(analytics.primary_pilot_case)}`
-        : "";
-      const response = await fetch(`/api/backend/api/platform/analytics/export${query}`);
+      const params = new URLSearchParams({ days: String(days) });
+      if (analytics.primary_pilot_case) {
+        params.set("pilot_case", analytics.primary_pilot_case);
+      }
+      const response = await fetch(
+        `/api/backend/api/platform/analytics/export?${params.toString()}`,
+      );
       if (!response.ok) {
         throw new Error("Export failed");
       }
@@ -360,7 +382,7 @@ export function AnalyticsDashboard({
     } finally {
       setExporting(false);
     }
-  }, [analytics.primary_pilot_case]);
+  }, [analytics.primary_pilot_case, days]);
 
   const overallHealthLabel =
     health.overall === "healthy"
@@ -383,16 +405,39 @@ export function AnalyticsDashboard({
               : t('regions', { regions: analytics.allowed_pilot_cases.join(", ") })
         }
         actions={
-          canExportAnalytics(user.roles) ? (
-            <Button size="sm" onClick={exportCsv} disabled={exporting}>
-              {exporting ? (
-                <LoaderCircle className="size-4 animate-spin" />
-              ) : (
-                <Download className="size-4" />
-              )}
-              {t('export_csv')}
-            </Button>
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterSelect
+              label={t("window_label")}
+              className="rounded-md border border-border bg-background px-2 py-1 text-sm"
+              value={String(days)}
+              disabled={refreshing}
+              onChange={(event) => {
+                const next = Number(event.target.value) as AnalyticsWindowDays;
+                if ((ANALYTICS_WINDOW_DAYS as readonly number[]).includes(next)) {
+                  onDaysChange(next);
+                }
+              }}
+            >
+              {ANALYTICS_WINDOW_DAYS.map((value) => (
+                <option key={value} value={value}>
+                  {t("window_option", { days: value })}
+                </option>
+              ))}
+            </FilterSelect>
+            {refreshing ? (
+              <LoaderCircle className="size-4 animate-spin text-muted-foreground" />
+            ) : null}
+            {canExportAnalytics(user.roles) ? (
+              <Button size="sm" onClick={exportCsv} disabled={exporting || refreshing}>
+                {exporting ? (
+                  <LoaderCircle className="size-4 animate-spin" />
+                ) : (
+                  <Download className="size-4" />
+                )}
+                {t("export_csv")}
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
@@ -412,8 +457,8 @@ export function AnalyticsDashboard({
           <h2 className="text-xl font-semibold tracking-tight">{t('key_indicators')}</h2>
           <p className="text-sm text-muted-foreground">
             {analytics.profile === "municipal"
-              ? t('env_kpis')
-              : t('regional_kpis')}
+              ? t("env_kpis", { days: windowDays })
+              : t("regional_kpis", { days: windowDays })}
           </p>
         </div>
         <KpiGrid cards={regionalKpis} />
@@ -450,11 +495,11 @@ export function AnalyticsDashboard({
         <Card className="border-border/70 lg:col-span-2">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">{t("obs_trend_title")}</CardTitle>
-            <CardDescription>{t("obs_trend_desc")}</CardDescription>
+            <CardDescription>{t("obs_trend_desc", { days: windowDays })}</CardDescription>
           </CardHeader>
           <CardContent className="pt-0">
             <ChartWithTable
-              ariaLabel={t("obs_trend_desc")}
+              ariaLabel={t("obs_trend_desc", { days: windowDays })}
               data={trendData}
               height={280}
               columns={[
@@ -491,7 +536,7 @@ export function AnalyticsDashboard({
         {showRegionalComparison ? (
           <ChartCard
             title={t('regional_comp_title')}
-            description={t('regional_comp_desc')}
+            description={t("regional_comp_desc", { days: windowDays })}
             className="lg:col-span-2"
           >
             <ResponsiveContainer width="100%" height="100%">
@@ -529,7 +574,7 @@ export function AnalyticsDashboard({
 
         <ChartCard
           title={t('pollutant_by_muni_title')}
-          description={t('pollutant_by_muni_desc')}
+          description={t("pollutant_by_muni_desc", { days: windowDays })}
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={analytics.pollutant_kpis} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -679,6 +724,13 @@ export function AnalyticsDashboard({
         user={user}
         primaryPilotCase={analytics.primary_pilot_case}
       />
+
+      {isAdmin ? (
+        <>
+          <Separator className="my-8" />
+          <KpiEvidencePanel />
+        </>
+      ) : null}
     </>
   );
 }

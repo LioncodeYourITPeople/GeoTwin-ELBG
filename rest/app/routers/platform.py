@@ -10,7 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.models import User
 from auth.pilot_scope import can_export_reports
 from app.platform_health import check_platform_dependencies
-from app.platform_analytics import PlatformAnalyticsResponse, build_platform_analytics
+from app.platform_analytics import (
+    DEFAULT_ANALYTICS_WINDOW_DAYS,
+    PlatformAnalyticsResponse,
+    build_platform_analytics,
+    resolve_analytics_window_days,
+)
 from app.platform_overview import PlatformOverviewResponse, build_platform_overview
 from app.municipal_reports import (
     MunicipalReportEntry,
@@ -62,8 +67,13 @@ async def read_platform_overview(
 async def read_platform_analytics(
     user: Annotated[User, Depends(RequireAuthenticated)],
     session: AsyncSession = Depends(get_async_session),
+    days: int = Query(default=DEFAULT_ANALYTICS_WINDOW_DAYS),
 ) -> PlatformAnalyticsResponse:
-    return await build_platform_analytics(session, user)
+    try:
+        window_days = resolve_analytics_window_days(days)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return await build_platform_analytics(session, user, days=window_days)
 
 
 @router.get("/kpi-evidence", response_model=KpiEvidenceResponse)
@@ -144,11 +154,21 @@ async def export_platform_analytics(
     user: Annotated[User, Depends(RequireAuthenticated)],
     session: AsyncSession = Depends(get_async_session),
     pilot_case: str | None = Query(default=None),
+    days: int = Query(default=DEFAULT_ANALYTICS_WINDOW_DAYS),
 ) -> Response:
     if not can_export_reports(user):
         raise HTTPException(status_code=403, detail="Export not permitted for this role")
     try:
-        body, filename = await export_analytics_csv(session, user, pilot_case=pilot_case)
+        window_days = resolve_analytics_window_days(days)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        body, filename = await export_analytics_csv(
+            session,
+            user,
+            pilot_case=pilot_case,
+            days=window_days,
+        )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
 

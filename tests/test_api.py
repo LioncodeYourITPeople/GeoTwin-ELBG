@@ -193,9 +193,15 @@ async def test_platform_analytics_build(fresh_db_engine):
         analytics = await build_platform_analytics(session, user)
         assert analytics.profile == "admin"
         assert set(analytics.allowed_pilot_cases) == {"nestos", "sandanski"}
+        assert analytics.window_days == 30
         assert len(analytics.regional_comparison) == 2
-        assert len(analytics.observations_by_day) == 14
-        assert len(analytics.regional_observation_trends) == 28
+        assert len(analytics.observations_by_day) == 30
+        assert len(analytics.regional_observation_trends) == 60
+
+        analytics_week = await build_platform_analytics(session, user, days=7)
+        assert analytics_week.window_days == 7
+        assert len(analytics_week.observations_by_day) == 7
+        assert len(analytics_week.regional_observation_trends) == 14
         break
 
 

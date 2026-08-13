@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BarChart3, LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { AnalyticsDashboard } from "@/components/analytics/analytics-dashboard";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import type { MunicipalReportList, PlatformAnalytics } from "@/lib/analytics-types";
+import type {
+  AnalyticsWindowDays,
+  MunicipalReportList,
+  PlatformAnalytics,
+} from "@/lib/analytics-types";
+import { DEFAULT_ANALYTICS_WINDOW_DAYS } from "@/lib/analytics-types";
 import type { PlatformHealth } from "@/lib/health-types";
 import type { AuthUser } from "@/lib/session";
 
@@ -54,16 +59,26 @@ type AnalyticsPageClientProps = {
 
 export function AnalyticsPageClient({ user }: AnalyticsPageClientProps) {
   const t = useTranslations("analytics");
+  const [days, setDays] = useState<AnalyticsWindowDays>(DEFAULT_ANALYTICS_WINDOW_DAYS);
   const [data, setData] = useState<LoadedAnalytics | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     let mounted = true;
 
     async function loadAnalyticsPage() {
+      const isInitial = !hasLoadedRef.current;
+      if (!isInitial) {
+        setRefreshing(true);
+      }
+
       try {
         const [analyticsRes, reportsRes, healthRes] = await Promise.all([
-          fetch("/api/backend/api/platform/analytics", { cache: "no-store" }),
+          fetch(`/api/backend/api/platform/analytics?days=${days}`, {
+            cache: "no-store",
+          }),
           fetch("/api/backend/api/platform/reports", { cache: "no-store" }),
           fetch("/api/health", { cache: "no-store" }),
         ]);
@@ -86,6 +101,7 @@ export function AnalyticsPageClient({ user }: AnalyticsPageClientProps) {
 
         setData({ analytics, reports, health });
         setLoadError(null);
+        hasLoadedRef.current = true;
       } catch (error) {
         if (!mounted) {
           return;
@@ -93,6 +109,10 @@ export function AnalyticsPageClient({ user }: AnalyticsPageClientProps) {
         setLoadError(
           error instanceof Error ? error.message : "Could not load analytics data",
         );
+      } finally {
+        if (mounted) {
+          setRefreshing(false);
+        }
       }
     }
 
@@ -101,6 +121,10 @@ export function AnalyticsPageClient({ user }: AnalyticsPageClientProps) {
     return () => {
       mounted = false;
     };
+  }, [days]);
+
+  const handleDaysChange = useCallback((next: AnalyticsWindowDays) => {
+    setDays(next);
   }, []);
 
   if (!data) {
@@ -133,6 +157,9 @@ export function AnalyticsPageClient({ user }: AnalyticsPageClientProps) {
       user={user}
       reports={data.reports}
       loadError={loadError}
+      days={days}
+      onDaysChange={handleDaysChange}
+      refreshing={refreshing}
     />
   );
 }

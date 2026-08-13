@@ -16,7 +16,11 @@ from auth.pilot_scope import allowed_pilot_cases, municipality_label
 from files.service import garage_is_configured, get_object_stream, list_objects_by_prefix, upload_object
 from sources.pilot_regions import PILOT_REGIONS
 
-from app.platform_analytics import PlatformAnalyticsResponse, build_platform_analytics
+from app.platform_analytics import (
+    DEFAULT_ANALYTICS_WINDOW_DAYS,
+    PlatformAnalyticsResponse,
+    build_platform_analytics,
+)
 
 REPORT_MANIFEST_KEY = "reports/manifest.json"
 REPORT_PREFIX = "reports"
@@ -215,13 +219,14 @@ async def export_analytics_csv(
     user: User,
     *,
     pilot_case: str | None = None,
+    days: int = DEFAULT_ANALYTICS_WINDOW_DAYS,
 ) -> tuple[bytes, str]:
     allowed = allowed_pilot_cases(user)
     target = pilot_case or (allowed[0] if allowed else PILOT_REGIONS[0].region_id)
     if target not in allowed:
         raise PermissionError(f"Access denied for pilot case '{target}'")
 
-    analytics = await build_platform_analytics(session, user)
+    analytics = await build_platform_analytics(session, user, days=days)
     body = _analytics_to_csv(analytics, target)
     filename = f"geotwin-{target}-analytics-{datetime.now(UTC).strftime('%Y%m%d')}.csv"
     return body, filename
