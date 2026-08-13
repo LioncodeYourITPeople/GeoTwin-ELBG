@@ -62,12 +62,12 @@ test("health page shows system health (auth)", async ({ page }) => {
   ).toBeVisible({ timeout: 30_000 });
 });
 
-test("ml page loads machine learning heading (auth)", async ({ page }) => {
+test("ml page loads ML jobs heading (auth)", async ({ page }) => {
   await page.goto("/ml");
   await page.waitForLoadState("domcontentloaded");
   await expect(
     page.getByRole("heading", {
-      name: /machine learning|μηχανική μάθηση|машинно обучение/i,
+      name: /ml jobs|ml задачи|ml εργασίες/i,
     }),
   ).toBeVisible({ timeout: 30_000 });
 });
