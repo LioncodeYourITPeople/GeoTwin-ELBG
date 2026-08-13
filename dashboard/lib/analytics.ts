@@ -2,6 +2,7 @@ import "server-only";
 
 import { backendJson } from "@/lib/backend";
 import type { MunicipalReportList, PlatformAnalytics } from "@/lib/analytics-types";
+import { DEFAULT_ANALYTICS_WINDOW_DAYS } from "@/lib/analytics-types";
 
 export type AnalyticsLoadResult = {
   analytics: PlatformAnalytics;
@@ -12,6 +13,7 @@ const EMPTY_ANALYTICS: PlatformAnalytics = {
   profile: "research",
   allowed_pilot_cases: [],
   primary_pilot_case: null,
+  window_days: DEFAULT_ANALYTICS_WINDOW_DAYS,
   summary: {
     total_layers: 0,
     total_historized_observations: 0,
