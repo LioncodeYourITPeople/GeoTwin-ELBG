@@ -24,6 +24,7 @@ async function loadArtifactStatus(
       id: endpoint.id,
       label: endpoint.label,
       description: endpoint.description,
+      fetchFailed: true,
       status: {
         path: endpoint.path,
         exists: false,

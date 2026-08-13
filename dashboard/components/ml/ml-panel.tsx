@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
   BrainCircuit,
   CircleAlert,
+  CheckCircle2,
   LoaderCircle,
   Play,
   RefreshCw,
@@ -12,6 +14,7 @@ import {
 
 import { AiNoticeBanner } from "@/components/compliance/ai-notice-banner";
 import { MlActionForm } from "@/components/ml/ml-action-form";
+import { MlPipelineGuide } from "@/components/ml/ml-pipeline-guide";
 import { MlResultView } from "@/components/ml/ml-result-view";
 import { MlStatusCard } from "@/components/ml/ml-status-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -32,6 +35,12 @@ import {
   type MlFormValues,
 } from "@/lib/ml-forms";
 import { ML_JOB_SECTIONS, ML_STATUS_ENDPOINTS } from "@/lib/ml-jobs";
+import {
+  artifactIdForAction,
+  getMlPipelineState,
+  initialMlTab,
+  type MlPipelineTab,
+} from "@/lib/ml-pipeline";
 import type {
   ArtifactStatusResponse,
   MlArtifactStatus,
@@ -46,6 +55,8 @@ type MlPanelProps = {
   initialStatuses: MlArtifactStatus[];
   userRoles: string[];
 };
+
+const HIGHLIGHT_MS = 4000;
 
 async function fetchArtifactStatus(path: string): Promise<ArtifactStatusResponse> {
   const response = await fetch(`/api/backend${path}`, { cache: "no-store" });
@@ -87,6 +98,7 @@ function JobSectionCard({
   section,
   userRoles,
   runningId,
+  runElapsedSeconds,
   formValues,
   onFormChange,
   onRun,
@@ -94,6 +106,7 @@ function JobSectionCard({
   section: MlJobSection;
   userRoles: string[];
   runningId: string | null;
+  runElapsedSeconds: number;
   formValues: Record<string, MlFormValues>;
   onFormChange: (actionId: string, values: MlFormValues) => void;
   onRun: (action: MlJobAction) => void;
@@ -142,7 +155,9 @@ function JobSectionCard({
                     ) : (
                       <Play className="size-4" />
                     )}
-                    {t("run_action")}
+                    {isRunning
+                      ? t("running", { seconds: runElapsedSeconds })
+                      : t("run_action")}
                   </Button>
                 </div>
               </div>
@@ -170,9 +185,18 @@ export function MlPanel({
   const [statuses, setStatuses] = useState(initialStatuses);
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
   const [runningId, setRunningId] = useState<string | null>(null);
+  const [runElapsedSeconds, setRunElapsedSeconds] = useState(0);
+  const runStartedAtRef = useRef<number | null>(null);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
   const [result, setResult] = useState<MlJobResult | null>(null);
   const [lastAction, setLastAction] = useState<MlJobAction | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [highlightedArtifactId, setHighlightedArtifactId] = useState<
+    MlArtifactStatus["id"] | null
+  >(null);
+  const [activeTab, setActiveTab] = useState(() => initialMlTab(initialStatuses));
   const [formValues, setFormValues] = useState<Record<string, MlFormValues>>(() => {
     const initial: Record<string, MlFormValues> = {};
     for (const section of ML_JOB_SECTIONS) {
@@ -183,17 +207,77 @@ export function MlPanel({
     return initial;
   });
 
+  const pipeline = useMemo(() => getMlPipelineState(statuses), [statuses]);
+
+  useEffect(() => {
+    if (runningId === null) {
+      return;
+    }
+
+    runStartedAtRef.current = Date.now();
+    const updateElapsed = () => {
+      if (runStartedAtRef.current !== null) {
+        setRunElapsedSeconds(
+          Math.floor((Date.now() - runStartedAtRef.current) / 1000),
+        );
+      }
+    };
+
+    updateElapsed();
+    const timer = window.setInterval(updateElapsed, 1000);
+    return () => {
+      window.clearInterval(timer);
+      runStartedAtRef.current = null;
+    };
+  }, [runningId]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const highlightArtifact = useCallback((artifactId: MlArtifactStatus["id"]) => {
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    setHighlightedArtifactId(artifactId);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedArtifactId(null);
+      highlightTimerRef.current = null;
+    }, HIGHLIGHT_MS);
+  }, []);
+
   const refreshStatuses = useCallback(async () => {
     setIsRefreshingStatus(true);
     setError(null);
     try {
       const refreshed = await Promise.all(
-        ML_STATUS_ENDPOINTS.map(async (endpoint) => ({
-          id: endpoint.id,
-          label: endpoint.label,
-          description: endpoint.description,
-          status: await fetchArtifactStatus(endpoint.path),
-        })),
+        ML_STATUS_ENDPOINTS.map(async (endpoint) => {
+          try {
+            const status = await fetchArtifactStatus(endpoint.path);
+            return {
+              id: endpoint.id,
+              label: endpoint.label,
+              description: endpoint.description,
+              status,
+            } satisfies MlArtifactStatus;
+          } catch {
+            return {
+              id: endpoint.id,
+              label: endpoint.label,
+              description: endpoint.description,
+              fetchFailed: true,
+              status: {
+                path: endpoint.path,
+                exists: false,
+                data: null,
+              },
+            } satisfies MlArtifactStatus;
+          }
+        }),
       );
       setStatuses(refreshed);
     } catch (refreshError) {
@@ -210,7 +294,9 @@ export function MlPanel({
   const handleRun = useCallback(
     async (action: MlJobAction) => {
       setRunningId(action.id);
+      setRunElapsedSeconds(0);
       setError(null);
+      setSuccess(null);
       setLastAction(action);
 
       try {
@@ -220,15 +306,29 @@ export function MlPanel({
         setResult(payload);
         if (payload.status >= 200 && payload.status < 300) {
           await refreshStatuses();
+          const seconds = Math.max(1, Math.round(payload.durationMs / 1000));
+          setSuccess(
+            t("job_succeeded", {
+              action: action.label,
+              seconds,
+            }),
+          );
+          const artifactId = artifactIdForAction(action.id);
+          if (artifactId) {
+            highlightArtifact(artifactId);
+          }
         }
       } catch (runError) {
         setResult(null);
         setError(runError instanceof Error ? runError.message : "Request failed");
       } finally {
         setRunningId(null);
+        if (typeof window !== "undefined" && window.matchMedia("(max-width: 1279px)").matches) {
+          resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       }
     },
-    [formValues, refreshStatuses],
+    [formValues, highlightArtifact, refreshStatuses, t],
   );
 
   const isAdmin = userHasMinRole(userRoles, "admin");
@@ -276,12 +376,34 @@ export function MlPanel({
         </Alert>
       ) : null}
 
+      {success ? (
+        <Alert>
+          <CheckCircle2 className="size-4" />
+          <AlertTitle>{t("operation_succeeded")}</AlertTitle>
+          <AlertDescription>{success}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <Card className="border-border/70">
         <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 text-sm text-muted-foreground">
-          <span>{t("presets_hint")}</span>
-          <span>{t("mlops_hint")}</span>
+          <Link href="/tests/ml" className="underline-offset-4 hover:text-foreground hover:underline">
+            {t("link_api_tests")}
+          </Link>
+          <Link href="/mlops" className="underline-offset-4 hover:text-foreground hover:underline">
+            {t("link_mlops")}
+          </Link>
+          <Link href="/scenarios" className="underline-offset-4 hover:text-foreground hover:underline">
+            {t("link_scenarios")}
+          </Link>
         </CardContent>
       </Card>
+
+      <MlPipelineGuide
+        pipeline={pipeline}
+        onGoToTab={(tab: MlPipelineTab) => setActiveTab(tab)}
+        onRetryStatus={() => void refreshStatuses()}
+        isRefreshingStatus={isRefreshingStatus}
+      />
 
       <section className="grid gap-4 md:grid-cols-3">
         {statuses.map((artifact) => (
@@ -289,18 +411,35 @@ export function MlPanel({
             key={artifact.id}
             artifact={artifact}
             isRefreshing={isRefreshingStatus}
+            highlighted={highlightedArtifactId === artifact.id}
           />
         ))}
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Tabs defaultValue="dataset" className="space-y-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList>
-            <TabsTrigger value="jobs">{t("job_catalog")}</TabsTrigger>
             <TabsTrigger value="dataset">{t("tab_dataset")}</TabsTrigger>
             <TabsTrigger value="lstm">{t("tab_lstm")}</TabsTrigger>
             <TabsTrigger value="random-forest">{t("tab_rf")}</TabsTrigger>
+            <TabsTrigger value="jobs">{t("job_catalog")}</TabsTrigger>
           </TabsList>
+
+          {ML_JOB_SECTIONS.map((section) => (
+            <TabsContent key={section.id} value={section.id} className="space-y-4">
+              <JobSectionCard
+                section={section}
+                userRoles={userRoles}
+                runningId={runningId}
+                runElapsedSeconds={runElapsedSeconds}
+                formValues={formValues}
+                onFormChange={(actionId, values) =>
+                  setFormValues((current) => ({ ...current, [actionId]: values }))
+                }
+                onRun={(action) => void handleRun(action)}
+              />
+            </TabsContent>
+          ))}
 
           <TabsContent value="jobs" className="space-y-4">
             <Card className="border-border/70">
@@ -328,24 +467,12 @@ export function MlPanel({
               </CardContent>
             </Card>
           </TabsContent>
-
-          {ML_JOB_SECTIONS.map((section) => (
-            <TabsContent key={section.id} value={section.id} className="space-y-4">
-              <JobSectionCard
-                section={section}
-                userRoles={userRoles}
-                runningId={runningId}
-                formValues={formValues}
-                onFormChange={(actionId, values) =>
-                  setFormValues((current) => ({ ...current, [actionId]: values }))
-                }
-                onRun={(action) => void handleRun(action)}
-              />
-            </TabsContent>
-          ))}
         </Tabs>
 
-        <Card className="border-border/70 xl:sticky xl:top-6 xl:self-start">
+        <Card
+          ref={resultsRef}
+          className="border-border/70 xl:sticky xl:top-6 xl:self-start"
+        >
           <CardHeader>
             <CardTitle>{t("results")}</CardTitle>
             <CardDescription>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   ArrowUpCircle,
   CircleAlert,
@@ -247,6 +248,9 @@ export function MlOpsPanel({
       <Card className="border-border/70">
         <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 text-sm text-muted-foreground">
           <span>{t('train_hint')}</span>
+          <Link href="/ml" className="underline-offset-4 hover:text-foreground hover:underline">
+            {t('train_hint_link')}
+          </Link>
         </CardContent>
       </Card>
 

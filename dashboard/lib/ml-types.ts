@@ -21,6 +21,8 @@ export type MlArtifactStatus = {
   label: string;
   description: string;
   status: ArtifactStatusResponse;
+  /** True when the status endpoint could not be loaded (vs artifact genuinely missing). */
+  fetchFailed?: boolean;
 };
 
 export type MlJobResult = {

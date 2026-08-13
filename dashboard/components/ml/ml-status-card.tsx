@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleDashed, LoaderCircle } from "lucide-react";
+import { CheckCircle2, CircleAlert, CircleDashed, LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import {
@@ -130,19 +130,33 @@ function RandomForestStatusDetails({ data }: { data: Record<string, unknown> }) 
 export function MlStatusCard({
   artifact,
   isRefreshing,
+  highlighted = false,
 }: {
   artifact: MlArtifactStatus;
   isRefreshing: boolean;
+  highlighted?: boolean;
 }) {
   const t = useTranslations("ml");
   const { status } = artifact;
-  const Icon = status.exists ? CheckCircle2 : CircleDashed;
-  const iconClass = status.exists
-    ? "text-emerald-600 dark:text-emerald-400"
-    : "text-muted-foreground";
+  const fetchFailed = artifact.fetchFailed === true;
+  const Icon = fetchFailed
+    ? CircleAlert
+    : status.exists
+      ? CheckCircle2
+      : CircleDashed;
+  const iconClass = fetchFailed
+    ? "text-amber-600 dark:text-amber-400"
+    : status.exists
+      ? "text-emerald-600 dark:text-emerald-400"
+      : "text-muted-foreground";
 
   return (
-    <Card className="border-border/70">
+    <Card
+      className={cn(
+        "border-border/70 transition-shadow",
+        highlighted && "ring-2 ring-primary/60 shadow-md",
+      )}
+    >
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
@@ -160,15 +174,24 @@ export function MlStatusCard({
         <span
           className={cn(
             "inline-flex rounded-full border px-2 py-0.5 text-xs font-medium",
-            status.exists
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-              : "border-border bg-muted text-muted-foreground",
+            fetchFailed
+              ? "border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-300"
+              : status.exists
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                : "border-border bg-muted text-muted-foreground",
           )}
         >
-          {status.exists ? t("ready") : t("not_found_status")}
+          {fetchFailed
+            ? t("status_unavailable")
+            : status.exists
+              ? t("ready")
+              : t("not_found_status")}
         </span>
         <p className="truncate font-mono text-xs text-muted-foreground">{status.path}</p>
-        {status.exists && status.data ? (
+        {fetchFailed ? (
+          <p className="text-xs text-muted-foreground">{t("status_unavailable_hint")}</p>
+        ) : null}
+        {!fetchFailed && status.exists && status.data ? (
           artifact.id === "dataset" ? (
             <DatasetStatusDetails data={status.data} />
           ) : artifact.id === "lstm" ? (
