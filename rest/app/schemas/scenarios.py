@@ -12,6 +12,8 @@ class InterventionRequest(BaseModel):
     type: str
     pilot_cases: list[str] | None = None
     params: dict[str, Any] = Field(default_factory=dict)
+    geometry: dict[str, Any] | None = None
+    label: str | None = None
 
 
 class ScenarioDefinitionRequest(BaseModel):
@@ -78,6 +80,7 @@ class InterventionTypeResponse(BaseModel):
     description: str
     params: dict[str, Any]
     target_columns: list[str]
+    requires_geometry: bool = False
 
 
 class InterventionTypeListResponse(BaseModel):

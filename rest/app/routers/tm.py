@@ -396,9 +396,26 @@ async def tm_platform_options(
             {"id": "no2", "label": "NO₂ (alias → Δ %)"},
         ],
         "scenarioInterventionTypes": [
-            {"id": "traffic_reduction", "label": "Traffic reduction"},
-            {"id": "greening", "label": "Greening / tree planting"},
-            {"id": "industrial_reduction", "label": "Industrial reduction"},
+            {
+                "id": "traffic_reduction",
+                "label": "Traffic reduction",
+                "requiresGeometry": True,
+            },
+            {
+                "id": "greening",
+                "label": "Greening / tree planting",
+                "requiresGeometry": True,
+            },
+            {
+                "id": "industrial_reduction",
+                "label": "Industrial reduction",
+                "requiresGeometry": True,
+            },
+            {
+                "id": "road_closure",
+                "label": "Road closure",
+                "requiresGeometry": True,
+            },
         ],
         "roles": [
             {
@@ -1277,13 +1294,18 @@ async def tm_scenario_run(
         for item in scenario.get("interventions") or []:
             if not isinstance(item, dict):
                 continue
-            interventions.append(
-                {
-                    "type": item.get("type"),
-                    "pilot_cases": item.get("pilot_cases") or item.get("pilotCases"),
-                    "params": item.get("params") or {},
-                }
-            )
+            remapped: dict[str, Any] = {
+                "type": item.get("type"),
+                "pilot_cases": item.get("pilot_cases") or item.get("pilotCases"),
+                "params": item.get("params") or {},
+            }
+            geometry = item.get("geometry")
+            if geometry is not None:
+                remapped["geometry"] = geometry
+            label = item.get("label")
+            if label:
+                remapped["label"] = label
+            interventions.append(remapped)
         scenario_payload = {
             "name": scenario.get("name"),
             "description": scenario.get("description") or "",

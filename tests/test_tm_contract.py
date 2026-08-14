@@ -77,6 +77,11 @@ def test_tm_platform_options_shape():
         assert any(m["id"] == "pm25" for m in payload["mapMetrics"])
         assert any(r["id"] == "municipal-summary" for r in payload["reportTypes"])
         assert any(s["id"] == "staging" for s in payload["mlStages"])
+        types = {item["id"]: item for item in payload["scenarioInterventionTypes"]}
+        assert types["traffic_reduction"]["requiresGeometry"] is True
+        assert types["greening"]["requiresGeometry"] is True
+        assert types["industrial_reduction"]["requiresGeometry"] is True
+        assert types["road_closure"]["requiresGeometry"] is True
     finally:
         app.dependency_overrides.clear()
 

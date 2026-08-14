@@ -38,8 +38,10 @@ If models are missing, the API returns **503** with an actionable message.
 ## Notes
 
 - Results are **statistical estimates** from trained models, not physics-based CFD simulations.
-- Map markers use pilot municipality centroids; spatial detail is at pilot × horizon aggregation.
-- The `column_scale` intervention is visible only to **admin** users.
+- When `geometry` (GeoJSON Polygon or LineString) is present and feature rows have coordinates, perturbations apply to points inside the zone (or within a line buffer); otherwise the pilot-wide percent heuristic is used. Perturbation summary includes `spatial_coverage`.
+- Twin Manager advertises `requiresGeometry: true` on traffic, greening, industrial, and road-closure levers via `GET /api/tm/platform/options`.
+- Map markers use pilot municipality centroids; impact tables remain at pilot × horizon aggregation unless a zone is supplied.
+- The `column_scale` intervention is visible only to **admin** users and does not require geometry.
 - Form drafts persist in `sessionStorage` until cleared.
 - Interventions that match **no** applicable feature columns fail loudly (`InvalidInterventionError`). Partial column skips are collected into `SimulationResult.warnings` (not logger-only).
 - Sensitivity interactive defaults are **OAT-only**. Sobol is opt-in and costs **N×(D+2)** full model evaluations (default `N=64`).

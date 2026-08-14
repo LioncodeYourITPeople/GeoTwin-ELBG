@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ml.whatif.errors import InvalidInterventionError
+from ml.whatif.geometry import assert_geometry_within_pilots, validate_geojson_geometry
 
 INTERVENTION_TYPES: dict[str, dict[str, Any]] = {
     "traffic_reduction": {
@@ -21,6 +22,7 @@ INTERVENTION_TYPES: dict[str, dict[str, Any]] = {
             },
         },
         "target_columns": ("osm_road_count", "osm_hwy_*"),
+        "requires_geometry": True,
     },
     "road_closure": {
         "label": "Road closure",
@@ -33,6 +35,7 @@ INTERVENTION_TYPES: dict[str, dict[str, Any]] = {
             },
         },
         "target_columns": ("osm_hwy_{type}",),
+        "requires_geometry": True,
     },
     "greening": {
         "label": "Greening / tree planting",
@@ -51,6 +54,7 @@ INTERVENTION_TYPES: dict[str, dict[str, Any]] = {
             },
         },
         "target_columns": ("sat_ndvi_mean", "sat_ndvi_std"),
+        "requires_geometry": True,
     },
     "industrial_reduction": {
         "label": "Industrial activity reduction",
@@ -65,6 +69,7 @@ INTERVENTION_TYPES: dict[str, dict[str, Any]] = {
             },
         },
         "target_columns": ("sat_no2_mean", "sat_aerosol_mean"),
+        "requires_geometry": True,
     },
     "column_scale": {
         "label": "Column scale",
@@ -82,6 +87,7 @@ INTERVENTION_TYPES: dict[str, dict[str, Any]] = {
             },
         },
         "target_columns": ("{column}",),
+        "requires_geometry": False,
     },
 }
 
@@ -93,26 +99,28 @@ class Intervention:
     type: str
     pilot_cases: tuple[str, ...] | None = None
     params: dict[str, Any] = field(default_factory=dict)
+    geometry: dict[str, Any] | None = None
+    label: str | None = None
 
     def __post_init__(self) -> None:
         if self.type not in INTERVENTION_TYPES:
             raise InvalidInterventionError(f"Unknown intervention type: {self.type}")
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "type": self.type,
             "pilot_cases": list(self.pilot_cases) if self.pilot_cases else None,
             "params": dict(self.params),
         }
+        if self.geometry is not None:
+            payload["geometry"] = self.geometry
+        if self.label:
+            payload["label"] = self.label
+        return payload
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Intervention:
-        pilot_cases = data.get("pilot_cases")
-        return cls(
-            type=str(data["type"]),
-            pilot_cases=tuple(pilot_cases) if pilot_cases else None,
-            params=dict(data.get("params") or {}),
-        )
+        return validate_intervention(data)
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,7 +158,42 @@ def list_intervention_types() -> list[dict[str, Any]]:
             "label": meta["label"],
             "description": meta["description"],
             "params": meta["params"],
-            "target_columns": meta["target_columns"],
+            "target_columns": list(meta["target_columns"]),
+            "requires_geometry": bool(meta.get("requires_geometry")),
         }
         for key, meta in INTERVENTION_TYPES.items()
     ]
+
+
+def validate_intervention(intervention: Intervention | dict[str, Any]) -> Intervention:
+    """Normalize and validate an intervention, including optional geometry."""
+    if isinstance(intervention, Intervention):
+        raw_type = intervention.type
+        raw_params = dict(intervention.params)
+        raw_pilots = intervention.pilot_cases
+        raw_geometry = intervention.geometry
+        raw_label = intervention.label
+    else:
+        raw_type = str(intervention.get("type") or "")
+        raw_params = dict(intervention.get("params") or {})
+        pilots = intervention.get("pilot_cases")
+        raw_pilots = tuple(pilots) if pilots is not None else None
+        raw_geometry = intervention.get("geometry")
+        raw_label = str(intervention["label"]) if intervention.get("label") else None
+
+    meta = INTERVENTION_TYPES.get(raw_type)
+    if meta is None:
+        raise InvalidInterventionError(f"Unknown intervention type: {raw_type}")
+    for name, spec in (meta.get("params") or {}).items():
+        if spec.get("required") and name not in raw_params:
+            raise InvalidInterventionError(f"Missing required param '{name}' for {raw_type}")
+
+    geometry = validate_geojson_geometry(raw_geometry)
+    assert_geometry_within_pilots(geometry, raw_pilots)
+    return Intervention(
+        type=raw_type,
+        pilot_cases=raw_pilots,
+        params=raw_params,
+        geometry=geometry,
+        label=raw_label,
+    )

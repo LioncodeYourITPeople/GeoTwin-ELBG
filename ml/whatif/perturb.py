@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from ml.whatif.errors import InvalidInterventionError
+from ml.whatif.geometry import point_in_geometry
 from ml.whatif.interventions import Intervention
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,41 @@ def _pilot_mask(frame: pd.DataFrame, pilot_cases: tuple[str, ...] | None) -> pd.
     if pilot_cases is None:
         return pd.Series(True, index=frame.index)
     return frame["pilot_case"].isin(pilot_cases)
+
+
+def _spatial_mask(
+    frame: pd.DataFrame,
+    base_mask: pd.Series,
+    geometry: dict[str, Any] | None,
+) -> tuple[pd.Series, str]:
+    """Narrow the pilot mask to rows inside the intervention geometry when possible."""
+    if geometry is None:
+        return base_mask, "pilot_wide"
+    if "longitude" not in frame.columns or "latitude" not in frame.columns:
+        logger.warning("No longitude/latitude columns; using pilot-wide perturbation")
+        return base_mask, "pilot_wide_fallback"
+
+    inside = base_mask.copy()
+    for idx in frame.index[base_mask]:
+        lon = frame.at[idx, "longitude"]
+        lat = frame.at[idx, "latitude"]
+        try:
+            lon_f = float(lon)
+            lat_f = float(lat)
+        except (TypeError, ValueError):
+            inside.at[idx] = False
+            continue
+        if not np.isfinite(lon_f) or not np.isfinite(lat_f):
+            inside.at[idx] = False
+            continue
+        inside.at[idx] = point_in_geometry(lon_f, lat_f, geometry)
+
+    if not inside.any():
+        logger.warning(
+            "No feature rows fell inside intervention geometry; falling back to pilot-wide",
+        )
+        return base_mask, "geometry_miss_fallback"
+    return inside, "geometry_constrained"
 
 
 def _osm_columns(frame: pd.DataFrame) -> list[str]:
@@ -193,8 +229,8 @@ def apply_intervention(
     """
     if "pilot_case" not in frame.columns:
         raise InvalidInterventionError("frame must contain pilot_case column")
-    mask = _pilot_mask(frame, intervention.pilot_cases)
-    if not mask.any():
+    base_mask = _pilot_mask(frame, intervention.pilot_cases)
+    if not base_mask.any():
         message = (
             f"No rows matched pilot_cases={intervention.pilot_cases} "
             f"for intervention {intervention.type}"
@@ -202,10 +238,16 @@ def apply_intervention(
         logger.warning(message)
         return frame.copy(), [message]
 
+    mask, coverage = _spatial_mask(frame, base_mask, intervention.geometry)
+    warnings: list[str] = []
+    if coverage not in {"pilot_wide", "geometry_constrained"}:
+        warnings.append(f"spatial coverage={coverage} for {intervention.type}")
     applier = _APPLIERS.get(intervention.type)
     if applier is None:
         raise InvalidInterventionError(f"No applier for intervention type: {intervention.type}")
-    return applier(frame, mask, intervention.params)
+    result, step_warnings = applier(frame, mask, intervention.params)
+    warnings.extend(step_warnings)
+    return result, warnings
 
 
 def apply_interventions(
@@ -228,10 +270,24 @@ def perturbation_summary(
 ) -> dict[str, Any]:
     """Summarize column-level changes between baseline and scenario frames."""
     if baseline.empty or scenario.empty:
-        return {"columns_changed": []}
+        return {"columns_changed": [], "spatial_coverage": []}
 
     columns: set[str] = set()
+    spatial_notes: list[dict[str, Any]] = []
     for intervention in interventions:
+        base_mask = (
+            _pilot_mask(baseline, intervention.pilot_cases)
+            if "pilot_case" in baseline.columns
+            else pd.Series(True, index=baseline.index)
+        )
+        _, coverage = _spatial_mask(baseline, base_mask, intervention.geometry)
+        spatial_notes.append(
+            {
+                "type": intervention.type,
+                "coverage": coverage,
+                "has_geometry": intervention.geometry is not None,
+            },
+        )
         if intervention.type == "traffic_reduction":
             columns.update(_osm_columns(baseline))
         elif intervention.type == "road_closure":
@@ -258,4 +314,4 @@ def perturbation_summary(
         delta = float((scen_vals - base_vals).mean())
         if np.isfinite(delta) and abs(delta) > 1e-9:
             changes.append({"column": column, "mean_delta": delta})
-    return {"columns_changed": changes}
+    return {"columns_changed": changes, "spatial_coverage": spatial_notes}

@@ -19,7 +19,11 @@ from ml.sensitivity.problem import problem_from_specs
 from ml.sensitivity.runs import get_sensitivity_study, list_sensitivity_studies
 from ml.whatif.compare import compare_scenario_runs
 from ml.whatif.config import WhatIfConfig
-from ml.whatif.interventions import Intervention, ScenarioDefinition, list_intervention_types
+from ml.whatif.interventions import (
+    ScenarioDefinition,
+    list_intervention_types,
+    validate_intervention,
+)
 from ml.whatif.orchestrator import ScenarioPipelineResult, run_scenario_pipeline
 from ml.whatif.readiness import check_scenario_readiness
 from ml.whatif.runs import ScenarioRun, delete_scenario_run, get_scenario_run, list_scenario_runs, persist_scenario_run
@@ -80,10 +84,14 @@ async def _run_in_thread(func: Callable[..., Any], *args: Any, **kwargs: Any) ->
 
 def _scenario_from_request(request: ScenarioDefinitionRequest) -> ScenarioDefinition:
     interventions = tuple(
-        Intervention(
-            type=item.type,
-            pilot_cases=tuple(item.pilot_cases) if item.pilot_cases else None,
-            params=item.params,
+        validate_intervention(
+            {
+                "type": item.type,
+                "pilot_cases": item.pilot_cases,
+                "params": item.params,
+                "geometry": item.geometry,
+                "label": item.label,
+            },
         )
         for item in request.interventions
     )
