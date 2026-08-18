@@ -56,7 +56,7 @@ def test_health_check_probes_sources_when_requested():
             },
         ],
     )
-    with patch("app.main.check_all_sources_report", mocked):
+    with patch("app.tm.health.check_all_sources_report", mocked):
         response = client.get("/health?sources=1")
     assert response.status_code == 200
     payload = response.json()

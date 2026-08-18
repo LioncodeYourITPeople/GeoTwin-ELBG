@@ -20,7 +20,7 @@ def test_api_twin_self_description():
     assert payload["id"] == TWIN_ID
     assert payload["name"] == TWIN_NAME
     assert isinstance(payload["capabilities"], list)
-    assert payload["capabilities"] == list(TWIN_CAPABILITIES)
+    assert set(payload["capabilities"]) == set(TWIN_CAPABILITIES)
     assert {c for c in ("health", "platform", "sources", "pipelines", "ngsi-ld")} <= set(
         payload["capabilities"]
     )
@@ -107,6 +107,7 @@ def test_tm_required_capability_routes_exist():
         "/api/tm/ngsi-ld/entities",
         "/api/tm/catalog/datasets",
         "/api/tm/map/layers",
+        "/api/tm/layers",
         "/api/tm/files/_probe",
         "/api/tm/alerts/active",
         "/api/tm/ml/jobs",

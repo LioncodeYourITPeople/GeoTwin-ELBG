@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from auth.models import User
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated
 from app.main import app
-from app.routers import tm as tm_mod
+from app.tm import alerts as tm_mod
 
 
 def _override_user(*roles: str, pilot_case: str = "nestos"):
@@ -110,7 +110,7 @@ def test_tm_platform_analytics_components_shape():
     )
     try:
         with patch(
-            "app.routers.tm.build_platform_analytics",
+            "app.tm.platform.build_platform_analytics",
             new_callable=AsyncMock,
             return_value=analytics,
         ) as build:
@@ -144,15 +144,15 @@ def test_tm_overview_metrics_shape():
     client = TestClient(app)
     try:
         with (
-            patch("app.routers.tm.build_platform_overview", new_callable=AsyncMock) as overview,
+            patch("app.tm.platform.build_platform_overview", new_callable=AsyncMock) as overview,
             patch(
-                "app.routers.tm.count_observations_by_entity_type",
+                "app.tm.platform.count_observations_by_entity_type",
                 new_callable=AsyncMock,
                 return_value={},
             ),
-            patch("app.routers.tm.fetch_active_alerts", new_callable=AsyncMock, return_value=[]),
-            patch("app.routers.tm.list_graph_names", return_value=["all", "eea"]),
-            patch("app.routers.tm.external_api_sources", return_value=[object(), object()]),
+            patch("app.tm.platform.fetch_active_alerts", new_callable=AsyncMock, return_value=[]),
+            patch("app.tm.platform.list_graph_names", return_value=["all", "eea"]),
+            patch("app.tm.platform.external_api_sources", return_value=[object(), object()]),
         ):
             overview.return_value = MagicMock(groups=[])
             response = client.get("/api/tm/platform/overview")
@@ -174,7 +174,7 @@ def test_tm_sources_items_envelope():
             return_value={"id": "ecmwf", "name": "ECMWF", "configured": True}
         )
         with patch(
-            "app.routers.tm.sources_mod.list_sources",
+            "app.tm.sources.sources_mod.list_sources",
             new_callable=AsyncMock,
             return_value=MagicMock(sources=[source]),
         ):
@@ -193,7 +193,7 @@ def test_tm_me_includes_pilot_cases():
     client = TestClient(app)
     try:
         with patch(
-            "app.routers.tm.allowed_pilot_cases",
+            "app.tm.privacy.allowed_pilot_cases",
             return_value=("nestos", "sandanski"),
         ):
             response = client.get("/api/tm/me")
@@ -239,7 +239,7 @@ def test_tm_map_layers_have_name():
     client = TestClient(app)
     try:
         with patch(
-            "app.routers.tm.list_map_layers",
+            "app.tm.map.list_map_layers",
             new_callable=AsyncMock,
             return_value={
                 "items": [
@@ -283,6 +283,47 @@ def test_tm_map_layers_have_name():
         app.dependency_overrides.clear()
 
 
+def test_tm_layers_returns_raster_catalog():
+    """GET /api/tm/layers is Twin Manager's Sentinel/openEO raster catalog."""
+    app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
+    client = TestClient(app)
+    try:
+        with patch(
+            "app.tm.map.layers_mod.read_layers",
+            new_callable=AsyncMock,
+            return_value=MagicMock(
+                model_dump=MagicMock(
+                    return_value={
+                        "items": [
+                            {
+                                "id": 42,
+                                "indicator": "ndvi",
+                                "pilot_region": "nestos",
+                                "observed_at": "2026-08-01T00:00:00",
+                                "composite_start": "2026-07-01T00:00:00",
+                                "composite_end": "2026-08-01T00:00:00",
+                                "storage_key": "rasters/ndvi.tif",
+                                "public_url": None,
+                                "crs": "EPSG:4326",
+                                "stats": {},
+                                "source_job_id": None,
+                                "created_at": "2026-08-01T00:00:00",
+                            }
+                        ]
+                    }
+                )
+            ),
+        ):
+            response = client.get("/api/tm/layers?limit=100")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["items"][0]["id"] == 42
+        assert payload["items"][0]["indicator"] == "ndvi"
+        assert payload["items"][0]["pilot_region"] == "nestos"
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_tm_map_basemap():
     app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
     client = TestClient(app)
@@ -311,7 +352,7 @@ def test_tm_map_stations_passes_broker_offset():
         return []
 
     try:
-        with patch("app.routers.tm.broker_mod.list_entities", side_effect=_list_entities):
+        with patch("app.tm.map.broker_mod.list_entities", side_effect=_list_entities):
             response = client.get("/api/tm/map/stations")
         assert response.status_code == 200
         assert response.json() == {"items": []}
@@ -344,7 +385,7 @@ def test_tm_alerts_ack_dismiss_flow():
         return MagicMock(items=[alert_item], total=1)
 
     try:
-        with patch("app.routers.tm.alerts_mod.list_active_alerts", side_effect=_list_active):
+        with patch("app.tm.alerts.alerts_mod.list_active_alerts", side_effect=_list_active):
             active = client.get("/api/tm/alerts/active")
             assert active.status_code == 200
             items = active.json()["items"]
@@ -393,7 +434,7 @@ def test_tm_scenarios_runs_items_envelope():
 
     try:
         with patch(
-            "app.routers.tm.scenarios_mod.list_scenario_run_history",
+            "app.tm.scenarios.scenarios_mod.list_scenario_run_history",
             new_callable=AsyncMock,
             return_value=_List(),
         ):
@@ -443,7 +484,7 @@ def test_tm_ml_job_run_unknown_404():
         job = MagicMock()
         job.id = "train-lstm"
         with patch(
-            "app.routers.tm.ml_mod.list_ml_jobs",
+            "app.tm.ml.ml_mod.list_ml_jobs",
             new_callable=AsyncMock,
             return_value=MagicMock(jobs=[job]),
         ):
@@ -494,7 +535,7 @@ def test_tm_sensitivity_run_envelope():
             }
         )
         with patch(
-            "app.routers.tm.scenarios_mod.run_sensitivity_study_endpoint",
+            "app.tm.sensitivity.scenarios_mod.run_sensitivity_study_endpoint",
             new_callable=AsyncMock,
             return_value=product,
         ):
@@ -559,14 +600,14 @@ def test_tm_sensitivity_runs_list_and_export():
         )
         with (
             patch(
-                "app.routers.tm.scenarios_mod.list_sensitivity_study_history",
+                "app.tm.sensitivity.scenarios_mod.list_sensitivity_study_history",
                 new_callable=AsyncMock,
                 return_value=MagicMock(
                     model_dump=MagicMock(return_value={"studies": [summary.model_dump()]})
                 ),
             ),
             patch(
-                "app.routers.tm.scenarios_mod.get_sensitivity_study_endpoint",
+                "app.tm.sensitivity.scenarios_mod.get_sensitivity_study_endpoint",
                 new_callable=AsyncMock,
                 return_value=detail,
             ),
@@ -587,7 +628,7 @@ def test_tm_sensitivity_runs_list_and_export():
 
 
 def test_tm_admin_users_list_and_create():
-    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+    app.dependency_overrides[RequireAuthenticated] = _override_user("admin")
     client = TestClient(app)
     try:
         managed = {
@@ -633,7 +674,7 @@ def test_tm_admin_users_list_and_create():
 
 
 def test_tm_admin_users_get_patch_reset():
-    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+    app.dependency_overrides[RequireAuthenticated] = _override_user("admin")
     client = TestClient(app)
     try:
         managed = {
