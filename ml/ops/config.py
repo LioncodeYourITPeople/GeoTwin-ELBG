@@ -30,6 +30,22 @@ class MlOpsSettings(BaseSettings):
         default=0.5,
         validation_alias="ML_OPS_RF_MIN_VAL_ACCURACY",
     )
+    min_test_f1: float | None = Field(
+        default=None,
+        validation_alias="ML_OPS_MIN_TEST_F1",
+    )
+    max_train_test_gap: float | None = Field(
+        default=None,
+        validation_alias="ML_OPS_MAX_TRAIN_TEST_GAP",
+    )
+    min_high_risk_recall: float | None = Field(
+        default=None,
+        validation_alias="ML_OPS_MIN_HIGH_RISK_RECALL",
+    )
+    fail_on_training_warnings: bool = Field(
+        default=False,
+        validation_alias="ML_OPS_FAIL_ON_TRAINING_WARNINGS",
+    )
     enabled: bool = Field(default=True, validation_alias="ML_OPS_ENABLED")
 
     def resolve_registry_root(self) -> Path:

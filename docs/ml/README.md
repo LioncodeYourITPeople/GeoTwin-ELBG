@@ -207,6 +207,46 @@ python -m ml train-rf \
 
 **Status** — `GET /api/ml/models/random-forest/status` (reads `metrics.json`).
 
+## Model verification
+
+After training, run the unified quality gate before publishing or promoting a model version:
+
+```bash
+# Random Forest (health risk) — fixture mode for CI / offline
+python -m ml verify-model --model random-forest-risk --fixtures
+
+# Live fairness + EEA validation
+make ml.verify-model.live
+
+# LSTM forecaster (fairness is skipped; EEA still runs unless --skip-eea)
+python -m ml verify-model --model lstm-forecast --fixtures --skip-fairness
+```
+
+Reports are written under `.geotwin/ml/quality-reports/` (`quality_report.json` + markdown per run, plus `quality_report_latest.json`).
+
+Optional flags:
+
+| Flag | Purpose |
+| --- | --- |
+| `--fail-on-warnings` | Fail when training metrics contain warnings |
+| `--promote-on-pass` | Promote the registry version to `production` when all gates pass |
+| `--version N` | Registry version to promote (default: latest) |
+| `--skip-fairness` | Skip geographic/demographic fairness checks |
+| `--skip-eea` | Skip EEA station validation |
+
+Verification thresholds (env):
+
+| Variable | Applies to | Default |
+| --- | --- | --- |
+| `ML_OPS_RF_MIN_VAL_ACCURACY` | RF val gate | `0.5` |
+| `ML_OPS_LSTM_MAX_VAL_RMSE` | LSTM val RMSE | unset (present-only) |
+| `ML_OPS_MIN_TEST_F1` | RF test split | unset (no gate) |
+| `ML_OPS_MAX_TRAIN_TEST_GAP` | RF generalization | unset (no gate) |
+| `ML_OPS_MIN_HIGH_RISK_RECALL` | RF high-risk recall | unset (no gate) |
+| `ML_OPS_FAIL_ON_TRAINING_WARNINGS` | All models | `false` |
+
+`--promote-on-pass` uses the same production gates as `python -m ml ops promote`.
+
 ## Step 4 — Use model outputs
 
 ### LSTM — forecasts and evaluation

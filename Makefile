@@ -357,6 +357,18 @@ ml.assess-fairness.live: env install ## Fairness assessment using live poi_vulne
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml assess-fairness --dataset-dir .geotwin/data/processed/training --model-dir .geotwin/data/processed/models/random_forest --output .geotwin/ml/fairness-reports
 
+.PHONY: ml.verify-model
+ml.verify-model: env install ## Verify Random Forest model quality with fixture fairness/EEA checks (CI-safe)
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml verify-model --model random-forest-risk --fixtures \
+		--output .geotwin/ml/quality-reports
+
+.PHONY: ml.verify-model.live
+ml.verify-model.live: env install ## Verify Random Forest model quality with live fairness and EEA validation
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml verify-model --model random-forest-risk \
+		--output .geotwin/ml/quality-reports
+
 .PHONY: governance.seed-proposals
 governance.seed-proposals: env install ## Seed demo proposals for human-oversight review (all 3 AI source types)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

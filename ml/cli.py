@@ -556,6 +556,64 @@ def _build_downscaling_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _verify_model_command(args: argparse.Namespace) -> int:
+    from ml.quality.config import SUPPORTED_MODELS, VerifyModelConfig, default_model_dir
+    from ml.quality.gates import VerificationError
+    from ml.quality.orchestrator import run_model_verification
+
+    model_name = args.model
+    if model_name not in SUPPORTED_MODELS:
+        logging.error(
+            "Unsupported model %r; expected one of: %s",
+            model_name,
+            ", ".join(sorted(SUPPORTED_MODELS)),
+        )
+        return 1
+
+    model_dir = Path(args.model_dir) if args.model_dir else default_model_dir(model_name)
+    config = VerifyModelConfig(
+        model_name=model_name,
+        model_dir=model_dir,
+        dataset_dir=Path(args.dataset_dir) if args.dataset_dir else None,
+        output_dir=Path(args.output) if args.output else None,
+        use_fixtures=bool(args.fixtures),
+        fail_on_warnings=bool(args.fail_on_warnings),
+        promote_on_pass=bool(args.promote_on_pass),
+        promote_version=args.version,
+        skip_fairness=bool(args.skip_fairness),
+        skip_stations=bool(args.skip_eea),
+    )
+    try:
+        result = run_model_verification(config)
+    except VerificationError as exc:
+        logging.error("Model verification failed: %s", exc)
+        for gate in exc.gate_results:
+            if not gate.passed:
+                logging.error("  gate %s: %s", gate.name, gate.detail)
+        if exc.report_path is not None:
+            print(json.dumps({"passed": False, "report_path": str(exc.report_path)}, indent=2))
+        return 1
+    except Exception as exc:
+        logging.error("Model verification failed: %s", exc)
+        return 1
+
+    print(
+        json.dumps(
+            {
+                "passed": result.passed,
+                "model_name": config.model_name,
+                "model_dir": str(model_dir),
+                "report_path": str(result.report_path),
+                "promotion": result.promotion,
+                "gates": [gate.as_dict() for gate in result.gate_results],
+            },
+            indent=2,
+            default=str,
+        ),
+    )
+    return 0
+
+
 def _assess_fairness_command(args: argparse.Namespace) -> int:
     from ml.fairness.config import FairnessConfig
     from ml.fairness.orchestrator import run_fairness_assessment
@@ -1139,6 +1197,64 @@ def build_parser() -> argparse.ArgumentParser:
         help="Exit non-zero if any disparity flags are raised (CI gating)",
     )
     assess_fairness.set_defaults(handler=_assess_fairness_command)
+
+    verify_model = subparsers.add_parser(
+        "verify-model",
+        help="Run post-training quality gates, evaluation, fairness, and EEA validation",
+    )
+    verify_model.add_argument(
+        "--model",
+        required=True,
+        choices=["lstm-forecast", "random-forest-risk"],
+        help="Registered model name to verify",
+    )
+    verify_model.add_argument(
+        "--dataset-dir",
+        default=None,
+        help="Training dataset directory (default canonical path)",
+    )
+    verify_model.add_argument(
+        "--model-dir",
+        default=None,
+        help="Model artifact directory (default canonical path for --model)",
+    )
+    verify_model.add_argument(
+        "--output",
+        default=None,
+        help="Quality reports root directory (default .geotwin/ml/quality-reports)",
+    )
+    verify_model.add_argument(
+        "--fixtures",
+        action="store_true",
+        help="Use synthetic fairness/EEA fixtures (CI-safe)",
+    )
+    verify_model.add_argument(
+        "--fail-on-warnings",
+        action="store_true",
+        help="Fail when training metrics contain warnings",
+    )
+    verify_model.add_argument(
+        "--promote-on-pass",
+        action="store_true",
+        help="Promote the model version to production when all gates pass",
+    )
+    verify_model.add_argument(
+        "--version",
+        type=int,
+        default=None,
+        help="Registry version to promote (default: latest)",
+    )
+    verify_model.add_argument(
+        "--skip-fairness",
+        action="store_true",
+        help="Skip fairness assessment",
+    )
+    verify_model.add_argument(
+        "--skip-eea",
+        action="store_true",
+        help="Skip EEA station validation",
+    )
+    verify_model.set_defaults(handler=_verify_model_command)
 
     return parser
 
