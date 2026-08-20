@@ -23,21 +23,19 @@ Or install system libraries: `brew install hdf5` (then set `HDF5_DIR=$(brew --pr
 
 ### Setup
 
-After cloning, run the bootstrap script (or `make setup`):
+After cloning, bring the full local stack up with:
 
 ```bash
-./setup
+./setup up
 # or: make setup
 ```
 
-This creates `.env` / `dashboard/.env.local`, installs Python and dashboard deps, starts Postgres + Garage + Scorpio, applies migrations, configures Garage, and sets up Keycloak. Options: `./setup --help` (e.g. `--skip-infra`, `--skip-dashboard`).
-
-Then activate the environment and start the apps:
+This creates `.env` / `dashboard/.env.local` if missing, starts Postgres + Garage + Scorpio, applies migrations, configures Garage and Keycloak, then runs the API and dashboard. Use Ctrl+C (or `./setup down`) to stop.
 
 ```bash
-source scripts/sourceme
-make dev.backend      # http://localhost:8000/docs
-make dev.dashboard    # http://localhost:3000
+./setup up -d    # background (logs under .setup-logs/)
+./setup logs     # tail API + dashboard logs
+./setup down     # stop API, dashboard, Keycloak, and infra
 ```
 
 Manual steps (if you prefer not to use `./setup`):
@@ -50,6 +48,8 @@ make migrate
 make garage.setup
 make keycloak.up && make keycloak.wait && make keycloak.setup
 make dashboard.install
+make dev.backend      # http://localhost:8000/docs
+make dev.dashboard    # http://localhost:3000
 ```
 
 Add a module's dependencies in `<module>/requirements.txt`, then reference it from the root `requirements.txt` with `-r <module>/requirements.txt`.

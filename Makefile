@@ -57,8 +57,8 @@ help: ## Show this help message
 		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
 
 .PHONY: setup
-setup: ## Post-clone bootstrap (env, Python, infra, migrate, Garage, Keycloak, dashboard)
-	@./setup
+setup: ## Start the local stack (./setup up). Also: ./setup down | logs
+	@./setup up
 
 .PHONY: env
 env: ## Copy .env.example to .env if missing
