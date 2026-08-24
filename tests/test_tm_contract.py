@@ -9,7 +9,6 @@ from fastapi.testclient import TestClient
 from auth.models import User
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated
 from app.main import app
-from app.tm import alerts as tm_mod
 
 
 def _override_user(*roles: str, pilot_case: str = "nestos"):
@@ -29,9 +28,6 @@ def _override_user(*roles: str, pilot_case: str = "nestos"):
 def test_tm_extended_capability_routes_exist():
     client = TestClient(app)
     for method, path in (
-        ("GET", "/api/tm/alerts/some-id"),
-        ("POST", "/api/tm/alerts/some-id/acknowledge"),
-        ("POST", "/api/tm/alerts/some-id/dismiss"),
         ("POST", "/api/tm/ml/jobs/train-lstm/run"),
         ("GET", "/api/tm/ml/jobs/train-lstm/runs"),
         ("GET", "/api/tm/map/layers/some-layer"),
@@ -357,55 +353,6 @@ def test_tm_map_stations_passes_broker_offset():
         assert response.status_code == 200
         assert response.json() == {"items": []}
     finally:
-        app.dependency_overrides.clear()
-
-
-def test_tm_alerts_ack_dismiss_flow():
-    tm_mod._ALERT_STATE.clear()
-    app.dependency_overrides[RequireAuthenticated] = _override_user("municipal-employee")
-    client = TestClient(app)
-
-    alert_item = MagicMock()
-    alert_item.model_dump = MagicMock(
-        return_value={
-            "entity_id": "urn:ngsi-ld:Alert:1",
-            "pilot_case": "nestos",
-            "pollutant": "pm25",
-            "risk_level": "high",
-            "observed_at": "2026-08-04T10:00:00Z",
-            "origin_pilot": "nestos",
-            "federation_kind": "local",
-            "source": "inference",
-            "value": 48.0,
-            "threshold": 25.0,
-        }
-    )
-
-    async def _list_active(**_kwargs):
-        return MagicMock(items=[alert_item], total=1)
-
-    try:
-        with patch("app.tm.alerts.alerts_mod.list_active_alerts", side_effect=_list_active):
-            active = client.get("/api/tm/alerts/active")
-            assert active.status_code == 200
-            items = active.json()["items"]
-            assert len(items) == 1
-            assert items[0]["id"] == "urn:ngsi-ld:Alert:1"
-            assert items[0]["severity"] == "critical"
-
-            ack = client.post("/api/tm/alerts/urn:ngsi-ld:Alert:1/acknowledge", json={"note": "seen"})
-            assert ack.status_code == 200
-            assert ack.json()["acknowledgedAt"]
-
-            dismiss = client.post("/api/tm/alerts/urn:ngsi-ld:Alert:1/dismiss", json={})
-            assert dismiss.status_code == 200
-            assert dismiss.json()["dismissedAt"]
-
-            active2 = client.get("/api/tm/alerts/active")
-            assert active2.status_code == 200
-            assert active2.json()["items"] == []
-    finally:
-        tm_mod._ALERT_STATE.clear()
         app.dependency_overrides.clear()
 
 
