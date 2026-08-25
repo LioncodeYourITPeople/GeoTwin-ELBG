@@ -33,6 +33,7 @@ TWIN_CAPABILITIES: tuple[str, ...] = (
     "governance",
     "sharing",
     "files",
+    "alerts",
     "users",
     "privacy",
 )

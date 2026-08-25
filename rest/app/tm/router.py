@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from adapter import create_router
 
+from app.tm.alerts import Alerts
 from app.tm.auth import Auth
 from app.tm.catalog import Catalog
 from app.tm.deps import tm_authenticate
@@ -39,6 +40,7 @@ def build_tm_router() -> APIRouter:
         catalog=Catalog(),
         map=Map(),
         files=Files(),
+        alerts=Alerts(),
         ml=Ml(),
         scenarios=Scenarios(),
         sensitivity=Sensitivity(),

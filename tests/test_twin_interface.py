@@ -26,7 +26,6 @@ def test_api_twin_self_description():
     )
     assert "sensitivity" in payload["capabilities"]
     assert "users" in payload["capabilities"]
-    assert "alerts" not in payload["capabilities"]
     assert len(payload["pilots"]) >= 1
     assert payload["pilots"][0]["id"]
     assert payload["auth"]["type"] == "oidc"
@@ -110,6 +109,7 @@ def test_tm_required_capability_routes_exist():
         "/api/tm/map/layers",
         "/api/tm/layers",
         "/api/tm/files/_probe",
+        "/api/tm/alerts/active",
         "/api/tm/ml/jobs",
         "/api/tm/scenarios/readiness",
         "/api/tm/proposals",
