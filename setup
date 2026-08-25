@@ -1,11 +1,65 @@
 #!/usr/bin/env bash
-# Local stack lifecycle for GeoTwin-ELBG (twin-manager-style).
-# Usage: ./setup {up [-d|--detach]|down|logs}
+#
+# setup - Generic project lifecycle manager.
+#
+# Manages project services (start, stop, logs) through a project-specific
+# .setup hook file. The setup script itself is identical across all projects;
+# only .setup is modified per project.
+#
+# USAGE
+#     setup up [-d|--detach]   Start all services
+#     setup down               Stop all services
+#     setup logs               Tail service logs (detached mode only)
+#
+#     -d, --detach             Run services in the background
+#
+# SETUP FILE
+#     Create a .setup file in the project root defining up() and down():
+#
+#         up() {
+#             local detached="${1:-0}"
+#             _start_bg api "$detached" make api.start
+#             _wait_http "http://localhost:8000/health" "API"
+#         }
+#
+#         down() {
+#             _kill_component api
+#         }
+#
+# AVAILABLE UTILITIES (for use in .setup)
+#     Logging:
+#         INFO "message"        Log to stdout
+#         WARN "message"        Log to stderr
+#         ERRO "message"        Log to stderr
+#
+#     Process management:
+#         _start_bg NAME DETACHED CMD [ARGS...]
+#                             Start a command in the background, track its PID
+#         _kill_component NAME Stop a background process by component name
+#         _save_pid NAME PID   Save a PID file for a named component
+#         _wait_http URL LABEL [ATTEMPTS]
+#                             Poll an HTTP endpoint until it responds (default 90s)
+#
+#     Environment:
+#         _load_env            Source .env from the project root
+#
+#     Paths:
+#         ROOT                 Project root ($PWD)
+#         PIDS_DIR             PID files directory (.setup-pids/)
+#         LOGS_DIR             Log files directory (.setup-logs/)
+#
+# DIRECTORY STRUCTURE
+#     .setup                  Project-specific hooks (up, down)
+#     .setup-pids/            PID files for tracked processes
+#     .setup-logs/            Stdout/stderr logs from detached processes
+#
+
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$PWD"
 PIDS_DIR="$ROOT/.setup-pids"
 LOGS_DIR="$ROOT/.setup-logs"
+SETUP_FILE="$ROOT/.setup"
 mkdir -p "$PIDS_DIR" "$LOGS_DIR"
 
 LOG() {
@@ -44,21 +98,6 @@ _wait_http() {
         sleep 1
     done
     ERRO "${label} did not become ready in time (${url})"
-    return 1
-}
-
-_wait_postgres() {
-    local attempts="${1:-60}"
-    INFO "Waiting for Postgres..."
-    local i
-    for ((i = 1; i <= attempts; i++)); do
-        if make db.check >/dev/null 2>&1; then
-            INFO "Postgres is ready"
-            return 0
-        fi
-        sleep 2
-    done
-    ERRO "Postgres did not become ready in time (try: make postgres.logs)"
     return 1
 }
 
@@ -104,116 +143,28 @@ _start_bg() {
     fi
 }
 
-_ensure_env() {
-    make env
-    if [[ ! -f "$ROOT/dashboard/.env.local" ]]; then
-        cp "$ROOT/dashboard/.env.example" "$ROOT/dashboard/.env.local"
-        INFO "Created dashboard/.env.local"
-    fi
-}
-
-_ensure_dashboard_deps() {
-    if [[ ! -d "$ROOT/dashboard/node_modules/next" ]]; then
-        INFO "Installing dashboard dependencies..."
-        make dashboard.install
-    fi
-}
-
-_setup_garage() {
-    INFO "Configuring Garage media bucket..."
-    local attempt
-    for attempt in 1 2 3 4 5; do
-        if make garage.setup; then
-            make garage.check >/dev/null 2>&1 || WARN "garage.check failed; bucket may still be usable"
-            return 0
-        fi
-        if [[ "$attempt" -eq 5 ]]; then
-            WARN "garage.setup failed; re-run later: make garage.setup"
-            return 0
-        fi
-        sleep 3
-    done
-}
-
-down() {
-    cd "$ROOT"
-    INFO "Stopping all services..."
-    _kill_component api
-    _kill_component dashboard
-    make keycloak.down || true
-    make infra.down || true
-    INFO "All services stopped."
-}
-
-up() {
-    local detached="${1:-0}"
-    cd "$ROOT"
-
-    trap down EXIT INT TERM
-
-    _ensure_env
-    _load_env
-
-    local api_port="${BACKEND_PORT:-8000}"
-    local site_port="${DASHBOARD_PORT:-3000}"
-    local keycloak_port="${KEYCLOAK_PORT:-8080}"
-    local postgres_port="${POSTGRES_PORT:-5432}"
-
-    INFO "Starting infrastructure (Postgres, Garage, Scorpio)..."
-    make infra.up
-    _wait_postgres
-
-    INFO "Applying database migrations..."
-    make migrate
-
-    _setup_garage
-
-    INFO "Starting Keycloak..."
-    make keycloak.up
-    make keycloak.wait
-    make keycloak.setup || WARN "keycloak.setup failed; try: make keycloak.reimport && make keycloak.setup"
-
-    _ensure_dashboard_deps
-
-    INFO "Starting API..."
-    _start_bg api "$detached" make dev.backend
-    _wait_http "http://127.0.0.1:${api_port}/health" "API"
-
-    INFO "Starting Dashboard..."
-    _start_bg dashboard "$detached" make dev.dashboard
-    _wait_http "http://127.0.0.1:${site_port}" "Dashboard"
-
-    INFO "All services started."
-    INFO "  API:       http://localhost:${api_port}"
-    INFO "  Docs:      http://localhost:${api_port}/docs"
-    INFO "  Dashboard: http://localhost:${site_port}"
-    INFO "  Keycloak:  http://localhost:${keycloak_port}"
-    INFO "  Postgres:  localhost:${postgres_port}"
-    INFO "  Garage:    http://localhost:${GARAGE_PORT:-3900} (hosts: geotwin-media.web.garage.localhost)"
-    INFO ""
-
-    if [[ "$detached" -eq 1 ]]; then
-        trap - EXIT INT TERM
-        INFO "Running in the background."
-        INFO "  Logs: $(basename "$0") logs   (or $LOGS_DIR)"
-        INFO "  Stop: $(basename "$0") down"
-        return 0
-    fi
-
-    INFO "Ctrl+C or '$(basename "$0") down' to stop."
-    wait
-}
-
 logs() {
     cd "$ROOT"
     local api_log="$LOGS_DIR/api.log"
-    local dashboard_log="$LOGS_DIR/dashboard.log"
-    if [[ ! -f "$api_log" && ! -f "$dashboard_log" ]]; then
+    local www_log="$LOGS_DIR/www.log"
+    if [[ ! -f "$api_log" && ! -f "$www_log" ]]; then
         ERRO "No setup logs yet. Start with: $(basename "$0") up -d"
         exit 1
     fi
-    tail -n 80 -f "$api_log" "$dashboard_log"
+    tail -n 80 -f "$api_log" "$www_log"
 }
+
+# ── Load project hooks ──────────────────────────────────────────────
+
+if [[ ! -f "$SETUP_FILE" ]]; then
+    ERRO "No .setup file found in $ROOT"
+    exit 1
+fi
+
+# shellcheck disable=SC1091
+source "$SETUP_FILE"
+
+# ── Command dispatch ────────────────────────────────────────────────
 
 case "${1:-}" in
     up)

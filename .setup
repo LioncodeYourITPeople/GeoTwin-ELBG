@@ -1,0 +1,128 @@
+# Project-specific hooks for GeoTwin-ELBG.
+
+_wait_postgres() {
+    local attempts="${1:-60}"
+    INFO "Waiting for Postgres..."
+    local i
+    for ((i = 1; i <= attempts; i++)); do
+        if make db.check >/dev/null 2>&1; then
+            INFO "Postgres is ready"
+            return 0
+        fi
+        sleep 2
+    done
+    ERRO "Postgres did not become ready in time (try: make postgres.logs)"
+    return 1
+}
+
+_ensure_env() {
+    make env
+    if [[ ! -f "$ROOT/dashboard/.env.local" ]]; then
+        cp "$ROOT/dashboard/.env.example" "$ROOT/dashboard/.env.local"
+        INFO "Created dashboard/.env.local"
+    fi
+}
+
+_ensure_dashboard_deps() {
+    if [[ ! -d "$ROOT/dashboard/node_modules/next" ]]; then
+        INFO "Installing dashboard dependencies..."
+        make dashboard.install
+    fi
+}
+
+_setup_garage() {
+    INFO "Configuring Garage media bucket..."
+    local attempt
+    for attempt in 1 2 3 4 5; do
+        if make garage.setup; then
+            make garage.check >/dev/null 2>&1 || WARN "garage.check failed; bucket may still be usable"
+            return 0
+        fi
+        if [[ "$attempt" -eq 5 ]]; then
+            WARN "garage.setup failed; re-run later: make garage.setup"
+            return 0
+        fi
+        sleep 3
+    done
+}
+
+down() {
+    cd "$ROOT"
+    INFO "Stopping all services..."
+    _kill_component api
+    _kill_component dashboard
+    make keycloak.down || true
+    make infra.down || true
+    INFO "All services stopped."
+}
+
+up() {
+    local detached="${1:-0}"
+    cd "$ROOT"
+
+    trap down EXIT INT TERM
+
+    _ensure_env
+    _load_env
+
+    local api_port="${BACKEND_PORT:-8000}"
+    local site_port="${DASHBOARD_PORT:-3000}"
+    local keycloak_port="${KEYCLOAK_PORT:-8080}"
+    local postgres_port="${POSTGRES_PORT:-5432}"
+
+    INFO "Starting infrastructure (Postgres, Garage, Scorpio)..."
+    make infra.up
+    _wait_postgres
+
+    INFO "Applying database migrations..."
+    make migrate
+
+    _setup_garage
+
+    INFO "Starting Keycloak..."
+    make keycloak.up
+    make keycloak.wait
+    make keycloak.setup || WARN "keycloak.setup failed; try: make keycloak.reimport && make keycloak.setup"
+
+    _ensure_dashboard_deps
+
+    INFO "Starting API..."
+    _start_bg api "$detached" make dev.backend
+    _wait_http "http://127.0.0.1:${api_port}/health" "API"
+
+    INFO "Starting Dashboard..."
+    _start_bg dashboard "$detached" make dev.dashboard
+    _wait_http "http://127.0.0.1:${site_port}" "Dashboard"
+
+    INFO "All services started."
+    INFO "  API:       http://localhost:${api_port}"
+    INFO "  Docs:      http://localhost:${api_port}/docs"
+    INFO "  Dashboard: http://localhost:${site_port}"
+    INFO "  Keycloak:  http://localhost:${keycloak_port}"
+    INFO "  Postgres:  localhost:${postgres_port}"
+    INFO "  Garage:    http://localhost:${GARAGE_PORT:-3900} (hosts: geotwin-media.web.garage.localhost)"
+    INFO ""
+
+    if [[ "$detached" -eq 1 ]]; then
+        trap - EXIT INT TERM
+        INFO "Running in the background."
+        INFO "  Logs: $(basename "$0") logs   (or $LOGS_DIR)"
+        INFO "  Stop: $(basename "$0") down"
+        return 0
+    fi
+
+    INFO "Ctrl+C or '$(basename "$0") down' to stop."
+    wait
+}
+
+# Override generic logs (expects www) to match this project's dashboard component.
+logs() {
+    cd "$ROOT"
+    local api_log="$LOGS_DIR/api.log"
+    local dashboard_log="$LOGS_DIR/dashboard.log"
+    if [[ ! -f "$api_log" && ! -f "$dashboard_log" ]]; then
+        ERRO "No setup logs yet. Start with: $(basename "$0") up -d"
+        exit 1
+    fi
+    tail -n 80 -f "$api_log" "$dashboard_log"
+}
