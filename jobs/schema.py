@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import procrastinate
+from procrastinate.schema import SchemaManager
 
 
-def apply_schema(app: procrastinate.App | None = None) -> None:
+def apply_schema(app: procrastinate.App | None = None) -> str:
     """Create Procrastinate's tables (``procrastinate_*``) if they do not exist.
 
-    This is a synchronous call suitable for Alembic migrations and CLI usage.
-    When *app* is provided the schema is applied via its connector; otherwise
-    only the SQL is returned (useful for ``op.execute()`` in Alembic).
+    Uses Procrastinate's connector so multi-statement schema SQL is applied
+    safely (unlike a single ``op.execute()`` under asyncpg).
     """
-    sql = procrastinate.schema.SchemaManager.get_schema()
+    sql = SchemaManager.get_schema()
     if app is not None:
         with app.open():
-            app.connector.execute_query(sql)
+            SchemaManager(app.connector).apply_schema()
     return sql

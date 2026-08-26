@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Any, Sequence, TypeAlias
 
 import procrastinate
+
+BlueprintRegistration: TypeAlias = procrastinate.Blueprint | tuple[procrastinate.Blueprint, str]
 
 
 def create_app(
     *,
-    blueprints: Sequence[procrastinate.Blueprint] = (),
+    blueprints: Sequence[BlueprintRegistration] = (),
     import_paths: Sequence[str] = (),
     connector: Any | None = None,
 ) -> procrastinate.App:
@@ -18,28 +20,28 @@ def create_app(
     Parameters
     ----------
     blueprints:
-        Pre-registered :class:`procrastinate.Blueprint` instances whose tasks
-        should be available to the app.
+        :class:`procrastinate.Blueprint` instances, optionally paired with a
+        namespace string for :meth:`procrastinate.App.add_tasks_from`.
     import_paths:
-        Python dotted paths to modules that register tasks via
-        ``@blueprint.task`` decorators.  Procrastinate will import them at
-        worker start-up so the tasks are discoverable.
+        Python dotted paths to modules that register tasks. Procrastinate imports
+        them at worker start-up so tasks are discoverable.
     connector:
-        Override the database connector (useful for testing).  When *None* the
-        default Psycopg connector is created from the DSN returned by
-        :func:`jobs.config.get_jobs_dsn`.
+        Override the database connector (useful for testing). When *None* the
+        default Psycopg connector is created from :func:`jobs.config.get_jobs_dsn`.
     """
     if connector is None:
         from jobs.config import get_jobs_dsn
 
-        connector = procrastinate.PsycopgConnector(conn_info=get_jobs_dsn())
+        connector = procrastinate.PsycopgConnector(conninfo=get_jobs_dsn())
 
-    app = procrastinate.App(connector=connector)
+    paths = list(import_paths) or None
+    app = procrastinate.App(connector=connector, import_paths=paths)
 
-    for bp in blueprints:
-        app.register_blueprint(bp)
-
-    for path in import_paths:
-        app.add_import_paths(path)
+    for item in blueprints:
+        if isinstance(item, tuple):
+            blueprint, namespace = item
+        else:
+            blueprint, namespace = item, item.name
+        app.add_tasks_from(blueprint, namespace=namespace)
 
     return app

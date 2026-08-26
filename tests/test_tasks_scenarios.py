@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.dependencies.roles import RequireAuthenticated
@@ -127,3 +128,38 @@ def test_execute_scenario_run_task_marks_failure() -> None:
         assert run.status == "failed"
         assert any("Worker error" in e for e in run.errors)
         mock_persist.assert_called_once_with(run)
+
+
+@pytest.mark.asyncio
+async def test_defer_and_worker_processes_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Defer a scenario job and run the worker once against an in-memory connector."""
+    import asyncio
+
+    import tasks.app as tasks_app
+    from procrastinate.testing import InMemoryConnector
+    from tasks.scenarios import execute_scenario_run, scenarios_bp
+
+    from jobs.factory import create_app
+
+    connector = InMemoryConnector()
+    tasks_app._app = create_app(
+        blueprints=[(scenarios_bp, "scenarios")],
+        connector=connector,
+    )
+    run = _make_running_run(run_id="worker-run-1")
+
+    with (
+        patch("tasks.scenarios.get_scenario_run", return_value=run),
+        patch("tasks.scenarios.run_scenario_pipeline") as mock_pipeline,
+    ):
+        mock_pipeline.return_value = MagicMock(run=run)
+        app = tasks_app.get_app()
+        async with app.open_async():
+            await execute_scenario_run.defer_async(run_id=run.run_id)
+
+        worker_task = asyncio.create_task(
+            app.run_worker_async(install_signal_handlers=False, wait=False),
+        )
+        await asyncio.wait_for(worker_task, timeout=1.0)
+
+    mock_pipeline.assert_called_once()

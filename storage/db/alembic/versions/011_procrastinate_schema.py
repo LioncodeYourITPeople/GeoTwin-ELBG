@@ -15,25 +15,46 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-def _get_schema_sql() -> str:
-    """Return the Procrastinate schema SQL (read from package data)."""
+def _normalise_dsn(url: str) -> str:
+    for driver in ("+asyncpg", "+psycopg", "+psycopg2", "+aiopg"):
+        if url.startswith(f"postgresql{driver}://"):
+            return url.replace(f"postgresql{driver}://", "postgresql://", 1)
+    return url
+
+
+def _apply_procrastinate_schema() -> None:
+    """Apply Procrastinate DDL via psycopg (multi-statement safe).
+
+    Alembic uses asyncpg, which rejects multi-command prepared statements, so we
+    cannot pass Procrastinate's bundled schema SQL through ``op.execute()``.
+    """
+    import os
+
+    import procrastinate
+    from db.config import get_database_settings
     from procrastinate.schema import SchemaManager
 
-    return str(SchemaManager.get_schema())
+    raw = os.getenv("JOBS_DATABASE_URL") or os.getenv("DATABASE_URL") or get_database_settings().database_url
+    connector = procrastinate.SyncPsycopgConnector(conninfo=_normalise_dsn(raw))
+    try:
+        connector.open()
+        SchemaManager(connector).apply_schema()
+    finally:
+        connector.close()
 
 
 def upgrade() -> None:
-    op.execute(_get_schema_sql())
+    _apply_procrastinate_schema()
 
 
 def downgrade() -> None:
-    op.execute(
-        """
-        DROP TABLE IF EXISTS procrastinate_job_events CASCADE;
-        DROP TABLE IF EXISTS procrastinate_jobs CASCADE;
-        DROP TABLE IF EXISTS procrastinate_periodic_defers CASCADE;
-        DROP TYPE IF EXISTS procrastinate_job_event_type CASCADE;
-        DROP TYPE IF EXISTS procrastinate_job_status CASCADE;
-        DROP TYPE IF EXISTS procrastinate_job_to_defer_v1 CASCADE;
-        """
+    statements = (
+        "DROP TABLE IF EXISTS procrastinate_job_events CASCADE",
+        "DROP TABLE IF EXISTS procrastinate_jobs CASCADE",
+        "DROP TABLE IF EXISTS procrastinate_periodic_defers CASCADE",
+        "DROP TYPE IF EXISTS procrastinate_job_event_type CASCADE",
+        "DROP TYPE IF EXISTS procrastinate_job_status CASCADE",
+        "DROP TYPE IF EXISTS procrastinate_job_to_defer_v1 CASCADE",
     )
+    for statement in statements:
+        op.execute(statement)

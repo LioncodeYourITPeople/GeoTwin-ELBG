@@ -23,7 +23,9 @@ from jobs.fastapi import open_jobs
 from jobs.factory import create_app
 
 # 6. Start the worker host process
-python -m jobs worker
+python -m jobs start          # background (pid/log under .geotwin/)
+python -m jobs worker         # foreground
+python -m jobs status         # JSON status
 ```
 
 ## Package layout
@@ -35,7 +37,7 @@ python -m jobs worker
 | `factory.py` | `create_app(*, blueprints=(), import_paths=(), connector=None) -> App` |
 | `fastapi.py` | Async lifespan helper: `async with app.open_async(): yield` (defer only) |
 | `schema.py` | `apply_schema(app)` wrapping Procrastinate schema apply for migrations/CLI |
-| `__main__.py` | Thin CLI: `python -m jobs worker` / `python -m jobs schema` |
+| `__main__.py` | Thin CLI: `python -m jobs worker` / `start` / `stop` / `status` / `schema` |
 | `requirements.txt` | `procrastinate` + `psycopg[binary]` |
 
 ## Hard rule

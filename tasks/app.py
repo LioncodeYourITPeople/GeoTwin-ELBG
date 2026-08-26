@@ -22,7 +22,7 @@ def get_app() -> procrastinate.App:
         from tasks.scenarios import scenarios_bp
 
         _app = create_app(
-            blueprints=[scenarios_bp],
+            blueprints=[(scenarios_bp, "scenarios")],
             import_paths=["tasks.scenarios"],
         )
     return _app
