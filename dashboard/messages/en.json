@@ -21,6 +21,7 @@
     "sensitivity": "Sensitivity",
     "governance": "Governance",
     "proposals": "Proposals",
+    "alerts": "Alerts",
     "data_sharing": "Data sharing",
     "sharing": "Sharing",
     "review": "Review",
@@ -645,6 +646,34 @@
     "load_status_error": "Could not load NGSI-LD status",
     "observed_at": "observed {time}"
   },
+  "alerts": {
+    "page_title": "Alerts",
+    "page_desc": "Active pollution and risk alerts across pilot municipalities, including cross-border federated events.",
+    "could_not_load": "Could not load alerts",
+    "active_queue": "Active alerts",
+    "active_queue_desc": "Threshold breaches from ML inference within the recent window. Review related proposals before taking action.",
+    "all_pilots": "All pilots",
+    "all_risks": "All risk levels",
+    "all_federation": "Local and federated",
+    "all_pollutants": "All pollutants",
+    "filter_pilot": "Filter by pilot case",
+    "filter_risk": "Filter by risk level",
+    "filter_federation": "Filter by federation",
+    "filter_pollutant": "Filter by pollutant",
+    "pilot_nestos": "Nestos",
+    "pilot_sandanski": "Sandanski",
+    "risk_high": "High",
+    "risk_critical": "Critical",
+    "risk_medium": "Medium",
+    "risk_low": "Low",
+    "federation_local": "Local",
+    "federation_federated": "Federated",
+    "no_match": "No alerts match the current filters.",
+    "value_vs_threshold": "Value {value} · threshold {threshold}",
+    "origin_pilot": "origin {pilot}",
+    "review_proposals": "Review proposals",
+    "view_map": "View map"
+  },
   "proposals": {
     "page_title": "Proposals",
     "page_desc": "AI-generated suggestions awaiting human review. The system proposes; municipal operators decide.",
@@ -1144,6 +1173,10 @@
     "proposals": {
       "title": "AI-generated proposals",
       "body": "Proposals package AI advice for human approve/adapt/reject before any municipal action."
+    },
+    "alerts": {
+      "title": "AI-generated risk alerts",
+      "body": "Active alerts come from ML threshold checks and are advisory. Use proposals for human approve/adapt/reject before municipal action."
     },
     "analytics": {
       "title": "AI-related analytics",

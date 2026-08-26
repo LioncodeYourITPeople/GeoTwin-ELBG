@@ -15,6 +15,7 @@ import {
   Satellite,
   Share2,
   ShieldCheck,
+  TriangleAlert,
   Users,
 } from "lucide-react";
 
@@ -142,6 +143,14 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         icon: ClipboardCheck,
         tKey: "proposals",
         tShortKey: "review",
+      },
+      {
+        href: "/alerts",
+        label: "Alerts",
+        shortLabel: "Alerts",
+        icon: TriangleAlert,
+        tKey: "alerts",
+        tShortKey: "alerts",
       },
       {
         href: "/sharing",

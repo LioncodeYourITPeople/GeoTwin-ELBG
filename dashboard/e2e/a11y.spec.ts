@@ -11,6 +11,7 @@ const AUTHENTICATED_ROUTES = [
   "/scenarios",
   "/scenarios/sensitivity",
   "/proposals",
+  "/alerts",
   "/observations",
   "/sharing",
   "/health",

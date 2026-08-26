@@ -13,6 +13,7 @@ export type AiNoticeFeature =
   | "scenarios"
   | "sensitivity"
   | "proposals"
+  | "alerts"
   | "analytics";
 
 type AiNoticeBannerProps = {

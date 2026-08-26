@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AiNoticeBanner } from "@/components/compliance/ai-notice-banner";
 import { ClipboardCheck, LoaderCircle, RefreshCw } from "lucide-react";
@@ -50,42 +51,70 @@ function formatTimestamp(value: string | null | undefined): string {
   return new Date(value).toLocaleString();
 }
 
+function paramOrAll(value: string | null): string {
+  return value && value.trim() ? value : "all";
+}
+
 export function ProposalsPanel({
   initialProposals,
 }: ProposalsPanelProps) {
+  const searchParams = useSearchParams();
+  const statusFromUrl = paramOrAll(searchParams.get("status"));
+  const sourceFromUrl = paramOrAll(searchParams.get("source_type"));
+  const pilotFromUrl = paramOrAll(searchParams.get("pilot_case"));
+
   const [proposals, setProposals] = useState(initialProposals);
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [sourceFilter, setSourceFilter] = useState("all");
-  const [pilotFilter, setPilotFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(statusFromUrl);
+  const [sourceFilter, setSourceFilter] = useState(sourceFromUrl);
+  const [pilotFilter, setPilotFilter] = useState(pilotFromUrl);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const t = useTranslations("proposals");
   const tc = useTranslations("common");
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (statusFilter !== "all") params.set("status", statusFilter);
-      if (sourceFilter !== "all") params.set("source_type", sourceFilter);
-      if (pilotFilter !== "all") params.set("pilot_case", pilotFilter);
-      const query = params.toString();
-      const response = await fetch(
-        `/api/backend/api/proposals${query ? `?${query}` : ""}`,
-        { cache: "no-store" },
-      );
-      if (!response.ok) {
-        throw new Error(await response.text());
+  const fetchProposals = useCallback(
+    async (status: string, sourceType: string, pilotCase: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const params = new URLSearchParams();
+        if (status !== "all") params.set("status", status);
+        if (sourceType !== "all") params.set("source_type", sourceType);
+        if (pilotCase !== "all") params.set("pilot_case", pilotCase);
+        const query = params.toString();
+        const response = await fetch(
+          `/api/backend/api/proposals${query ? `?${query}` : ""}`,
+          { cache: "no-store" },
+        );
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+        const payload = (await response.json()) as ProposalListResponse;
+        setProposals(payload.proposals);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load proposals");
+      } finally {
+        setLoading(false);
       }
-      const payload = (await response.json()) as ProposalListResponse;
-      setProposals(payload.proposals);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load proposals");
-    } finally {
-      setLoading(false);
-    }
-  }, [pilotFilter, sourceFilter, statusFilter]);
+    },
+    [],
+  );
+
+  const refresh = useCallback(async () => {
+    await fetchProposals(statusFilter, sourceFilter, pilotFilter);
+  }, [fetchProposals, pilotFilter, sourceFilter, statusFilter]);
+
+  useEffect(() => {
+    setStatusFilter(statusFromUrl);
+    setSourceFilter(sourceFromUrl);
+    setPilotFilter(pilotFromUrl);
+    const hasQuery =
+      statusFromUrl !== "all" ||
+      sourceFromUrl !== "all" ||
+      pilotFromUrl !== "all";
+    if (!hasQuery) return;
+    void fetchProposals(statusFromUrl, sourceFromUrl, pilotFromUrl);
+  }, [statusFromUrl, sourceFromUrl, pilotFromUrl, fetchProposals]);
 
   const filtered = useMemo(() => proposals, [proposals]);
 
