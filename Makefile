@@ -374,6 +374,11 @@ governance.seed-proposals: env install ## Seed demo proposals for human-oversigh
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m ml seed-proposals $(if $(FRESH),--fresh,)
 
+.PHONY: governance.seed-alerts
+governance.seed-alerts: env install ## Seed demo active risk alerts for /alerts and map overlay
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m ml seed-alerts $(if $(FRESH),--fresh,)
+
 .PHONY: cron.start
 cron.start: env install ## Start ingestion scheduler in background (python -m cron start)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

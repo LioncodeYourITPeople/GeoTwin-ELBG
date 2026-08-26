@@ -44,6 +44,7 @@ from ml.whatif.interventions import Intervention, ScenarioDefinition
 from ml.whatif.orchestrator import run_scenario_pipeline
 from ml.prediction.train import PredictionTrainError
 from ml.governance.seed import seed_demo_proposals_sync
+from ml.governance.seed_alerts import seed_demo_alerts_sync
 from ml.validation import ValidationConfig, run_eea_validation
 
 _DEFAULT_TRAINING_DIR = str(training_dataset_dir())
@@ -526,6 +527,38 @@ def _seed_proposals_command(args: argparse.Namespace) -> int:
             print(f"  - {source_id}")
     if not created and not skipped:
         logging.error("No demo proposals were created")
+        return 1
+    return 0
+
+
+def _seed_alerts_command(args: argparse.Namespace) -> int:
+    try:
+        result = seed_demo_alerts_sync(fresh=args.fresh)
+    except Exception as exc:
+        logging.error("Could not seed demo alerts: %s", exc)
+        return 1
+
+    created = result.get("created", [])
+    skipped = result.get("skipped", [])
+    proposals_created = result.get("proposals_created", [])
+    proposals_skipped = result.get("proposals_skipped", [])
+    print(f"Created {len(created)} demo alert(s)")
+    for entity_id in created:
+        print(f"  - {entity_id}")
+    if skipped:
+        print(f"Skipped {len(skipped)} existing alert(s) (use --fresh to replace)")
+        for entity_id in skipped:
+            print(f"  - {entity_id}")
+    if proposals_created:
+        print(f"Created {len(proposals_created)} linked proposal(s)")
+        for proposal_id in proposals_created:
+            print(f"  - {proposal_id}")
+    if proposals_skipped:
+        print(f"Skipped {len(proposals_skipped)} existing proposal source(s)")
+        for source_id in proposals_skipped:
+            print(f"  - {source_id}")
+    if not created and not skipped:
+        logging.error("No demo alerts were created")
         return 1
     return 0
 
@@ -1093,6 +1126,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Create new demo proposals with unique source IDs",
     )
     seed_proposals.set_defaults(handler=_seed_proposals_command)
+
+    seed_alerts = subparsers.add_parser(
+        "seed-alerts",
+        help="Seed demo active risk alerts (historized + linked proposals)",
+    )
+    seed_alerts.add_argument(
+        "--fresh",
+        action="store_true",
+        help="Replace/insert demo alerts even when recent ones already exist",
+    )
+    seed_alerts.set_defaults(handler=_seed_alerts_command)
 
     build_downscaling = subparsers.add_parser(
         "build-downscaling",

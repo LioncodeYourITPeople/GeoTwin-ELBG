@@ -121,7 +121,7 @@ def _recent_federated_entity_ids(
 # ---- Entity builder -------------------------------------------------------
 
 
-def _build_federated_entity(
+def build_federated_alert_entity(
     breach: Any,
     origin_pilot: str,
     peer: str,
@@ -156,6 +156,10 @@ def _build_federated_entity(
     entity["federatedFrom"] = {"type": "Property", "value": f"alert-{origin_pilot}"}
     entity["federationKind"] = {"type": "Property", "value": "federated"}
     return entity
+
+
+# Backwards-compatible private alias
+_build_federated_entity = build_federated_alert_entity
 
 
 def _country_code(value: str) -> CountryCode:
