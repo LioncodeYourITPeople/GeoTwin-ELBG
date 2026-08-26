@@ -320,10 +320,6 @@ export function supportsAqHeatmap(layerId: string): boolean {
   return layerId === "aq_observations";
 }
 
-function zoomRadius(base: number, max: number): unknown[] {
-  return ["interpolate", ["linear"], ["zoom"], 6, base, 10, base + 2, 14, max];
-}
-
 function highwayClass(): unknown[] {
   return [
     "downcase",

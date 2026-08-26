@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AiNoticeBanner } from "@/components/compliance/ai-notice-banner";
 import { ClipboardCheck, LoaderCircle, RefreshCw } from "lucide-react";
@@ -27,8 +26,11 @@ import { cn } from "@/lib/utils";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { LINK_HIGHLIGHT, SELECTED_LIST_ITEM } from "@/lib/theme-highlights";
 
-type ProposalsPanelProps = {
+export type ProposalsPanelProps = {
   initialProposals: Proposal[];
+  initialStatus?: string;
+  initialSourceType?: string;
+  initialPilotCase?: string;
 };
 
 function statusBadgeClass(status: string): string {
@@ -51,26 +53,40 @@ function formatTimestamp(value: string | null | undefined): string {
   return new Date(value).toLocaleString();
 }
 
-function paramOrAll(value: string | null): string {
+function paramOrAll(value: string | null | undefined): string {
   return value && value.trim() ? value : "all";
 }
 
 export function ProposalsPanel({
   initialProposals,
+  initialStatus = "all",
+  initialSourceType = "all",
+  initialPilotCase = "all",
 }: ProposalsPanelProps) {
-  const searchParams = useSearchParams();
-  const statusFromUrl = paramOrAll(searchParams.get("status"));
-  const sourceFromUrl = paramOrAll(searchParams.get("source_type"));
-  const pilotFromUrl = paramOrAll(searchParams.get("pilot_case"));
+  const seedStatus = paramOrAll(initialStatus);
+  const seedSource = paramOrAll(initialSourceType);
+  const seedPilot = paramOrAll(initialPilotCase);
+  const seedKey = `${seedStatus}|${seedSource}|${seedPilot}`;
 
   const [proposals, setProposals] = useState(initialProposals);
-  const [statusFilter, setStatusFilter] = useState(statusFromUrl);
-  const [sourceFilter, setSourceFilter] = useState(sourceFromUrl);
-  const [pilotFilter, setPilotFilter] = useState(pilotFromUrl);
+  const [statusFilter, setStatusFilter] = useState(seedStatus);
+  const [sourceFilter, setSourceFilter] = useState(seedSource);
+  const [pilotFilter, setPilotFilter] = useState(seedPilot);
+  const [appliedSeedKey, setAppliedSeedKey] = useState(seedKey);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const t = useTranslations("proposals");
   const tc = useTranslations("common");
+
+  // Deep-link / RSC navigation: adopt new server-provided filters + list (React: adjust during render).
+  if (appliedSeedKey !== seedKey) {
+    setAppliedSeedKey(seedKey);
+    setStatusFilter(seedStatus);
+    setSourceFilter(seedSource);
+    setPilotFilter(seedPilot);
+    setProposals(initialProposals);
+    setError(null);
+  }
 
   const fetchProposals = useCallback(
     async (status: string, sourceType: string, pilotCase: string) => {
@@ -103,18 +119,6 @@ export function ProposalsPanel({
   const refresh = useCallback(async () => {
     await fetchProposals(statusFilter, sourceFilter, pilotFilter);
   }, [fetchProposals, pilotFilter, sourceFilter, statusFilter]);
-
-  useEffect(() => {
-    setStatusFilter(statusFromUrl);
-    setSourceFilter(sourceFromUrl);
-    setPilotFilter(pilotFromUrl);
-    const hasQuery =
-      statusFromUrl !== "all" ||
-      sourceFromUrl !== "all" ||
-      pilotFromUrl !== "all";
-    if (!hasQuery) return;
-    void fetchProposals(statusFromUrl, sourceFromUrl, pilotFromUrl);
-  }, [statusFromUrl, sourceFromUrl, pilotFromUrl, fetchProposals]);
 
   const filtered = useMemo(() => proposals, [proposals]);
 
