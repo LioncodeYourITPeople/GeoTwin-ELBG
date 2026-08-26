@@ -6,7 +6,7 @@ import asyncio
 from pathlib import Path
 from typing import Annotated, Any, Callable, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import HTMLResponse, Response
 
 from auth.models import User
@@ -61,6 +61,7 @@ from app.schemas.scenarios import (
     OATCurveResponse,
     SobolResultResponse,
 )
+from tasks.scenarios import execute_scenario_run
 
 router = APIRouter(prefix="/scenarios", tags=["ml-scenarios"])
 
@@ -144,7 +145,16 @@ def _start_scenario_run(
     config = _whatif_config_from_request(request, pilot_cases=pilot_cases)
     if not config.scenario.name:
         raise ValueError("scenario name is required")
-    run = ScenarioRun.start(config.scenario.name, config.scenario.to_dict())
+    definition = {
+        **config.scenario.to_dict(),
+        "pilot_cases": list(pilot_cases),
+        "forecast_horizons_hours": list(config.forecast_horizons_hours),
+        "lstm_model_dir": str(config.lstm_model_dir),
+        "rf_model_dir": str(config.rf_model_dir),
+        "dataset_dir": str(config.dataset_dir),
+        "history_days": config.history_days,
+    }
+    run = ScenarioRun.start(config.scenario.name, definition)
     persist_scenario_run(run)
     return config, run
 
@@ -197,7 +207,6 @@ async def get_scenario_readiness(
 @router.post("/run", response_model=ScenarioRunResponse)
 async def run_scenario(
     request: ScenarioRunRequest,
-    background_tasks: BackgroundTasks,
     _user: Annotated[User, Depends(RequireAuthenticated)],
     sync: bool = Query(
         False,
@@ -218,7 +227,7 @@ async def run_scenario(
         result = await _run_in_thread(_execute_scenario_pipeline, config, run)
         return _run_to_response(result.run, warnings=result.warnings)
 
-    background_tasks.add_task(_execute_scenario_pipeline, config, run)
+    await execute_scenario_run.defer_async(run_id=run.run_id)
     return _run_to_response(run)
 
 

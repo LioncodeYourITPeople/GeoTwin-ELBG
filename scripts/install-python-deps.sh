@@ -32,6 +32,7 @@ MODULE_REQS=(
   cron/requirements.txt
   catalog/requirements.txt
   ml/requirements.txt
+  jobs/requirements.txt
 )
 
 if command -v uv >/dev/null 2>&1; then

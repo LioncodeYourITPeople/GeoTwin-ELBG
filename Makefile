@@ -69,7 +69,7 @@ env: ## Copy .env.example to .env if missing
 sourceme: ## Print the command to activate the shared Python environment
 	@echo "source scripts/sourceme"
 
-$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt storage/map/requirements.txt storage/pipelines/requirements.txt sources/requirements.txt rest/requirements.txt ml/requirements.txt
+$(VENV_DIR)/bin/activate: requirements.txt auth/requirements.txt storage/db/requirements.txt storage/files/requirements.txt storage/broker/requirements.txt storage/map/requirements.txt storage/pipelines/requirements.txt sources/requirements.txt rest/requirements.txt ml/requirements.txt jobs/requirements.txt
 	@command -v python3.12 >/dev/null 2>&1 && PY=python3.12 || PY=python3.11; \
 	$$PY -m venv $(VENV_DIR)
 	INSTALL_DEV=0 PATH="$(abspath $(VENV_DIR))/bin:$$PATH" bash scripts/install-python-deps.sh
@@ -403,6 +403,16 @@ cron.list: env install ## List ingestion cron schedules
 cron.run-now: env install ## Run one ingestion pipeline now (make cron.run-now JOB=cams)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m cron run-now $(JOB)
+
+.PHONY: jobs.worker
+jobs.worker: env install ## Start Procrastinate worker for async scenario runs
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m jobs worker
+
+.PHONY: jobs.schema
+jobs.schema: env install ## Apply Procrastinate schema to local Postgres
+	PYTHONPATH=$(PYTHON_LIB_PATH) \
+	$(PYTHON) -m jobs schema
 
 .PHONY: backup.postgres
 backup.postgres: env ## Dump geotwin Postgres to .geotwin/backups/postgres/

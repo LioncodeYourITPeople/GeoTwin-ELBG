@@ -12,6 +12,7 @@ flowchart TB
     API[FastAPI REST :8000]
     Dash[Next.js dashboard :3000]
     Cron[Ingestion scheduler]
+    JobsWorker[Jobs worker]
   end
 
   subgraph core [Core infrastructure]
@@ -54,6 +55,7 @@ flowchart TB
   MapAPI --> PG
   MapAPI --> Garage
   Cron --> API
+  JobsWorker --> PG
   Pipelines[Bonobo pipelines] --> Scorpio
   Pipelines --> PG
   Pipelines --> Garage
@@ -102,6 +104,7 @@ Optional Kafka overlay (`docker/scorpio/compose.kafka.yml`, started via `make sc
 
 UI locales (cookie `NEXT_LOCALE`): **en**, **el**, **bg**. Help manuals: [user-manuals/en/](../user-manuals/en/), [user-manuals/el/](../user-manuals/el/), [user-manuals/bg/](../user-manuals/bg/) (dashboard `/help`).
 | **Ingestion scheduler** | — | Cron-driven pipeline, ML, and municipal report jobs | `make cron.start` |
+| **Jobs worker** | — | Procrastinate worker: executes async scenario runs deferred by the API | `make jobs.worker` |
 
 The **open data catalog** is served by the REST API (DCAT-AP 3.0 export from `catalog/datasets.yaml`). There is no separate catalog container or sync job — the manifest is read at request time.
 
