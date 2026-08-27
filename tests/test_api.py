@@ -153,7 +153,7 @@ def test_pipelines_backfill_for_admin():
         try:
             client = TestClient(app)
             response = client.post(
-                "/api/pipelines/backfill",
+                "/api/pipelines/backfill?sync=true",
                 json={"until": "2024-01-01T00:00:00Z", "sources": ["cams"]},
             )
             assert response.status_code == 200

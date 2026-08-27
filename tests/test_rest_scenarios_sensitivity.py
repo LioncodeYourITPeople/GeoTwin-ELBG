@@ -101,7 +101,7 @@ def test_sensitivity_study_run_for_authenticated_user() -> None:
         ):
             client = TestClient(app)
             response = client.post(
-                "/api/ml/scenarios/sensitivity",
+                "/api/ml/scenarios/sensitivity?sync=true",
                 json={
                     "name": "Test",
                     "methods": ["oat"],

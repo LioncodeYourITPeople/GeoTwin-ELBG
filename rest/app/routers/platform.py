@@ -31,6 +31,8 @@ from ml.data_health import DataHealthAction, DataHealthCheck, DataHealthReport, 
 
 from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated
+from app.schemas.jobs import JobEnqueueResponse
+from tasks.ops import generate_report
 
 router = APIRouter(prefix="/platform", tags=["platform"])
 
@@ -188,14 +190,27 @@ async def read_municipal_reports(
     return await list_municipal_reports(user, pilot_case=pilot_case, limit=limit)
 
 
-@router.post("/reports/generate", response_model=MunicipalReportEntry)
+@router.post("/reports/generate")
 async def create_municipal_report(
     user: Annotated[User, Depends(RequireAuthenticated)],
     session: AsyncSession = Depends(get_async_session),
     pilot_case: str | None = Query(default=None),
-) -> MunicipalReportEntry:
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> MunicipalReportEntry | JobEnqueueResponse:
     if not can_export_reports(user):
         raise HTTPException(status_code=403, detail="Report generation not permitted")
+    if not sync:
+        job_id = await generate_report.defer_async(
+            pilot_case=pilot_case,
+            user_sub=user.sub,
+            user_username=user.username or user.sub,
+            user_roles=list(user.roles),
+        )
+        return JobEnqueueResponse(
+            job_id=job_id,
+            task="reports:generate_report",
+            action="generate-report",
+        )
     try:
         return await generate_municipal_report(session, user, pilot_case=pilot_case)
     except PermissionError as exc:

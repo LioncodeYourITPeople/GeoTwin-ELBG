@@ -195,6 +195,13 @@ function ActionButton({
       if (!response.ok) {
         throw new Error(raw || `Request failed (${response.status})`);
       }
+      try {
+        const parsed = JSON.parse(raw) as unknown;
+        const { resolveQueuedResult } = await import("@/lib/job-tracker");
+        await resolveQueuedResult(parsed);
+      } catch {
+        // non-JSON or sync response is fine
+      }
       onResult(t("action_started", { label: action.label }));
     } catch (error) {
       onResult(

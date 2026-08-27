@@ -11,6 +11,7 @@ import {
   HelpCircle,
   Home,
   Layers,
+  ListTodo,
   Map as MapIcon,
   Satellite,
   Share2,
@@ -174,6 +175,15 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         icon: Activity,
         tKey: "system_health",
         tShortKey: "health",
+      },
+      {
+        href: "/jobs",
+        label: "Job queue",
+        shortLabel: "Queue",
+        icon: ListTodo,
+        tKey: "job_queue",
+        tShortKey: "queue",
+        minRole: "admin",
       },
       {
         href: "/users",

@@ -43,6 +43,8 @@ import {
   fetchScenarioReadiness,
   runBriefUrl,
   runScenario,
+  waitForScenarioRun,
+  TERMINAL_SCENARIO_STATUSES,
   type ScenarioReadiness,
   isScenarioProxyTimeoutError,
 } from "@/lib/scenarios";
@@ -287,7 +289,17 @@ export function ScenariosPanel({
       setValidationError(null);
       setError(null);
       try {
-        const result = await runScenario(request);
+        const started = await runScenario(request);
+        setLastResult(started);
+        setRuns((current) => {
+          const filtered = current.filter((run) => run.run_id !== started.run_id);
+          return [started, ...filtered];
+        });
+        if (TERMINAL_SCENARIO_STATUSES.has(started.status)) {
+          void fetchScenarioReadiness().then(setReadiness).catch(() => undefined);
+          return;
+        }
+        const result = await waitForScenarioRun(started.run_id);
         setLastResult(result);
         setRuns((current) => {
           const filtered = current.filter((run) => run.run_id !== result.run_id);

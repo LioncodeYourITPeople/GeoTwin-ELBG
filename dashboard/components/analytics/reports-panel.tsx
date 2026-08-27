@@ -83,6 +83,9 @@ export function ReportsPanel({
       if (!response.ok) {
         throw new Error(t('generation_failed'));
       }
+      const payload = (await response.json()) as unknown;
+      const { resolveQueuedResult } = await import("@/lib/job-tracker");
+      await resolveQueuedResult(payload);
       await refreshReports();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('generate_error'));

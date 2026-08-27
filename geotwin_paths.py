@@ -119,3 +119,7 @@ def downscaling_dir(root: Path | None = None) -> Path:
 
 def validation_reports_dir(root: Path | None = None) -> Path:
     return ml_dir(root) / "validation-reports"
+
+
+def job_results_dir(root: Path | None = None) -> Path:
+    return state_dir(root) / "job-results"

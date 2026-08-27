@@ -18,6 +18,7 @@ from app.routers.auth import router as auth_router
 from app.routers.broker import router as broker_router
 from app.routers.compliance import router as compliance_router
 from app.routers.files import router as files_router
+from app.routers.jobs import router as jobs_router
 from app.routers.layers import router as layers_router
 from app.routers.me import router as me_router
 from app.routers.ngsi_ld import router as ngsi_ld_router
@@ -74,6 +75,7 @@ app.include_router(alerts_router, prefix="/api")
 app.include_router(ngsi_ld_router, prefix="/api")
 app.include_router(broker_router, prefix="/api")
 app.include_router(files_router, prefix="/api")
+app.include_router(jobs_router, prefix="/api")
 app.include_router(pipelines_router, prefix="/api")
 app.include_router(ml_router, prefix="/api")
 app.include_router(scenarios_router, prefix="/api/ml")

@@ -4,7 +4,7 @@ import logging
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
@@ -31,6 +31,7 @@ from broker.validation import validate_entity
 
 from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated, RequireOperator
+from app.schemas.jobs import JobEnqueueResponse
 from app.schemas.ngsi_ld import (
     FlowTestResponse,
     FlatObservationItem,
@@ -44,6 +45,7 @@ from app.schemas.ngsi_ld import (
     SeedEntitiesResponse,
     SubscriptionSetupResponse,
 )
+from tasks.ops import run_flow_test as defer_flow_test
 
 router = APIRouter(prefix="/ngsi-ld", tags=["ngsi-ld"])
 logger = logging.getLogger(__name__)
@@ -375,10 +377,18 @@ async def read_observations(
     )
 
 
-@router.post("/flow-test", response_model=FlowTestResponse)
+@router.post("/flow-test")
 async def run_flow_test(
     _user: Annotated[User, Depends(RequireAdmin)],
     session: AsyncSession = Depends(get_async_session),
-) -> FlowTestResponse:
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> FlowTestResponse | JobEnqueueResponse:
+    if not sync:
+        job_id = await defer_flow_test.defer_async()
+        return JobEnqueueResponse(
+            job_id=job_id,
+            task="flow:run_flow_test",
+            action="flow-test",
+        )
     report = await run_data_flow_test(session)
     return FlowTestResponse.from_report(report)

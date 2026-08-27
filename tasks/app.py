@@ -19,11 +19,26 @@ def get_app() -> procrastinate.App:
     global _app  # noqa: PLW0603
     if _app is None:
         from jobs.factory import create_app
+        from tasks.ml import ml_bp
+        from tasks.ops import flow_bp, pipelines_bp, reports_bp
         from tasks.scenarios import scenarios_bp
+        from tasks.sensitivity import sensitivity_bp
 
         _app = create_app(
-            blueprints=[(scenarios_bp, "scenarios")],
-            import_paths=["tasks.scenarios"],
+            blueprints=[
+                (scenarios_bp, "scenarios"),
+                (sensitivity_bp, "sensitivity"),
+                (ml_bp, "ml"),
+                (pipelines_bp, "pipelines"),
+                (reports_bp, "reports"),
+                (flow_bp, "flow"),
+            ],
+            import_paths=[
+                "tasks.scenarios",
+                "tasks.sensitivity",
+                "tasks.ml",
+                "tasks.ops",
+            ],
         )
     return _app
 
