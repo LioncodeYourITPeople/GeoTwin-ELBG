@@ -93,6 +93,8 @@ export function JobsPanel() {
   }, [statusFilter]);
 
   useEffect(() => {
+    // Intentional fetch on mount / filter change; refresh() owns loading state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
   }, [refresh]);
 
@@ -260,11 +262,19 @@ export function JobsPanel() {
                 return (
                   <tr
                     key={job.id}
+                    role="button"
+                    tabIndex={0}
                     className={cn(
                       "border-t border-border/60 cursor-pointer hover:bg-muted/30",
                       selectedId === job.id && "bg-muted/40",
                     )}
                     onClick={() => void onSelect(job)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        void onSelect(job);
+                      }
+                    }}
                   >
                     <td className="px-3 py-2 font-mono text-xs">{job.id}</td>
                     <td className="px-3 py-2">
@@ -288,14 +298,17 @@ export function JobsPanel() {
                     <td className="px-3 py-2 text-muted-foreground">{job.queue}</td>
                     <td className="px-3 py-2">{job.attempts}</td>
                     <td className="px-3 py-2">
-                      <div className="flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex flex-wrap gap-1">
                         {canCancel ? (
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             disabled={busyId === job.id}
-                            onClick={() => void onCancel(job.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onCancel(job.id);
+                            }}
                           >
                             <XCircle className="size-3.5" />
                             {t("cancel")}
@@ -307,7 +320,10 @@ export function JobsPanel() {
                             size="sm"
                             variant="outline"
                             disabled={busyId === job.id}
-                            onClick={() => void onRetry(job.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onRetry(job.id);
+                            }}
                           >
                             <RotateCcw className="size-3.5" />
                             {t("retry")}
