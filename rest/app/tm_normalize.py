@@ -523,3 +523,57 @@ def to_tm_sensitivity_run(raw: dict[str, Any]) -> dict[str, Any]:
         "sobolIndices": sobol_indices,
         "decisionBrief": decision_brief,
     }
+
+
+def to_tm_job(raw: dict[str, Any], *, detail: bool = False) -> dict[str, Any]:
+    """Map product job item/detail (snake_case) to TM camelCase."""
+    scheduled = pick(raw, "scheduled_at", "scheduledAt")
+    if hasattr(scheduled, "isoformat"):
+        scheduled = scheduled.isoformat().replace("+00:00", "Z")
+    item: dict[str, Any] = {
+        "id": pick(raw, "id"),
+        "status": pick(raw, "status") or "",
+        "taskName": pick(raw, "task_name", "taskName") or "",
+        "queue": pick(raw, "queue") or "default",
+        "priority": int(pick(raw, "priority") or 0),
+        "attempts": int(pick(raw, "attempts") or 0),
+        "scheduledAt": scheduled,
+        "abortRequested": bool(pick(raw, "abort_requested", "abortRequested") or False),
+        "args": pick(raw, "args") or {},
+        "lock": pick(raw, "lock"),
+        "queueingLock": pick(raw, "queueing_lock", "queueingLock"),
+    }
+    if detail or "result_available" in raw or "resultAvailable" in raw:
+        item["resultAvailable"] = bool(
+            pick(raw, "result_available", "resultAvailable") or False
+        )
+        item["resultRef"] = pick(raw, "result_ref", "resultRef")
+    return item
+
+
+def to_tm_job_result(raw: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "jobId": pick(raw, "job_id", "jobId", "id"),
+        "taskName": pick(raw, "task_name", "taskName") or "",
+        "status": pick(raw, "status") or "",
+        "result": pick(raw, "result"),
+    }
+
+
+def to_tm_job_action(raw: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "jobId": pick(raw, "job_id", "jobId", "id"),
+        "ok": bool(pick(raw, "ok")),
+        "status": pick(raw, "status"),
+        "detail": pick(raw, "detail"),
+    }
+
+
+def to_tm_worker_status(raw: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "running": bool(pick(raw, "running")),
+        "pid": pick(raw, "pid"),
+        "logFile": pick(raw, "log_file", "logFile") or "",
+        "stateDir": pick(raw, "state_dir", "stateDir") or "",
+        "jobsApp": pick(raw, "jobs_app", "jobsApp") or "",
+    }

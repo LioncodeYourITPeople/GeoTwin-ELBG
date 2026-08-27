@@ -13,6 +13,7 @@ from app.tm.deps import tm_authenticate
 from app.tm.files import Files
 from app.tm.governance import Governance
 from app.tm.health import Health
+from app.tm.jobs import Jobs
 from app.tm.map import Map
 from app.tm.ml import Ml
 from app.tm.ngsi_ld import NgsiLd
@@ -42,6 +43,7 @@ def build_tm_router() -> APIRouter:
         files=Files(),
         alerts=Alerts(),
         ml=Ml(),
+        jobs=Jobs(),
         scenarios=Scenarios(),
         sensitivity=Sensitivity(),
         governance=Governance(),

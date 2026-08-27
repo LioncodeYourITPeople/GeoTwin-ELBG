@@ -34,6 +34,12 @@ def test_tm_extended_capability_routes_exist():
         ("POST", "/api/tm/alerts/some-id/dismiss"),
         ("POST", "/api/tm/ml/jobs/train-lstm/run"),
         ("GET", "/api/tm/ml/jobs/train-lstm/runs"),
+        ("GET", "/api/tm/jobs"),
+        ("GET", "/api/tm/jobs/worker"),
+        ("GET", "/api/tm/jobs/1"),
+        ("GET", "/api/tm/jobs/1/result"),
+        ("POST", "/api/tm/jobs/1/cancel"),
+        ("POST", "/api/tm/jobs/1/retry"),
         ("GET", "/api/tm/map/layers/some-layer"),
         ("GET", "/api/tm/map/stations"),
         ("GET", "/api/tm/map/heatmap?metric=pm25"),
@@ -721,5 +727,61 @@ def test_tm_admin_users_get_patch_reset():
         assert reset_resp.status_code == 200
         assert reset_resp.json() == {"accepted": True}
         reset.assert_called_once()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_tm_jobs_list_and_worker_shape():
+    """GET /api/tm/jobs returns items envelope with camelCase fields."""
+    from types import SimpleNamespace
+    from app.dependencies.roles import RequireAdmin
+
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+    app.dependency_overrides[RequireAuthenticated] = _override_user("admin")
+    job = SimpleNamespace(
+        id=1,
+        status="todo",
+        task_name="scenarios:execute_scenario_run",
+        queue="default",
+        priority=0,
+        attempts=0,
+        scheduled_at=None,
+        abort_requested=False,
+        task_kwargs={"run_id": "run-1"},
+        lock=None,
+        queueing_lock=None,
+    )
+    try:
+        with (
+            patch("app.routers.jobs.get_app") as mock_get_app,
+            patch(
+                "app.routers.jobs.worker_status",
+                return_value={
+                    "running": True,
+                    "pid": 42,
+                    "log_file": "/tmp/jobs.log",
+                    "state_dir": "/tmp",
+                    "jobs_app": "tasks.app:app",
+                },
+            ),
+        ):
+            manager = SimpleNamespace(
+                list_jobs_async=AsyncMock(return_value=[job]),
+            )
+            mock_get_app.return_value = SimpleNamespace(job_manager=manager)
+            client = TestClient(app)
+            listed = client.get("/api/tm/jobs")
+            worker = client.get("/api/tm/jobs/worker")
+        assert listed.status_code == 200, listed.text
+        payload = listed.json()
+        assert "items" in payload
+        assert payload["total"] == 1
+        assert payload["items"][0]["id"] == 1
+        assert payload["items"][0]["taskName"] == "scenarios:execute_scenario_run"
+        assert "task_name" not in payload["items"][0]
+        assert worker.status_code == 200
+        assert worker.json()["running"] is True
+        assert worker.json()["pid"] == 42
+        assert worker.json()["logFile"] == "/tmp/jobs.log"
     finally:
         app.dependency_overrides.clear()

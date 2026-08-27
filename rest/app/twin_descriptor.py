@@ -28,6 +28,7 @@ TWIN_CAPABILITIES: tuple[str, ...] = (
     "catalog",
     "map",
     "ml",
+    "jobs",
     "scenarios",
     "sensitivity",
     "governance",

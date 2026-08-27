@@ -16,6 +16,7 @@ from adapter.files import mount_files
 from adapter.governance import mount_governance
 from adapter.health import mount_health
 from adapter.http import bind
+from adapter.jobs import mount_jobs
 from adapter.map import mount_map
 from adapter.ml import mount_ml
 from adapter.ngsi_ld import mount_ngsi_ld
@@ -35,6 +36,7 @@ OPTIONAL_CAPABILITIES: tuple[tuple[str, str], ...] = (
     ("files", "files"),
     ("alerts", "alerts"),
     ("ml", "ml"),
+    ("jobs", "jobs"),
     ("scenarios", "scenarios"),
     ("sensitivity", "sensitivity"),
     ("governance", "governance"),
@@ -76,6 +78,7 @@ def create_router(
     files: Any | None = None,
     alerts: Any | None = None,
     ml: Any | None = None,
+    jobs: Any | None = None,
     scenarios: Any | None = None,
     sensitivity: Any | None = None,
     governance: Any | None = None,
@@ -102,6 +105,7 @@ def create_router(
         files=files,
         alerts=alerts,
         ml=ml,
+        jobs=jobs,
         scenarios=scenarios,
         sensitivity=sensitivity,
         governance=governance,
@@ -140,6 +144,8 @@ def create_router(
         mount_alerts(add, alerts)
     if ml is not None:
         mount_ml(add, ml)
+    if jobs is not None:
+        mount_jobs(add, jobs)
     if scenarios is not None:
         mount_scenarios(add, scenarios)
     if sensitivity is not None:

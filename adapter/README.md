@@ -80,6 +80,7 @@ Pass a handler object to mount that capability. Omit it for 404 (and it will not
 | `files` | `files` | `probe` (`head`, `get`, `put`, `delete` optional) |
 | `alerts` | `alerts` | `active`, `get`, `acknowledge`, `dismiss` (`create_proposal` optional) |
 | `ml` | `ml` | `list_jobs`, `run_job`, `list_runs`, `get_run`, `inference_status`, `run_inference`, `model_versions`, `promote_version` |
+| `jobs` | `jobs` | `list`, `worker_status`, `get`, `result`, `cancel`, `retry` |
 | `scenarios` | `scenarios` | `readiness`, `run`, `list_runs`, `get_run`, `compare` (`export` optional) |
 | `sensitivity` | `sensitivity` | `run`, `list_runs`, `get_run` (`export` optional) |
 | `governance` | `governance` | `list_proposals`, `create_proposal`, `get_proposal`, `decide`, `list_notifications` |
