@@ -80,15 +80,25 @@ async function runMlAction(action: MlJobAction, body: string): Promise<MlJobResu
     cache: "no-store",
   });
 
-  const durationMs = Math.round(performance.now() - started);
   const contentType = response.headers.get("content-type");
   const raw = await response.text();
+  let bodyOut = raw;
 
+  if (response.ok && action.method === "POST" && raw) {
+    const parsed = JSON.parse(raw) as unknown;
+    const { resolveQueuedResult } = await import("@/lib/job-tracker");
+    const resolved = await resolveQueuedResult(parsed);
+    if (resolved.enqueued) {
+      bodyOut = JSON.stringify(resolved.result ?? {}, null, 2);
+    }
+  }
+
+  const durationMs = Math.round(performance.now() - started);
   return {
     status: response.status,
     statusText: response.statusText,
     durationMs,
-    body: raw,
+    body: bodyOut,
     contentType,
   };
 }

@@ -30,7 +30,7 @@ After cloning, bring the full local stack up with:
 # or: make setup
 ```
 
-This creates `.env` / `dashboard/.env.local` if missing, starts Postgres + Garage + Scorpio, applies migrations, configures Garage and Keycloak, then runs the API and dashboard. Use Ctrl+C (or `./setup down`) to stop.
+This creates `.env` / `dashboard/.env.local` if missing, starts Postgres + Garage + Scorpio, applies migrations, configures Garage and Keycloak, then runs the API, **jobs worker** (async scenario runs), and dashboard. Use Ctrl+C (or `./setup down`) to stop.
 
 ```bash
 ./setup up -d    # background (logs under .setup-logs/)
@@ -49,6 +49,7 @@ make garage.setup
 make keycloak.up && make keycloak.wait && make keycloak.setup
 make dashboard.install
 make dev.backend      # http://localhost:8000/docs
+make jobs.start       # background worker for async scenario runs (optional if not using ./setup)
 make dev.dashboard    # http://localhost:3000
 ```
 

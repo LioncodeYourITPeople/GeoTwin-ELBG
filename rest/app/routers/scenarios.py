@@ -6,7 +6,7 @@ import asyncio
 from pathlib import Path
 from typing import Annotated, Any, Callable, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import HTMLResponse, Response
 
 from auth.models import User
@@ -16,7 +16,12 @@ from ml.fastapi import ml_http_exception
 from ml.sensitivity.orchestrator import run_sensitivity_study, sensitivity_config
 from ml.sensitivity.covariates import check_sensitivity_covariate_readiness
 from ml.sensitivity.problem import problem_from_specs
-from ml.sensitivity.runs import get_sensitivity_study, list_sensitivity_studies
+from ml.sensitivity.runs import (
+    SensitivityStudy,
+    get_sensitivity_study,
+    list_sensitivity_studies,
+    persist_sensitivity_study,
+)
 from ml.whatif.compare import compare_scenario_runs
 from ml.whatif.config import WhatIfConfig
 from ml.whatif.interventions import (
@@ -61,6 +66,8 @@ from app.schemas.scenarios import (
     OATCurveResponse,
     SobolResultResponse,
 )
+from tasks.scenarios import execute_scenario_run
+from tasks.sensitivity import execute_sensitivity_study
 
 router = APIRouter(prefix="/scenarios", tags=["ml-scenarios"])
 
@@ -118,7 +125,12 @@ def _whatif_config_from_request(
     )
 
 
-def _run_to_response(run, *, warnings: list[str] | None = None) -> ScenarioRunResponse:
+def _run_to_response(
+    run,
+    *,
+    warnings: list[str] | None = None,
+    job_id: int | None = None,
+) -> ScenarioRunResponse:
     merged_warnings = list(run.warnings or warnings or [])
     return ScenarioRunResponse(
         run_id=run.run_id,
@@ -133,6 +145,7 @@ def _run_to_response(run, *, warnings: list[str] | None = None) -> ScenarioRunRe
         impacts=run.impacts,
         baseline_metrics=run.baseline_metrics,
         scenario_metrics=run.scenario_metrics,
+        job_id=job_id,
     )
 
 
@@ -144,7 +157,16 @@ def _start_scenario_run(
     config = _whatif_config_from_request(request, pilot_cases=pilot_cases)
     if not config.scenario.name:
         raise ValueError("scenario name is required")
-    run = ScenarioRun.start(config.scenario.name, config.scenario.to_dict())
+    definition = {
+        **config.scenario.to_dict(),
+        "pilot_cases": list(pilot_cases),
+        "forecast_horizons_hours": list(config.forecast_horizons_hours),
+        "lstm_model_dir": str(config.lstm_model_dir),
+        "rf_model_dir": str(config.rf_model_dir),
+        "dataset_dir": str(config.dataset_dir),
+        "history_days": config.history_days,
+    }
+    run = ScenarioRun.start(config.scenario.name, definition)
     persist_scenario_run(run)
     return config, run
 
@@ -197,7 +219,6 @@ async def get_scenario_readiness(
 @router.post("/run", response_model=ScenarioRunResponse)
 async def run_scenario(
     request: ScenarioRunRequest,
-    background_tasks: BackgroundTasks,
     _user: Annotated[User, Depends(RequireAuthenticated)],
     sync: bool = Query(
         False,
@@ -218,8 +239,8 @@ async def run_scenario(
         result = await _run_in_thread(_execute_scenario_pipeline, config, run)
         return _run_to_response(result.run, warnings=result.warnings)
 
-    background_tasks.add_task(_execute_scenario_pipeline, config, run)
-    return _run_to_response(run)
+    job_id = await execute_scenario_run.defer_async(run_id=run.run_id)
+    return _run_to_response(run, job_id=job_id)
 
 
 @router.get("/runs", response_model=ScenarioRunListResponse)
@@ -357,7 +378,12 @@ async def export_scenario_comparison(
     )
 
 
-def _study_to_response(study, *, warnings: list[str] | None = None) -> SensitivityStudyResponse:
+def _study_to_response(
+    study,
+    *,
+    warnings: list[str] | None = None,
+    job_id: int | None = None,
+) -> SensitivityStudyResponse:
     if hasattr(study, "study"):
         study_obj = study.study
         extra_warnings = list(getattr(study, "warnings", []) or [])
@@ -390,6 +416,7 @@ def _study_to_response(study, *, warnings: list[str] | None = None) -> Sensitivi
         ],
         rankings=[FactorRankingResponse(**item) for item in study_obj.rankings],
         summary=SensitivitySummaryResponse(**summary) if summary else None,
+        job_id=job_id,
     )
 
 
@@ -449,13 +476,37 @@ async def get_sensitivity_covariate_readiness(
 async def run_sensitivity_study_endpoint(
     request: SensitivityStudyRequest,
     _user: Annotated[User, Depends(RequireAuthenticated)],
+    sync: bool = Query(
+        False,
+        description="Block until the study finishes (for tests/CLI). Default: start async.",
+    ),
 ) -> SensitivityStudyResponse:
     pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
-    return await _run_in_thread(
-        _execute_sensitivity,
-        request,
-        pilot_cases=pilot_cases,
+    if sync:
+        return await _run_in_thread(
+            _execute_sensitivity,
+            request,
+            pilot_cases=pilot_cases,
+        )
+
+    specs = [item.model_dump() for item in request.parameters]
+    problem = problem_from_specs(
+        specs,
+        output_metric=request.output_metric,  # type: ignore[arg-type]
+        reference_value=request.reference_percent,
     )
+    study = SensitivityStudy.start(
+        name=request.name,
+        problem=problem.to_dict(),
+        methods=list(request.methods),
+    )
+    persist_sensitivity_study(study)
+    job_id = await execute_sensitivity_study.defer_async(
+        study_id=study.study_id,
+        payload=request.model_dump(mode="json"),
+        pilot_cases=list(pilot_cases),
+    )
+    return _study_to_response(study, job_id=job_id)
 
 
 @router.get("/sensitivity/studies", response_model=SensitivityStudyListResponse)

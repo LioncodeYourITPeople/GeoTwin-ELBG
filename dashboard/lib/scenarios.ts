@@ -296,6 +296,8 @@ export async function fetchScenarioReadiness(): Promise<ScenarioReadiness> {
 
 const TERMINAL_SCENARIO_STATUSES = new Set(["success", "partial", "failed"]);
 
+export { TERMINAL_SCENARIO_STATUSES };
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     window.setTimeout(resolve, ms);
@@ -314,7 +316,7 @@ function parseScenarioError(raw: string, status: number): string {
   }
 }
 
-async function waitForScenarioRun(
+export async function waitForScenarioRun(
   runId: string,
   options?: { intervalMs?: number; timeoutMs?: number },
 ): Promise<import("@/lib/scenario-types").ScenarioRun> {
@@ -335,6 +337,7 @@ async function waitForScenarioRun(
   );
 }
 
+/** Start a scenario run and return immediately (fire-and-forget). Poll with waitForScenarioRun. */
 export async function runScenario(request: ScenarioRunRequest): Promise<import("@/lib/scenario-types").ScenarioRun> {
   const response = await fetch("/api/backend/api/ml/scenarios/run", {
     method: "POST",
@@ -351,11 +354,7 @@ export async function runScenario(request: ScenarioRunRequest): Promise<import("
         : message || `Scenario run failed (${response.status})`,
     );
   }
-  const started = JSON.parse(raw) as import("@/lib/scenario-types").ScenarioRun;
-  if (TERMINAL_SCENARIO_STATUSES.has(started.status)) {
-    return started;
-  }
-  return waitForScenarioRun(started.run_id);
+  return JSON.parse(raw) as import("@/lib/scenario-types").ScenarioRun;
 }
 
 export function isScenarioProxyTimeoutError(message: string | null | undefined): boolean {
@@ -483,7 +482,23 @@ export async function runSensitivityStudy(
       await parseApiError(response, `Sensitivity study failed (${response.status})`),
     );
   }
-  return (await response.json()) as SensitivityStudyResponse;
+  const started = (await response.json()) as SensitivityStudyResponse;
+  if (TERMINAL_SCENARIO_STATUSES.has(started.status)) {
+    return started;
+  }
+  const intervalMs = 3_000;
+  const timeoutMs = 4 * 60 * 60 * 1000;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await sleep(intervalMs);
+    const detail = await fetchSensitivityStudy(started.study_id);
+    if (TERMINAL_SCENARIO_STATUSES.has(detail.status)) {
+      return detail;
+    }
+  }
+  throw new Error(
+    `Sensitivity study ${started.study_id} did not finish within ${Math.round(timeoutMs / 60_000)} minutes.`,
+  );
 }
 
 export async function fetchSensitivityStudies(): Promise<SensitivityStudyListResponse> {

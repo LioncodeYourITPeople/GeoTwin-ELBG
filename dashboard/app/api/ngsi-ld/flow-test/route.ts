@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { backendJson } from "@/lib/backend";
-import type { FlowTestReport } from "@/lib/ngsi-types";
 import { userIsAdmin } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/session";
 
@@ -15,7 +14,7 @@ export async function POST() {
   }
 
   try {
-    const report = await backendJson<FlowTestReport>("/api/ngsi-ld/flow-test", {
+    const report = await backendJson<unknown>("/api/ngsi-ld/flow-test", {
       method: "POST",
     });
     return NextResponse.json(report);

@@ -58,13 +58,20 @@ def run_sensitivity_study(
     oat_steps: int = 11,
     sobol_samples: int = 64,
     ranking_method: str = "combined",
+    existing_study: SensitivityStudy | None = None,
 ) -> SensitivityStudyResult:
     """Run OAT and/or Sobol sensitivity analysis and persist results."""
-    study = SensitivityStudy.start(
+    study = existing_study or SensitivityStudy.start(
         name=name,
         problem=problem.to_dict(),
         methods=list(methods),
     )
+    if existing_study is not None:
+        study.name = name
+        study.problem = problem.to_dict()
+        study.methods = list(methods)
+        study.status = "running"
+        study.finished_at = None
     result = SensitivityStudyResult(study=study)
 
     logger.info("Starting sensitivity study_id=%s name=%s", study.study_id, name)

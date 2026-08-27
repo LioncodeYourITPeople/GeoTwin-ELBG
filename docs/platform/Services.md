@@ -12,6 +12,7 @@ flowchart TB
     API[FastAPI REST :8000]
     Dash[Next.js dashboard :3000]
     Cron[Ingestion scheduler]
+    JobsWorker[Jobs worker]
   end
 
   subgraph core [Core infrastructure]
@@ -54,6 +55,7 @@ flowchart TB
   MapAPI --> PG
   MapAPI --> Garage
   Cron --> API
+  JobsWorker --> PG
   Pipelines[Bonobo pipelines] --> Scorpio
   Pipelines --> PG
   Pipelines --> Garage
@@ -102,6 +104,7 @@ Optional Kafka overlay (`docker/scorpio/compose.kafka.yml`, started via `make sc
 
 UI locales (cookie `NEXT_LOCALE`): **en**, **el**, **bg**. Help manuals: [user-manuals/en/](../user-manuals/en/), [user-manuals/el/](../user-manuals/el/), [user-manuals/bg/](../user-manuals/bg/) (dashboard `/help`).
 | **Ingestion scheduler** | — | Cron-driven pipeline, ML, and municipal report jobs | `make cron.start` |
+| **Jobs worker** | — | Procrastinate worker: executes async scenario runs deferred by the API | `make jobs.start` (background) or `make jobs.worker` (foreground) |
 
 The **open data catalog** is served by the REST API (DCAT-AP 3.0 export from `catalog/datasets.yaml`). There is no separate catalog container or sync job — the manifest is read at request time.
 
@@ -221,6 +224,11 @@ make keycloak.up.solo      # stops Scorpio first, then Keycloak
 | `make cron.status` | Scheduler status (JSON) |
 | `make cron.list` | Scheduled jobs table |
 | `make cron.run-now JOB=cams` | Run one scheduled job immediately (`municipal-reports`, `ml-train`, …) |
+| `make jobs.worker` | Procrastinate worker (foreground) |
+| `make jobs.start` | Procrastinate worker (background, `.geotwin/jobs.pid`) |
+| `make jobs.stop` | Stop background Procrastinate worker |
+| `make jobs.status` | Worker status (JSON) |
+| `make jobs.schema` | Apply Procrastinate schema to Postgres |
 
 Health / setup checks:
 

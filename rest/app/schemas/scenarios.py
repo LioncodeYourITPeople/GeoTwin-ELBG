@@ -64,6 +64,7 @@ class ScenarioRunResponse(BaseModel):
     impacts: list[ImpactSummaryResponse] = Field(default_factory=list)
     baseline_metrics: dict[str, Any] = Field(default_factory=dict)
     scenario_metrics: dict[str, Any] = Field(default_factory=dict)
+    job_id: int | None = None
 
 
 class ScenarioRunDetailResponse(ScenarioRunResponse):
@@ -248,6 +249,7 @@ class SensitivityStudyResponse(BaseModel):
     quantified_impacts: list[QuantifiedImpactResponse] = Field(default_factory=list)
     rankings: list[FactorRankingResponse] = Field(default_factory=list)
     summary: SensitivitySummaryResponse | None = None
+    job_id: int | None = None
 
 
 class SensitivityStudySummaryResponse(BaseModel):

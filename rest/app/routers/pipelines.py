@@ -4,7 +4,7 @@ import asyncio
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from auth.models import User
@@ -13,6 +13,9 @@ from pipelines.backfill.orchestrator import BackfillResult, run_backfill
 from pipelines.run import list_graph_names, run_graph
 
 from app.dependencies.roles import RequireAdmin
+from app.schemas.jobs import JobEnqueueResponse
+from tasks.ops import run_backfill as defer_backfill
+from tasks.ops import run_pipeline_graph
 
 router = APIRouter(prefix="/pipelines", tags=["pipelines"])
 
@@ -102,9 +105,11 @@ async def list_pipelines(
     return PipelineListResponse(graphs=graphs)
 
 
-def _parse_backfill_datetime(value: datetime | None) -> datetime | None:
+def _parse_backfill_datetime(value: datetime | str | None) -> datetime | None:
     if value is None:
         return None
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
     return value.astimezone(UTC)
@@ -131,6 +136,7 @@ def _backfill_response(config: BackfillConfig, result: BackfillResult) -> Backfi
     if result.static is not None:
         static_summary = BackfillSourceSummary(
             graphs_run=list(result.static.graphs_run),
+            entities_loaded=result.static.entities_loaded,
         )
     sentinel_summary = None
     if result.sentinel is not None:
@@ -138,15 +144,17 @@ def _backfill_response(config: BackfillConfig, result: BackfillResult) -> Backfi
             windows_processed=result.sentinel.windows_processed,
             items_loaded=result.sentinel.items_loaded,
         )
-
+    status_value: Literal["completed", "completed_with_errors"] = (
+        "completed_with_errors" if result.errors else "completed"
+    )
     return BackfillResponse(
-        status="completed_with_errors" if result.errors else "completed",
+        status=status_value,
         started_at=result.started_at,
         finished_at=result.finished_at,
         until=config.until,
         end=config.end,
-        sources=list(config.normalized_sources()),
-        errors=result.errors,
+        sources=list(config.sources),
+        errors=list(result.errors),
         cams=cams_summary,
         cams_weather=cams_weather_summary,
         static=static_summary,
@@ -155,11 +163,12 @@ def _backfill_response(config: BackfillConfig, result: BackfillResult) -> Backfi
     )
 
 
-@router.post("/backfill", response_model=BackfillResponse)
+@router.post("/backfill")
 async def backfill_sources(
     body: BackfillRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> BackfillResponse:
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> BackfillResponse | JobEnqueueResponse:
     try:
         config = BackfillConfig.from_cli(
             until=_parse_backfill_datetime(body.until),
@@ -175,6 +184,14 @@ async def backfill_sources(
             detail=str(exc),
         ) from exc
 
+    if not sync:
+        job_id = await defer_backfill.defer_async(payload=body.model_dump(mode="json"))
+        return JobEnqueueResponse(
+            job_id=job_id,
+            task="pipelines:run_backfill",
+            action="backfill",
+        )
+
     try:
         result = await asyncio.to_thread(run_backfill, config)
     except Exception as exc:
@@ -186,15 +203,24 @@ async def backfill_sources(
     return _backfill_response(config, result)
 
 
-@router.post("/{graph_name}", response_model=PipelineRunResponse)
+@router.post("/{graph_name}")
 async def run_pipeline(
     graph_name: str,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> PipelineRunResponse:
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> PipelineRunResponse | JobEnqueueResponse:
     if graph_name not in list_graph_names():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Unknown pipeline graph: {graph_name}",
+        )
+
+    if not sync:
+        job_id = await run_pipeline_graph.defer_async(graph_name=graph_name)
+        return JobEnqueueResponse(
+            job_id=job_id,
+            task="pipelines:run_pipeline_graph",
+            action=graph_name,
         )
 
     try:

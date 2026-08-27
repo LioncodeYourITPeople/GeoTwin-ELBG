@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any
-
-from fastapi import BackgroundTasks
 
 from adapter import TmContext
 
@@ -74,15 +71,11 @@ class Scenarios:
         }
         request = ScenarioRunRequest.model_validate(request_data)
         sync = ctx.query_bool("sync")
-        background_tasks = BackgroundTasks()
         product = await scenarios_mod.run_scenario(
             request=request,
-            background_tasks=background_tasks,
             _user=user,
             sync=sync,
         )
-        if not sync and background_tasks.tasks:
-            asyncio.create_task(background_tasks())
         return to_tm_scenario_run(dump(product))
 
     async def list_runs(self, ctx: TmContext) -> dict[str, Any]:

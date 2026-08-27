@@ -67,25 +67,50 @@ async function runAction(action: ApiTestAction): Promise<ApiTestResult> {
     cache: "no-store",
   });
 
-  const durationMs = Math.round(performance.now() - started);
   const contentType = response.headers.get("content-type");
 
   if (action.method === "HEAD" || response.status === 204) {
     return {
       status: response.status,
       statusText: response.statusText,
-      durationMs,
+      durationMs: Math.round(performance.now() - started),
       body: "",
       contentType,
     };
   }
 
   const raw = await response.text();
+  let bodyOut = formatBody(raw, contentType);
+
+  if (response.ok && action.method === "POST" && action.slow && raw) {
+    const parsed = JSON.parse(raw) as unknown;
+    const { resolveQueuedResult } = await import("@/lib/job-tracker");
+    try {
+      const resolved = await resolveQueuedResult(parsed);
+      if (resolved.enqueued) {
+        bodyOut = formatBody(JSON.stringify(resolved.result ?? {}), "application/json");
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      bodyOut = formatBody(
+        JSON.stringify({ ok: false, error: message }, null, 2),
+        "application/json",
+      );
+      return {
+        status: 500,
+        statusText: "Job Failed",
+        durationMs: Math.round(performance.now() - started),
+        body: bodyOut,
+        contentType: "application/json",
+      };
+    }
+  }
+
   return {
     status: response.status,
     statusText: response.statusText,
-    durationMs,
-    body: formatBody(raw, contentType),
+    durationMs: Math.round(performance.now() - started),
+    body: bodyOut,
     contentType,
   };
 }

@@ -50,6 +50,7 @@ down() {
     cd "$ROOT"
     INFO "Stopping all services..."
     _kill_component api
+    _kill_component jobs_worker
     _kill_component dashboard
     make keycloak.down || true
     make infra.down || true
@@ -89,6 +90,9 @@ up() {
     INFO "Starting API..."
     _start_bg api "$detached" make dev.backend
     _wait_http "http://127.0.0.1:${api_port}/health" "API"
+
+    INFO "Starting jobs worker..."
+    _start_bg jobs_worker "$detached" make jobs.worker
 
     INFO "Starting Dashboard..."
     _start_bg dashboard "$detached" make dev.dashboard

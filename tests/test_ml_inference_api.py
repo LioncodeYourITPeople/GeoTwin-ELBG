@@ -43,7 +43,7 @@ def test_inference_run_for_admin():
         ):
             client = TestClient(app)
             response = client.post(
-                "/api/ml/inference/run",
+                "/api/ml/inference/run?sync=true",
                 json={"publish": True},
             )
         assert response.status_code == 200
@@ -63,7 +63,7 @@ def test_inference_forecast_mode():
             return_value=_sample_pipeline_result(),
         ) as mock_run:
             client = TestClient(app)
-            response = client.post("/api/ml/inference/forecast", json={})
+            response = client.post("/api/ml/inference/forecast?sync=true", json={})
         assert response.status_code == 200
         config = mock_run.call_args[0][0]
         assert config.mode == "lstm"

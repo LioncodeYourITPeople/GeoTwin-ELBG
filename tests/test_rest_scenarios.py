@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -113,7 +113,8 @@ def test_scenario_run_maps_model_not_found_to_503() -> None:
 def test_scenario_run_starts_async_by_default() -> None:
     app.dependency_overrides[RequireAuthenticated] = _override_user("researcher")
     try:
-        with patch("app.routers.scenarios._execute_scenario_pipeline"):
+        with patch("app.routers.scenarios.execute_scenario_run") as mock_task:
+            mock_task.defer_async = AsyncMock(return_value=7)
             client = TestClient(app)
             response = client.post(
                 "/api/ml/scenarios/run",
@@ -131,6 +132,8 @@ def test_scenario_run_starts_async_by_default() -> None:
         assert payload["status"] == "running"
         assert payload["finished_at"] is None
         assert payload["run_id"]
+        assert payload["job_id"] == 7
+        mock_task.defer_async.assert_called_once()
     finally:
         app.dependency_overrides.clear()
 

@@ -52,6 +52,7 @@ export type ScenarioRun = {
   impacts: ImpactSummary[];
   baseline_metrics: Record<string, unknown>;
   scenario_metrics: Record<string, unknown>;
+  job_id?: number | null;
 };
 
 export type ScenarioRunDetail = ScenarioRun & {
@@ -188,6 +189,7 @@ export type SensitivityStudyResponse = {
   quantified_impacts: QuantifiedImpact[];
   rankings: FactorRanking[];
   summary: SensitivitySummary | null;
+  job_id?: number | null;
 };
 
 export type SensitivityStudySummary = {

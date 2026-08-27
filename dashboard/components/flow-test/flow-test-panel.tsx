@@ -150,8 +150,10 @@ export function FlowTestPanel({
         }
         throw new Error(message);
       }
-      const payload = (await response.json()) as FlowTestReport;
-      setReport(payload);
+      const payload = (await response.json()) as unknown;
+      const { resolveQueuedResult } = await import("@/lib/job-tracker");
+      const resolved = await resolveQueuedResult<FlowTestReport>(payload);
+      setReport(resolved.result);
       await loadStatus();
     } catch (runError) {
       setError(

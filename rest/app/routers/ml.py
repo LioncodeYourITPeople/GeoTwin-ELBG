@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from auth.models import User
 from auth.pilot_scope import allowed_pilot_cases, intersect_pilot_cases
@@ -46,6 +46,7 @@ from ml.inference.orchestrator import inference_status, run_inference_pipeline
 from ml.inference.runs import get_inference_run, list_inference_runs
 
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated
+from app.schemas.jobs import JobEnqueueResponse
 from app.schemas.ml import (
     ArtifactStatusResponse,
     BacktestLstmResponse,
@@ -78,8 +79,23 @@ from app.schemas.ml import (
     TrainRandomForestResponse,
     TuneLstmResponse,
 )
+from tasks.ml import run_ml_action
 
 router = APIRouter(prefix="/ml", tags=["ml"])
+
+
+async def _enqueue_ml(
+    action: str,
+    payload: dict[str, Any],
+    *,
+    pilot_cases: tuple[str, ...] | None = None,
+) -> JobEnqueueResponse:
+    job_id = await run_ml_action.defer_async(
+        action=action,
+        payload=payload,
+        pilot_cases=list(pilot_cases) if pilot_cases is not None else None,
+    )
+    return JobEnqueueResponse(job_id=job_id, task="ml:run_ml_action", action=action)
 
 _ML_JOBS: tuple[MlJobInfo, ...] = (
     MlJobInfo(
@@ -394,13 +410,20 @@ async def list_ml_jobs(
     return MlJobListResponse(jobs=list(_ML_JOBS))
 
 
-@router.post("/datasets/build", response_model=BuildDatasetResponse)
+@router.post("/datasets/build")
 async def build_dataset(
     request: BuildDatasetRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> BuildDatasetResponse:
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> BuildDatasetResponse | JobEnqueueResponse:
     pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
-    return await _run_in_thread(_run_build_dataset, request, pilot_cases=pilot_cases)
+    if sync:
+        return await _run_in_thread(_run_build_dataset, request, pilot_cases=pilot_cases)
+    return await _enqueue_ml(
+        "build-dataset",
+        request.model_dump(mode="json"),
+        pilot_cases=pilot_cases,
+    )
 
 
 @router.get("/datasets/status", response_model=ArtifactStatusResponse)
@@ -410,36 +433,48 @@ async def dataset_status(
     return _artifact_status(training_dataset_dir() / "dataset_manifest.json")
 
 
-@router.post("/models/lstm/train", response_model=TrainLstmResponse)
+@router.post("/models/lstm/train")
 async def train_lstm_model(
     request: TrainLstmRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> TrainLstmResponse:
-    return await _run_in_thread(_run_train_lstm, request)
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> TrainLstmResponse | JobEnqueueResponse:
+    if sync:
+        return await _run_in_thread(_run_train_lstm, request)
+    return await _enqueue_ml("train-lstm", request.model_dump(mode="json"))
 
 
-@router.post("/models/lstm/tune", response_model=TuneLstmResponse)
+@router.post("/models/lstm/tune")
 async def tune_lstm_model(
     request: LstmTuneRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> TuneLstmResponse:
-    return await _run_in_thread(_run_tune_lstm, request)
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> TuneLstmResponse | JobEnqueueResponse:
+    if sync:
+        return await _run_in_thread(_run_tune_lstm, request)
+    return await _enqueue_ml("tune-lstm", request.model_dump(mode="json"))
 
 
-@router.post("/models/lstm/evaluate", response_model=EvaluateLstmResponse)
+@router.post("/models/lstm/evaluate")
 async def evaluate_lstm_model(
     request: LstmPathsRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> EvaluateLstmResponse:
-    return await _run_in_thread(_run_evaluate_lstm, request)
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> EvaluateLstmResponse | JobEnqueueResponse:
+    if sync:
+        return await _run_in_thread(_run_evaluate_lstm, request)
+    return await _enqueue_ml("evaluate-lstm", request.model_dump(mode="json"))
 
 
-@router.post("/models/lstm/backtest", response_model=BacktestLstmResponse)
+@router.post("/models/lstm/backtest")
 async def backtest_lstm_model(
     request: LstmPathsRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> BacktestLstmResponse:
-    return await _run_in_thread(_run_backtest_lstm, request)
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> BacktestLstmResponse | JobEnqueueResponse:
+    if sync:
+        return await _run_in_thread(_run_backtest_lstm, request)
+    return await _enqueue_ml("backtest-lstm", request.model_dump(mode="json"))
 
 
 @router.get("/models/lstm/status", response_model=ArtifactStatusResponse)
@@ -454,28 +489,37 @@ async def lstm_model_status(
     return _artifact_status(manifest_path)
 
 
-@router.post("/models/random-forest/train", response_model=TrainRandomForestResponse)
+@router.post("/models/random-forest/train")
 async def train_random_forest_model(
     request: TrainRandomForestRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> TrainRandomForestResponse:
-    return await _run_in_thread(_run_train_random_forest, request)
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> TrainRandomForestResponse | JobEnqueueResponse:
+    if sync:
+        return await _run_in_thread(_run_train_random_forest, request)
+    return await _enqueue_ml("train-random-forest", request.model_dump(mode="json"))
 
 
-@router.post("/models/random-forest/evaluate", response_model=EvaluateRandomForestResponse)
+@router.post("/models/random-forest/evaluate")
 async def evaluate_random_forest_model(
     request: RandomForestPathsRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> EvaluateRandomForestResponse:
-    return await _run_in_thread(_run_evaluate_random_forest, request)
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> EvaluateRandomForestResponse | JobEnqueueResponse:
+    if sync:
+        return await _run_in_thread(_run_evaluate_random_forest, request)
+    return await _enqueue_ml("evaluate-random-forest", request.model_dump(mode="json"))
 
 
-@router.post("/models/random-forest/score", response_model=ScoreRandomForestResponse)
+@router.post("/models/random-forest/score")
 async def score_random_forest_model(
     request: ScoreRandomForestRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> ScoreRandomForestResponse:
-    return await _run_in_thread(_run_score_random_forest, request)
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> ScoreRandomForestResponse | JobEnqueueResponse:
+    if sync:
+        return await _run_in_thread(_run_score_random_forest, request)
+    return await _enqueue_ml("score-random-forest", request.model_dump(mode="json"))
 
 
 @router.get("/models/random-forest/status", response_model=ArtifactStatusResponse)
@@ -649,34 +693,55 @@ def _run_inference(
     return _pipeline_to_response(result)
 
 
-@router.post("/inference/run", response_model=InferenceRunResponse)
+@router.post("/inference/run")
 async def run_inference(
     request: InferenceRunRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> InferenceRunResponse:
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> InferenceRunResponse | JobEnqueueResponse:
     request = InferenceRunRequest(**{**request.model_dump(), "mode": "full"})
     pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
-    return await _run_in_thread(_run_inference, request, pilot_cases=pilot_cases)
+    if sync:
+        return await _run_in_thread(_run_inference, request, pilot_cases=pilot_cases)
+    return await _enqueue_ml(
+        "inference-run",
+        request.model_dump(mode="json"),
+        pilot_cases=pilot_cases,
+    )
 
 
-@router.post("/inference/forecast", response_model=InferenceRunResponse)
+@router.post("/inference/forecast")
 async def run_inference_forecast(
     request: InferenceRunRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> InferenceRunResponse:
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> InferenceRunResponse | JobEnqueueResponse:
     request = InferenceRunRequest(**{**request.model_dump(), "mode": "lstm"})
     pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
-    return await _run_in_thread(_run_inference, request, pilot_cases=pilot_cases)
+    if sync:
+        return await _run_in_thread(_run_inference, request, pilot_cases=pilot_cases)
+    return await _enqueue_ml(
+        "inference-forecast",
+        request.model_dump(mode="json"),
+        pilot_cases=pilot_cases,
+    )
 
 
-@router.post("/inference/score", response_model=InferenceRunResponse)
+@router.post("/inference/score")
 async def run_inference_score(
     request: InferenceRunRequest,
     _user: Annotated[User, Depends(RequireAdmin)],
-) -> InferenceRunResponse:
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> InferenceRunResponse | JobEnqueueResponse:
     request = InferenceRunRequest(**{**request.model_dump(), "mode": "rf"})
     pilot_cases = _scoped_pilot_cases(_user, request.pilot_cases)
-    return await _run_in_thread(_run_inference, request, pilot_cases=pilot_cases)
+    if sync:
+        return await _run_in_thread(_run_inference, request, pilot_cases=pilot_cases)
+    return await _enqueue_ml(
+        "inference-score",
+        request.model_dump(mode="json"),
+        pilot_cases=pilot_cases,
+    )
 
 
 @router.get("/inference/runs", response_model=InferenceRunListResponse)
