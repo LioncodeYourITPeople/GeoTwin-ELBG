@@ -19,6 +19,10 @@ Working log of GeoTwin against the MIMs Plus requirements we are checking. Numbe
 | MIM2 Representing Data | 1 | 2b. Extend closest standard when needed | **met** |
 | MIM2 Representing Data | 1 | 3. Support Accessing and Interlinking MIMs | **met** |
 | MIM2 Representing Data | 2. Transformable to a common data model | 1. Explicit, documented, catalogued models | **met** |
+| MIM2 Representing Data | 3. Open standardised serialisation | 1. At least one machine-readable open format | **met** |
+| MIM2 Representing Data | 3 | 2. Documentation sufficient for independent interpreters | **met** |
+| MIM2 Representing Data | 3 | 3. Multi-format serialisations preserve meaning | **met** |
+| MIM2 Representing Data | 3 | 4. Validation via open schemas / constraints | **met** |
 
 Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims-plus-version-8-2025).
 
@@ -425,3 +429,122 @@ Different data models for the same entity that are used within a common data sha
 
 - Capability 1 Requirement 1
 - [ingestion/README.md](../ingestion/README.md)
+
+### Capability 3: Open standardised serialisation
+
+Data models can be serialised in open, standardised data formats so that data can be exchanged and interpreted consistently by different tools and implementations.
+
+#### Requirement 1. At least one machine-readable open serialisation
+
+> Each data model used shall have at least one defined machine-readable serialisation in an open, publicly available and implementation-independent data format.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** Every core entity model is serialised as NGSI-LD JSON-LD — an open, public, implementation-independent format (ETSI GS CIM 009 / W3C JSON-LD). That satisfies the SHALL (at least one). REST also exposes JSON for the same payloads.
+
+**Evidence**
+
+- Entity builders emit NGSI-LD Property/GeoProperty JSON (`storage/broker/smart_models.py`) with `@context` (`json_ld.py`).
+- Scorpio exchange uses `Content-Type` / `Accept: application/ld+json` (`storage/broker/service.py`, `client.py`).
+- Public/authenticated REST returns the same entities as JSON (`/api/open/ngsi-ld/*`, `/api/ngsi-ld/*`).
+- Catalog distributions declare `application/ld+json` / `application/json` / `application/geo+json` (`catalog/datasets.yaml`).
+- Other artefacts use open formats: DCAT-AP JSON-LD, GeoJSON, STAC JSON, GeoTIFF.
+
+**Out of scope for this item**
+
+- Multiple serialisations of the same model (e.g. RDF/XML, Turtle) — optional under Capability 3.
+- Proprietary binary encodings for entities.
+
+**Related**
+
+- [smart-data-models/README.md](../smart-data-models/README.md)
+- MIM0 Capability 1 Requirement 1
+
+#### Requirement 2. Documentation sufficient for independent interpreters
+
+> The documentation of the data format should be sufficient to allow the creation of non-proprietary application or interpretor that is able to reconstruct all the data stored in such a data format.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** This is a SHOULD. A third party can reconstruct entity payloads from public format specs (NGSI-LD / JSON-LD) plus GeoTwin model docs (attributes, units, enums, examples) and OpenAPI — without proprietary tools.
+
+**Evidence**
+
+- Format baseline: public ETSI NGSI-LD and W3C JSON-LD (linked from [References.md](../References.md)).
+- Model specs: FIWARE Smart Data Models GitHub trees + GeoTwin attribute tables, `unitCode`, ISO 8601 time, and full JSON examples ([smart-data-models/](../smart-data-models/README.md)).
+- Extension terms and enums: `storage/broker/extensions.py` + validation rules doc.
+- Executable shape: Pydantic schemas in `storage/broker/schemas/` and OpenAPI (`GET /openapi.json`).
+- Context snapshots under `storage/broker/contexts/` for offline term resolution.
+
+**Out of scope for this item**
+
+- Shipping a standalone SDK or reference client.
+- Documenting every Garage sidecar field beyond STAC/JSON conventions already named in the catalog.
+
+**Related**
+
+- Capability 3 Requirement 1
+- [smart-data-models/README.md](../smart-data-models/README.md)
+- [validation-rules.md](../smart-data-models/validation-rules.md)
+
+#### Requirement 3. Multi-format serialisations preserve meaning
+
+> Where multiple data formats are supported for the same data model, they shall represent the same information content consistently and without loss of meaning.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** The requirement applies only when several formats encode the **same** data model. For NGSI-LD entities, JSON and JSON-LD carry the same Property / GeoProperty / `unitCode` content; `compact_entity` only renames expanded JSON-LD terms. Derived views (flat observations, map GeoJSON) are separate projections, not alternate serialisations of the full entity model.
+
+**Evidence**
+
+- Scorpio writes/reads entities as `application/ld+json`; REST returns the same NGSI-LD JSON structure (`smart_models.py`, `/api/open/ngsi-ld/entities`, `/api/ngsi-ld/history` `payload`).
+- Expanded ↔ compact term mapping preserves values (`storage/broker/entity_utils.py`).
+- Catalog `/catalog.jsonld` and `/catalog.rdf` emit the same DCAT-AP JSON-LD document (identical content).
+
+**Out of scope for this item**
+
+- Flat `GET /api/ngsi-ld/observations` (display projection; omits nested NGSI-LD structure by design).
+- Map GeoJSON points vs full Scorpio entities (different resource shapes for different use cases).
+- Scenario CSV vs JSON export (not the MIM2 entity models).
+
+**Related**
+
+- Capability 3 Requirement 1
+- [smart-data-models/README.md](../smart-data-models/README.md)
+
+#### Requirement 4. Validation via open schemas / constraints
+
+> The representation should support validation using openly published schemas, grammars, or equivalent machine-readable constraints, where such validation mechanisms exist for the chosen format.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** This is a SHOULD, qualified by “where such mechanisms exist.” JSON / JSON-LD have published constraints: FIWARE Smart Data Model JSON Schemas (upstream) and GeoTwin machine-readable Pydantic validators applied on ingest / seed. OpenAPI exposes REST payload schemas.
+
+**Evidence**
+
+- Upstream FIWARE model repos publish schema artefacts for AirQualityObserved, WeatherObserved, PointOfInterest (linked from [smart-data-models/](../smart-data-models/README.md)).
+- GeoTwin constraints: `storage/broker/schemas/*.py` + `validate_entity()` (`storage/broker/validation.py`); rules documented in [validation-rules.md](../smart-data-models/validation-rules.md).
+- Optional strict mode: `NGSI_STRICT_VALIDATION=true` rejects invalid notifications with HTTP 400.
+- REST: FastAPI OpenAPI (`GET /openapi.json`) for API request/response models.
+
+**Out of scope for this item**
+
+- Hosting a public JSON Schema URL per GeoTwin extension field (Pydantic + docs suffice as equivalent constraints).
+- SHACL shapes for every JSON-LD graph.
+
+**Related**
+
+- [validation-rules.md](../smart-data-models/validation-rules.md)
+- [smart-data-models/README.md](../smart-data-models/README.md)
