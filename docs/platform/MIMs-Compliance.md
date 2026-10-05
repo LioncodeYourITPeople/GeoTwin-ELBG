@@ -11,6 +11,9 @@ Working log of GeoTwin against the MIMs Plus requirements we are checking. Numbe
 | MIM0 Accessing Data | 1 | 3. Access mechanism(s) formally described | **met** |
 | MIM0 Accessing Data | 1 | 4. Payload data models specified (see MIM2) | **met** |
 | MIM0 Accessing Data | 2. Access is structured and queryable | 1. Structured and consistent interface | **met** |
+| MIM0 Accessing Data | 2 | 2. Basic querying and/or filtering | **met** |
+| MIM0 Accessing Data | 3. Changes in data can be subscribed to | 1. Mechanism to receive updates on data changes | **met** |
+| MIM0 Accessing Data | 3 | 2. Multiple subscription mechanisms | **met** |
 
 Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims-plus-version-8-2025).
 
@@ -162,10 +165,100 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 - Identical JSON envelopes on every route (open NGSI-LD entities return a bare array).
 - Dual `/api` vs `/api/tm` prefixes — both are structured HTTP APIs.
-- Filter/search power (pagination, spatial, temporal) — later Capability 2 items.
+- Filter/search power (pagination, spatial, temporal) — Capability 2 Requirement 2.
 
 **Related**
 
 - OpenAPI: `GET /openapi.json`
 - Twin descriptor: `GET /api/twin`
 - [Catalog.md](Catalog.md)
+
+#### Requirement 2. Basic querying and/or filtering
+
+> Systems MUST support basic querying and/or filtering (e.g. by time, location, attributes).
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** The MUST is **basic** query/filter, with time, location, and attributes as examples — not a full OGC Filter or NGSI-LD `q`/`georel` on every resource. Those three dimensions are all available on the data APIs.
+
+**Evidence**
+
+- **Time:** `GET /api/ngsi-ld/observations?since=&until=` (`rest/app/routers/ngsi_ld.py`); LDES `after` on `/api/open/ldes/sentinel` and `/indicators`.
+- **Location / region:** catalog and observations `pilot_case`; map `pilot_region` / `group`; raster `GET /api/layers/{id}/bbox`; map PNG tiles by `z/x/y`.
+- **Attributes:** catalog `q`, `theme`, `format`, `upstream_source`; NGSI-LD / open entities `type` / `id`; observations `entity_type`; raster `indicator`.
+- Pagination: `limit` / `offset` on observations and open entity queries.
+
+**Out of scope for this item**
+
+- A single query language across all datasets.
+- Full geospatial predicates (`georel`, bbox-on-entities) on the public NGSI-LD proxy.
+- Advanced search (full text, faceted Solr/Elastic).
+
+**Related**
+
+- [Catalog.md](Catalog.md)
+- [Map-Layers.md](Map-Layers.md)
+- [LDES.md](LDES.md)
+
+### Capability 3: Changes in data can be subscribed to
+
+#### Requirement 1. Mechanism to receive updates on data changes
+
+> Systems for use cases that require notifications SHALL provide at least one mechanism to receive updates on data changes.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** Use cases that need change notifications exist (entity historization, threshold alerts, cross-border alerts, governance). At least one mechanism is in place: NGSI-LD subscriptions on Scorpio that POST entity updates to GeoTwin. That satisfies the SHALL.
+
+**Evidence**
+
+- Scorpio NGSI-LD subscriptions for `AirQualityObserved`, `WeatherObserved`, `PointOfInterest` (`storage/broker/subscriptions.py`, `POST /api/ngsi-ld/subscriptions/geotwin`).
+- Callback `POST /api/ngsi-ld/notifications` historizes changed entities into TimescaleDB.
+- Conditional subscriptions (`build_threshold_subscription`) for attribute-based alert queries.
+- In-app notifications for proposal workflow and federated alerts (`GET /api/notifications`, `user_notifications`).
+- Pull-based change feed: LDES `after` on Sentinel/indicator streams (polling, not push).
+
+**Out of scope for this item**
+
+- Public webhook API for arbitrary third-party subscribers.
+- MQTT / WebSockets / AsyncAPI.
+- LDES as a push event broker (explicitly out of LDES scope).
+
+**Related**
+
+- [LDES.md](LDES.md)
+- [Data-Sharing.md](Data-Sharing.md) (federated alert notifications)
+- [Services.md](Services.md) (in-app notification bell)
+
+#### Requirement 2. Multiple subscription mechanisms
+
+> Systems MAY support multiple subscription mechanisms depending on use case.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** This is a MAY, so a single mechanism would already comply. GeoTwin goes further and uses different channels per use case.
+
+**Evidence**
+
+- **NGSI-LD push** — Scorpio subscriptions → `POST /api/ngsi-ld/notifications` (entity historization, threshold `q` filters).
+- **In-app notifications** — `GET /api/notifications` for governance proposals and cross-border alerts.
+- **Pull / polling** — LDES `after` for Sentinel STAC and indicator rasters.
+
+**Out of scope for this item**
+
+- MQTT, WebSockets, or email as extra channels.
+- A unified subscriber API covering all three mechanisms.
+
+**Related**
+
+- Capability 3 Requirement 1
+- [LDES.md](LDES.md)
