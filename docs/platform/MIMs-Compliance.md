@@ -14,6 +14,10 @@ Working log of GeoTwin against the MIMs Plus requirements we are checking. Numbe
 | MIM0 Accessing Data | 2 | 2. Basic querying and/or filtering | **met** |
 | MIM0 Accessing Data | 3. Changes in data can be subscribed to | 1. Mechanism to receive updates on data changes | **met** |
 | MIM0 Accessing Data | 3 | 2. Multiple subscription mechanisms | **met** |
+| MIM2 Representing Data | 1. Consistent data models for interoperability | 1. Explicit, documented, catalogued models | **met** |
+| MIM2 Representing Data | 1 | 2a. Based on standardised data models | **met** |
+| MIM2 Representing Data | 1 | 2b. Extend closest standard when needed | **met** |
+| MIM2 Representing Data | 1 | 3. Support Accessing and Interlinking MIMs | **met** |
 
 Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims-plus-version-8-2025).
 
@@ -262,3 +266,128 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 - Capability 3 Requirement 1
 - [LDES.md](LDES.md)
+
+---
+
+## MIM2: Representing Data
+
+### Capability 1: Consistent data models for interoperability
+
+All entities included in data sources are described using consistent data models to enable interoperability for applications and systems.
+
+#### Requirement 1. Explicit, documented, unambiguous models
+
+> Data models used for all entities in any data source shall be made explicit. They shall be well documented and have descriptive metadata, where the terms used shall be semantically unambiguous. For attributes related to units of measurement, time formats etc, the units, formats etc, used shall be made explicit. The data models should be catalogued so that they can be easily findable.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** NGSI-LD *entities* (the MIM2 subject) use FIWARE Smart Data Models with published specs, JSON-LD `@context` URIs, CEFACT `unitCode`, and ISO 8601 timestamps. Models are documented and findable (the SHOULD). Other artefacts (STAC, GeoJSON, GeoTIFF) use those named specs rather than FIWARE entity types, which is appropriate.
+
+**Evidence**
+
+- Explicit types: `AirQualityObserved`, `WeatherObserved`, `PointOfInterest` in `GEOTWIN_SUPPORTED_MODELS` with FIWARE `spec_url` (`storage/broker/context.py`).
+- Docs with required/optional attributes, enums, examples: [smart-data-models/](../smart-data-models/README.md).
+- Unambiguous terms: ETSI + FIWARE `@context` plus GeoTwin extension URIs (`storage/broker/json_ld.py`, `extensions.py`).
+- Units: CEFACT codes on builders (`UGM3`, `CEL`, `P1`, `MTS`) and validation (`KNOWN_UNIT_CODES`).
+- Time: `dateObserved` documented as ISO 8601 UTC; LDES `after` is ISO-8601.
+- Findable: REST catalog `ngsi_entity_type`; `GET /api/twin` `entityTypes`; platform overview lists models; DCAT catalog of datasets.
+
+**Out of scope for this item**
+
+- Publishing FIWARE spec URLs as `dct:conformsTo` on every DCAT dataset (REST catalog already carries `ngsi_entity_type`).
+- Treating STAC items / COG rasters / OSM GeoJSON as NGSI-LD entities.
+- Replacing the placeholder GeoTwin namespace `https://geotwin-elbg.example/ns#`.
+
+**Related**
+
+- [smart-data-models/README.md](../smart-data-models/README.md)
+- [Catalog.md](Catalog.md)
+- MIM0 Capability 1 Requirement 4
+
+#### Requirement 2a. Based on standardised data models
+
+> Data models used shall be based (wherever possible) on commonly recognised standardised data models.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** Entity models are FIWARE Smart Data Models on ETSI NGSI-LD — the usual MIM2 standard. “Wherever possible” allows GeoTwin extensions for pilot-specific attributes. Other sources use STAC, GeoJSON, DCAT-AP, LDES/TREE, and PROV-O.
+
+**Evidence**
+
+- Core types from FIWARE Environment / PointOfInterest specs (`GEOTWIN_SUPPORTED_MODELS` `spec_url`).
+- NGSI-LD serialization via Scorpio; `@context` from ETSI + Smart Data Models.
+- Catalog metadata: DCAT-AP 3.0; lineage: W3C PROV-O; satellite events: LDES/TREE; map vectors: GeoJSON; Sentinel catalog: STAC.
+- Custom attributes live in a GeoTwin namespace (FIWARE extension pattern), not a parallel entity type.
+
+**Out of scope for this item**
+
+- Zero custom properties (pilotCase, vulnerabilityScore, etc. are allowed).
+- Contributing GeoTwin extensions back to the FIWARE catalogue.
+
+**Related**
+
+- [smart-data-models/README.md](../smart-data-models/README.md)
+- [References.md](../References.md)
+
+#### Requirement 2b. Extend closest standard when needed
+
+> Where it is not possible to use existing standardised data models, efforts shall be made to extend existing standardised data models that are most closely aligned or to define new ones, following best practice and conventions of the community or organisation defining the data models.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** Pilot-specific needs are added as **NGSI-LD properties on existing FIWARE types**, in a GeoTwin namespace — the FIWARE extension convention. No parallel custom entity types were invented. A future river-level use case is planned as standard `WaterLevelObserved`, not a new type.
+
+**Evidence**
+
+- Extensions (`pilotCase`, `dataSource`, `isForecast`, `facilityType`, `vulnerabilityScore`, provenance fields) in `storage/broker/extensions.py` with URIs under `https://geotwin-elbg.example/ns#`.
+- Same attributes documented as GeoTwin extensions on AirQualityObserved / WeatherObserved / PointOfInterest ([smart-data-models/README.md](../smart-data-models/README.md)).
+- Serialized as NGSI-LD `Property` / `GeoProperty`; merged into per-type `@context` (`json_ld.py`).
+- Unknown attributes flagged by validation (`GEOTWIN_EXTENSION_ATTRS`).
+- `WaterLevelObserved` listed as deferred core SDM, not a homegrown model (`storage/broker/context.py`).
+
+**Out of scope for this item**
+
+- A production (non-example) namespace URI.
+- Upstream contribution of extensions to the FIWARE Smart Data Models catalogue.
+
+**Related**
+
+- Requirement 2a
+- [smart-data-models/README.md](../smart-data-models/README.md)
+
+#### Requirement 3. Support Accessing and Interlinking MIMs
+
+> Data models used shall support the exchange of data by using the relevant requirements of the MIMs on Accessing data and Interlinking data.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** The same NGSI-LD / JSON-LD models are the payloads of MIM0 (Accessing Data): HTTP REST, OpenAPI, query/filter, and subscriptions. They also carry linking primitives required for Interlinking (stable URNs, JSON-LD `@context`, DCAT identifiers). This item does not replace a later Interlinking MIM review.
+
+**Evidence**
+
+- **Accessing data (MIM0):** entities retrieved as JSON / JSON-LD via `/api/open/ngsi-ld/*`, `/api/ngsi-ld/*`, catalog distributions; filter by `type` / `id` / time / `pilot_case`; Scorpio subscriptions on these types.
+- **Interlinking primitives:** entity `id` is `urn:ngsi-ld:{Type}:GeoTwin:local:…`; `@context` maps terms to HTTP URIs; DCAT `dct:identifier` and distribution URLs; NGSI-LD `Relationship` in the ETSI context map.
+- Models are not UI-only or proprietary binary — they serialize on the access API.
+
+**Out of scope for this item**
+
+- Completing the Interlinking Data MIM (linksets, `owl:sameAs`, cross-dataset relationships).
+- Extensive use of NGSI-LD `Relationship` attributes between entity types (most links today are URNs + catalog URLs).
+
+**Related**
+
+- MIM0 (all capabilities)
+- [Catalog.md](Catalog.md)
+- [smart-data-models/README.md](../smart-data-models/README.md)
