@@ -36,10 +36,9 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 > Systems MUST allow retrieval of data in at least one machine-readable format. Formats can be specified through HTTP Content-Negotiation.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** JSON (`application/json`) satisfies the MUST. Content negotiation (`Accept` / `?f=`) is optional (“can”), not a second requirement.
 
@@ -64,10 +63,9 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 > Data MUST be retrievable via at least one standard web-based mechanism.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** HTTP REST is a standard web-based access mechanism. Open datasets are reachable with unauthenticated `GET`; restricted datasets use the same HTTP API with OAuth2/OIDC.
 
@@ -93,10 +91,9 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 > Access mechanism(s) MUST be formally described.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** The HTTP REST access mechanism is formally described as machine-readable OpenAPI (FastAPI-generated) at a well-known URL. That is sufficient; a second description format is not required.
 
@@ -123,10 +120,9 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 > Data Models used by payloads should be specified (see MIM2).
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** This is a SHOULD, not a MUST. Core observation payloads are specified as FIWARE Smart Data Models on NGSI-LD (the MIM2 pointer). Other access payloads use named specs (DCAT-AP, LDES/TREE, OpenAPI/Pydantic). A full MIM2 review is still separate.
 
@@ -155,10 +151,9 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 > Systems MUST provide data through a structured and consistent interface.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** Data is served through HTTP resource APIs with stable paths, HTTP methods, and JSON (or NGSI-LD) payloads — not ad-hoc file dumps. That meets the MUST. Query expressiveness is a later Capability 2 requirement.
 
@@ -186,10 +181,9 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 > Systems MUST support basic querying and/or filtering (e.g. by time, location, attributes).
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** The MUST is **basic** query/filter, with time, location, and attributes as examples — not a full OGC Filter or NGSI-LD `q`/`georel` on every resource. Those three dimensions are all available on the data APIs.
 
@@ -218,10 +212,9 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 > Systems for use cases that require notifications SHALL provide at least one mechanism to receive updates on data changes.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** Use cases that need change notifications exist (entity historization, threshold alerts, cross-border alerts, governance). At least one mechanism is in place: NGSI-LD subscriptions on Scorpio that POST entity updates to GeoTwin. That satisfies the SHALL.
 
@@ -249,10 +242,9 @@ Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims
 
 > Systems MAY support multiple subscription mechanisms depending on use case.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** This is a MAY, so a single mechanism would already comply. GeoTwin goes further and uses different channels per use case.
 
@@ -284,10 +276,9 @@ All entities included in data sources are described using consistent data models
 
 > Data models used for all entities in any data source shall be made explicit. They shall be well documented and have descriptive metadata, where the terms used shall be semantically unambiguous. For attributes related to units of measurement, time formats etc, the units, formats etc, used shall be made explicit. The data models should be catalogued so that they can be easily findable.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** NGSI-LD *entities* (the MIM2 subject) use FIWARE Smart Data Models with published specs, JSON-LD `@context` URIs, CEFACT `unitCode`, and ISO 8601 timestamps. Models are documented and findable (the SHOULD). Other artefacts (STAC, GeoJSON, GeoTIFF) use those named specs rather than FIWARE entity types, which is appropriate.
 
@@ -316,10 +307,9 @@ All entities included in data sources are described using consistent data models
 
 > Data models used shall be based (wherever possible) on commonly recognised standardised data models.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** Entity models are FIWARE Smart Data Models on ETSI NGSI-LD — the usual MIM2 standard. “Wherever possible” allows GeoTwin extensions for pilot-specific attributes. Other sources use STAC, GeoJSON, DCAT-AP, LDES/TREE, and PROV-O.
 
@@ -344,10 +334,9 @@ All entities included in data sources are described using consistent data models
 
 > Where it is not possible to use existing standardised data models, efforts shall be made to extend existing standardised data models that are most closely aligned or to define new ones, following best practice and conventions of the community or organisation defining the data models.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** Pilot-specific needs are added as **NGSI-LD properties on existing FIWARE types**, in a GeoTwin namespace — the FIWARE extension convention. No parallel custom entity types were invented. A future river-level use case is planned as standard `WaterLevelObserved`, not a new type.
 
@@ -373,10 +362,9 @@ All entities included in data sources are described using consistent data models
 
 > Data models used shall support the exchange of data by using the relevant requirements of the MIMs on Accessing data and Interlinking data.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** The same NGSI-LD / JSON-LD models are the payloads of MIM0 (Accessing Data): HTTP REST, OpenAPI, query/filter, and subscriptions. They also carry linking primitives required for Interlinking (stable URNs, JSON-LD `@context`, DCAT identifiers). This item does not replace a later Interlinking MIM review.
 
@@ -405,10 +393,9 @@ Different data models for the same entity that are used within a common data sha
 
 > Data models used for all entities in any data source shall be made explicit. They shall be well documented and have descriptive metadata, where the terms used shall be semantically unambiguous. For attributes related to units of measurement, time formats etc, the units, formats etc, used shall be made explicit. The data models should be catalogued so that they can be easily findable.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** The SHALL text is the same as Capability 1 Requirement 1 and is already met there. Under this capability it is the prerequisite for mapping: source and target models are explicit so heterogeneous payloads can be (and are) transformed into FIWARE Smart Data Models as the common ecosystem model.
 
@@ -438,10 +425,9 @@ Data models can be serialised in open, standardised data formats so that data ca
 
 > Each data model used shall have at least one defined machine-readable serialisation in an open, publicly available and implementation-independent data format.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** Every core entity model is serialised as NGSI-LD JSON-LD — an open, public, implementation-independent format (ETSI GS CIM 009 / W3C JSON-LD). That satisfies the SHALL (at least one). REST also exposes JSON for the same payloads.
 
@@ -467,10 +453,9 @@ Data models can be serialised in open, standardised data formats so that data ca
 
 > The documentation of the data format should be sufficient to allow the creation of non-proprietary application or interpretor that is able to reconstruct all the data stored in such a data format.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** This is a SHOULD. A third party can reconstruct entity payloads from public format specs (NGSI-LD / JSON-LD) plus GeoTwin model docs (attributes, units, enums, examples) and OpenAPI — without proprietary tools.
 
@@ -497,10 +482,9 @@ Data models can be serialised in open, standardised data formats so that data ca
 
 > Where multiple data formats are supported for the same data model, they shall represent the same information content consistently and without loss of meaning.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** The requirement applies only when several formats encode the **same** data model. For NGSI-LD entities, JSON and JSON-LD carry the same Property / GeoProperty / `unitCode` content; `compact_entity` only renames expanded JSON-LD terms. Derived views (flat observations, map GeoJSON) are separate projections, not alternate serialisations of the full entity model.
 
@@ -525,10 +509,9 @@ Data models can be serialised in open, standardised data formats so that data ca
 
 > The representation should support validation using openly published schemas, grammars, or equivalent machine-readable constraints, where such validation mechanisms exist for the chosen format.
 
-| | |
+| Status | Reviewed |
 | --- | --- |
-| **Status** | **met** |
-| **Reviewed** | 2026-10-05 |
+| met | 2026-10-05 |
 
 **Decision.** This is a SHOULD, qualified by “where such mechanisms exist.” JSON / JSON-LD have published constraints: FIWARE Smart Data Model JSON Schemas (upstream) and GeoTwin machine-readable Pydantic validators applied on ingest / seed. OpenAPI exposes REST payload schemas.
 
