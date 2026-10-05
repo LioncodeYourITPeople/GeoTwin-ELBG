@@ -18,6 +18,7 @@ Working log of GeoTwin against the MIMs Plus requirements we are checking. Numbe
 | MIM2 Representing Data | 1 | 2a. Based on standardised data models | **met** |
 | MIM2 Representing Data | 1 | 2b. Extend closest standard when needed | **met** |
 | MIM2 Representing Data | 1 | 3. Support Accessing and Interlinking MIMs | **met** |
+| MIM2 Representing Data | 2. Transformable to a common data model | 1. Explicit, documented, catalogued models | **met** |
 
 Source: [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims-plus-version-8-2025).
 
@@ -391,3 +392,36 @@ All entities included in data sources are described using consistent data models
 - MIM0 (all capabilities)
 - [Catalog.md](Catalog.md)
 - [smart-data-models/README.md](../smart-data-models/README.md)
+
+### Capability 2: Transformable to a common data model
+
+Different data models for the same entity that are used within a common data sharing ecosystem should be easily transformable into a common data model.
+
+#### Requirement 1. Explicit, documented, catalogued models
+
+> Data models used for all entities in any data source shall be made explicit. They shall be well documented and have descriptive metadata, where the terms used shall be semantically unambiguous. For attributes related to units of measurement, time formats etc, the units, formats etc, used shall be made explicit. The data models should be catalogued so that they can be easily findable.
+
+| | |
+| --- | --- |
+| **Status** | **met** |
+| **Reviewed** | 2026-10-05 |
+
+**Decision.** The SHALL text is the same as Capability 1 Requirement 1 and is already met there. Under this capability it is the prerequisite for mapping: source and target models are explicit so heterogeneous payloads can be (and are) transformed into FIWARE Smart Data Models as the common ecosystem model.
+
+**Evidence**
+
+- Same documentation, units, time formats, and catalogue as Capability 1 Requirement 1.
+- Common target types: CAMS, EEA measurements, and LSTM forecasts all become `AirQualityObserved` (`dataSource` distinguishes origin); EEA stations and facilities become `PointOfInterest`.
+- ETL builders: `storage/pipelines/nodes/transform.py`, `transform_eea_measurements.py`, `transform_eea.py`, `transform_vulnerable_facility.py`.
+- JSON-LD expanded ↔ compact names: `compact_entity` in `storage/broker/entity_utils.py`.
+- Catalog `ngsi_entity_type` names the common model per dataset.
+
+**Out of scope for this item**
+
+- A generic model-mapping engine or RML/SPARQL-Generate for arbitrary third-party schemas.
+- Transforming STAC/COG/OSM into NGSI-LD entities (those stay in STAC/GeoJSON).
+
+**Related**
+
+- Capability 1 Requirement 1
+- [ingestion/README.md](../ingestion/README.md)
