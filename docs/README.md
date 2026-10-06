@@ -43,6 +43,7 @@ docs/
 | [Provenance.md](platform/Provenance.md) | W3C PROV-O lineage |
 | [Backup-Retention-DR.md](platform/Backup-Retention-DR.md) | Backup, retention, DR |
 | [Validation.md](platform/Validation.md) | E2E smoke, perf budgets, Playwright critical path |
+| [MIMs-Compliance.md](platform/MIMs-Compliance.md) | MIMs Plus requirement tracker |
 
 ---
 

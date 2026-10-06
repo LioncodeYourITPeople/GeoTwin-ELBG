@@ -24,6 +24,7 @@
 - [TREE hypermedia specification](https://treecg.github.io/specification/)
 - [LDT4SSC Interoperability Self-Assessment (ISAQ)](https://knowledgehub.ldt4ssc.eu/resources_content/tech_resources/)
 - [MIMs Plus (Living-in.EU)](https://living-in.eu/group/7/commitments/mims-plus-version-8-2025)
+- [GeoTwin MIMs compliance tracker](platform/MIMs-Compliance.md)
 
 ## Data Ingestion & ETL
 
