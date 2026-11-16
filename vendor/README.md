@@ -5,6 +5,7 @@ Portable, domain-free kits shared across GeoTwin, AquaGuard, and other twins. Co
 | Package | Import | CLI |
 | --- | --- | --- |
 | [`vendor/jobs/`](jobs/) | `vendor.jobs` | `python -m vendor.jobs worker` |
+| [`vendor/cron/`](cron/) | `vendor.cron` | `python -m vendor.cron start` |
 | [`vendor/messaging/`](messaging/) | `vendor.messaging` | (library only) |
 
 GeoTwin product wiring for email: [`emails/`](../emails/) (Keycloak + notifications).

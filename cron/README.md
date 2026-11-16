@@ -2,6 +2,8 @@
 
 Local background scheduler for Bonobo ETL pipelines (`storage/pipelines/`). Runs ingestion jobs on cron expressions (UTC).
 
+The daemon lives in [`vendor/cron/`](../vendor/cron/). GeoTwin keeps **schedules** in `cron/schedules.py` and a thin CLI at `python -m cron` (sets `GEOTWIN_ROOT`, `storage` on `PYTHONPATH`, then delegates to `vendor.cron`).
+
 ## Prerequisites
 
 - Python 3.11 or 3.12 with project dependencies installed (`make install`)

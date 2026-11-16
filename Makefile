@@ -384,7 +384,7 @@ governance.seed-alerts: env install ## Seed demo active risk alerts for /alerts 
 	$(PYTHON) -m ml seed-alerts $(if $(FRESH),--fresh,)
 
 .PHONY: cron.start
-cron.start: env install ## Start ingestion scheduler in background (python -m cron start)
+cron.start: env install ## Start ingestion scheduler in background (vendor.cron via python -m cron start)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) -m cron start
 

@@ -29,7 +29,7 @@ MODULE_REQS=(
   storage/map/requirements.txt
   sources/requirements.txt
   rest/requirements.txt
-  cron/requirements.txt
+  vendor/cron/requirements.txt
   catalog/requirements.txt
   ml/requirements.txt
   vendor/jobs/requirements.txt
