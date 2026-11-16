@@ -15,3 +15,10 @@ github_branch: "main"
 # Supports fnmatch-style glob patterns.
 ignore:
   - "user-manuals"
+
+file_types:
+  - md
+  - images
+  - json
+  - code
+  - txt
