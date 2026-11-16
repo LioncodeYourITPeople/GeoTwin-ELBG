@@ -10,7 +10,7 @@ import sys
 import time
 from typing import Any
 
-from jobs.runtime import WorkerPaths, resolve_worker_paths
+from vendor.jobs.runtime import WorkerPaths, resolve_worker_paths
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ def _daemonize(log_path: os.PathLike[str] | str) -> None:
 
 
 def _run_worker(*, concurrency: int = 1, queues: list[str] | None = None) -> None:
-    from jobs.__main__ import _load_app
+    from vendor.jobs.__main__ import _load_app
 
     app = _load_app()
     app.run_worker(queues=queues or None, concurrency=concurrency)
@@ -100,7 +100,7 @@ def start_worker(
     if existing_pid is not None and is_running(existing_pid):
         raise WorkerError(
             f"Jobs worker already running (pid {existing_pid}). "
-            "Stop it with: python -m jobs stop",
+            "Stop it with: python -m vendor.jobs stop",
         )
 
     if existing_pid is not None:

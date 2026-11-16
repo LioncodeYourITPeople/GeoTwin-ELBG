@@ -272,6 +272,7 @@ async def notify_peer_pilot_users(
     """
     from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE
     from db.models.proposal import UserNotification
+    from emails.notifications import schedule_notification_emails
 
     pollutant_label = breach.pollutant.upper()
     origin_label = origin_pilot.replace("_", " ").title()
@@ -286,24 +287,27 @@ async def notify_peer_pilot_users(
 
     notification_roles = [ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE]
 
-    async def _create_notifications(session) -> None:
+    async def _create_notifications(session) -> list[UserNotification]:
+        created: list[UserNotification] = []
         for role in notification_roles:
-            session.add(
-                UserNotification(
-                    notification_id=str(uuid.uuid4()),
-                    recipient_sub=None,
-                    recipient_role=role,
-                    pilot_case=peer,
-                    proposal_id=None,
-                    notification_type="cross_border_alert",
-                    title=title,
-                    body=body,
-                ),
+            notification = UserNotification(
+                notification_id=str(uuid.uuid4()),
+                recipient_sub=None,
+                recipient_role=role,
+                pilot_case=peer,
+                proposal_id=None,
+                notification_type="cross_border_alert",
+                title=title,
+                body=body,
             )
+            session.add(notification)
+            created.append(notification)
         await session.commit()
+        return created
 
     try:
-        await run_with_session(_create_notifications)
+        created = await run_with_session(_create_notifications)
+        schedule_notification_emails(created)
         logger.info(
             "Created cross-border notifications for %s pilot roles (%s → %s)",
             len(notification_roles),

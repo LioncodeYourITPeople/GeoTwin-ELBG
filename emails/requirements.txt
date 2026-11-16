@@ -1,0 +1,1 @@
+# GeoTwin adapter — depends on auth + messaging (install both in the host app).

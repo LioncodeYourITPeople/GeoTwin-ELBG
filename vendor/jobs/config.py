@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-from jobs.dsn import normalise_dsn
+from vendor.jobs.dsn import normalise_dsn
 
 
 def get_jobs_dsn() -> str:

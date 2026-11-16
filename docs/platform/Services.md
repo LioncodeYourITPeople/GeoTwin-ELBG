@@ -420,6 +420,7 @@ Creation is **idempotent** per `(source_type, source_id)`.
 | REST API | `GET/POST /api/proposals`, `POST /api/proposals/{id}/decide`, `GET /api/notifications` |
 | Dashboard | `/proposals`, `/proposals/{id}` |
 | In-app notifications | Bell icon in dashboard chrome (role-targeted) |
+| Email notifications | Optional: portable [`vendor/messaging/`](../../vendor/messaging/) + GeoTwin adapter [`emails/`](../../emails/). Mirrors in-app events via Procrastinate `tasks.email.send_email_delivery`; requires jobs worker (`make jobs.start`). Mailtrap SMTP defaults in `.env.example`. |
 
 ### Audit trail
 

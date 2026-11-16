@@ -2,11 +2,11 @@
 
 Usage::
 
-    python -m jobs worker          # run worker in foreground
-    python -m jobs start           # daemonize worker (background)
-    python -m jobs stop            # stop background worker
-    python -m jobs status          # show worker status (JSON)
-    python -m jobs schema          # apply Procrastinate schema
+    python -m vendor.jobs worker          # run worker in foreground
+    python -m vendor.jobs start           # daemonize worker (background)
+    python -m vendor.jobs stop            # stop background worker
+    python -m vendor.jobs status          # show worker status (JSON)
+    python -m vendor.jobs schema          # apply Procrastinate schema
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ def cmd_worker(args: argparse.Namespace) -> None:
 
 def cmd_start(args: argparse.Namespace) -> None:
     """Start the Procrastinate worker as a background daemon."""
-    from jobs.daemon import WorkerError, start_worker
+    from vendor.jobs.daemon import WorkerError, start_worker
 
     try:
         start_worker(
@@ -61,7 +61,7 @@ def cmd_start(args: argparse.Namespace) -> None:
 
 def cmd_stop(_: argparse.Namespace) -> None:
     """Stop the background worker."""
-    from jobs.daemon import WorkerError, stop_worker
+    from vendor.jobs.daemon import WorkerError, stop_worker
 
     try:
         stop_worker()
@@ -73,14 +73,14 @@ def cmd_stop(_: argparse.Namespace) -> None:
 
 def cmd_status(_: argparse.Namespace) -> None:
     """Print worker status as JSON."""
-    from jobs.daemon import worker_status
+    from vendor.jobs.daemon import worker_status
 
     print(json.dumps(worker_status(), indent=2))
 
 
 def cmd_schema(_: argparse.Namespace) -> None:
     """Apply the Procrastinate schema."""
-    from jobs.schema import apply_schema
+    from vendor.jobs.schema import apply_schema
 
     app = _load_app()
     apply_schema(app)
@@ -89,7 +89,7 @@ def cmd_schema(_: argparse.Namespace) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="python -m jobs",
+        prog="python -m vendor.jobs",
         description="Portable Procrastinate job-queue CLI",
     )
     sub = parser.add_subparsers(dest="command", required=True)

@@ -1,0 +1,1 @@
+"""Vendor / portable kits copied across twin projects (jobs, messaging, …)."""

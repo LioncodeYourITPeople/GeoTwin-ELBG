@@ -18,7 +18,8 @@ def get_app() -> procrastinate.App:
     """Return the singleton Procrastinate app, creating it on first call."""
     global _app  # noqa: PLW0603
     if _app is None:
-        from jobs.factory import create_app
+        from vendor.jobs.factory import create_app
+        from tasks.email import email_bp
         from tasks.ml import ml_bp
         from tasks.ops import flow_bp, pipelines_bp, reports_bp
         from tasks.scenarios import scenarios_bp
@@ -32,12 +33,14 @@ def get_app() -> procrastinate.App:
                 (pipelines_bp, "pipelines"),
                 (reports_bp, "reports"),
                 (flow_bp, "flow"),
+                (email_bp, "email"),
             ],
             import_paths=[
                 "tasks.scenarios",
                 "tasks.sensitivity",
                 "tasks.ml",
                 "tasks.ops",
+                "tasks.email",
             ],
         )
     return _app

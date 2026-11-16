@@ -8,7 +8,7 @@ import procrastinate
 import pytest
 from procrastinate.testing import InMemoryConnector
 
-from jobs.factory import create_app
+from vendor.jobs.factory import create_app
 
 
 @pytest.fixture(autouse=True)
@@ -48,7 +48,7 @@ def test_create_app_passes_import_paths() -> None:
 
 
 def test_get_app_registers_scenario_task(monkeypatch: pytest.MonkeyPatch) -> None:
-    import jobs.factory as factory_mod
+    import vendor.jobs.factory as factory_mod
     import tasks.app as tasks_app
 
     real_create_app = factory_mod.create_app
@@ -65,7 +65,7 @@ def test_get_app_registers_scenario_task(monkeypatch: pytest.MonkeyPatch) -> Non
 
 @pytest.mark.asyncio
 async def test_defer_scenario_task_via_get_app(monkeypatch: pytest.MonkeyPatch) -> None:
-    import jobs.factory as factory_mod
+    import vendor.jobs.factory as factory_mod
     import tasks.app as tasks_app
     from tasks.scenarios import execute_scenario_run
 
@@ -85,7 +85,7 @@ async def test_defer_scenario_task_via_get_app(monkeypatch: pytest.MonkeyPatch) 
 
 def test_worker_status_when_not_running(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("JOBS_STATE_DIR", str(tmp_path))
-    from jobs.daemon import worker_status
+    from vendor.jobs.daemon import worker_status
 
     status = worker_status()
     assert status["running"] is False

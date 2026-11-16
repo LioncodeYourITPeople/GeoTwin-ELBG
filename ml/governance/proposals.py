@@ -15,6 +15,7 @@ from auth.models import User
 from auth.pilot_scope import allowed_pilot_cases
 from db.gdpr import pseudonymize_name, pseudonymize_sub
 from db.models.proposal import Proposal, ProposalAuditEvent, ProposalComment, UserNotification
+from emails.notifications import schedule_notification_emails
 
 logger = logging.getLogger(__name__)
 
@@ -134,19 +135,19 @@ async def _notify_role(
     title: str,
     body: str,
     pilot_case: str | None,
-) -> None:
-    session.add(
-        UserNotification(
-            notification_id=str(uuid.uuid4()),
-            recipient_sub=None,
-            recipient_role=role,
-            pilot_case=pilot_case,
-            proposal_id=proposal_id,
-            notification_type=notification_type,
-            title=title,
-            body=body,
-        ),
+) -> UserNotification:
+    notification = UserNotification(
+        notification_id=str(uuid.uuid4()),
+        recipient_sub=None,
+        recipient_role=role,
+        pilot_case=pilot_case,
+        proposal_id=proposal_id,
+        notification_type=notification_type,
+        title=title,
+        body=body,
     )
+    session.add(notification)
+    return notification
 
 
 async def _notify_user(
@@ -158,37 +159,41 @@ async def _notify_user(
     title: str,
     body: str,
     pilot_case: str | None,
-) -> None:
-    session.add(
-        UserNotification(
-            notification_id=str(uuid.uuid4()),
-            recipient_sub=recipient_sub,
-            recipient_role=None,
-            pilot_case=pilot_case,
-            proposal_id=proposal_id,
-            notification_type=notification_type,
-            title=title,
-            body=body,
-        ),
+) -> UserNotification:
+    notification = UserNotification(
+        notification_id=str(uuid.uuid4()),
+        recipient_sub=recipient_sub,
+        recipient_role=None,
+        pilot_case=pilot_case,
+        proposal_id=proposal_id,
+        notification_type=notification_type,
+        title=title,
+        body=body,
     )
+    session.add(notification)
+    return notification
 
 
 async def _notify_operators_new_proposal(
     session: AsyncSession,
     proposal: Proposal,
-) -> None:
+) -> list[UserNotification]:
     title = f"New proposal: {proposal.title}"
     body = proposal.summary or "An AI output requires human review."
+    created: list[UserNotification] = []
     for role in OPERATOR_ROLES:
-        await _notify_role(
-            session,
-            role=role,
-            proposal_id=proposal.proposal_id,
-            notification_type="proposal_created",
-            title=title,
-            body=body,
-            pilot_case=proposal.pilot_case,
+        created.append(
+            await _notify_role(
+                session,
+                role=role,
+                proposal_id=proposal.proposal_id,
+                notification_type="proposal_created",
+                title=title,
+                body=body,
+                pilot_case=proposal.pilot_case,
+            ),
         )
+    return created
 
 
 def _notification_audience_filter(user: User):
@@ -306,8 +311,9 @@ async def create_proposal(
         actor=created_by,
         payload={"source_type": source_type, "source_id": source_id},
     )
-    await _notify_operators_new_proposal(session, proposal)
+    email_targets = await _notify_operators_new_proposal(session, proposal)
     await session.commit()
+    schedule_notification_emails(email_targets)
     await session.refresh(proposal)
     logger.info(
         "Created proposal %s from %s/%s",
@@ -397,18 +403,22 @@ async def add_comment(
         payload={"comment_id": comment.comment_id, "from_status": previous_status},
     )
 
+    email_targets: list[UserNotification] = []
     if proposal.assigned_to and proposal.assigned_to != user.sub:
-        await _notify_user(
-            session,
-            recipient_sub=proposal.assigned_to,
-            proposal_id=proposal_id,
-            notification_type="comment_added",
-            title=f"New comment on: {proposal.title}",
-            body=body[:200],
-            pilot_case=proposal.pilot_case,
+        email_targets.append(
+            await _notify_user(
+                session,
+                recipient_sub=proposal.assigned_to,
+                proposal_id=proposal_id,
+                notification_type="comment_added",
+                title=f"New comment on: {proposal.title}",
+                body=body[:200],
+                pilot_case=proposal.pilot_case,
+            ),
         )
 
     await session.commit()
+    schedule_notification_emails(email_targets)
     await session.refresh(comment)
     return comment
 
@@ -437,7 +447,7 @@ async def assign_proposal(
         actor=user,
         payload={"from": previous, "to": assignee_sub},
     )
-    await _notify_user(
+    email_target = await _notify_user(
         session,
         recipient_sub=assignee_sub,
         proposal_id=proposal_id,
@@ -447,6 +457,7 @@ async def assign_proposal(
         pilot_case=proposal.pilot_case,
     )
     await session.commit()
+    schedule_notification_emails([email_target])
     await session.refresh(proposal)
     return proposal
 
@@ -499,18 +510,22 @@ async def decide_proposal(
         },
     )
 
+    email_targets: list[UserNotification] = []
     if proposal.created_by and proposal.created_by != user.sub:
-        await _notify_user(
-            session,
-            recipient_sub=proposal.created_by,
-            proposal_id=proposal_id,
-            notification_type="proposal_decided",
-            title=f"Proposal {new_status}: {proposal.title}",
-            body=rationale.strip()[:200],
-            pilot_case=proposal.pilot_case,
+        email_targets.append(
+            await _notify_user(
+                session,
+                recipient_sub=proposal.created_by,
+                proposal_id=proposal_id,
+                notification_type="proposal_decided",
+                title=f"Proposal {new_status}: {proposal.title}",
+                body=rationale.strip()[:200],
+                pilot_case=proposal.pilot_case,
+            ),
         )
 
     await session.commit()
+    schedule_notification_emails(email_targets)
     await session.refresh(proposal)
     return proposal
 
