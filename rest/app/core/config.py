@@ -31,6 +31,14 @@ class Settings(BaseSettings):
         validation_alias="AUDIT_PEPPER",
         description="Secret pepper for pseudonymizing user identifiers in audit logs (rotate in production).",
     )
+    twin_manager_enabled: bool = Field(
+        default=False,
+        validation_alias="TWIN_MANAGER_ENABLED",
+        description=(
+            "When true, mount twin-manager.v2 routes (/api/twin, /api/tm/*). "
+            "When false, only /api/* product routes are served (plus /health)."
+        ),
+    )
 
     @computed_field
     @property

@@ -305,6 +305,8 @@ Copy [`.env.example`](../../.env.example) to `.env`. Critical groups:
 
 ## Health endpoints
 
+Set `TWIN_MANAGER_ENABLED=true` to mount twin-manager.v2 routes (`GET /api/twin`, `/api/tm/*`). Default is off; `GET /health` stays available either way (same probe logic as when Twin Manager is enabled).
+
 | Endpoint | Auth | Checks |
 | --- | --- | --- |
 | `GET http://localhost:8000/` | Public | Infrastructure landing page (dashboard, Keycloak, map API, Garage, Scorpio links) |

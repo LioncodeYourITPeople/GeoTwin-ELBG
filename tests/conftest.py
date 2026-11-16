@@ -1,5 +1,9 @@
+import os
 import sys
 from pathlib import Path
+
+# Twin Manager routes default OFF in production; tests expect them on.
+os.environ.setdefault("TWIN_MANAGER_ENABLED", "true")
 
 import pytest
 

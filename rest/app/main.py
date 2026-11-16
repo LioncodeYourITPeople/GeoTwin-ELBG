@@ -33,6 +33,7 @@ from app.routers.platform import router as platform_router
 from app.routers.privacy import router as privacy_router
 from app.routers.proposals import router as proposals_router
 from app.routers.sharing import router as sharing_router
+from app.routers.root_health import router as root_health_router
 from app.tm.router import build_tm_router
 
 
@@ -65,7 +66,11 @@ app.add_middleware(
 app.add_middleware(AccessLogMiddleware)
 app.add_middleware(AccessAuditMiddleware)
 
-app.include_router(build_tm_router())
+if settings.twin_manager_enabled:
+    app.include_router(build_tm_router())
+else:
+    app.include_router(root_health_router)
+
 app.include_router(auth_router, prefix="/api")
 app.include_router(me_router, prefix="/api", tags=["user"])
 app.include_router(privacy_router, prefix="/api")
