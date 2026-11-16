@@ -45,9 +45,10 @@ def upgrade() -> None:
         ["created_at"],
     )
 
+    op.execute("CREATE EXTENSION IF NOT EXISTS timescaledb")
     op.execute(
-        "SELECT create_hypertable('ngsi_observation_history', 'observed_at', "
-        "if_not_exists => TRUE);",
+        "SELECT create_hypertable('ngsi_observation_history'::regclass, "
+        "'observed_at', if_not_exists => TRUE);",
     )
 
 

@@ -25,7 +25,8 @@ from app.dependencies.database import AsyncSessionDep
 ## Commands
 
 ```bash
-make postgres.up          # start ParadeDB
+make postgres.up          # start TimescaleDB + PostGIS (`make postgres.build` after Dockerfile changes)
+make postgres.extensions  # idempotent extension bootstrap (stale volumes)
 make db.check             # verify connectivity
 make migrate              # apply migrations
 make migrate.revision MSG="add example table"   # autogenerate revision

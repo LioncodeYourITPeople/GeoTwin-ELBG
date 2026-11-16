@@ -111,8 +111,12 @@ db.check: env install ## Verify Postgres connectivity
 	DATABASE_URL=$(LOCAL_DATABASE_URL) \
 	$(PYTHON) $(CURDIR)/scripts/check_db.py
 
+.PHONY: postgres.extensions
+postgres.extensions: ## Ensure TimescaleDB/PostGIS extensions (existing volumes)
+	@bash $(CURDIR)/scripts/ensure_postgres_extensions.sh
+
 .PHONY: migrate
-migrate: env install ## Apply Alembic migrations to local Postgres
+migrate: env install postgres.extensions ## Apply Alembic migrations to local Postgres
 	cd $(DB_DIR) && \
 	PYTHONPATH=$(CURDIR)/$(STORAGE_DIR) \
 	DATABASE_URL=$(LOCAL_DATABASE_URL) \
@@ -157,7 +161,7 @@ dashboard.build: dashboard.install ## Build the Next.js dashboard for production
 	cd $(DASHBOARD_DIR) && npm run build
 
 .PHONY: postgres.up
-postgres.up: ## Start Postgres (ParadeDB + TimescaleDB)
+postgres.up: ## Start Postgres (TimescaleDB + PostGIS)
 	$(COMPOSE) up -d postgres
 
 .PHONY: postgres.down
