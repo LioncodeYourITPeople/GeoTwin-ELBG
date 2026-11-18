@@ -1,0 +1,40 @@
+%% GeoTwin-ELBG PD3 deployment
+flowchart TB
+  subgraph Deploy [GeoTwin deployment Hetzner EU cloud]
+    subgraph Fed [Federation]
+      direction LR
+      CAT[DCAT-AP] --- LDES --- DS[ODRL]
+    end
+
+    subgraph Pilots [Pilot instances]
+      direction LR
+
+      subgraph Lane_Nestos [Nestos GR]
+        direction TB
+        SRC_N[EU data and Nestos GIS]
+        CRON_N[Ingest]
+        CORE_N[Scorpio TimescaleDB Garage]
+        ML_N[ML nestos]
+        APP_N[REST API and Dashboard]
+        SRC_N --> CRON_N --> CORE_N --> ML_N --> APP_N
+      end
+
+      subgraph Lane_Sandanski [Sandanski BG]
+        direction TB
+        SRC_S[EU data and Sandanski GIS]
+        CRON_S[Ingest]
+        CORE_S[Scorpio TimescaleDB Garage]
+        ML_S[ML sandanski]
+        APP_S[REST API and Dashboard]
+        SRC_S --> CRON_S --> CORE_S --> ML_S --> APP_S
+      end
+    end
+
+    JW[Jobs worker] --> CORE_N
+    JW --> CORE_S
+    CORE_N -. cross-border subscriptions .- CORE_S
+    APP_N --> CAT
+    APP_S --> CAT
+    APP_N -. ODRL .- DS
+    APP_S -. ODRL .- DS
+  end
