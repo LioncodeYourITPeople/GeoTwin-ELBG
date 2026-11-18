@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | Τοπική ανάπτυξη | 24 h (χειροκίνητο backup) | 4 h |
 | Πιλοτική λειτουργία (δήμοι) | 24 h | 8 h |
-| Παραγωγή (IONOS / VM) | 1 h (συνεχές / ημερήσιο) | 4 h |
+| Παραγωγή (Hetzner / VM) | 1 h (συνεχές / ημερήσιο) | 4 h |
 
 ---
 
@@ -116,7 +116,7 @@
 | Logs / metrics | — | 14 days | 90 days |
 | Secrets (encrypted) | — | 30 days | 90 days |
 
-Αυτόματη διαγραφή: μέσω lifecycle policies στο object storage offsite (S3/IONOS) ή cron cleanup στο backup host.
+Αυτόματη διαγραφή: μέσω lifecycle policies στο object storage offsite (S3/Hetzner) ή cron cleanup στο backup host.
 
 ---
 
@@ -125,7 +125,7 @@
 | Περιβάλλον | Τοποθεσία primary | Offsite |
 | --- | --- | --- |
 | Local dev | `.geotwin/backups/` στο host (εκτός Git) | Χειροκίνητη αντιγραφή |
-| Pilot | VM / compose host | 2ο IONOS bucket ή διαφορετική availability zone |
+| Pilot | VM / compose host | 2ο Hetzner bucket ή διαφορετική availability zone |
 | Production | Docker Compose stack + managed DB | Geo-redundant object storage, κρυπτογράφηση at rest |
 
 Όλα τα offsite backups: **κρυπτογράφηση** (AES-256 ή provider default)· πρόσβαση μόνο για ops role.
@@ -198,7 +198,7 @@ make migrate
 | **LIONCODE (τεχνικός επικεφαλής)** | Υλοποίηση backup jobs, monitoring, restore runbooks |
 | **Πιλοτικοί δήμοι** | Αναφορά διακοπών, acceptance RTO για υπηρεσίες προς πολίτες |
 | **LabGeo / APΘ** | Κρίσιμα επιστημονικά datasets (αν hosted locally) |
-| **IONOS / cloud provider** | SLA infrastructure (production) |
+| **Hetzner / cloud provider** | SLA infrastructure (production) |
 
 ---
 
@@ -219,11 +219,11 @@ make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dum
 
 ---
 
-## 11. Παραγωγή (στόχος — Docker Compose / IONOS)
+## 11. Παραγωγή (στόχος — Docker Compose / Hetzner)
 
 ### Υποδομή & διαθεσιμότητα
 
-- **Postgres:** managed service με automated backups + PITR όπου διαθέσιμο· **encryption at rest** στο volume / managed disk (IONOS).
+- **Postgres:** managed service με automated backups + PITR όπου διαθέσιμο· **encryption at rest** στο volume / managed disk (Hetzner).
 - **Garage / S3:** cross-region replication ή sync σε 2ο bucket· HTTPS για όλα τα object APIs.
 - **Keycloak:** production mode με persistent DB (όχι μόνο dev H2)· scheduled realm export.
 - **Secrets:** vault ή managed secrets (`AUDIT_PEPPER`, DB URL, Garage keys)· όχι σε images ή Git.
@@ -235,7 +235,7 @@ make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dum
 | --- | --- |
 | TLS termination | Reverse proxy / ingress με έγκυρο πιστοποιητικό· HTTP→HTTPS redirect |
 | DB TLS | `DATABASE_URL` με TLS params όπου υποστηρίζεται από τον πάροχο |
-| Encryption at rest | IONOS disk encryption για Postgres, Scorpio, Garage volumes |
+| Encryption at rest | Hetzner disk encryption για Postgres, Scorpio, Garage volumes |
 | Audit pepper | `AUDIT_PEPPER` ορισμένο· όχι default salt σε παραγωγή |
 | Access audit | `security_audit_events` ενεργό· admin query διαθέσιμο |
 | Retention cron | Προγραμματισμένο `gdpr-retention` / `rest.app.jobs.retention` |
