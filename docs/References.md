@@ -1,4 +1,13 @@
+---
+title: "External references"
+description: "Standards, APIs, tools, and programme links used across GeoTwin."
+tags: [links, standards]
+order: 3
+---
+
 # References
+
+External standards, tools, and programme resources referenced by GeoTwin documentation and implementation.
 
 - [LDT4SSC](https://knowledgehub.ldt4ssc.eu/)
 

@@ -1,3 +1,10 @@
+---
+title: "What-if scenario explorer"
+description: "Service 2 policy sensitivity simulations on the Service 1 ML stack."
+tags: [ml, scenarios, service-2]
+order: 160
+---
+
 # What-If Scenario Explorer
 
 The policy scenario explorer (`/scenarios`) lets municipal staff and researchers run **what-if simulations** against the Service 1 ML stack (LSTM air-quality forecast + Random Forest risk scoring).

@@ -1,3 +1,10 @@
+---
+title: "Provenance (W3C PROV-O)"
+description: "Partial MIM8 lineage as compact PROV-O JSON-LD."
+tags: [platform, provenance, mim8]
+order: 60
+---
+
 # Provenance (W3C PROV-O)
 
 GeoTwin publishes **partial MIM8** lineage as compact PROV-O JSON-LD — no triple store. Satellite temporality also uses [LDES](LDES.md) TREE views.

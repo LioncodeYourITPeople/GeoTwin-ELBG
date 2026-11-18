@@ -1,3 +1,10 @@
+---
+title: "Backup, retention, and disaster recovery"
+description: "Backup jobs, retention policy, RPO/RTO targets, and restore runbooks."
+tags: [platform, ops, backup]
+order: 70
+---
+
 # Πολιτικές Backup, Retention & Disaster Recovery
 
 **Έργο:** GeoTwin — Τοπικό Ψηφιακό Δίδυμο (LDT4SSC, 101226211)  

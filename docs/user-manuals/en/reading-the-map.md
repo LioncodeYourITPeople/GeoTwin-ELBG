@@ -1,3 +1,10 @@
+---
+title: "Reading the map"
+description: "How to read the layers map and environmental overlays."
+tags: [user-manual, en]
+order: 20
+---
+
 # Reading the map
 
 The **Layers map** shows environmental information across your municipality and neighbouring areas. This guide explains how to read it without needing a mapping background.

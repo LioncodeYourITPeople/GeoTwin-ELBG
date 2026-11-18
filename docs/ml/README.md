@@ -1,3 +1,10 @@
+---
+title: "Training and using ML models"
+description: "End-to-end workflow for LSTM forecasting and Random Forest risk scoring."
+tags: [ml, training, service-1]
+order: 100
+---
+
 # Training and using ML models
 
 GeoTwin ships two machine-learning models for **Service 1 — environmental health risk forecasting**:

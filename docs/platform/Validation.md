@@ -1,3 +1,10 @@
+---
+title: "Platform validation"
+description: "E2E smoke tests, performance budgets, and Playwright critical-path checks."
+tags: [platform, testing, qa]
+order: 80
+---
+
 # Platform validation (E2E smoke, hot-endpoint performance, dashboard critical path)
 
 Programme steps **1–2** before municipal deployment: integration testing across services, then bug-fix / performance checks. This doc is the in-repo checklist and how to run it.

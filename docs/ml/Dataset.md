@@ -1,3 +1,10 @@
+---
+title: "ML training dataset pipeline"
+description: "Unified training parquet from ingested air quality, weather, and covariates."
+tags: [ml, data, pipeline]
+order: 110
+---
+
 # ML training dataset pipeline
 
 > **Start here:** [Training and using ML models](README.md) — end-to-end guide (ingestion → dataset → train → score).

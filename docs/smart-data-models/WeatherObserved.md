@@ -1,3 +1,10 @@
+---
+title: "WeatherObserved"
+description: "NGSI-LD weather entity for downscaling and scenario covariates."
+tags: [ngsi-ld, weather]
+order: 320
+---
+
 # WeatherObserved
 
 **FIWARE spec:** [dataModel.Environment/WeatherObserved](https://github.com/smart-data-models/dataModel.Environment/tree/master/WeatherObserved)

@@ -1,3 +1,10 @@
+---
+title: "Smart data model validation rules"
+description: "Cross-cutting validation rules for GeoTwin NGSI-LD entities."
+tags: [ngsi-ld, validation]
+order: 340
+---
+
 # Validation rules
 
 Cross-cutting validation rules for GeoTwin NGSI-LD Smart Data Model entities.

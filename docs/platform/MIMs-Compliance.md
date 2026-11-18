@@ -1,3 +1,10 @@
+---
+title: "MIMs Plus compliance tracker"
+description: "Working log of GeoTwin against MIMs Plus interoperability requirements."
+tags: [platform, mims, interop]
+order: 90
+---
+
 # MIMs Plus compliance tracker
 
 Working log of GeoTwin against the MIMs Plus requirements we are checking. Numbering and titles follow the checklist used in this review (not the older mapping in [Description.md](../Description.md)).

@@ -1,3 +1,10 @@
+---
+title: "PointOfInterest"
+description: "Vulnerability assets and RF risk scores as NGSI-LD POI entities."
+tags: [ngsi-ld, vulnerability]
+order: 330
+---
+
 # PointOfInterest
 
 **FIWARE spec:** [dataModel.PointOfInterest/PointOfInterest](https://github.com/smart-data-models/dataModel.PointOfInterest/tree/master/PointOfInterest)

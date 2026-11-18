@@ -1,5 +1,9 @@
 ---
-minRole: admin
+title: "Обучение и използване на ML модели"
+description: "Admin guide: build training data, train models, and promote versions."
+tags: [user-manual, bg]
+order: 60
+minRole: "admin"
 ---
 
 # Обучение и използване на ML модели

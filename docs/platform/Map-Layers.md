@@ -1,3 +1,10 @@
+---
+title: "Map layers API"
+description: "PostGIS vector and Garage COG map overlays through the REST API."
+tags: [platform, map, postgis]
+order: 40
+---
+
 # Map layers API
 
 GeoTwin serves map overlays through a native REST API backed by PostGIS vector tables and Garage COG rasters. GeoServer is no longer required.

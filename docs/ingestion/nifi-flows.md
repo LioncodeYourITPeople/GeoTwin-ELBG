@@ -1,3 +1,10 @@
+---
+title: "NiFi flow design by source"
+description: "Apache NiFi processor mapping to existing Bonobo graphs per data source."
+tags: [ingestion, nifi, reference]
+order: 210
+---
+
 # Σχεδίαση NiFi flows ανά πηγή
 
 Αυτό το έγγραφο αντιστοιχίζει τα **Apache NiFi processors** που θα χρησιμοποιούνταν σε production flows με την **υπάρχουσα υλοποίηση Bonobo** στο `storage/pipelines/`. Κάθε NiFi flow αντιστοιχεί σε ένα Bonobo graph με ίδια λογική E→T→L.

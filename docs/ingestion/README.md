@@ -1,3 +1,10 @@
+---
+title: "Data ingestion architecture"
+description: "Bonobo ETL pipelines, scheduling, error handling, and Scorpio publication."
+tags: [ingestion, bonobo, etl]
+order: 200
+---
+
 # Αυτόματη συλλογή δεδομένων — GeoTwin-ELBG
 
 Αυτό το έγγραφο περιγράφει την αρχιτεκτονική εισαγωγής δεδομένων από εξωτερικές πηγές, τον χρονοπρογραμματισμό, το error handling και τη τροφοδοσία στον Scorpio Context Broker και τις βάσεις.

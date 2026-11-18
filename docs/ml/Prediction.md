@@ -1,3 +1,10 @@
+---
+title: "LSTM pollution forecasting"
+description: "48–72 h neighbourhood-scale PM2.5 / NO2 forecaster in ml/prediction."
+tags: [ml, lstm, forecast]
+order: 120
+---
+
 # LSTM pollution forecasting (`ml/prediction`)
 
 > **Start here:** [Training and using ML models](README.md) — end-to-end guide.

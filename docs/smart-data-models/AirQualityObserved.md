@@ -1,3 +1,10 @@
+---
+title: "AirQualityObserved"
+description: "NGSI-LD air quality entity: CAMS, forecasts, and GeoTwin properties."
+tags: [ngsi-ld, air-quality]
+order: 310
+---
+
 # AirQualityObserved
 
 **FIWARE spec:** [dataModel.Environment/AirQualityObserved](https://github.com/smart-data-models/dataModel.Environment/tree/master/AirQualityObserved)

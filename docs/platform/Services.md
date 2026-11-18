@@ -1,3 +1,10 @@
+---
+title: "Local services guide"
+description: "Run the stack locally: components, ports, Makefile profiles, and health checks."
+tags: [platform, docker, development]
+order: 10
+---
+
 # GeoTwin-ELBG — Local services guide
 
 This document lists every component you need to run the platform locally: what each service does, how it depends on others, default URLs, and the Makefile commands to start it.

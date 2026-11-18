@@ -1,5 +1,9 @@
 ---
-minRole: admin
+title: "Εκπαίδευση και χρήση μοντέλων ML"
+description: "Admin guide: build training data, train models, and promote versions."
+tags: [user-manual, el]
+order: 60
+minRole: "admin"
 ---
 
 # Εκπαίδευση και χρήση μοντέλων ML

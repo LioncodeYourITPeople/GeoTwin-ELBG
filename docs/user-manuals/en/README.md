@@ -1,3 +1,10 @@
+---
+title: "User guides"
+description: "End-user help for the GeoTwin dashboard in English."
+tags: [user-manual, en]
+order: 1
+---
+
 # User guides
 
 Welcome to GeoTwin. These guides explain how to use the platform in everyday language — no technical background required.

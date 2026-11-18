@@ -1,3 +1,10 @@
+---
+title: "Linked Data Event Streams"
+description: "TREE-fragmented LDES views over Sentinel and Copernicus artefacts."
+tags: [platform, ldes, linked-data]
+order: 50
+---
+
 # Linked Data Event Streams (LDES)
 
 GeoTwin publishes **minimal TREE-fragmented LDES** views over existing Sentinel / Copernicus artefacts. There is no separate event store — members are projected from Garage STAC sidecars and PostGIS indicator rasters.

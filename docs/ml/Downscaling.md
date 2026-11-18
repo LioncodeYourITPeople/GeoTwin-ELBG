@@ -1,3 +1,10 @@
+---
+title: "Statistical downscaling"
+description: "Neighbourhood air quality from CAMS plus covariates; LabGeo validation."
+tags: [ml, downscaling, cams]
+order: 130
+---
+
 # Statistical downscaling & LabGeo validation
 
 Service 1 (Description §1.8) requires neighbourhood-scale air quality from CAMS plus Sentinel / OSM / topography covariates, validated by LabGeo/ΑΠΘ against EEA stations.

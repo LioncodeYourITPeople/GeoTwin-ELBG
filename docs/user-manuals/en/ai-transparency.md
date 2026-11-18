@@ -1,3 +1,10 @@
+---
+title: "AI transparency"
+description: "Plain-language explanation of AI outputs and limitations."
+tags: [user-manual, en]
+order: 40
+---
+
 # AI transparency
 
 GeoTwin uses artificial intelligence to help municipalities understand air quality and compare policy options. This page explains what that means in plain language.

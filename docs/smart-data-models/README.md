@@ -1,3 +1,10 @@
+---
+title: "FIWARE Smart Data Models"
+description: "NGSI-LD model selection, GeoTwin extensions, and context alignment."
+tags: [ngsi-ld, smart-data-models]
+order: 300
+---
+
 # GeoTwin FIWARE Smart Data Models
 
 GeoTwin-ELBG uses [FIWARE Smart Data Models](https://www.fiware.org/smart-data-models/) for NGSI-LD entities published through the Scorpio context broker. This document describes model selection, GeoTwin extensions, and context alignment.

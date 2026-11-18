@@ -1,3 +1,10 @@
+---
+title: "Getting started"
+description: "First visit and navigation after you receive an account."
+tags: [user-manual, el]
+order: 10
+---
+
 # Πρώτα βήματα
 
 Αυτός ο οδηγός σας συνοδεύει στην πρώτη σας επίσκεψη στο GeoTwin αφού λάβετε λογαριασμό.

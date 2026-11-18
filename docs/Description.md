@@ -1,4 +1,13 @@
+---
+title: "Pilot programme description"
+description: "LDT4SSC grant narrative: consortium, use cases, implementation, and impact."
+tags: [programme, grant, pilot]
+order: 2
+---
+
 # Description
+
+Consortium and pilot narrative for GeoTwin-ELBG under the LDT4SSC Open Call 2 (Work Strand 2): partners, use cases, work plan, risks, and expected impact.
 
 ## 1. Στοιχεία πιλότου
 

@@ -1,3 +1,10 @@
+---
+title: "GeoTwin-ELBG documentation"
+description: "Index of technical, platform, ML, and programme documentation."
+tags: [index, navigation]
+order: 1
+---
+
 # GeoTwin-ELBG documentation
 
 Index for technical and programme docs. User-facing help lives under [user-manuals/](user-manuals/) (also in the dashboard at `/help`).
@@ -12,6 +19,8 @@ Index for technical and programme docs. User-facing help lives under [user-manua
 | End users (EN / EL / BG) | [user-manuals/en/](user-manuals/en/), [user-manuals/el/](user-manuals/el/), [user-manuals/bg/](user-manuals/bg/) |
 
 Run the browsable docs site: `make dev.docs` → http://localhost:4000
+
+Authoring rules for pages in this tree (front matter, links, structure): [AGENTS.md](AGENTS.md).
 
 ---
 

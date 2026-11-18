@@ -1,3 +1,10 @@
+---
+title: "Getting started"
+description: "First visit and navigation after you receive an account."
+tags: [user-manual, en]
+order: 10
+---
+
 # Getting started
 
 This guide walks you through your first visit to GeoTwin after you receive an account.

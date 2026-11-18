@@ -1,3 +1,10 @@
+---
+title: "ML libraries"
+description: "Python ML and data libraries used in GeoTwin and their roles."
+tags: [ml, dependencies]
+order: 170
+---
+
 # ML libraries used in GeoTwin
 
 Inventory of the machine-learning / data libraries GeoTwin depends on and what each one is used for. Runtime dependency list lives in [`ml/requirements.txt`](../../ml/requirements.txt).

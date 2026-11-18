@@ -1,3 +1,10 @@
+---
+title: "Scenario planning"
+description: "Run what-if policy scenarios before operational decisions."
+tags: [user-manual, en]
+order: 30
+---
+
 # Scenario planning
 
 Scenario planning lets you ask “what would happen if…?” before making a policy or operational decision. GeoTwin compares different choices using the best available environmental models and data.

@@ -1,3 +1,10 @@
+---
+title: "Open data catalog (DCAT-AP)"
+description: "DCAT-AP 3.0 catalog API and dataset manifest for ingestion metadata."
+tags: [platform, catalog, dcat]
+order: 20
+---
+
 # GeoTwin Open Data Catalog (DCAT-AP 3.0)
 
 GeoTwin-ELBG publishes federated metadata for all ingestion pipelines through a **native REST API** with **DCAT-AP 3.0** JSON-LD export. Dataset definitions live in [`catalog/datasets.yaml`](../../catalog/datasets.yaml); the API reads this manifest at request time (no separate sync step).

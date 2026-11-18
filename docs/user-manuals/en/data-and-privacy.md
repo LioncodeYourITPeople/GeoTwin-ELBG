@@ -1,3 +1,10 @@
+---
+title: "Data and privacy"
+description: "What data GeoTwin uses and what it means for privacy."
+tags: [user-manual, en]
+order: 50
+---
+
 # Data and privacy
 
 GeoTwin brings together environmental measurements, forecasts, and municipal records to support public decisions. This guide explains what that means for you as a user — in plain language.

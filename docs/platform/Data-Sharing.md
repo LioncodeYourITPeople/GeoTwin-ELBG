@@ -1,3 +1,10 @@
+---
+title: "Data sharing (REST dataspace)"
+description: "Cross-pilot ODRL data exchange via the FastAPI REST layer."
+tags: [platform, odrl, dataspace]
+order: 30
+---
+
 # Data sharing (REST dataspace)
 
 Cross-pilot sovereign data exchange is implemented in the FastAPI REST layer — no separate Eclipse Dataspace Connector (EDC) service.

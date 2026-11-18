@@ -1,3 +1,10 @@
+---
+title: "Fairness assessment"
+description: "LabGeo M4 bias evaluation across demographic and geographic subgroups."
+tags: [ml, fairness, ethics]
+order: 150
+---
+
 # Fairness Assessment (LabGeo M4)
 
 **Module:** `ml/fairness/`

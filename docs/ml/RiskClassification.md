@@ -1,3 +1,10 @@
+---
+title: "Health risk classification"
+description: "Random Forest risk levels and red zones for vulnerability scoring."
+tags: [ml, random-forest, risk]
+order: 140
+---
+
 # Health risk classification (Random Forest)
 
 > **Start here:** [Training and using ML models](README.md) — end-to-end guide.

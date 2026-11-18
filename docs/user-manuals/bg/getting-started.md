@@ -1,3 +1,10 @@
+---
+title: "Getting started"
+description: "First visit and navigation after you receive an account."
+tags: [user-manual, bg]
+order: 10
+---
+
 # Първи стъпки
 
 Това ръководство ви води през първото посещение в GeoTwin, след като получите акаунт.
