@@ -139,7 +139,7 @@ async def test_defer_and_worker_processes_job(monkeypatch: pytest.MonkeyPatch) -
     from procrastinate.testing import InMemoryConnector
     from tasks.scenarios import execute_scenario_run, scenarios_bp
 
-    from jobs.factory import create_app
+    from vendor.jobs.factory import create_app
 
     connector = InMemoryConnector()
     tasks_app._app = create_app(

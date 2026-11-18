@@ -39,9 +39,11 @@ from app.tm.router import build_tm_router
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
-    from jobs.fastapi import open_jobs
+    from emails.wiring import apply_messaging_wiring
+    from vendor.jobs.fastapi import open_jobs
     from tasks.app import get_app
 
+    apply_messaging_wiring()
     async with open_jobs(get_app()):
         yield
 

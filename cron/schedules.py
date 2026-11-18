@@ -1,28 +1,21 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 
-from croniter import croniter
+from vendor.cron.timing import is_due, next_run, validate_schedules as _validate_schedules
+from vendor.cron.types import GdprJob, IngestionJob
 
-
-@dataclass(frozen=True, slots=True)
-class IngestionJob:
-    job_id: str
-    graph: str
-    schedule: str
-    source: str
-    description: str
-    runner: str = "pipeline"
-    args: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class GdprJob:
-    job_id: str
-    schedule: str
-    description: str
-
+__all__ = (
+    "GdprJob",
+    "INGESTION_JOBS",
+    "GDPR_JOBS",
+    "IngestionJob",
+    "get_gdpr_job",
+    "get_job",
+    "is_due",
+    "next_run",
+    "validate_schedules",
+)
 
 GDPR_JOBS: tuple[GdprJob, ...] = (
     GdprJob(
@@ -31,7 +24,6 @@ GDPR_JOBS: tuple[GdprJob, ...] = (
         description="Weekly GDPR retention: purge expired grants and enforce data retention policies",
     ),
 )
-
 
 # Ingestion job schedules (UTC). See cron/README.md.
 INGESTION_JOBS: tuple[IngestionJob, ...] = (
@@ -159,32 +151,7 @@ INGESTION_JOBS: tuple[IngestionJob, ...] = (
 
 
 def validate_schedules() -> None:
-    for job in INGESTION_JOBS:
-        if not croniter.is_valid(job.schedule):
-            raise ValueError(f"Invalid cron schedule for {job.job_id}: {job.schedule}")
-    for job in GDPR_JOBS:
-        if not croniter.is_valid(job.schedule):
-            raise ValueError(f"Invalid cron schedule for {job.job_id}: {job.schedule}")
-
-
-def next_run(
-    schedule: str,
-    *,
-    after: datetime | None = None,
-) -> datetime:
-    base = after or datetime.now(UTC)
-    return croniter(schedule, base).get_next(datetime)
-
-
-def is_due(
-    schedule: str,
-    *,
-    now: datetime,
-    last_run: datetime | None,
-) -> bool:
-    if last_run is None:
-        return False
-    return next_run(schedule, after=last_run) <= now
+    _validate_schedules(INGESTION_JOBS + GDPR_JOBS)
 
 
 def get_gdpr_job(job_id: str) -> GdprJob | None:

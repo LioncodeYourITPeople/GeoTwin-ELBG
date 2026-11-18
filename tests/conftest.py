@@ -4,6 +4,8 @@ from pathlib import Path
 
 # Twin Manager routes default OFF in production; tests expect them on.
 os.environ.setdefault("TWIN_MANAGER_ENABLED", "true")
+# Avoid exhausting Postgres max_connections during full pytest runs.
+os.environ.setdefault("GEOTWIN_DB_NULLPOOL", "true")
 
 import pytest
 
@@ -17,11 +19,9 @@ sys.path.insert(0, str(ROOT / "rest"))
 def _reset_db_pool():
     """Empty the async engine pool before each test.
 
-    TestClient runs each request in a fresh event loop, but the default pool
-    reuses asyncpg connections that are bound to the loop that created them.
-    dispose(close=False) swaps in a new empty pool without closing the old
-    (possibly cross-loop) connections, so the next DB call opens a fresh
-    connection on the current loop.
+    TestClient runs each request in a fresh event loop. With ``GEOTWIN_DB_NULLPOOL``,
+    each request opens and closes a connection; otherwise dispose the pool so
+    connections are released to Postgres (before and after each test).
     """
     try:
         from db.session import engine
@@ -29,8 +29,9 @@ def _reset_db_pool():
         yield
         return
 
-    engine.sync_engine.dispose(close=False)
+    engine.sync_engine.dispose()
     yield
+    engine.sync_engine.dispose()
 
 
 @pytest.fixture

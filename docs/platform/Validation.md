@@ -61,10 +61,10 @@ Override with `PERF_BUDGET_*_MS` env vars. Write JSON: `PERF_REPORT_JSON=artifac
 - [ ] `make perf.endpoints` green (budgets met)
 - [ ] `make validate.dashboard` green (or CI frontend job)
 - [ ] Known defects triaged; no open P0 on critical path
-- [ ] Ready for **step 3** — deploy Nestos & Sandanski (IONOS / production runbook)
+- [ ] Ready for **step 3** — deploy Nestos & Sandanski (Hetzner / production runbook)
 
 ## Related
 
 - [Services.md](Services.md) — startup profiles
 - [Backup-Retention-DR.md](Backup-Retention-DR.md) — production monitoring / DR (later steps)
-- Root [`TODO`](../../TODO) — IONOS + production DR still open for pilot go-live
+- Root [`TODO`](../../TODO) — Hetzner production + DR still open for pilot go-live

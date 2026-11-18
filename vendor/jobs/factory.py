@@ -30,7 +30,7 @@ def create_app(
         default Psycopg connector is created from :func:`jobs.config.get_jobs_dsn`.
     """
     if connector is None:
-        from jobs.config import get_jobs_dsn
+        from vendor.jobs.config import get_jobs_dsn
 
         connector = procrastinate.PsycopgConnector(conninfo=get_jobs_dsn())
 

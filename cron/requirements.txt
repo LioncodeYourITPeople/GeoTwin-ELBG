@@ -1,1 +1,1 @@
-croniter>=2.0,<7
+-r ../vendor/cron/requirements.txt

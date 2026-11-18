@@ -1,6 +1,6 @@
 # tasks — GeoTwin-specific Procrastinate blueprints
 
-Twin-specific background tasks live here. The portable [`jobs/`](../jobs/) kit handles
+Twin-specific background tasks live here. The portable [`vendor/jobs/`](../vendor/jobs/) kit handles
 connectors, worker CLI, and FastAPI lifespan wiring; this package registers what
 GeoTwin actually runs.
 
@@ -10,6 +10,7 @@ GeoTwin actually runs.
 |------|------|
 | [`app.py`](app.py) | Lazy singleton Procrastinate app (`get_app()` / `app` proxy) |
 | [`scenarios.py`](scenarios.py) | What-if scenario run task (`execute_scenario_run`) |
+| [`email.py`](email.py) | Email delivery (`send_email_delivery`; legacy `send_notification_email`) |
 
 ## Adding a task
 
@@ -17,7 +18,7 @@ GeoTwin actually runs.
 2. Register it in `app.py`:
 
 ```python
-from jobs.factory import create_app
+from vendor.jobs.factory import create_app
 from tasks.my_module import my_bp
 
 _app = create_app(
@@ -32,4 +33,4 @@ _app = create_app(
 ## Aquaguard
 
 Replace this entire `tasks/` directory with Aquaguard-specific blueprints. Copy
-[`jobs/`](../jobs/) unchanged and set `JOBS_APP=tasks.app:app`.
+[`vendor/jobs/`](../vendor/jobs/) unchanged and set `JOBS_APP=tasks.app:app`.

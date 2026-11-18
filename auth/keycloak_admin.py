@@ -327,6 +327,32 @@ def get_user_by_id(token: str, realm: str, user_id: str) -> dict[str, Any] | Non
     return user
 
 
+def list_realm_role_users(
+    token: str,
+    realm: str,
+    role_name: str,
+    *,
+    first: int = 0,
+    max_results: int = 100,
+) -> list[dict[str, Any]]:
+    """Users assigned a given realm role (paginated)."""
+    params = {
+        "first": str(first),
+        "max": str(max_results),
+    }
+    query = urllib.parse.urlencode(params)
+    status, users = _admin_request(
+        "GET",
+        f"/admin/realms/{realm}/roles/{urllib.parse.quote(role_name)}/users?{query}",
+        token,
+    )
+    if status != 200 or not isinstance(users, list):
+        raise RuntimeError(
+            f"Failed to list users for role {role_name} in {realm} (HTTP {status})",
+        )
+    return [u for u in users if isinstance(u, dict)]
+
+
 def get_user_realm_roles(token: str, realm: str, user_id: str) -> list[str]:
     status, roles = _admin_request(
         "GET",

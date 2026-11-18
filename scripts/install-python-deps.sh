@@ -29,10 +29,11 @@ MODULE_REQS=(
   storage/map/requirements.txt
   sources/requirements.txt
   rest/requirements.txt
-  cron/requirements.txt
+  vendor/cron/requirements.txt
   catalog/requirements.txt
   ml/requirements.txt
-  jobs/requirements.txt
+  vendor/jobs/requirements.txt
+  vendor/messaging/requirements.txt
 )
 
 if command -v uv >/dev/null 2>&1; then

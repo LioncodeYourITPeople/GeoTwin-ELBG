@@ -16,7 +16,7 @@ async def open_jobs(app: procrastinate.App) -> AsyncGenerator[None, None]:
 
         @asynccontextmanager
         async def lifespan(_: FastAPI):
-            from jobs.fastapi import open_jobs
+            from vendor.jobs.fastapi import open_jobs
             async with open_jobs(my_procrastinate_app):
                 yield
     """

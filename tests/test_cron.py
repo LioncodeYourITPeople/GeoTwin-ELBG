@@ -4,15 +4,20 @@ from datetime import UTC, datetime
 
 import pytest
 
-from cron.config import load_env_file, repo_root, runtime_env
-from cron.daemon import read_pid, remove_pid, write_pid, is_running
 from cron.schedules import (
+    GDPR_JOBS,
     INGESTION_JOBS,
     get_job,
     is_due,
     next_run,
     validate_schedules,
 )
+from geotwin_paths import repo_root
+from vendor.cron.commands import ingestion_command
+from vendor.cron.daemon import is_running, read_pid, remove_pid, write_pid
+from vendor.cron.env import load_env_file, runtime_env
+from vendor.cron.registry import load_registry
+from vendor.cron.runtime import resolve_cron_paths
 
 
 def test_validate_schedules():
@@ -23,14 +28,10 @@ def test_validate_schedules():
 
 
 def test_municipal_reports_job_command_uses_reports_module():
-    from cron.config import resolve_runtime
-    from cron.daemon import IngestionScheduler
-    from cron.schedules import get_job
-
     job = get_job("municipal-reports")
     assert job is not None
-    paths = resolve_runtime()
-    command = IngestionScheduler(paths)._job_command(job)
+    paths = resolve_cron_paths()
+    command = ingestion_command(paths.python, job)
     assert command[-2:] == ["reports", "generate-all"]
 
 
@@ -49,26 +50,18 @@ def test_get_job_by_id_and_graph():
 
 
 def test_ml_job_command_uses_ml_module():
-    from cron.config import resolve_runtime
-    from cron.daemon import IngestionScheduler
-    from cron.schedules import get_job
-
     job = get_job("ml-dataset")
     assert job is not None
-    paths = resolve_runtime()
-    command = IngestionScheduler(paths)._job_command(job)
+    paths = resolve_cron_paths()
+    command = ingestion_command(paths.python, job)
     assert command[-4:] == ["ml", "build-dataset", "--strict", "--no-garage-limit"]
 
 
 def test_ml_forecast_job_command_uses_ml_module():
-    from cron.config import resolve_runtime
-    from cron.daemon import IngestionScheduler
-    from cron.schedules import get_job
-
     job = get_job("ml-forecast")
     assert job is not None
-    paths = resolve_runtime()
-    command = IngestionScheduler(paths)._job_command(job)
+    paths = resolve_cron_paths()
+    command = ingestion_command(paths.python, job)
     assert command[-5:] == [
         "ml",
         "run-inference",
@@ -104,9 +97,9 @@ def test_is_not_due_immediately_after_last_run():
 
 def test_runtime_env_rewrites_docker_hostnames():
     root = repo_root()
-    env = runtime_env(root)
-    assert "GEOTWIN_ROOT" in env
-    assert str(root) in env["PYTHONPATH"]
+    env = runtime_env(root, root_env_var="GEOTWIN_ROOT", extra_pythonpath=[str(root / "storage")])
+    assert env["GEOTWIN_ROOT"] == str(root)
+    assert str(root / "storage") in env["PYTHONPATH"]
 
 
 def test_load_env_file_ignores_comments(tmp_path):
@@ -123,3 +116,9 @@ def test_pid_file_roundtrip(tmp_path, monkeypatch):
     assert is_running(pid)
     remove_pid(pid_path)
     assert read_pid(pid_path) is None
+
+
+def test_registry_loads_geotwin_ingestion_jobs():
+    registry = load_registry()
+    assert len(registry.jobs) == len(INGESTION_JOBS)
+    assert len(registry.gdpr_jobs) == len(GDPR_JOBS)

@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from auth.models import User
-from jobs.daemon import worker_status
+from vendor.jobs.daemon import worker_status
 from tasks.app import get_app
 from tasks.domain import mark_domain_cancelled, mark_domain_retry, resolve_job_result
 
