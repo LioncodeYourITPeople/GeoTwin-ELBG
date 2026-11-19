@@ -116,16 +116,18 @@ function StatGroupCard({
 export function DashboardStats({ groups }: DashboardStatsProps) {
   const t = useTranslations("dashboard");
   if (groups.length === 0) {
-    return null;
+    return (
+      <section className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
+        {t("stats_unavailable")}
+      </section>
+    );
   }
 
   return (
     <section className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-xl font-semibold tracking-tight">{t('platform_overview')}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t('stats_description')}
-        </p>
+        <h2 className="text-xl font-semibold tracking-tight">{t("platform_overview")}</h2>
+        <p className="text-sm text-muted-foreground">{t("stats_description")}</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
