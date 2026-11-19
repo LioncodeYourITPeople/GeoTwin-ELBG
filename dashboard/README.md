@@ -38,6 +38,8 @@ At login, enter username and password only — the dashboard tries each pilot re
 | `/proposals` | Human-in-the-loop AI proposal review queue |
 | `/proposals/[id]` | Single proposal review, comments, audit trail |
 | `/health` | System health panel (API + infrastructure status) |
+| `/tools` | Operator tools (admin) — CAMS gap backfill, queue ingestion graphs, broker setup, preflight checks, reset collected data |
+| `/jobs` | Background job queue (admin) |
 
 ## Auth flow
 

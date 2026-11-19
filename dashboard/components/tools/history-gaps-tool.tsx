@@ -145,6 +145,7 @@ export function HistoryGapsTool() {
   const [customSince, setCustomSince] = useState(initial.since);
   const [customUntil, setCustomUntil] = useState(initial.until);
   const [customPresetId, setCustomPresetId] = useState<string | null>("30d");
+  const [buildDataset, setBuildDataset] = useState(false);
 
   const applyCoveragePreset = useCallback((presetId: string, range: { since: string; until: string }) => {
     setCoveragePresetId(presetId);
@@ -196,6 +197,7 @@ export function HistoryGapsTool() {
           until: window.until,
           end: window.end,
           sources,
+          build_dataset: buildDataset,
         });
         setSuccess(t("backfill_queued", { jobId: result.job_id }));
       } catch (err) {
@@ -204,7 +206,7 @@ export function HistoryGapsTool() {
         setEnqueueing(null);
       }
     },
-    [entityType, t],
+    [buildDataset, entityType, t],
   );
 
   const runCustomBackfill = useCallback(async () => {
@@ -220,6 +222,7 @@ export function HistoryGapsTool() {
         until: localInputToIso(customSince),
         end: localInputToIso(customUntil),
         sources: customSources,
+        build_dataset: buildDataset,
       });
       setSuccess(t("backfill_queued", { jobId: result.job_id }));
     } catch (err) {
@@ -227,7 +230,7 @@ export function HistoryGapsTool() {
     } finally {
       setEnqueueing(null);
     }
-  }, [customSince, customUntil, customSources, t]);
+  }, [buildDataset, customSince, customUntil, customSources, t]);
 
   const toggleSource = (id: string) => {
     setCustomSources((current) =>
@@ -448,6 +451,14 @@ export function HistoryGapsTool() {
               ))}
             </div>
           </fieldset>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={buildDataset}
+              onChange={(event) => setBuildDataset(event.target.checked)}
+            />
+            {t("backfill_build_dataset")}
+          </label>
           <Button
             type="button"
             onClick={() => void runCustomBackfill()}

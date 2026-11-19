@@ -68,6 +68,7 @@ export async function enqueueBackfill(body: {
   end?: string;
   sources: string[];
   resume?: boolean;
+  build_dataset?: boolean;
 }): Promise<BackfillEnqueueResponse> {
   const response = await fetch("/api/backend/api/pipelines/backfill", {
     method: "POST",

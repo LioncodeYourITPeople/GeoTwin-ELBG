@@ -211,6 +211,8 @@ cams.check: env install ## Verify CAMS ADS personal access token connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
 	$(PYTHON) $(CURDIR)/scripts/check_cams.py
 
+# data.clear / data.clear.dry-run — also available in the dashboard under Operator tools → Reset collected data.
+
 .PHONY: data.clear.dry-run
 data.clear.dry-run: env install ## Preview ingested data that would be deleted from Postgres
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

@@ -5,81 +5,27 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import shutil
 import sys
-from pathlib import Path
 
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from db.session import AsyncSessionLocal
-from geotwin_paths import training_dataset_dir
-from pipelines.backfill.checkpoint import checkpoint_path
-
-# Ingestion and derived environmental tables. Governance and data-share tables
-# are intentionally excluded.
-COLLECTED_DATA_TABLES: tuple[str, ...] = (
-    "environmental_raster_tiles",
-    "environmental_raster_layers",
-    "ngsi_observation_history",
-    "reference_osm_roads",
-    "reference_landuse",
-    "reference_admin_boundaries",
-    "scorpio_locations",
-    "ml_inference_runs",
-    "ml_scenario_runs",
+from db.collected_data_clear import (
+    COLLECTED_DATA_TABLES,
+    clear_collected_data,
+    preview_collected_data,
 )
 
 
-async def _table_counts(session: AsyncSession) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for table in COLLECTED_DATA_TABLES:
-        result = await session.execute(text(f"SELECT count(*) FROM {table}"))
-        counts[table] = int(result.scalar_one() or 0)
-    return counts
-
-
-async def _truncate_collected_data(session: AsyncSession) -> None:
-    table_list = ", ".join(COLLECTED_DATA_TABLES)
-    await session.execute(
-        text(f"TRUNCATE TABLE {table_list} RESTART IDENTITY CASCADE"),
-    )
-    await session.commit()
-
-
-def _clear_local_artifacts(*, dry_run: bool) -> list[str]:
-    actions: list[str] = []
-    checkpoint = checkpoint_path()
-    dataset_dir = training_dataset_dir()
-
-    if checkpoint.exists():
-        actions.append(f"remove {checkpoint}")
-        if not dry_run:
-            checkpoint.unlink()
-
-    if dataset_dir.exists():
-        actions.append(f"clear {dataset_dir}/")
-        if not dry_run:
-            shutil.rmtree(dataset_dir)
-            dataset_dir.mkdir(parents=True, exist_ok=True)
-
-    return actions
-
-
 async def _run(*, confirm: bool, dry_run: bool) -> int:
-    async with AsyncSessionLocal() as session:
-        counts = await _table_counts(session)
+    preview = await preview_collected_data()
 
-    total_rows = sum(counts.values())
     print("Collected data in Postgres:")
-    for table, count in counts.items():
+    for table in COLLECTED_DATA_TABLES:
+        count = preview.table_counts.get(table, 0)
         print(f"  {table}: {count}")
-    print(f"  total rows: {total_rows}")
+    print(f"  total rows: {preview.total_rows}")
 
-    local_actions = _clear_local_artifacts(dry_run=True)
-    if local_actions:
+    if preview.local_artifact_actions:
         print("\nLocal artifacts:")
-        for action in local_actions:
+        for action in preview.local_artifact_actions:
             print(f"  {action}")
 
     if dry_run:
@@ -94,12 +40,11 @@ async def _run(*, confirm: bool, dry_run: bool) -> int:
         )
         return 1
 
-    async with AsyncSessionLocal() as session:
-        await _truncate_collected_data(session)
-
-    cleared = _clear_local_artifacts(dry_run=False)
-    print(f"\nDeleted {total_rows} rows from {len(COLLECTED_DATA_TABLES)} tables.")
-    for action in cleared:
+    result = await clear_collected_data()
+    print(
+        f"\nDeleted {result.rows_deleted} rows from {result.tables_truncated} tables.",
+    )
+    for action in result.local_artifact_actions:
         print(f"  {action}")
     print("Collected data cleared. Re-run backfill or ingestion pipelines to repopulate.")
     return 0
