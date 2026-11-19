@@ -265,9 +265,30 @@ function JobsPanelInner({
     }
     setBusyId(jobId);
     setSuccess(null);
+    setError(null);
     try {
-      await cancelJob(jobId);
-      setSuccess(t("cancelled", { id: jobId }));
+      const response = await cancelJob(jobId);
+      if (!response.ok) {
+        setError(response.detail ?? t("cancel_failed", { id: jobId }));
+        return;
+      }
+      if (response.status === "cancelled") {
+        setSuccess(t("cancelled", { id: jobId }));
+      } else {
+        setSuccess(t("cancel_abort_requested", { id: jobId }));
+      }
+      setJobs((prev) =>
+        prev.map((job) =>
+          job.id === jobId
+            ? {
+                ...job,
+                status: response.status ?? job.status,
+                abort_requested:
+                  response.status === "doing" || job.abort_requested,
+              }
+            : job,
+        ),
+      );
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -432,9 +453,16 @@ function JobsPanelInner({
                       ) : null}
                     </td>
                     <td className="px-3 py-2">
-                      <span className={cn("rounded-md border px-2 py-0.5 text-xs", statusBadgeClass(job.status))}>
-                        {job.status}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className={cn("rounded-md border px-2 py-0.5 text-xs", statusBadgeClass(job.status))}>
+                          {job.status}
+                        </span>
+                        {job.abort_requested && job.status === "doing" ? (
+                          <span className="rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-900 dark:text-amber-200">
+                            {t("abort_requested_badge")}
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">{job.queue}</td>
                     <td className="px-3 py-2">{job.attempts}</td>
@@ -484,9 +512,20 @@ function JobsPanelInner({
         <section className="space-y-3 rounded-lg border border-border/70 p-4">
           <h2 className="text-sm font-semibold">{t("detail_title", { id: selectedId })}</h2>
           {selected ? (
-            <pre className="overflow-x-auto rounded-md bg-muted/40 p-3 text-xs">
-              {JSON.stringify(selected.args, null, 2)}
-            </pre>
+            <div className="space-y-2 text-xs text-muted-foreground">
+              <p>
+                <span className="font-medium text-foreground">{t("detail_status")}</span>{" "}
+                {selected.status}
+                {selected.abort_requested ? (
+                  <span className="ml-2 text-amber-800 dark:text-amber-200">
+                    · {t("abort_requested_hint")}
+                  </span>
+                ) : null}
+              </p>
+              <pre className="overflow-x-auto rounded-md bg-muted/40 p-3 text-xs text-foreground">
+                {JSON.stringify(selected.args, null, 2)}
+              </pre>
+            </div>
           ) : (
             <p className="text-xs text-muted-foreground">{t("detail_not_in_list")}</p>
           )}
