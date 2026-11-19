@@ -1,13 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { LoaderCircle, Satellite, Sprout } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button-variants";
 import {
   Card,
   CardContent,
@@ -22,7 +20,8 @@ import {
   registerGeotwinSubscriptions,
   seedDemoEntities,
 } from "@/lib/operator-ngsi";
-import { resolveQueuedResult } from "@/lib/job-tracker";
+
+import { JobMonitor } from "./job-monitor";
 
 export function BrokerSetupTool() {
   const t = useTranslations("tools");
@@ -31,6 +30,7 @@ export function BrokerSetupTool() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [monitorJobId, setMonitorJobId] = useState<number | null>(null);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -50,11 +50,13 @@ export function BrokerSetupTool() {
       setBusy(id);
       setError(null);
       setSuccess(null);
+      setMonitorJobId(null);
       try {
         const result = await action();
         if (result && typeof result === "object" && "job_id" in result) {
-          await resolveQueuedResult(result);
-          setSuccess(t("broker_flow_test_done"));
+          const jobId = (result as { job_id: number }).job_id;
+          setMonitorJobId(jobId);
+          setSuccess(t("broker_flow_test_queued", { jobId }));
         } else if (id === "seed") {
           const seeded = (result as { seeded?: number }).seeded ?? 0;
           setSuccess(t("broker_seed_done", { count: seeded }));
@@ -143,13 +145,16 @@ export function BrokerSetupTool() {
         {success ? (
           <Alert>
             <AlertTitle>{tc("success")}</AlertTitle>
-            <AlertDescription className="flex flex-wrap items-center gap-2">
-              {success}
-              <Link href="/jobs" className={buttonVariants({ variant: "link", size: "sm" })}>
-                {t("open_job_queue")}
-              </Link>
-            </AlertDescription>
+            <AlertDescription>{success}</AlertDescription>
           </Alert>
+        ) : null}
+        {monitorJobId ? (
+          <JobMonitor
+            jobId={monitorJobId}
+            onDone={() => {
+              void refreshStatus();
+            }}
+          />
         ) : null}
       </CardContent>
     </Card>

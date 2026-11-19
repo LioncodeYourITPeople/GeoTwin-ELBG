@@ -64,3 +64,9 @@ class WorkerStatusResponse(BaseModel):
     log_file: str
     state_dir: str
     jobs_app: str
+
+
+class WorkerLogResponse(BaseModel):
+    log_file: str
+    lines: list[str]
+    truncated: bool = False

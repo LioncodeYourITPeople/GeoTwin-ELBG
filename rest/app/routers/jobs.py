@@ -19,8 +19,10 @@ from app.schemas.jobs import (
     JobItemResponse,
     JobListResponse,
     JobResultResponse,
+    WorkerLogResponse,
     WorkerStatusResponse,
 )
+from app.worker_logs import read_job_log_tail, read_worker_log_tail
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -58,6 +60,15 @@ async def get_worker_status(
     _user: Annotated[User, Depends(RequireAdmin)],
 ) -> WorkerStatusResponse:
     return WorkerStatusResponse(**worker_status())
+
+
+@router.get("/worker/logs", response_model=WorkerLogResponse)
+async def get_worker_logs(
+    _user: Annotated[User, Depends(RequireAdmin)],
+    lines: int = Query(default=300, ge=1, le=500),
+) -> WorkerLogResponse:
+    log_file, tail, truncated = read_worker_log_tail(max_lines=lines)
+    return WorkerLogResponse(log_file=log_file, lines=tail, truncated=truncated)
 
 
 @router.get("", response_model=JobListResponse)
@@ -104,6 +115,20 @@ async def get_job(
         result_available=result is not None,
         result_ref=_result_ref(item.task_name, item.args, job_id),
     )
+
+
+@router.get("/{job_id}/logs", response_model=WorkerLogResponse)
+async def get_job_logs(
+    job_id: int,
+    _user: Annotated[User, Depends(RequireAdmin)],
+    lines: int = Query(default=200, ge=1, le=500),
+) -> WorkerLogResponse:
+    app = get_app()
+    jobs = list(await app.job_manager.list_jobs_async(id=job_id))
+    if not jobs:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+    log_file, tail, truncated = read_job_log_tail(job_id, return_lines=lines)
+    return WorkerLogResponse(log_file=log_file, lines=tail, truncated=truncated)
 
 
 @router.get("/{job_id}/result", response_model=JobResultResponse)

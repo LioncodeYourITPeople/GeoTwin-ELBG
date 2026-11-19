@@ -225,6 +225,7 @@
     "broker_seed_done": "Seed {count} обекта.",
     "broker_subscriptions_done": "Регистрирани {count} абонамента.",
     "broker_flow_test_done": "Flow test завърши успешно.",
+    "broker_flow_test_queued": "Flow test в опашката (задача #{jobId}).",
     "broker_action_error": "Грешка при broker действие.",
     "preflight_title": "Preflight на инфраструктура",
     "preflight_description": "Проверки на връзката (make *.check).",
@@ -274,7 +275,17 @@
     "result": "Резултат",
     "result_error": "Грешка в задачата",
     "queued": "В опашка като задача #{id}",
-    "view_queue": "Виж опашката"
+    "view_queue": "Виж опашката",
+    "logs_view_below": "Логовете на worker-а са долу.",
+    "logs_panel_title": "Логове на worker",
+    "logs_scope_job": "Тази задача",
+    "logs_scope_worker": "Целия worker",
+    "logs_truncated": "Изходът е съкратен (голям log файл).",
+    "logs_empty": "Все още няма редове в лога.",
+    "live_status_polling": "Статусът се опреснява, докато задачата тече.",
+    "detail_not_in_list": "Задачата не е в текущия филтър.",
+    "monitor_title": "Задача #{id}",
+    "monitor_open_full": "Отвори в опашката"
   },
   "health": {
     "page_title": "Състояние на системата",

@@ -22,6 +22,8 @@ import {
 } from "@/lib/pipelines-ops";
 import { cn } from "@/lib/utils";
 
+import { JobMonitor } from "./job-monitor";
+
 export function IngestionPipelinesTool() {
   const t = useTranslations("tools");
   const tc = useTranslations("common");
@@ -30,6 +32,7 @@ export function IngestionPipelinesTool() {
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [monitorJobId, setMonitorJobId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -59,6 +62,7 @@ export function IngestionPipelinesTool() {
       setSuccess(null);
       try {
         const result = await enqueuePipelineGraph(name);
+        setMonitorJobId(result.job_id);
         setSuccess(t("backfill_queued", { jobId: result.job_id }));
       } catch (err) {
         setError(err instanceof Error ? err.message : t("pipelines_run_error"));
@@ -107,6 +111,7 @@ export function IngestionPipelinesTool() {
             </AlertDescription>
           </Alert>
         ) : null}
+        {monitorJobId ? <JobMonitor jobId={monitorJobId} /> : null}
 
         {loading ? (
           <p className="text-sm text-muted-foreground">{tc("loading")}</p>

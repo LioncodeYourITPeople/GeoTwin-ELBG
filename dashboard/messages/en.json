@@ -225,6 +225,7 @@
     "broker_seed_done": "Seeded {count} demo entities in Scorpio.",
     "broker_subscriptions_done": "Registered {count} subscription(s).",
     "broker_flow_test_done": "Flow test completed successfully.",
+    "broker_flow_test_queued": "Flow test queued (job #{jobId}).",
     "broker_action_error": "Broker action failed.",
     "preflight_title": "Infrastructure preflight",
     "preflight_description": "Quick connectivity checks before backfill or ingestion (maps to make db.check, broker.check, garage.check, cams.check).",
@@ -274,7 +275,17 @@
     "result": "Result",
     "result_error": "Job error",
     "queued": "Queued as job #{id}",
-    "view_queue": "View job queue"
+    "view_queue": "View job queue",
+    "logs_view_below": "Tail worker logs in the panel below.",
+    "logs_panel_title": "Worker logs",
+    "logs_scope_job": "This job",
+    "logs_scope_worker": "Full worker",
+    "logs_truncated": "Log output was truncated (file is larger than the read limit).",
+    "logs_empty": "No log lines yet. Lines appear when tasks log with job_id=…",
+    "live_status_polling": "Refreshing status every few seconds while this job is running.",
+    "detail_not_in_list": "Job is not in the current filter; logs may still apply if it was queued recently.",
+    "monitor_title": "Job #{id}",
+    "monitor_open_full": "Open in job queue"
   },
   "health": {
     "page_title": "System health",

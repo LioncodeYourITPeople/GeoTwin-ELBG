@@ -27,6 +27,8 @@ import {
 } from "@/lib/pipelines-coverage";
 import { cn } from "@/lib/utils";
 
+import { JobMonitor } from "./job-monitor";
+
 const RANGE_PRESETS = [
   { id: "30d", days: 30, labelKey: "preset_last_30_days" as const },
   { id: "6m", days: 183, labelKey: "preset_last_6_months" as const },
@@ -137,6 +139,7 @@ export function HistoryGapsTool() {
   const [enqueueing, setEnqueueing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [monitorJobId, setMonitorJobId] = useState<number | null>(null);
 
   const [customSources, setCustomSources] = useState<string[]>([
     "cams",
@@ -199,6 +202,7 @@ export function HistoryGapsTool() {
           sources,
           build_dataset: buildDataset,
         });
+        setMonitorJobId(result.job_id);
         setSuccess(t("backfill_queued", { jobId: result.job_id }));
       } catch (err) {
         setError(err instanceof Error ? err.message : t("backfill_error"));
@@ -224,6 +228,7 @@ export function HistoryGapsTool() {
         sources: customSources,
         build_dataset: buildDataset,
       });
+      setMonitorJobId(result.job_id);
       setSuccess(t("backfill_queued", { jobId: result.job_id }));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("backfill_error"));
@@ -328,6 +333,7 @@ export function HistoryGapsTool() {
               </AlertDescription>
             </Alert>
           ) : null}
+          {monitorJobId ? <JobMonitor jobId={monitorJobId} /> : null}
 
           {report ? (
             <div className="space-y-4 border-t pt-4">

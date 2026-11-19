@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ListTodo,
   LoaderCircle,
@@ -17,8 +18,11 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { PageHeader } from "@/components/page-header";
 import {
   cancelJob,
+  fetchJob,
+  fetchJobLogs,
   fetchJobResult,
   fetchJobs,
+  fetchWorkerLogs,
   fetchWorkerStatus,
   retryJob,
 } from "@/lib/jobs";
@@ -26,6 +30,7 @@ import { TERMINAL_JOB_STATUSES, type JobItem, type WorkerStatus } from "@/lib/jo
 import { cn } from "@/lib/utils";
 
 const STATUS_OPTIONS = ["", "todo", "doing", "succeeded", "failed", "cancelled", "aborted"] as const;
+type LogScope = "job" | "worker";
 
 function statusBadgeClass(status: string): string {
   switch (status) {
@@ -74,6 +79,14 @@ export function JobsPanel() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [logScope, setLogScope] = useState<LogScope>("job");
+  const [logLines, setLogLines] = useState<string[]>([]);
+  const [logTruncated, setLogTruncated] = useState(false);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsRefreshing, setLogsRefreshing] = useState(false);
+  const logPreRef = useRef<HTMLPreElement>(null);
+  const logScrollRestoreRef = useRef<{ top: number } | { toBottom: true } | null>(null);
+  const searchParams = useSearchParams();
 
   const refresh = useCallback(async () => {
     try {
@@ -108,6 +121,130 @@ export function JobsPanel() {
     }, 5_000);
     return () => window.clearInterval(interval);
   }, [jobs, refresh]);
+
+  const loadJobResult = useCallback(async (jobId: number) => {
+    try {
+      const payload = await fetchJobResult(jobId);
+      const { jobResultErrorMessage } = await import("@/lib/job-tracker");
+      setResultError(jobResultErrorMessage(payload.result));
+      setResultJson(JSON.stringify(payload.result ?? {}, null, 2));
+    } catch {
+      setResultJson(null);
+      setResultError(null);
+    }
+  }, []);
+
+  const loadLogs = useCallback(
+    async (scopeOverride?: LogScope, options?: { silent?: boolean }) => {
+      const scope = scopeOverride ?? logScope;
+      const silent = options?.silent ?? false;
+      const el = logPreRef.current;
+      if (el) {
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        logScrollRestoreRef.current = atBottom ? { toBottom: true } : { top: el.scrollTop };
+      }
+      if (!silent) {
+        if (logLines.length === 0) {
+          setLogsLoading(true);
+        } else {
+          setLogsRefreshing(true);
+        }
+      }
+      try {
+        if (scope === "worker") {
+          const data = await fetchWorkerLogs(300);
+          const text = data.lines.join("\n");
+          setLogLines((prev) => (prev.join("\n") === text ? prev : data.lines));
+          setLogTruncated(data.truncated);
+        } else if (selectedId != null) {
+          const data = await fetchJobLogs(selectedId, 200);
+          const text = data.lines.join("\n");
+          setLogLines((prev) => (prev.join("\n") === text ? prev : data.lines));
+          setLogTruncated(data.truncated);
+        } else {
+          setLogLines([]);
+          setLogTruncated(false);
+        }
+      } catch {
+        if (!silent) {
+          setLogLines([]);
+          setLogTruncated(false);
+        }
+      } finally {
+        if (!silent) {
+          setLogsLoading(false);
+          setLogsRefreshing(false);
+        }
+      }
+    },
+    [logScope, logLines.length, selectedId],
+  );
+
+  useLayoutEffect(() => {
+    const pending = logScrollRestoreRef.current;
+    const el = logPreRef.current;
+    if (!pending || !el) {
+      return;
+    }
+    logScrollRestoreRef.current = null;
+    if ("toBottom" in pending) {
+      el.scrollTop = el.scrollHeight;
+    } else {
+      el.scrollTop = pending.top;
+    }
+  }, [logLines]);
+
+  useEffect(() => {
+    const raw = searchParams.get("job");
+    if (!raw) {
+      return;
+    }
+    const id = Number.parseInt(raw, 10);
+    if (Number.isFinite(id)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedId(id);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (selectedId == null) {
+      return;
+    }
+    const row = jobs.find((j) => j.id === selectedId);
+    if (row && TERMINAL_JOB_STATUSES.has(row.status)) {
+      return;
+    }
+    const refreshSelected = async () => {
+      try {
+        const detail = await fetchJob(selectedId);
+        setJobs((prev) => {
+          const index = prev.findIndex((j) => j.id === selectedId);
+          if (index < 0) {
+            return prev;
+          }
+          const next = [...prev];
+          next[index] = {
+            ...next[index],
+            status: detail.status,
+            attempts: detail.attempts,
+            abort_requested: detail.abort_requested,
+          };
+          return next;
+        });
+        if (TERMINAL_JOB_STATUSES.has(detail.status)) {
+          await loadJobResult(selectedId);
+        }
+      } catch {
+        /* ignore poll errors */
+      }
+      await loadLogs(undefined, { silent: true });
+    };
+    void refreshSelected();
+    const interval = window.setInterval(() => {
+      void refreshSelected();
+    }, 3_000);
+    return () => window.clearInterval(interval);
+  }, [selectedId, loadJobResult, loadLogs]);
 
   async function onCancel(jobId: number) {
     if (!window.confirm(t("confirm_cancel", { id: jobId }))) {
@@ -147,18 +284,11 @@ export function JobsPanel() {
     setSelectedId(job.id);
     setResultJson(null);
     setResultError(null);
-    if (!TERMINAL_JOB_STATUSES.has(job.status)) {
-      return;
+    setLogScope("job");
+    if (TERMINAL_JOB_STATUSES.has(job.status)) {
+      await loadJobResult(job.id);
     }
-    try {
-      const payload = await fetchJobResult(job.id);
-      const { jobResultErrorMessage } = await import("@/lib/job-tracker");
-      setResultError(jobResultErrorMessage(payload.result));
-      setResultJson(JSON.stringify(payload.result ?? {}, null, 2));
-    } catch {
-      setResultJson(null);
-      setResultError(null);
-    }
+    await loadLogs();
   }
 
   const selected = jobs.find((j) => j.id === selectedId) ?? null;
@@ -203,9 +333,7 @@ export function JobsPanel() {
           >
             {worker?.running ? t("worker_running", { pid: worker.pid ?? "—" }) : t("worker_stopped")}
           </span>
-          {worker?.log_file ? (
-            <span className="text-muted-foreground">{t("log_file", { path: worker.log_file })}</span>
-          ) : null}
+          <span className="text-xs text-muted-foreground">{t("logs_view_below")}</span>
         </div>
       </section>
 
@@ -339,12 +467,16 @@ export function JobsPanel() {
         </table>
       </div>
 
-      {selected ? (
+      {selectedId != null ? (
         <section className="space-y-3 rounded-lg border border-border/70 p-4">
-          <h2 className="text-sm font-semibold">{t("detail_title", { id: selected.id })}</h2>
-          <pre className="overflow-x-auto rounded-md bg-muted/40 p-3 text-xs">
-            {JSON.stringify(selected.args, null, 2)}
-          </pre>
+          <h2 className="text-sm font-semibold">{t("detail_title", { id: selectedId })}</h2>
+          {selected ? (
+            <pre className="overflow-x-auto rounded-md bg-muted/40 p-3 text-xs">
+              {JSON.stringify(selected.args, null, 2)}
+            </pre>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("detail_not_in_list")}</p>
+          )}
           {resultError ? (
             <Alert variant="destructive">
               <AlertTitle>{t("result_error")}</AlertTitle>
@@ -357,8 +489,74 @@ export function JobsPanel() {
               <pre className="max-h-96 overflow-auto rounded-md bg-muted/40 p-3 text-xs">{resultJson}</pre>
             </>
           ) : null}
+          {selected && !TERMINAL_JOB_STATUSES.has(selected.status) ? (
+            <p className="text-xs text-muted-foreground">{t("live_status_polling")}</p>
+          ) : null}
         </section>
       ) : null}
+
+      <section className="space-y-3 rounded-lg border border-border/70 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-semibold">{t("logs_panel_title")}</h2>
+          <div className="flex gap-1 rounded-md border border-border p-0.5 text-xs">
+            <button
+              type="button"
+              className={cn(
+                "rounded px-2 py-1",
+                logScope === "job" && selectedId != null && "bg-muted font-medium",
+              )}
+              disabled={selectedId == null}
+              onClick={() => {
+                setLogScope("job");
+                void loadLogs("job");
+              }}
+            >
+              {t("logs_scope_job")}
+            </button>
+            <button
+              type="button"
+              className={cn(
+                "rounded px-2 py-1",
+                logScope === "worker" && "bg-muted font-medium",
+              )}
+              onClick={() => {
+                setLogScope("worker");
+                void loadLogs("worker");
+              }}
+            >
+              {t("logs_scope_worker")}
+            </button>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={logsRefreshing}
+            onClick={() => void loadLogs()}
+          >
+            <RefreshCw className={cn("size-3.5", logsRefreshing && "animate-spin")} />
+            {tc("refresh")}
+          </Button>
+        </div>
+        {logTruncated ? (
+          <p className="text-xs text-amber-700 dark:text-amber-300">{t("logs_truncated")}</p>
+        ) : null}
+        {logsLoading && logLines.length === 0 ? (
+          <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-hidden />
+        ) : logLines.length ? (
+          <pre
+            ref={logPreRef}
+            className="max-h-96 overflow-auto rounded-md bg-muted/40 p-3 font-mono text-[11px] leading-snug"
+          >
+            {logLines.join("\n")}
+          </pre>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("logs_empty")}</p>
+        )}
+        {worker?.log_file ? (
+          <p className="text-[11px] text-muted-foreground">{t("log_file", { path: worker.log_file })}</p>
+        ) : null}
+      </section>
     </div>
   );
 }

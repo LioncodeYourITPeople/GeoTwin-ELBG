@@ -225,6 +225,7 @@
     "broker_seed_done": "Seed {count} οντοτήτων.",
     "broker_subscriptions_done": "Εγγράφηκαν {count} συνδρομές.",
     "broker_flow_test_done": "Ολοκληρώθηκε το flow test.",
+    "broker_flow_test_queued": "Flow test στην ουρά (εργασία #{jobId}).",
     "broker_action_error": "Αποτυχία ενέργειας broker.",
     "preflight_title": "Preflight υποδομής",
     "preflight_description": "Έλεγχοι συνδεσιμότητας (make *.check).",
@@ -274,7 +275,17 @@
     "result": "Αποτέλεσμα",
     "result_error": "Σφάλμα εργασίας",
     "queued": "Σε ουρά ως εργασία #{id}",
-    "view_queue": "Προβολή ουράς"
+    "view_queue": "Προβολή ουράς",
+    "logs_view_below": "Τα logs του worker εμφανίζονται παρακάτω.",
+    "logs_panel_title": "Logs worker",
+    "logs_scope_job": "Αυτή η εργασία",
+    "logs_scope_worker": "Όλο το worker",
+    "logs_truncated": "Το log περικόπτεται (μεγάλο αρχείο).",
+    "logs_empty": "Δεν υπάρχουν ακόμη γραμμές log.",
+    "live_status_polling": "Ανανέωση κατάστασης ενώ τρέχει η εργασία.",
+    "detail_not_in_list": "Η εργασία δεν εμφανίζεται στο τρέχον φίλτρο.",
+    "monitor_title": "Εργασία #{id}",
+    "monitor_open_full": "Άνοιγμα στην ουρά"
   },
   "health": {
     "page_title": "Κατάσταση συστήματος",

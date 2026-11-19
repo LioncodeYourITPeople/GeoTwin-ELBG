@@ -53,6 +53,12 @@ export type WorkerStatus = {
   jobs_app: string;
 };
 
+export type WorkerLogResponse = {
+  log_file: string;
+  lines: string[];
+  truncated: boolean;
+};
+
 export type JobEnqueueResponse = {
   job_id: number;
   status: "queued";
