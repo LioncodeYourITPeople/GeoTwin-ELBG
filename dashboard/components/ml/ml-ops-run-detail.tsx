@@ -5,6 +5,7 @@ import { Clock, FolderOpen, GitCompare, Hash, Tag } from "lucide-react";
 
 import { MlOpsMetricCharts } from "@/components/ml/ml-ops-metric-charts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatDataPath } from "@/lib/format-data-path";
 import type { MlRun } from "@/lib/ml-ops-types";
 import { cn } from "@/lib/utils";
 
@@ -246,7 +247,7 @@ export function MlOpsRunDetail({ run, compareRun, className }: MlOpsRunDetailPro
               {formatTimestamp(run.ended_at)}
             </p>
             <p className="break-all rounded-md bg-muted/40 p-2 font-mono text-[10px] text-muted-foreground">
-              {run.artifact_dir ?? t("no_artifact_dir")}
+              {run.artifact_dir ? formatDataPath(run.artifact_dir) : t("no_artifact_dir")}
             </p>
           </div>
         </TabsContent>

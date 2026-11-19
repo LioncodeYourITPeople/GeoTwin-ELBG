@@ -551,7 +551,7 @@ def _ml_run_to_response(
         tags=run.tags,
         params=run.params,
         metrics=metrics or {},
-        artifact_dir=run.artifact_dir,
+        artifact_dir=relative_path(run.artifact_dir) if run.artifact_dir else None,
     )
 
 
@@ -561,7 +561,7 @@ def _version_to_response(record) -> ModelVersionResponse:
         version=record.version,
         run_id=record.run_id,
         stage=record.stage.value,
-        artifact_dir=record.artifact_dir,
+        artifact_dir=relative_path(record.artifact_dir),
         metrics_summary=record.metrics_summary,
         manifest=record.manifest,
         created_at=record.created_at,
@@ -643,8 +643,10 @@ async def promote_model_registry_version(
             model_name=result.model_name,
             version=result.version,
             stage=result.stage.value,
-            artifact_dir=result.artifact_dir,
-            canonical_dir=result.canonical_dir,
+            artifact_dir=relative_path(result.artifact_dir),
+            canonical_dir=(
+                relative_path(result.canonical_dir) if result.canonical_dir else None
+            ),
         )
 
     return await _run_in_thread(_promote)

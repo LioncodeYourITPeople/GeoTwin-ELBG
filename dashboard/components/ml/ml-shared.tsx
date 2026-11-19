@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 
+import { formatDataPath } from "@/lib/format-data-path";
 import { cn } from "@/lib/utils";
 
 export function MetricTile({
@@ -32,7 +33,9 @@ export function PathRow({ label, path }: { label: string; path: string }) {
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="break-all rounded-md bg-muted/40 px-2 py-1.5 font-mono text-xs">{path}</p>
+      <p className="break-all rounded-md bg-muted/40 px-2 py-1.5 font-mono text-xs">
+        {formatDataPath(path)}
+      </p>
     </div>
   );
 }

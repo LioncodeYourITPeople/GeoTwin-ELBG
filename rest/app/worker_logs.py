@@ -5,14 +5,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from vendor.jobs.daemon import worker_status
+from vendor.jobs.runtime import display_state_path, resolve_worker_paths
 
 JOB_ID_LINE = re.compile(r"job_id\s*=\s*(?P<id>\d+)")
 
 
 def worker_log_path() -> Path:
-    status = worker_status()
-    return Path(str(status["log_file"]))
+    return resolve_worker_paths().log_path
 
 
 def tail_log_file(
@@ -63,7 +62,7 @@ def filter_lines_for_job(lines: list[str], job_id: int) -> list[str]:
 def read_worker_log_tail(*, max_lines: int = 300) -> tuple[str, list[str], bool]:
     path = worker_log_path()
     lines, truncated = tail_log_file(path, max_lines=max_lines)
-    return str(path), lines, truncated
+    return display_state_path(path), lines, truncated
 
 
 def read_job_log_tail(
@@ -77,4 +76,4 @@ def read_job_log_tail(
     filtered = filter_lines_for_job(lines, job_id)
     if len(filtered) > return_lines:
         filtered = filtered[-return_lines:]
-    return str(path), filtered, truncated
+    return display_state_path(path), filtered, truncated

@@ -29,9 +29,18 @@ def relative_path(path: Path | str, *, root: Path | None = None) -> str:
         return candidate.name
 
 
+def relativize_repo_paths_in_text(text: str, *, root: Path | None = None) -> str:
+    """Strip the repository root prefix from long strings (e.g. job error tracebacks)."""
+    base = (root or repo_root()).resolve().as_posix()
+    if base not in text:
+        return text
+    return text.replace(f"{base}/", "").replace(base, "")
+
+
 def relativize_paths(value: Any, *, root: Path | None = None) -> Any:
     """Recursively rewrite absolute filesystem path strings as repo-relative paths."""
     base = (root or repo_root()).resolve()
+    base_str = base.as_posix()
 
     def _looks_like_path(text: str) -> bool:
         if text.startswith("/"):
@@ -43,11 +52,16 @@ def relativize_paths(value: Any, *, root: Path | None = None) -> Any:
             return {key: _convert(val) for key, val in item.items()}
         if isinstance(item, list):
             return [_convert(val) for val in item]
-        if isinstance(item, str) and _looks_like_path(item):
-            try:
-                return Path(item).resolve().relative_to(base).as_posix()
-            except ValueError:
-                return relative_path(item, root=base)
+        if isinstance(item, str):
+            text = item
+            if base_str in text:
+                text = relativize_repo_paths_in_text(text, root=base)
+            if _looks_like_path(text):
+                try:
+                    return Path(text).resolve().relative_to(base).as_posix()
+                except ValueError:
+                    return relative_path(text, root=base)
+            return text
         return item
 
     return _convert(value)

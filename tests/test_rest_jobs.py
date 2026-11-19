@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
+from vendor.jobs.runtime import WorkerPaths
+
 from app.dependencies.roles import RequireAdmin
 from app.main import app
 from tests.test_api import _override_user
@@ -126,14 +128,11 @@ def test_worker_and_job_logs_for_admin(tmp_path) -> None:
     try:
         with (
             patch(
-                "app.worker_logs.worker_status",
-                return_value={
-                    "running": True,
-                    "pid": 1234,
-                    "log_file": str(log_path),
-                    "state_dir": str(tmp_path),
-                    "jobs_app": "tasks.app:app",
-                },
+                "app.worker_logs.resolve_worker_paths",
+                return_value=WorkerPaths(
+                    pid_path=tmp_path / "jobs.pid",
+                    log_path=log_path,
+                ),
             ),
             patch("app.routers.jobs.get_app") as mock_get_app,
         ):

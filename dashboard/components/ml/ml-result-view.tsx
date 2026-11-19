@@ -18,6 +18,7 @@ import {
   formatRmse,
 } from "@/components/ml/ml-shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { stringifyForDisplay } from "@/lib/format-data-path";
 import type { MlJobResult } from "@/lib/ml-types";
 import { cn } from "@/lib/utils";
 
@@ -90,7 +91,7 @@ function TuneLstmResult({ data }: { data: Record<string, unknown> }) {
         const rmse = asNumber(record?.best_val_rmse ?? record?.val_rmse);
         return {
           key,
-          value: rmse !== null ? formatRmse(rmse) : JSON.stringify(value),
+          value: rmse !== null ? formatRmse(rmse) : stringifyForDisplay(value),
         };
       })
     : [];
@@ -298,7 +299,10 @@ function ScoreRandomForestResult({ data }: { data: Record<string, unknown> }) {
 function GenericResult({ data }: { data: Record<string, unknown> }) {
   const rows = Object.entries(data).map(([key, value]) => ({
     key,
-    value: typeof value === "object" ? JSON.stringify(value) : String(value),
+    value:
+      typeof value === "object" && value !== null
+        ? stringifyForDisplay(value)
+        : String(value),
   }));
   return <KeyValueTable rows={rows} />;
 }

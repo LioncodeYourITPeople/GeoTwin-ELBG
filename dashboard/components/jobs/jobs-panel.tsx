@@ -26,6 +26,12 @@ import {
   fetchWorkerStatus,
   retryJob,
 } from "@/lib/jobs";
+import {
+  formatDuration,
+  jobDurationKind,
+  jobDurationSeconds,
+} from "@/lib/job-duration";
+import { formatDataPath, stringifyForDisplay } from "@/lib/format-data-path";
 import { TERMINAL_JOB_STATUSES, type JobItem, type WorkerStatus } from "@/lib/job-types";
 import { cn } from "@/lib/utils";
 
@@ -101,6 +107,7 @@ function JobsPanelInner({
   const [logTruncated, setLogTruncated] = useState(false);
   const [logsLoading, setLogsLoading] = useState(false);
   const [logsRefreshing, setLogsRefreshing] = useState(false);
+  const [clockMs, setClockMs] = useState(() => Date.now());
   const logPreRef = useRef<HTMLPreElement>(null);
   const logScrollRestoreRef = useRef<{ top: number } | { toBottom: true } | null>(null);
 
@@ -143,7 +150,7 @@ function JobsPanelInner({
       const payload = await fetchJobResult(jobId);
       const { jobResultErrorMessage } = await import("@/lib/job-tracker");
       setResultError(jobResultErrorMessage(payload.result));
-      setResultJson(JSON.stringify(payload.result ?? {}, null, 2));
+      setResultJson(stringifyForDisplay(payload.result ?? {}));
     } catch {
       setResultJson(null);
       setResultError(null);
@@ -220,6 +227,17 @@ function JobsPanelInner({
   }, [urlJobId]);
 
   useEffect(() => {
+    const needsClock = jobs.some((job) => job.status === "todo" || job.status === "doing");
+    if (!needsClock) {
+      return;
+    }
+    const interval = window.setInterval(() => {
+      setClockMs(Date.now());
+    }, 1_000);
+    return () => window.clearInterval(interval);
+  }, [jobs]);
+
+  useEffect(() => {
     if (selectedId == null) {
       return;
     }
@@ -241,6 +259,10 @@ function JobsPanelInner({
             status: detail.status,
             attempts: detail.attempts,
             abort_requested: detail.abort_requested,
+            queued_at: detail.queued_at,
+            started_at: detail.started_at,
+            finished_at: detail.finished_at,
+            duration_seconds: detail.duration_seconds,
           };
           return next;
         });
@@ -391,12 +413,13 @@ function JobsPanelInner({
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-border/70">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[800px] text-left text-sm">
           <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-3 py-2">{t("col_id")}</th>
               <th className="px-3 py-2">{t("col_task")}</th>
               <th className="px-3 py-2">{t("col_status")}</th>
+              <th className="px-3 py-2">{t("col_duration")}</th>
               <th className="px-3 py-2">{t("col_queue")}</th>
               <th className="px-3 py-2">{t("col_attempts")}</th>
               <th className="px-3 py-2">{t("col_actions")}</th>
@@ -405,13 +428,13 @@ function JobsPanelInner({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
+                <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">
                   <LoaderCircle className="mx-auto size-5 animate-spin" />
                 </td>
               </tr>
             ) : jobs.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
+                <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">
                   {t("empty")}
                 </td>
               </tr>
@@ -421,6 +444,14 @@ function JobsPanelInner({
                 const canCancel = job.status === "todo" || job.status === "doing";
                 const canRetry =
                   job.status === "failed" || job.status === "cancelled" || job.status === "aborted";
+                const durationKind = jobDurationKind(job);
+                const durationLabel =
+                  durationKind === "queued"
+                    ? t("duration_queued")
+                    : durationKind === "run"
+                      ? t("duration_running")
+                      : t("duration_elapsed");
+                const durationText = formatDuration(jobDurationSeconds(job, clockMs));
                 return (
                   <tr
                     key={job.id}
@@ -463,6 +494,9 @@ function JobsPanelInner({
                           </span>
                         ) : null}
                       </div>
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                      <span title={durationLabel}>{durationText}</span>
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">{job.queue}</td>
                     <td className="px-3 py-2">{job.attempts}</td>
@@ -522,6 +556,25 @@ function JobsPanelInner({
                   </span>
                 ) : null}
               </p>
+              <p>
+                <span className="font-medium text-foreground">{t("detail_duration")}</span>{" "}
+                {formatDuration(jobDurationSeconds(selected, clockMs))}
+                <span className="ml-1 text-muted-foreground">
+                  ({jobDurationKind(selected) === "queued" ? t("duration_queued") : jobDurationKind(selected) === "run" ? t("duration_running") : t("duration_elapsed")})
+                </span>
+              </p>
+              {selected.started_at ? (
+                <p>
+                  <span className="font-medium text-foreground">{t("detail_started")}</span>{" "}
+                  {new Date(selected.started_at).toLocaleString()}
+                </p>
+              ) : null}
+              {selected.finished_at ? (
+                <p>
+                  <span className="font-medium text-foreground">{t("detail_finished")}</span>{" "}
+                  {new Date(selected.finished_at).toLocaleString()}
+                </p>
+              ) : null}
               <pre className="overflow-x-auto rounded-md bg-muted/40 p-3 text-xs text-foreground">
                 {JSON.stringify(selected.args, null, 2)}
               </pre>
@@ -606,7 +659,9 @@ function JobsPanelInner({
           <p className="text-sm text-muted-foreground">{t("logs_empty")}</p>
         )}
         {worker?.log_file ? (
-          <p className="text-[11px] text-muted-foreground">{t("log_file", { path: worker.log_file })}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {t("log_file", { path: formatDataPath(worker.log_file) })}
+          </p>
         ) : null}
       </section>
     </div>
