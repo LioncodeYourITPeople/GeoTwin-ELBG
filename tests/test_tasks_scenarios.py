@@ -13,6 +13,12 @@ from ml.whatif.runs import ScenarioRun
 from tests.test_api import _override_user
 
 
+def _mock_job_context(*, job_id: int = 1) -> MagicMock:
+    context = MagicMock()
+    context.job.id = job_id
+    return context
+
+
 def _make_running_run(*, run_id: str = "task-run-1", name: str = "Traffic -10%") -> ScenarioRun:
     run = ScenarioRun.start(
         scenario_name=name,
@@ -71,12 +77,13 @@ def test_execute_scenario_run_task_invokes_pipeline() -> None:
     run = _make_running_run()
 
     with (
+        patch("tasks.scenarios.raise_if_aborted"),
         patch("tasks.scenarios.get_scenario_run", return_value=run),
         patch("tasks.scenarios.run_scenario_pipeline") as mock_pipeline,
     ):
         mock_pipeline.return_value = MagicMock(run=run)
 
-        execute_scenario_run(run_id=run.run_id)
+        execute_scenario_run(_mock_job_context(), run_id=run.run_id)
 
         mock_pipeline.assert_called_once()
         call_args = mock_pipeline.call_args
@@ -93,10 +100,11 @@ def test_execute_scenario_run_task_skips_non_running() -> None:
     run.status = "success"
 
     with (
+        patch("tasks.scenarios.raise_if_aborted"),
         patch("tasks.scenarios.get_scenario_run", return_value=run),
         patch("tasks.scenarios.run_scenario_pipeline") as mock_pipeline,
     ):
-        execute_scenario_run(run_id=run.run_id)
+        execute_scenario_run(_mock_job_context(), run_id=run.run_id)
         mock_pipeline.assert_not_called()
 
 
@@ -105,10 +113,11 @@ def test_execute_scenario_run_task_handles_missing_run() -> None:
     from tasks.scenarios import execute_scenario_run
 
     with (
+        patch("tasks.scenarios.raise_if_aborted"),
         patch("tasks.scenarios.get_scenario_run", return_value=None),
         patch("tasks.scenarios.run_scenario_pipeline") as mock_pipeline,
     ):
-        execute_scenario_run(run_id="nonexistent-run-id")
+        execute_scenario_run(_mock_job_context(), run_id="nonexistent-run-id")
         mock_pipeline.assert_not_called()
 
 
@@ -119,11 +128,12 @@ def test_execute_scenario_run_task_marks_failure() -> None:
     run = _make_running_run()
 
     with (
+        patch("tasks.scenarios.raise_if_aborted"),
         patch("tasks.scenarios.get_scenario_run", return_value=run),
         patch("tasks.scenarios.run_scenario_pipeline", side_effect=RuntimeError("boom")),
         patch("tasks.scenarios.persist_scenario_run") as mock_persist,
     ):
-        execute_scenario_run(run_id=run.run_id)
+        execute_scenario_run(_mock_job_context(), run_id=run.run_id)
 
         assert run.status == "failed"
         assert any("Worker error" in e for e in run.errors)

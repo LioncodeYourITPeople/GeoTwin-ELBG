@@ -146,7 +146,7 @@ def test_pipelines_coverage_for_admin():
 
   
     with patch(
-        "app.routers.pipelines.list_distinct_observation_times",
+        "broker.historization.list_distinct_observation_times",
         new_callable=AsyncMock,
     ) as mock_times:
         mock_times.return_value = [datetime(2024, 1, 1, 0, 0, tzinfo=UTC)]

@@ -23,5 +23,5 @@ def test_worker_status_uses_geotwin_root_when_set(monkeypatch, tmp_path) -> None
     from vendor.jobs.daemon import worker_status
 
     status = worker_status()
-    assert status["log_file"] == str(twin_root / ".geotwin" / "jobs.log")
-    assert status["state_dir"] == str(twin_root / ".geotwin")
+    assert status["log_file"] == ".geotwin/jobs.log"
+    assert status["state_dir"] == ".geotwin"

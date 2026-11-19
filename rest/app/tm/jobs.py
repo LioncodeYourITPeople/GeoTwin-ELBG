@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from adapter import TmContext, TwinError
 
 from app.routers import jobs as jobs_mod
-from app.tm.deps import query_int, query_str, require_admin, require_user
+from app.tm.deps import query_int, query_str, require_admin, require_user, tm_session
 from app.tm_normalize import (
     dump,
     to_tm_job,
@@ -44,13 +44,15 @@ class Jobs:
     async def list(self, ctx: TmContext) -> dict[str, Any]:
         user = require_admin(ctx)
         try:
-            raw = await jobs_mod.list_jobs(
-                _user=user,
-                status_filter=query_str(ctx, "status"),
-                task=query_str(ctx, "task"),
-                queue=query_str(ctx, "queue"),
-                limit=query_int(ctx, "limit", 50, ge=1, le=500),
-            )
+            async with tm_session() as session:
+                raw = await jobs_mod.list_jobs(
+                    _user=user,
+                    session=session,
+                    status_filter=query_str(ctx, "status"),
+                    task=query_str(ctx, "task"),
+                    queue=query_str(ctx, "queue"),
+                    limit=query_int(ctx, "limit", 50, ge=1, le=500),
+                )
         except HTTPException as exc:
             _raise_from_http(exc)
         payload = dump(raw)
@@ -65,7 +67,8 @@ class Jobs:
         user = require_user(ctx)
         jid = _parse_job_id(job_id)
         try:
-            raw = await jobs_mod.get_job(job_id=jid, _user=user)
+            async with tm_session() as session:
+                raw = await jobs_mod.get_job(job_id=jid, _user=user, session=session)
         except HTTPException as exc:
             _raise_from_http(exc)
         return to_tm_job(dump(raw), detail=True)

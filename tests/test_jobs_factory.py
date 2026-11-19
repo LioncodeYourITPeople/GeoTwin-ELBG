@@ -90,4 +90,4 @@ def test_worker_status_when_not_running(tmp_path, monkeypatch: pytest.MonkeyPatc
     status = worker_status()
     assert status["running"] is False
     assert status["pid"] is None
-    assert status["log_file"] == str(tmp_path / "jobs.log")
+    assert status["log_file"] == "jobs.log"

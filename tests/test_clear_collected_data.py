@@ -63,7 +63,7 @@ def test_main_dry_run_succeeds_without_confirm(
             local_artifact_actions=[],
         )
 
-    monkeypatch.setattr(collected_data_clear, "preview_collected_data", _fake_preview)
+    monkeypatch.setattr(module, "preview_collected_data", _fake_preview)
 
     assert module.main(["--dry-run"]) == 0
     output = capsys.readouterr().out
