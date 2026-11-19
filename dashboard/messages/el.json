@@ -306,7 +306,8 @@
     "external_sources": "Εξωτερικές πηγές δεδομένων",
     "external_sources_desc": "Copernicus, EEA, Eurostat και OSM πάροχοι δεδομένων",
     "latency_ms": "{ms} ms",
-    "data_section_title": "Ετοιμότητα δεδομένων"
+    "data_section_title": "Ετοιμότητα δεδομένων",
+    "nav_checking": "Έλεγχος κατάστασης συστήματος…"
   },
   "data_health": {
     "title": "Υγεία δεδομένων",

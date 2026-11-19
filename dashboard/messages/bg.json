@@ -306,7 +306,8 @@
     "external_sources": "Външни източници на данни",
     "external_sources_desc": "Доставчици Copernicus, EEA, Eurostat и OSM",
     "latency_ms": "{ms} ms",
-    "data_section_title": "Готовност на данните"
+    "data_section_title": "Готовност на данните",
+    "nav_checking": "Проверка състоянието на системата…"
   },
   "data_health": {
     "title": "Здраве на данните",

@@ -306,7 +306,8 @@
     "external_sources": "External data sources",
     "external_sources_desc": "Copernicus, EEA, Eurostat, and OSM data providers",
     "latency_ms": "{ms} ms",
-    "data_section_title": "Data readiness"
+    "data_section_title": "Data readiness",
+    "nav_checking": "Checking system health…"
   },
   "data_health": {
     "title": "Data health",
