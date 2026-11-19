@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
-from broker.historization import list_distinct_observation_times
 from pipelines.backfill.config import BackfillConfig, BackfillSource
 from pipelines.backfill.coverage import align_observed_slots, build_slot_coverage
 from pipelines.backfill.orchestrator import BackfillResult, run_backfill
@@ -19,8 +18,6 @@ from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAdmin
 from app.pipelines_backfill import BackfillResponse, backfill_response, parse_backfill_datetime
 from app.schemas.jobs import JobEnqueueResponse
-from tasks.ops import run_backfill as defer_backfill
-from tasks.ops import run_pipeline_graph
 
 router = APIRouter(prefix="/pipelines", tags=["pipelines"])
 
@@ -183,6 +180,8 @@ async def read_ingestion_coverage(
         pilot_cases = (normalized,)
         pilot_list = [normalized]
 
+    from broker.historization import list_distinct_observation_times
+
     observed = await list_distinct_observation_times(
         session,
         entity_type=entity_type,
@@ -263,6 +262,8 @@ async def backfill_sources(
         ) from exc
 
     if not sync:
+        from tasks.ops import run_backfill as defer_backfill
+
         job_id = await defer_backfill.defer_async(payload=body.model_dump(mode="json"))
         return JobEnqueueResponse(
             job_id=job_id,
@@ -294,6 +295,8 @@ async def run_pipeline(
         )
 
     if not sync:
+        from tasks.ops import run_pipeline_graph
+
         job_id = await run_pipeline_graph.defer_async(graph_name=graph_name)
         return JobEnqueueResponse(
             job_id=job_id,

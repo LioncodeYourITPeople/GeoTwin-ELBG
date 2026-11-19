@@ -65,14 +65,31 @@ function domainLink(job: JobItem): string | null {
   return null;
 }
 
-export function JobsPanel() {
+function jobIdFromSearchParams(searchParams: ReturnType<typeof useSearchParams>): number | null {
+  const raw = searchParams.get("job");
+  if (!raw) {
+    return null;
+  }
+  const id = Number.parseInt(raw, 10);
+  return Number.isFinite(id) ? id : null;
+}
+
+export type JobsPanelProps = {
+  /** From the server `searchParams` so SSR matches the first client paint. */
+  initialSelectedJobId?: number | null;
+};
+
+function JobsPanelInner({
+  initialSelectedJobId = null,
+  urlJobId = null,
+}: JobsPanelProps & { urlJobId?: number | null }) {
   const t = useTranslations("jobs");
   const tc = useTranslations("common");
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [total, setTotal] = useState(0);
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(initialSelectedJobId);
   const [resultJson, setResultJson] = useState<string | null>(null);
   const [resultError, setResultError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,7 +103,6 @@ export function JobsPanel() {
   const [logsRefreshing, setLogsRefreshing] = useState(false);
   const logPreRef = useRef<HTMLPreElement>(null);
   const logScrollRestoreRef = useRef<{ top: number } | { toBottom: true } | null>(null);
-  const searchParams = useSearchParams();
 
   const refresh = useCallback(async () => {
     try {
@@ -195,16 +211,13 @@ export function JobsPanel() {
   }, [logLines]);
 
   useEffect(() => {
-    const raw = searchParams.get("job");
-    if (!raw) {
+    if (urlJobId == null) {
       return;
     }
-    const id = Number.parseInt(raw, 10);
-    if (Number.isFinite(id)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSelectedId(id);
-    }
-  }, [searchParams]);
+    // Client navigations to /jobs?job=…
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedId(urlJobId);
+  }, [urlJobId]);
 
   useEffect(() => {
     if (selectedId == null) {
@@ -558,5 +571,14 @@ export function JobsPanel() {
         ) : null}
       </section>
     </div>
+  );
+}
+
+export function JobsPanel({ initialSelectedJobId = null }: JobsPanelProps) {
+  const searchParams = useSearchParams();
+  const urlJobId = jobIdFromSearchParams(searchParams);
+  const resolvedInitial = initialSelectedJobId ?? urlJobId;
+  return (
+    <JobsPanelInner initialSelectedJobId={resolvedInitial} urlJobId={urlJobId} />
   );
 }

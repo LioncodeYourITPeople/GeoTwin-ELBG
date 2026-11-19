@@ -39,7 +39,7 @@ def run_pipeline_graph(context: procrastinate.JobContext, graph_name: str) -> No
 
 @pipelines_bp.task(pass_context=True)
 def run_backfill(context: procrastinate.JobContext, payload: dict[str, Any]) -> None:
-    from app.pipelines_backfill import backfill_response, parse_backfill_datetime
+    from pipelines.backfill.response import backfill_response, parse_backfill_datetime
     from pipelines.backfill.config import BackfillConfig
     from pipelines.backfill.orchestrator import run_backfill as _run_backfill
 
