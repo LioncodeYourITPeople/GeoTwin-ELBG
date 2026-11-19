@@ -669,12 +669,6 @@ export function MlPanel({
                     </span>
                   </div>
                 ))}
-                <Link
-                  href="/tests/ml"
-                  className="inline-block text-xs underline-offset-4 hover:underline"
-                >
-                  {t("link_api_tests")}
-                </Link>
               </div>
             ) : null}
           </div>

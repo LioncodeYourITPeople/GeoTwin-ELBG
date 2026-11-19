@@ -139,6 +139,36 @@ def test_pipelines_list_for_admin():
         app.dependency_overrides.clear()
 
 
+def test_pipelines_coverage_for_admin():
+    from datetime import UTC, datetime
+
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+
+  
+    with patch(
+        "app.routers.pipelines.list_distinct_observation_times",
+        new_callable=AsyncMock,
+    ) as mock_times:
+        mock_times.return_value = [datetime(2024, 1, 1, 0, 0, tzinfo=UTC)]
+        try:
+            client = TestClient(app)
+            response = client.get(
+                "/api/pipelines/coverage",
+                params={
+                    "entity_type": "AirQualityObserved",
+                    "since": "2024-01-01T00:00:00Z",
+                    "until": "2024-01-02T00:00:00Z",
+                },
+            )
+            assert response.status_code == 200
+            payload = response.json()
+            assert payload["entity_type"] == "AirQualityObserved"
+            assert payload["expected_slots"] >= 1
+            assert payload["covered_slots"] == 1
+        finally:
+            app.dependency_overrides.clear()
+
+
 def test_pipelines_backfill_for_admin():
     from datetime import UTC, datetime
 

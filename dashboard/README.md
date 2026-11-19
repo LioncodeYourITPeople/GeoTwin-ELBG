@@ -38,9 +38,6 @@ At login, enter username and password only — the dashboard tries each pilot re
 | `/proposals` | Human-in-the-loop AI proposal review queue |
 | `/proposals/[id]` | Single proposal review, comments, audit trail |
 | `/health` | System health panel (API + infrastructure status) |
-| `/tests` | API test hub (grouped backend route checks) |
-| `/tests/[category]` | Category-specific API test panel |
-| `/flow-test` | NGSI-LD entity flow test (broker write/read) |
 
 ## Auth flow
 

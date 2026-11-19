@@ -39,7 +39,7 @@ def run_pipeline_graph(context: procrastinate.JobContext, graph_name: str) -> No
 
 @pipelines_bp.task(pass_context=True)
 def run_backfill(context: procrastinate.JobContext, payload: dict[str, Any]) -> None:
-    from app.routers.pipelines import _backfill_response, _parse_backfill_datetime
+    from app.pipelines_backfill import backfill_response, parse_backfill_datetime
     from pipelines.backfill.config import BackfillConfig
     from pipelines.backfill.orchestrator import run_backfill as _run_backfill
 
@@ -50,15 +50,15 @@ def run_backfill(context: procrastinate.JobContext, payload: dict[str, Any]) -> 
         until = payload.get("until")
         end = payload.get("end")
         config = BackfillConfig.from_cli(
-            until=_parse_backfill_datetime(until) if until else None,
-            end=_parse_backfill_datetime(end) if end else None,
+            until=parse_backfill_datetime(until) if until else None,
+            end=parse_backfill_datetime(end) if end else None,
             sources=tuple(payload.get("sources") or ()),
             resume=bool(payload.get("resume", True)),
             build_dataset=bool(payload.get("build_dataset", False)),
             dataset_output=payload.get("dataset_output"),
         )
         result = _run_backfill(config)
-        response = _backfill_response(config, result)
+        response = backfill_response(config, result)
         save_job_result(job_id, {"ok": True, **response.model_dump(mode="json")})
         logger.info("Worker finished backfill job_id=%s", job_id)
     except Exception as exc:

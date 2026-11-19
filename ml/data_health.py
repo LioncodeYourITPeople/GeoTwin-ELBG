@@ -67,6 +67,7 @@ _CAMS_BACKFILL = DataHealthAction(
     api_method="POST",
     api_path="/api/pipelines/backfill",
     command="python3 -m pipelines.backfill --sources cams",
+    href="/tools",
     min_role="admin",
 )
 

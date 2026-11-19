@@ -14,6 +14,39 @@ def _normalize_utc(value: datetime) -> datetime:
     return value.astimezone(UTC)
 
 
+def _cycle_hours(step_hours: int) -> tuple[int, ...]:
+    if step_hours == 12:
+        return CAMS_FORECAST_CYCLES
+    return tuple(range(0, 24, step_hours))
+
+
+def align_to_cams_slot(
+    value: datetime,
+    *,
+    step_hours: int = 12,
+) -> datetime:
+    """Snap a timestamp to the CAMS forecast cycle boundary it belongs to."""
+    if step_hours <= 0:
+        raise ValueError("step_hours must be positive")
+
+    current = _normalize_utc(value)
+    cycle_hours = _cycle_hours(step_hours)
+    slot = current.replace(minute=0, second=0, microsecond=0)
+    hour = slot.hour
+    aligned_hour = cycle_hours[0]
+    for candidate in cycle_hours:
+        if hour >= candidate:
+            aligned_hour = candidate
+    slot = slot.replace(hour=aligned_hour)
+    if slot > current:
+        previous_index = cycle_hours.index(aligned_hour) - 1
+        if previous_index >= 0:
+            slot = slot.replace(hour=cycle_hours[previous_index])
+        else:
+            slot = (slot - timedelta(days=1)).replace(hour=cycle_hours[-1])
+    return slot
+
+
 def iter_cams_slots(
     start: datetime,
     end: datetime,
@@ -32,20 +65,11 @@ def iter_cams_slots(
     if current > end_utc:
         return
 
-    if step_hours == 12:
-        cycle_hours = CAMS_FORECAST_CYCLES
-    else:
-        cycle_hours = tuple(range(0, 24, step_hours))
+    cycle_hours = _cycle_hours(step_hours)
 
-    slot = current.replace(minute=0, second=0, microsecond=0)
-    hour = slot.hour
-    aligned_hour = cycle_hours[0]
-    for candidate in cycle_hours:
-        if hour >= candidate:
-            aligned_hour = candidate
-    slot = slot.replace(hour=aligned_hour)
+    slot = align_to_cams_slot(current, step_hours=step_hours)
     if slot < current:
-        next_index = cycle_hours.index(aligned_hour) + 1
+        next_index = cycle_hours.index(slot.hour) + 1
         if next_index < len(cycle_hours):
             slot = slot.replace(hour=cycle_hours[next_index])
         else:

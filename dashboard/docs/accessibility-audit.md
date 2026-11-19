@@ -23,7 +23,6 @@ Last updated: 2026-07-15
 | `/health` | light / dark | Remediated |
 | `/analytics` | light / dark | Remediated (charts have data-table fallback) |
 | `/mlops` | light / dark | Remediated |
-| `/flow-test` | light / dark | Remediated |
 | `/help` | light / dark | Remediated |
 
 Automated checks: `npm run a11y` (Playwright + axe-core) on public and authenticated routes; ESLint `jsx-a11y` on all TSX.

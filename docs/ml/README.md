@@ -86,7 +86,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   "http://localhost:8000/api/ngsi-ld/history?entity_type=AirQualityObserved&limit=10"
 ```
 
-Optional: run the **NGSI-LD flow test** from the dashboard (`/flow-test`) to seed demo entities and historize observations.
+Optional: seed demo entities and verify historization via the REST API (`POST /api/ngsi-ld/seed`, `GET /api/ngsi-ld/history`) or Scorpio subscriptions.
 
 ## Step 2 — Build the training dataset
 
@@ -343,8 +343,8 @@ python -m ml evaluate-rf \
 | --- | --- | --- |
 | ML jobs | `/ml` | Build dataset, train/tune/evaluate LSTM and RF, check artifact status |
 | Home | `/` | Platform overview stats (dataset counts, model trained/not trained) |
-| NGSI-LD flow test | `/flow-test` | Seed entities, verify historization before dataset build |
-| API tests | `/tests/ml` | Try ML endpoints with presets |
+| Operator tools | `/tools` | CAMS history gaps and targeted backfill |
+| System health | `/health` | Data volume checks and remediation actions |
 
 Admin role is required for **build dataset** and **train** actions. Researchers can read job lists and artifact status.
 

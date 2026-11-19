@@ -1,23 +1,31 @@
 """Bonobo ingestion pipeline routes."""
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
+from broker.historization import list_distinct_observation_times
 from pipelines.backfill.config import BackfillConfig, BackfillSource
+from pipelines.backfill.coverage import align_observed_slots, build_slot_coverage
 from pipelines.backfill.orchestrator import BackfillResult, run_backfill
 from pipelines.run import list_graph_names, run_graph
 
+from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAdmin
+from app.pipelines_backfill import BackfillResponse, backfill_response, parse_backfill_datetime
 from app.schemas.jobs import JobEnqueueResponse
 from tasks.ops import run_backfill as defer_backfill
 from tasks.ops import run_pipeline_graph
 
 router = APIRouter(prefix="/pipelines", tags=["pipelines"])
+
+_CAMS_COVERAGE_ENTITY_TYPES = frozenset({"AirQualityObserved", "WeatherObserved"})
+_MAX_COVERAGE_RANGE_DAYS = 750
 
 
 class PipelineGraphInfo(BaseModel):
@@ -54,29 +62,30 @@ class BackfillRequest(BaseModel):
     dataset_output: str | None = None
 
 
-class BackfillSourceSummary(BaseModel):
-    slots_attempted: int | None = None
-    slots_loaded: int | None = None
-    slots_failed: int | None = None
-    entities_loaded: int | None = None
-    graphs_run: list[str] | None = None
-    windows_processed: int | None = None
-    items_loaded: int | None = None
-
-
-class BackfillResponse(BaseModel):
-    status: Literal["completed", "completed_with_errors"]
-    started_at: datetime
-    finished_at: datetime | None
-    until: datetime
+class CoverageGapItem(BaseModel):
+    start: datetime
     end: datetime
-    sources: list[str]
-    errors: list[str]
-    cams: BackfillSourceSummary | None = None
-    cams_weather: BackfillSourceSummary | None = None
-    static: BackfillSourceSummary | None = None
-    sentinel: BackfillSourceSummary | None = None
-    dataset_rows: dict[str, int] | None = None
+    missing_slots: int
+    suggested_sources: list[BackfillSource] = Field(default_factory=list)
+
+
+class CoverageTimelinePoint(BaseModel):
+    at: datetime
+    status: Literal["covered", "missing"]
+
+
+class IngestionCoverageResponse(BaseModel):
+    entity_type: str
+    since: datetime
+    until: datetime
+    step_hours: int
+    pilot_cases: list[str] | None = None
+    expected_slots: int
+    covered_slots: int
+    missing_slots: int
+    coverage_pct: float
+    gaps: list[CoverageGapItem]
+    timeline: list[CoverageTimelinePoint] = Field(default_factory=list)
 
 
 _GRAPH_DESCRIPTIONS: dict[str, str] = {
@@ -94,6 +103,130 @@ _GRAPH_DESCRIPTIONS: dict[str, str] = {
 }
 
 
+def _sources_for_entity_type(entity_type: str) -> list[BackfillSource]:
+    if entity_type == "AirQualityObserved":
+        return ["cams"]
+    if entity_type == "WeatherObserved":
+        return ["cams-weather"]
+    return []
+
+
+def _parse_coverage_datetime(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid datetime: {value}",
+        ) from exc
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+@router.get("/coverage", response_model=IngestionCoverageResponse)
+async def read_ingestion_coverage(
+    _user: Annotated[User, Depends(RequireAdmin)],
+    session: AsyncSession = Depends(get_async_session),
+    entity_type: str = Query(
+        "AirQualityObserved",
+        description="Historized NGSI-LD type to compare against CAMS slot schedule",
+    ),
+    since: str | None = Query(
+        None,
+        description="Range start (ISO-8601 UTC). Default: 30 days before ``until``.",
+    ),
+    until: str | None = Query(
+        None,
+        description="Range end (ISO-8601 UTC). Default: now.",
+    ),
+    pilot_case: str | None = Query(
+        None,
+        description="Optional pilot case filter (e.g. nestos). Omit for all pilots.",
+    ),
+    step_hours: int = Query(12, ge=1, le=24),
+    include_timeline: bool = Query(True),
+) -> IngestionCoverageResponse:
+    if entity_type not in _CAMS_COVERAGE_ENTITY_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Unsupported entity_type '{entity_type}'. "
+                f"Use one of: {', '.join(sorted(_CAMS_COVERAGE_ENTITY_TYPES))}."
+            ),
+        )
+
+    until_dt = _parse_coverage_datetime(until) if until else datetime.now(UTC)
+    since_dt = (
+        _parse_coverage_datetime(since)
+        if since
+        else until_dt - timedelta(days=30)
+    )
+    if since_dt > until_dt:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="since must be on or before until",
+        )
+    if until_dt - since_dt > timedelta(days=_MAX_COVERAGE_RANGE_DAYS):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Range cannot exceed {_MAX_COVERAGE_RANGE_DAYS} days",
+        )
+
+    pilot_cases: tuple[str, ...] | None = None
+    pilot_list: list[str] | None = None
+    if pilot_case:
+        normalized = pilot_case.strip().lower()
+        pilot_cases = (normalized,)
+        pilot_list = [normalized]
+
+    observed = await list_distinct_observation_times(
+        session,
+        entity_type=entity_type,
+        pilot_cases=pilot_cases,
+        since=since_dt,
+        until=until_dt,
+    )
+    covered_slots = align_observed_slots(observed, step_hours=step_hours)
+    raw = build_slot_coverage(
+        since=since_dt,
+        until=until_dt,
+        covered_slots=covered_slots,
+        step_hours=step_hours,
+        include_timeline=include_timeline,
+    )
+    suggested = _sources_for_entity_type(entity_type)
+    gaps = [
+        CoverageGapItem(
+            start=datetime.fromisoformat(item["start"]),
+            end=datetime.fromisoformat(item["end"]),
+            missing_slots=int(item["missing_slots"]),
+            suggested_sources=suggested,
+        )
+        for item in raw["gaps"]
+    ]
+    timeline = [
+        CoverageTimelinePoint(
+            at=datetime.fromisoformat(point["at"]),
+            status=point["status"],
+        )
+        for point in raw.get("timeline", [])
+    ]
+    return IngestionCoverageResponse(
+        entity_type=entity_type,
+        since=since_dt,
+        until=until_dt,
+        step_hours=step_hours,
+        pilot_cases=pilot_list,
+        expected_slots=int(raw["expected_slots"]),
+        covered_slots=int(raw["covered_slots"]),
+        missing_slots=int(raw["missing_slots"]),
+        coverage_pct=float(raw["coverage_pct"]),
+        gaps=gaps,
+        timeline=timeline,
+    )
+
+
 @router.get("", response_model=PipelineListResponse)
 async def list_pipelines(
     _user: Annotated[User, Depends(RequireAdmin)],
@@ -105,64 +238,6 @@ async def list_pipelines(
     return PipelineListResponse(graphs=graphs)
 
 
-def _parse_backfill_datetime(value: datetime | str | None) -> datetime | None:
-    if value is None:
-        return None
-    if isinstance(value, str):
-        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
-
-
-def _backfill_response(config: BackfillConfig, result: BackfillResult) -> BackfillResponse:
-    cams_summary = None
-    if result.cams is not None:
-        cams_summary = BackfillSourceSummary(
-            slots_attempted=result.cams.slots_attempted,
-            slots_loaded=result.cams.slots_loaded,
-            slots_failed=result.cams.slots_failed,
-            entities_loaded=result.cams.entities_loaded,
-        )
-    cams_weather_summary = None
-    if result.cams_weather is not None:
-        cams_weather_summary = BackfillSourceSummary(
-            slots_attempted=result.cams_weather.slots_attempted,
-            slots_loaded=result.cams_weather.slots_loaded,
-            slots_failed=result.cams_weather.slots_failed,
-            entities_loaded=result.cams_weather.entities_loaded,
-        )
-    static_summary = None
-    if result.static is not None:
-        static_summary = BackfillSourceSummary(
-            graphs_run=list(result.static.graphs_run),
-            entities_loaded=result.static.entities_loaded,
-        )
-    sentinel_summary = None
-    if result.sentinel is not None:
-        sentinel_summary = BackfillSourceSummary(
-            windows_processed=result.sentinel.windows_processed,
-            items_loaded=result.sentinel.items_loaded,
-        )
-    status_value: Literal["completed", "completed_with_errors"] = (
-        "completed_with_errors" if result.errors else "completed"
-    )
-    return BackfillResponse(
-        status=status_value,
-        started_at=result.started_at,
-        finished_at=result.finished_at,
-        until=config.until,
-        end=config.end,
-        sources=list(config.sources),
-        errors=list(result.errors),
-        cams=cams_summary,
-        cams_weather=cams_weather_summary,
-        static=static_summary,
-        sentinel=sentinel_summary,
-        dataset_rows=result.dataset_rows,
-    )
-
-
 @router.post("/backfill")
 async def backfill_sources(
     body: BackfillRequest,
@@ -171,8 +246,8 @@ async def backfill_sources(
 ) -> BackfillResponse | JobEnqueueResponse:
     try:
         config = BackfillConfig.from_cli(
-            until=_parse_backfill_datetime(body.until),
-            end=_parse_backfill_datetime(body.end),
+            until=parse_backfill_datetime(body.until),
+            end=parse_backfill_datetime(body.end),
             sources=tuple(body.sources),
             resume=body.resume,
             build_dataset=body.build_dataset,
@@ -200,7 +275,7 @@ async def backfill_sources(
             detail=f"Backfill failed: {exc}",
         ) from exc
 
-    return _backfill_response(config, result)
+    return backfill_response(config, result)
 
 
 @router.post("/{graph_name}")
