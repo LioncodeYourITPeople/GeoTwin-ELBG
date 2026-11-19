@@ -12,6 +12,7 @@ import { LogoutButton } from "@/components/dashboard/logout-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { isFullWidthDashboardPath } from "@/lib/dashboard-full-width";
 import { isScenarioBriefPath } from "@/lib/scenario-utils";
 import type { AuthUser } from "@/lib/session";
 
@@ -33,7 +34,9 @@ export function DashboardChrome({
   const isMapPage = pathname === "/map";
   const isMlOpsPage =
     pathname === "/mlops" || pathname.startsWith("/mlops/");
-  const isFullWidthMain = isMapPage || isMlOpsPage;
+  const isCatalogPage =
+    pathname === "/catalog" || pathname.startsWith("/catalog/");
+  const isFullWidthMain = isFullWidthDashboardPath(pathname);
   const standaloneBrief = isScenarioBriefPath(pathname);
 
   if (standaloneBrief) {
@@ -49,7 +52,7 @@ export function DashboardChrome({
       className={cn(
         "dashboard-shell flex min-h-full bg-muted/20",
         isMapPage && "lg:h-dvh lg:min-h-0 lg:overflow-hidden",
-        isMlOpsPage && "lg:min-h-dvh",
+        (isMlOpsPage || isCatalogPage) && "lg:min-h-dvh",
       )}
     >
       <DashboardSidebar
@@ -65,7 +68,7 @@ export function DashboardChrome({
         className={cn(
           "dashboard-content-column flex min-w-0 flex-1 flex-col lg:pl-60",
           isMapPage && "min-h-0 overflow-hidden",
-          isMlOpsPage && "min-h-0",
+          (isMlOpsPage || isCatalogPage) && "min-h-0",
         )}
       >
         <header className="print:hidden sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:px-6 lg:hidden">
