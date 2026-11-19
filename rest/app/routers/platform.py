@@ -38,9 +38,11 @@ from ml.data_health import DataHealthAction, DataHealthCheck, DataHealthReport, 
 from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAdmin, RequireAuthenticated
 from app.schemas.jobs import JobEnqueueResponse
+from app.routers.backups import router as backups_router
 from tasks.ops import generate_report
 
 router = APIRouter(prefix="/platform", tags=["platform"])
+router.include_router(backups_router)
 
 
 class DataspaceStatus(BaseModel):

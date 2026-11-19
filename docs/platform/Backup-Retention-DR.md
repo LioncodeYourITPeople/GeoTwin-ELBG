@@ -157,7 +157,7 @@ make postgres.down
 # αφαίρεση volume μόνο αν απαιτείται πλήρης επαναφορά
 docker compose down -v postgres   # Προσοχή: διαγράφει volume
 make postgres.up
-make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD.dump
+make restore.postgres FILE=.geotwin/backups/geotwin/geotwin-YYYYMMDD.dump
 make migrate
 ```
 
@@ -212,7 +212,7 @@ make migrate
 ## 10. Τοπική ανάπτυξη — εντολές
 
 ```bash
-make backup.postgres      # dump geotwin DB → .geotwin/backups/postgres/
+make backup.postgres      # dump geotwin DB → .geotwin/backups/geotwin/
 make backup.scorpio       # dump Scorpio PostGIS → .geotwin/backups/scorpio/
 make backup.garage        # archive Garage volumes → .geotwin/backups/garage/
 make backup.all           # όλα τα παραπάνω

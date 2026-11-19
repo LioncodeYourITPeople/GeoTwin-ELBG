@@ -436,7 +436,7 @@ jobs.schema: env install ## Apply Procrastinate schema to local Postgres
 	$(PYTHON) -m jobs schema
 
 .PHONY: backup.postgres
-backup.postgres: env ## Dump geotwin Postgres to .geotwin/backups/postgres/
+backup.postgres: env ## Dump geotwin Postgres to .geotwin/backups/geotwin/
 	chmod +x $(CURDIR)/storage/backup/postgres_dump.sh
 	$(CURDIR)/storage/backup/postgres_dump.sh postgres geotwin
 
@@ -454,10 +454,22 @@ backup.garage: env ## Archive Garage Docker volumes to .geotwin/backups/garage/
 backup.all: backup.postgres backup.scorpio backup.garage ## Run all local backup scripts
 
 .PHONY: restore.postgres
-restore.postgres: env ## Restore geotwin Postgres from dump (FILE=.geotwin/backups/postgres/...)
-	@test -n "$(FILE)" || (echo 'Usage: make restore.postgres FILE=.geotwin/backups/postgres/geotwin-YYYYMMDD-HHMMSS.dump' && exit 1)
+restore.postgres: env ## Restore geotwin Postgres from dump (FILE=.geotwin/backups/geotwin/...)
+	@test -n "$(FILE)" || (echo 'Usage: make restore.postgres FILE=.geotwin/backups/geotwin/geotwin-YYYYMMDD-HHMMSS.dump' && exit 1)
 	chmod +x $(CURDIR)/storage/backup/postgres_restore.sh
 	$(CURDIR)/storage/backup/postgres_restore.sh "$(FILE)" postgres
+
+.PHONY: restore.scorpio
+restore.scorpio: env ## Restore Scorpio PostGIS from dump (FILE=.geotwin/backups/scorpio/...)
+	@test -n "$(FILE)" || (echo 'Usage: make restore.scorpio FILE=.geotwin/backups/scorpio/scorpio-YYYYMMDD-HHMMSS.dump' && exit 1)
+	chmod +x $(CURDIR)/storage/backup/postgres_restore.sh
+	$(CURDIR)/storage/backup/postgres_restore.sh "$(FILE)" scorpio-db
+
+.PHONY: restore.garage
+restore.garage: env ## Restore Garage volumes from archive (FILE=.geotwin/backups/garage/...)
+	@test -n "$(FILE)" || (echo 'Usage: make restore.garage FILE=.geotwin/backups/garage/garage-volumes-YYYYMMDD-HHMMSS.tar.gz' && exit 1)
+	chmod +x $(CURDIR)/storage/backup/garage_restore.sh
+	$(CURDIR)/storage/backup/garage_restore.sh "$(FILE)"
 
 .PHONY: scorpio.up
 scorpio.up: ## Start Scorpio NGSI-LD broker (PostGIS, no Kafka)

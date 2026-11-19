@@ -39,6 +39,14 @@ class Settings(BaseSettings):
             "When false, only /api/* product routes are served (plus /health)."
         ),
     )
+    backup_api_enabled: bool = Field(
+        default=True,
+        validation_alias="GEOTWIN_BACKUP_API",
+        description=(
+            "When true, admins can list/run local backups via /api/platform/backups "
+            "(requires Docker on the worker host). Set false when the worker has no Docker."
+        ),
+    )
 
     @computed_field
     @property
