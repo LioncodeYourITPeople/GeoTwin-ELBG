@@ -19,6 +19,7 @@ def get_app() -> procrastinate.App:
     global _app  # noqa: PLW0603
     if _app is None:
         from vendor.jobs.factory import create_app
+        from tasks.backup import backup_bp
         from tasks.email import email_bp
         from tasks.ml import ml_bp
         from tasks.ops import flow_bp, pipelines_bp, reports_bp
@@ -34,6 +35,7 @@ def get_app() -> procrastinate.App:
                 (reports_bp, "reports"),
                 (flow_bp, "flow"),
                 (email_bp, "email"),
+                (backup_bp, "backup"),
             ],
             import_paths=[
                 "tasks.scenarios",
@@ -41,6 +43,7 @@ def get_app() -> procrastinate.App:
                 "tasks.ml",
                 "tasks.ops",
                 "tasks.email",
+                "tasks.backup",
             ],
         )
     return _app

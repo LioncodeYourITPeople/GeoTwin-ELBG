@@ -11,6 +11,7 @@ import { CollectedDataTool } from "./collected-data-tool";
 import { HistoryGapsTool } from "./history-gaps-tool";
 import { IngestionPipelinesTool } from "./ingestion-pipelines-tool";
 import { MapLayersTool } from "./map-layers-tool";
+import { BackupRestoreTool } from "./backup-restore-tool";
 import { PreflightTool } from "./preflight-tool";
 
 export function ToolsPanel() {
@@ -31,6 +32,7 @@ export function ToolsPanel() {
           <TabsTrigger value="broker">{t("tab_broker")}</TabsTrigger>
           <TabsTrigger value="preflight">{t("tab_preflight")}</TabsTrigger>
           <TabsTrigger value="clear-data">{t("tab_clear_data")}</TabsTrigger>
+          <TabsTrigger value="backup">{t("tab_backup")}</TabsTrigger>
         </TabsList>
         <TabsContent value="history-gaps" className="mt-4">
           <HistoryGapsTool />
@@ -49,6 +51,9 @@ export function ToolsPanel() {
         </TabsContent>
         <TabsContent value="clear-data" className="mt-4">
           <CollectedDataTool />
+        </TabsContent>
+        <TabsContent value="backup" className="mt-4">
+          <BackupRestoreTool />
         </TabsContent>
       </Tabs>
     </div>
