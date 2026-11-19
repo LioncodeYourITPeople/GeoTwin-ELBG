@@ -139,6 +139,36 @@ def test_pipelines_list_for_admin():
         app.dependency_overrides.clear()
 
 
+def test_pipelines_coverage_for_admin():
+    from datetime import UTC, datetime
+
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+
+  
+    with patch(
+        "app.routers.pipelines.list_distinct_observation_times",
+        new_callable=AsyncMock,
+    ) as mock_times:
+        mock_times.return_value = [datetime(2024, 1, 1, 0, 0, tzinfo=UTC)]
+        try:
+            client = TestClient(app)
+            response = client.get(
+                "/api/pipelines/coverage",
+                params={
+                    "entity_type": "AirQualityObserved",
+                    "since": "2024-01-01T00:00:00Z",
+                    "until": "2024-01-02T00:00:00Z",
+                },
+            )
+            assert response.status_code == 200
+            payload = response.json()
+            assert payload["entity_type"] == "AirQualityObserved"
+            assert payload["expected_slots"] >= 1
+            assert payload["covered_slots"] == 1
+        finally:
+            app.dependency_overrides.clear()
+
+
 def test_pipelines_backfill_for_admin():
     from datetime import UTC, datetime
 
@@ -160,6 +190,60 @@ def test_pipelines_backfill_for_admin():
             payload = response.json()
             assert payload["status"] == "completed"
             assert payload["sources"] == ["cams"]
+        finally:
+            app.dependency_overrides.clear()
+
+
+def test_platform_preflight_for_admin():
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+
+    fake_report = {
+        "checked_at": "2024-01-01T00:00:00+00:00",
+        "checks": [
+            {"id": "postgres", "label": "Postgres", "status": "ok", "detail": None},
+        ],
+    }
+    with patch(
+        "app.routers.platform.build_preflight_report",
+        new_callable=AsyncMock,
+        return_value=fake_report,
+    ):
+        try:
+            client = TestClient(app)
+            response = client.get("/api/platform/preflight")
+            assert response.status_code == 200
+            payload = response.json()
+            assert payload["checks"][0]["id"] == "postgres"
+        finally:
+            app.dependency_overrides.clear()
+
+
+def test_platform_preflight_requires_admin():
+    client = TestClient(app)
+    response = client.get("/api/platform/preflight")
+    assert response.status_code == 401
+
+
+def test_collected_data_clear_rejects_bad_phrase():
+    from db.collected_data_clear import CollectedDataPreview
+
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+
+    async def _preview() -> CollectedDataPreview:
+        return CollectedDataPreview(table_counts={}, total_rows=0, local_artifact_actions=[])
+
+    with patch(
+        "app.routers.platform.preview_collected_data",
+        new_callable=AsyncMock,
+        side_effect=_preview,
+    ):
+        try:
+            client = TestClient(app)
+            response = client.post(
+                "/api/platform/collected-data/clear",
+                json={"confirm": True, "phrase": "wrong"},
+            )
+            assert response.status_code == 400
         finally:
             app.dependency_overrides.clear()
 

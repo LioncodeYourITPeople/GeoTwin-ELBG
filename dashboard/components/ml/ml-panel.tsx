@@ -87,9 +87,12 @@ async function runMlAction(action: MlJobAction, body: string): Promise<MlJobResu
   if (response.ok && action.method === "POST" && raw) {
     const parsed = JSON.parse(raw) as unknown;
     const { resolveQueuedResult } = await import("@/lib/job-tracker");
+    const { stringifyForDisplay } = await import("@/lib/format-data-path");
     const resolved = await resolveQueuedResult(parsed);
     if (resolved.enqueued) {
-      bodyOut = JSON.stringify(resolved.result ?? {}, null, 2);
+      bodyOut = stringifyForDisplay(resolved.result ?? {});
+    } else if (contentType?.includes("application/json")) {
+      bodyOut = stringifyForDisplay(parsed);
     }
   }
 
@@ -669,12 +672,6 @@ export function MlPanel({
                     </span>
                   </div>
                 ))}
-                <Link
-                  href="/tests/ml"
-                  className="inline-block text-xs underline-offset-4 hover:underline"
-                >
-                  {t("link_api_tests")}
-                </Link>
               </div>
             ) : null}
           </div>

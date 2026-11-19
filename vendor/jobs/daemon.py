@@ -10,7 +10,7 @@ import sys
 import time
 from typing import Any
 
-from vendor.jobs.runtime import WorkerPaths, resolve_worker_paths
+from vendor.jobs.runtime import WorkerPaths, display_state_path, resolve_worker_paths
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +150,7 @@ def worker_status() -> dict[str, Any]:
     return {
         "running": running,
         "pid": pid if running else None,
-        "log_file": str(paths.log_path),
-        "state_dir": str(paths.pid_path.parent),
+        "log_file": display_state_path(paths.log_path),
+        "state_dir": display_state_path(paths.pid_path.parent),
         "jobs_app": os.getenv("JOBS_APP", "tasks.app:app"),
     }

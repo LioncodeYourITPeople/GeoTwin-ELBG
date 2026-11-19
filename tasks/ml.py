@@ -6,8 +6,10 @@ import logging
 from typing import Any
 
 import procrastinate
+from procrastinate.exceptions import JobAborted
 from pydantic import BaseModel
 
+from tasks.abort import raise_if_aborted
 from tasks.results import save_job_error, save_job_result
 
 logger = logging.getLogger(__name__)
@@ -79,6 +81,7 @@ def run_ml_action(
     pilots = tuple(pilot_cases or ())
 
     try:
+        raise_if_aborted(context)
         if action == "build-dataset":
             result = _run_build_dataset(BuildDatasetRequest(**payload), pilot_cases=pilots)
         elif action == "train-lstm":
@@ -106,8 +109,12 @@ def run_ml_action(
         else:
             raise ValueError(f"Unhandled ML action: {action}")
 
+        raise_if_aborted(context)
         save_job_result(job_id, {"ok": True, "action": action, "result": _dump(result)})
         logger.info("Worker finished ml action=%s job_id=%s", action, job_id)
+    except JobAborted:
+        logger.info("Worker aborted ml action=%s job_id=%s", action, job_id)
+        raise
     except Exception as exc:
         logger.exception("Worker failed ml action=%s job_id=%s", action, job_id)
         save_job_error(job_id, exc, extra={"action": action})

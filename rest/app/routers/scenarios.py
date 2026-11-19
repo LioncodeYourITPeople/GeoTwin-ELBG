@@ -11,7 +11,13 @@ from fastapi.responses import HTMLResponse, Response
 
 from auth.models import User
 from auth.pilot_scope import allowed_pilot_cases, intersect_pilot_cases
-from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
+from geotwin_paths import (
+    lstm_model_dir,
+    random_forest_model_dir,
+    relativize_paths,
+    relative_path,
+    training_dataset_dir,
+)
 from ml.fastapi import ml_http_exception
 from ml.sensitivity.orchestrator import run_sensitivity_study, sensitivity_config
 from ml.sensitivity.covariates import check_sensitivity_covariate_readiness
@@ -204,9 +210,9 @@ async def get_scenario_readiness(
         lstm_ready=readiness.lstm_ready,
         random_forest_ready=readiness.random_forest_ready,
         dataset_ready=readiness.dataset_ready,
-        lstm_model_dir=readiness.lstm_model_dir,
-        rf_model_dir=readiness.rf_model_dir,
-        dataset_dir=readiness.dataset_dir,
+        lstm_model_dir=relative_path(readiness.lstm_model_dir),
+        rf_model_dir=relative_path(readiness.rf_model_dir),
+        dataset_dir=relative_path(readiness.dataset_dir),
         dataset_train_rows=readiness.dataset_train_rows,
         lookback_steps=readiness.lookback_steps,
         live_rows_per_pilot=readiness.live_rows_per_pilot,
@@ -263,7 +269,7 @@ async def get_scenario_run_detail(
     base = _run_to_response(run)
     return ScenarioRunDetailResponse(
         **base.model_dump(),
-        scenario_definition=run.scenario_definition,
+        scenario_definition=relativize_paths(run.scenario_definition),
     )
 
 
@@ -539,4 +545,5 @@ async def get_sensitivity_study_endpoint(
     study = await _run_in_thread(get_sensitivity_study, study_id)
     if study is None:
         raise ml_http_exception(FileNotFoundError(f"Sensitivity study not found: {study_id}"))
-    return _study_to_response(study)
+    response = _study_to_response(study)
+    return SensitivityStudyResponse(**relativize_paths(response.model_dump()))

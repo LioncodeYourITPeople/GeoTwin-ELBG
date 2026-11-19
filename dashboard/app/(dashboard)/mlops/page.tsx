@@ -33,10 +33,15 @@ export default async function MlOpsPage() {
   });
 
   return (
-    <MlOpsPanel
-      initialRuns={runsResponse.runs}
-      initialRegistry={initialRegistry}
-      userRoles={user?.roles ?? []}
-    />
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      data-mlops-ui="v2-mlflow"
+    >
+      <MlOpsPanel
+        initialRuns={runsResponse.runs}
+        initialRegistry={initialRegistry}
+        userRoles={user?.roles ?? []}
+      />
+    </div>
   );
 }

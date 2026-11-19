@@ -1,8 +1,8 @@
 """Platform integration status routes."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +26,12 @@ from app.municipal_reports import (
 )
 from app.data_health import build_platform_data_health
 from app.kpi_evidence import KpiEvidenceResponse, build_kpi_evidence
+from app.preflight import build_preflight_report
+from db.collected_data_clear import (
+    COLLECTED_DATA_CLEAR_PHRASE,
+    clear_collected_data,
+    preview_collected_data,
+)
 from app.schemas.data_health import DataHealthResponse
 from ml.data_health import DataHealthAction, DataHealthCheck, DataHealthReport, PilotDataCoverage
 
@@ -47,6 +53,35 @@ class PlatformStatusResponse(BaseModel):
     dataspace: DataspaceStatus
 
 
+class PreflightCheckItem(BaseModel):
+    id: str
+    label: str
+    status: Literal["ok", "failed", "not_configured"]
+    detail: str | None = None
+
+
+class PreflightResponse(BaseModel):
+    checked_at: str
+    checks: list[PreflightCheckItem]
+
+
+class CollectedDataPreviewResponse(BaseModel):
+    table_counts: dict[str, int]
+    total_rows: int
+    local_artifact_actions: list[str]
+
+
+class CollectedDataClearRequest(BaseModel):
+    confirm: bool = False
+    phrase: str = ""
+
+
+class CollectedDataClearResponse(BaseModel):
+    rows_deleted: int
+    tables_truncated: int
+    local_artifact_actions: list[str]
+
+
 @router.get("/status", response_model=PlatformStatusResponse)
 async def read_platform_status(
     _user: Annotated[User, Depends(RequireAuthenticated)],
@@ -55,6 +90,44 @@ async def read_platform_status(
     dataspace = status_map["dataspace"]
     assert isinstance(dataspace, dict)
     return PlatformStatusResponse(dataspace=DataspaceStatus(**dataspace))
+
+
+@router.get("/preflight", response_model=PreflightResponse)
+async def read_platform_preflight(
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> PreflightResponse:
+    report = await build_preflight_report()
+    return PreflightResponse(**report)
+
+
+@router.get("/collected-data/preview", response_model=CollectedDataPreviewResponse)
+async def read_collected_data_preview(
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> CollectedDataPreviewResponse:
+    preview = await preview_collected_data()
+    return CollectedDataPreviewResponse(
+        table_counts=preview.table_counts,
+        total_rows=preview.total_rows,
+        local_artifact_actions=preview.local_artifact_actions,
+    )
+
+
+@router.post("/collected-data/clear", response_model=CollectedDataClearResponse)
+async def clear_collected_data_route(
+    body: CollectedDataClearRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> CollectedDataClearResponse:
+    if not body.confirm or body.phrase.strip() != COLLECTED_DATA_CLEAR_PHRASE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Confirmation required: set confirm=true and phrase={COLLECTED_DATA_CLEAR_PHRASE!r}",
+        )
+    result = await clear_collected_data()
+    return CollectedDataClearResponse(
+        rows_deleted=result.rows_deleted,
+        tables_truncated=result.tables_truncated,
+        local_artifact_actions=result.local_artifact_actions,
+    )
 
 
 @router.get("/overview", response_model=PlatformOverviewResponse)

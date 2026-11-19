@@ -9,6 +9,7 @@ GeoTwin actually runs.
 | File | Role |
 |------|------|
 | [`app.py`](app.py) | Lazy singleton Procrastinate app (`get_app()` / `app` proxy) |
+| [`abort.py`](abort.py) | `raise_if_aborted` / `asyncio_run_guarded` for cooperative cancel |
 | [`scenarios.py`](scenarios.py) | What-if scenario run task (`execute_scenario_run`) |
 | [`email.py`](email.py) | Email delivery (`send_email_delivery`; legacy `send_notification_email`) |
 
@@ -28,7 +29,8 @@ _app = create_app(
 ```
 
 3. Defer from REST/TM routes with small JSON payloads (IDs, not large blobs).
-4. Keep domain persistence in existing tables/files — the queue only orchestrates work.
+4. Long-running tasks should use `pass_context=True`, call `raise_if_aborted(context)` at checkpoints, and re-raise `JobAborted` (use `asyncio_run_guarded` inside `asyncio.run` for async work).
+5. Keep domain persistence in existing tables/files — the queue only orchestrates work.
 
 ## Aquaguard
 

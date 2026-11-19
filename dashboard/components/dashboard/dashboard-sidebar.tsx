@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 
+import { HealthNavDot } from "@/components/dashboard/health-nav-dot";
 import { AppBrand } from "@/components/app-brand";
 import { LocaleThemeControls } from "@/components/locale-theme-controls";
 import { LogoutButton } from "@/components/dashboard/logout-button";
@@ -15,6 +16,8 @@ import {
   isDashboardNavActive,
   type DashboardNavItem,
 } from "@/lib/dashboard-nav";
+import { usePlatformHealthOverall } from "@/hooks/use-platform-health-overall";
+import type { PlatformHealthOverall } from "@/lib/health-nav";
 import { trapFocus } from "@/lib/focus-trap";
 import { municipalityLabel } from "@/lib/pilots";
 import { ACCOUNT_TYPE_TKEYS, getDashboardProfile } from "@/lib/roles";
@@ -35,21 +38,38 @@ function SidebarNavLink({
   activePath,
   nested = false,
   onNavigate,
+  platformHealthOverall,
 }: {
   item: DashboardNavItem;
   activePath: string;
   nested?: boolean;
   onNavigate?: () => void;
+  platformHealthOverall?: PlatformHealthOverall | null;
 }) {
   const t = useTranslations("nav");
+  const tHealth = useTranslations("health");
   const active = isDashboardNavActive(item.href, activePath, item.match);
   const Icon = item.icon;
   const label = item.tKey ? t(item.tKey) : item.label;
+  const isHealthNav = item.href === "/health";
+  const healthStatusLabel =
+    isHealthNav && platformHealthOverall
+      ? tHealth(
+          platformHealthOverall === "healthy"
+            ? "all_operational"
+            : platformHealthOverall === "degraded"
+              ? "degraded"
+              : "unhealthy",
+        )
+      : null;
 
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
+      aria-label={
+        healthStatusLabel ? `${label} (${healthStatusLabel})` : undefined
+      }
       onClick={onNavigate}
       className={cn(
         "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
@@ -60,7 +80,8 @@ function SidebarNavLink({
       )}
     >
       <Icon className="size-4 shrink-0 opacity-80" aria-hidden />
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {isHealthNav ? <HealthNavDot overall={platformHealthOverall ?? null} /> : null}
     </Link>
   );
 }
@@ -69,10 +90,12 @@ function SidebarNavItem({
   item,
   activePath,
   onNavigate,
+  platformHealthOverall,
 }: {
   item: DashboardNavItem;
   activePath: string;
   onNavigate?: () => void;
+  platformHealthOverall?: PlatformHealthOverall | null;
 }) {
   return (
     <div className="space-y-0.5">
@@ -80,6 +103,7 @@ function SidebarNavItem({
         item={item}
         activePath={activePath}
         onNavigate={onNavigate}
+        platformHealthOverall={platformHealthOverall}
       />
       {item.children ? (
         <div className="space-y-0.5">
@@ -121,6 +145,7 @@ function SidebarContent({
       ? tDash("all_pilots")
       : municipalityLabel(user.pilotCase ?? user.realm);
   const navGroups = filterDashboardNavGroups(DASHBOARD_NAV_GROUPS, user.roles);
+  const platformHealthOverall = usePlatformHealthOverall();
 
   return (
     <div className="flex h-full flex-col">
@@ -148,6 +173,7 @@ function SidebarContent({
                     item={item}
                     activePath={activePath}
                     onNavigate={onNavigate}
+                    platformHealthOverall={platformHealthOverall}
                   />
                 ))}
               </div>

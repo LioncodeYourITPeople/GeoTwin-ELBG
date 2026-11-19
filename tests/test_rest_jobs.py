@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
+from vendor.jobs.runtime import WorkerPaths
+
 from app.dependencies.roles import RequireAdmin
 from app.main import app
 from tests.test_api import _override_user
@@ -103,6 +105,51 @@ def test_jobs_cancel_and_retry() -> None:
         assert retried_resp.json()["ok"] is True
         mark_retry.assert_called_once()
         manager.retry_job_by_id_async.assert_called_once()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_worker_logs_requires_admin(tmp_path) -> None:
+    log_path = tmp_path / "jobs.log"
+    log_path.write_text("line one\nWorker starting job_id=42\nline three\n", encoding="utf-8")
+    client = TestClient(app)
+    assert client.get("/api/jobs/worker/logs").status_code == 401
+
+
+def test_worker_and_job_logs_for_admin(tmp_path) -> None:
+    log_path = tmp_path / "jobs.log"
+    log_path.write_text(
+        "unrelated\nWorker starting backfill job_id=7\n"
+        "noise\nWorker finished job_id=99\n"
+        "Worker starting pipeline graph=cams job_id=7\n",
+        encoding="utf-8",
+    )
+    app.dependency_overrides[RequireAdmin] = _override_user("admin")
+    try:
+        with (
+            patch(
+                "app.worker_logs.resolve_worker_paths",
+                return_value=WorkerPaths(
+                    pid_path=tmp_path / "jobs.pid",
+                    log_path=log_path,
+                ),
+            ),
+            patch("app.routers.jobs.get_app") as mock_get_app,
+        ):
+            manager = SimpleNamespace(
+                list_jobs_async=AsyncMock(return_value=[_fake_job(job_id=7)]),
+            )
+            mock_get_app.return_value = SimpleNamespace(job_manager=manager)
+            client = TestClient(app)
+            worker_logs = client.get("/api/jobs/worker/logs?lines=10")
+            job_logs = client.get("/api/jobs/7/logs?lines=10")
+        assert worker_logs.status_code == 200
+        payload = worker_logs.json()
+        assert len(payload["lines"]) >= 4
+        assert job_logs.status_code == 200
+        job_payload = job_logs.json()
+        assert all("job_id=7" in line for line in job_payload["lines"])
+        assert len(job_payload["lines"]) == 2
     finally:
         app.dependency_overrides.clear()
 

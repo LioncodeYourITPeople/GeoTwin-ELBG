@@ -33,7 +33,12 @@ from ml.ops.pipelines import (
 )
 from ml.ops.promotion import promote_model_version
 from ml.ops.registry import list_model_versions
-from ml.ops.tracking import list_runs
+from ml.ops.tracking import (
+    get_run,
+    list_runs,
+    run_metric_history,
+    summarize_run_metrics,
+)
 from ml.prediction.backtest import (
     backtest_lstm,
     evaluate_lstm,
@@ -64,6 +69,7 @@ from app.schemas.ml import (
     LstmTuneRequest,
     MlJobInfo,
     MlJobListResponse,
+    MlRunDetailResponse,
     MlRunListResponse,
     MlRunResponse,
     ModelVersionListResponse,
@@ -529,7 +535,11 @@ async def random_forest_model_status(
     return _artifact_status(random_forest_model_dir() / "metrics.json")
 
 
-def _ml_run_to_response(run) -> MlRunResponse:
+def _ml_run_to_response(
+    run,
+    *,
+    metrics: dict[str, float] | None = None,
+) -> MlRunResponse:
     return MlRunResponse(
         id=run.id,
         experiment_name=run.experiment_name,
@@ -540,7 +550,8 @@ def _ml_run_to_response(run) -> MlRunResponse:
         ended_at=run.ended_at,
         tags=run.tags,
         params=run.params,
-        artifact_dir=run.artifact_dir,
+        metrics=metrics or {},
+        artifact_dir=relative_path(run.artifact_dir) if run.artifact_dir else None,
     )
 
 
@@ -550,7 +561,7 @@ def _version_to_response(record) -> ModelVersionResponse:
         version=record.version,
         run_id=record.run_id,
         stage=record.stage.value,
-        artifact_dir=record.artifact_dir,
+        artifact_dir=relative_path(record.artifact_dir),
         metrics_summary=record.metrics_summary,
         manifest=record.manifest,
         created_at=record.created_at,
@@ -566,7 +577,35 @@ async def list_ml_runs(
     limit: int = 100,
 ) -> MlRunListResponse:
     runs = list_runs(experiment, limit=limit)
-    return MlRunListResponse(runs=[_ml_run_to_response(run) for run in runs])
+    return MlRunListResponse(
+        runs=[
+            _ml_run_to_response(
+                run,
+                metrics=summarize_run_metrics(run.id),
+            )
+            for run in runs
+        ],
+    )
+
+
+@router.get("/ops/runs/{run_id}", response_model=MlRunDetailResponse)
+async def get_ml_run(
+    run_id: str,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> MlRunDetailResponse:
+    run = get_run(run_id)
+    if run is None:
+        raise ml_http_exception(FileNotFoundError(f"MLOps run not found: {run_id}"))
+    metrics = summarize_run_metrics(run_id)
+    history_raw = run_metric_history(run_id)
+    payload = _ml_run_to_response(run, metrics=metrics)
+    return MlRunDetailResponse(
+        **payload.model_dump(),
+        metric_history={
+            key: [{"step": p["step"], "value": p["value"]} for p in points]
+            for key, points in history_raw.items()
+        },
+    )
 
 
 @router.get("/ops/models/{model_name}/versions", response_model=ModelVersionListResponse)
@@ -604,8 +643,10 @@ async def promote_model_registry_version(
             model_name=result.model_name,
             version=result.version,
             stage=result.stage.value,
-            artifact_dir=result.artifact_dir,
-            canonical_dir=result.canonical_dir,
+            artifact_dir=relative_path(result.artifact_dir),
+            canonical_dir=(
+                relative_path(result.canonical_dir) if result.canonical_dir else None
+            ),
         )
 
     return await _run_in_thread(_promote)

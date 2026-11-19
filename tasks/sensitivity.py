@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Any
 
 import procrastinate
+from procrastinate.exceptions import JobAborted
+
+from tasks.abort import raise_if_aborted
 
 from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
 from ml.sensitivity.orchestrator import run_sensitivity_study, sensitivity_config
@@ -18,8 +21,9 @@ logger = logging.getLogger(__name__)
 sensitivity_bp = procrastinate.Blueprint()
 
 
-@sensitivity_bp.task
+@sensitivity_bp.task(pass_context=True)
 def execute_sensitivity_study(
+    context: procrastinate.JobContext,
     study_id: str,
     payload: dict[str, Any],
     pilot_cases: list[str],
@@ -28,6 +32,7 @@ def execute_sensitivity_study(
     from app.schemas.scenarios import SensitivityStudyRequest
 
     logger.info("Worker starting sensitivity study_id=%s", study_id)
+    raise_if_aborted(context)
     study = get_sensitivity_study(study_id)
     if study is None:
         logger.error("Sensitivity study %s not found — aborting", study_id)
@@ -41,6 +46,7 @@ def execute_sensitivity_study(
         return
 
     try:
+        raise_if_aborted(context)
         request = SensitivityStudyRequest(**payload)
         specs = [item.model_dump() for item in request.parameters]
         problem = problem_from_specs(
@@ -68,11 +74,15 @@ def execute_sensitivity_study(
             ranking_method=request.ranking_method,
             existing_study=study,
         )
+        raise_if_aborted(context)
         logger.info(
             "Worker finished sensitivity study_id=%s status=%s",
             result.study_id,
             result.status,
         )
+    except JobAborted:
+        logger.info("Worker aborted sensitivity study_id=%s", study_id)
+        raise
     except Exception:
         logger.exception("Worker failed sensitivity study_id=%s", study_id)
         study.status = "failed"

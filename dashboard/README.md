@@ -37,10 +37,10 @@ At login, enter username and password only — the dashboard tries each pilot re
 | `/scenarios/sensitivity` | Redirects to Sensitivity tab on `/scenarios` (same panel) |
 | `/proposals` | Human-in-the-loop AI proposal review queue |
 | `/proposals/[id]` | Single proposal review, comments, audit trail |
+| `/audit` | Admin audit log — API access events and data-sharing audit (governance nav) |
 | `/health` | System health panel (API + infrastructure status) |
-| `/tests` | API test hub (grouped backend route checks) |
-| `/tests/[category]` | Category-specific API test panel |
-| `/flow-test` | NGSI-LD entity flow test (broker write/read) |
+| `/tools` | Operator tools (admin) — CAMS gap backfill, queue ingestion graphs, broker setup, preflight checks, reset collected data |
+| `/jobs` | Background job queue (admin) — live status, tail `.geotwin/jobs.log` (whole worker or filtered by `job_id`), deep link `?job=123` |
 
 ## Auth flow
 

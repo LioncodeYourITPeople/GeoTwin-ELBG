@@ -13,5 +13,9 @@ export default async function CatalogPage() {
     initialDatasets = [];
   }
 
-  return <CatalogPanel initialDatasets={initialDatasets} />;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <CatalogPanel initialDatasets={initialDatasets} />
+    </div>
+  );
 }

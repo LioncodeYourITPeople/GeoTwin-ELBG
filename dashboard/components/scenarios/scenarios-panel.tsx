@@ -35,6 +35,7 @@ import { roleLabel } from "@/lib/api-test-roles";
 import { clientAllowedPilots } from "@/lib/client-pilot-scope";
 import type { AuthUser } from "@/lib/session";
 import type { ImpactSummary, InterventionType, ScenarioRun, ScenarioRunDetail } from "@/lib/scenario-types";
+import { stringifyForDisplay } from "@/lib/format-data-path";
 import {
   buildScenarioRunRequest,
   exportRunUrl,
@@ -132,7 +133,7 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
       <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs">
         <div className="font-medium">{t('model_versions')}</div>
         <pre className="mt-1 overflow-auto font-mono text-xs">
-          {JSON.stringify(run.model_versions, null, 2)}
+          {stringifyForDisplay(run.model_versions)}
         </pre>
       </div>
     ) : null}
@@ -143,13 +144,13 @@ function RunResultCard({ run }: { run: ScenarioRun }) {
         <div className="rounded-lg border border-border/70 p-3 text-xs">
           <div className="font-medium">{t('baseline_metrics')}</div>
           <pre className="mt-1 overflow-auto font-mono text-xs">
-            {JSON.stringify(run.baseline_metrics, null, 2)}
+            {stringifyForDisplay(run.baseline_metrics)}
           </pre>
         </div>
         <div className="rounded-lg border border-border/70 p-3 text-xs">
           <div className="font-medium">{t('scenario_metrics')}</div>
           <pre className="mt-1 overflow-auto font-mono text-xs">
-            {JSON.stringify(run.scenario_metrics, null, 2)}
+            {stringifyForDisplay(run.scenario_metrics)}
           </pre>
         </div>
       </div>
@@ -474,7 +475,7 @@ export function ScenariosPanel({
                 <div className="space-y-4 rounded-lg border border-border/70 p-4">
                   <RunResultCard run={selectedRunDetail} />
                   <pre className="max-h-48 overflow-auto rounded-lg bg-muted/40 p-3 font-mono text-xs leading-relaxed">
-                    {JSON.stringify(selectedRunDetail.scenario_definition, null, 2)}
+                    {stringifyForDisplay(selectedRunDetail.scenario_definition)}
                   </pre>
                 </div>
               ) : null}

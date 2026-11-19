@@ -22,6 +22,14 @@ def iso_now() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
+def _maybe_iso(value: Any) -> Any:
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat().replace("+00:00", "Z")
+    return value
+
+
 def to_tm_analytics_components(raw: dict[str, Any]) -> list[dict[str, Any]]:
     """Map product analytics aggregates to twin-manager.v2 page components."""
     components: list[dict[str, Any]] = []
@@ -538,6 +546,10 @@ def to_tm_job(raw: dict[str, Any], *, detail: bool = False) -> dict[str, Any]:
         "priority": int(pick(raw, "priority") or 0),
         "attempts": int(pick(raw, "attempts") or 0),
         "scheduledAt": scheduled,
+        "queuedAt": _maybe_iso(pick(raw, "queued_at", "queuedAt")),
+        "startedAt": _maybe_iso(pick(raw, "started_at", "startedAt")),
+        "finishedAt": _maybe_iso(pick(raw, "finished_at", "finishedAt")),
+        "durationSeconds": pick(raw, "duration_seconds", "durationSeconds"),
         "abortRequested": bool(pick(raw, "abort_requested", "abortRequested") or False),
         "args": pick(raw, "args") or {},
         "lock": pick(raw, "lock"),

@@ -78,4 +78,4 @@ if broker_is_configured():
 ```
 
 REST API routes live under `/api/ngsi-ld/*`, `/api/files/*`, `/api/pipelines/*`, `/api/sources/*`, and `/api/platform/*` (see `rest/app/routers/`).
-Dashboard flow test page: `/flow-test`.
+Flow test endpoint: `POST /api/ngsi-ld/flow-test` (admin; also available via TM adapter).

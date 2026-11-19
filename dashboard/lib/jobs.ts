@@ -3,6 +3,7 @@ import type {
   JobDetail,
   JobListResponse,
   JobResultResponse,
+  WorkerLogResponse,
   WorkerStatus,
 } from "@/lib/job-types";
 
@@ -87,4 +88,29 @@ export async function fetchWorkerStatus(): Promise<WorkerStatus> {
     throw new Error(await parseError(response));
   }
   return (await response.json()) as WorkerStatus;
+}
+
+export async function fetchWorkerLogs(lines = 300): Promise<WorkerLogResponse> {
+  const response = await fetch(
+    `/api/backend/api/jobs/worker/logs?lines=${lines}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return (await response.json()) as WorkerLogResponse;
+}
+
+export async function fetchJobLogs(
+  jobId: number,
+  lines = 200,
+): Promise<WorkerLogResponse> {
+  const response = await fetch(
+    `/api/backend/api/jobs/${jobId}/logs?lines=${lines}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return (await response.json()) as WorkerLogResponse;
 }

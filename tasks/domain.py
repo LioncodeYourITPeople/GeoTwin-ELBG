@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from geotwin_paths import relativize_paths
 from tasks.results import load_job_result
 
 
@@ -17,7 +18,7 @@ def resolve_job_result(task_name: str, task_kwargs: dict[str, Any], job_id: int)
 
             run = get_scenario_run(str(run_id))
             if run is not None:
-                return run.to_dict()
+                return relativize_paths(run.to_dict())
         return None
 
     if task_name.endswith("execute_sensitivity_study"):
@@ -27,7 +28,7 @@ def resolve_job_result(task_name: str, task_kwargs: dict[str, Any], job_id: int)
 
             study = get_sensitivity_study(str(study_id))
             if study is not None:
-                return study.to_dict()
+                return relativize_paths(study.to_dict())
         return None
 
     return load_job_result(job_id)

@@ -190,3 +190,39 @@ def list_runs(
     settings: MlOpsSettings | None = None,
 ) -> list[RunRecord]:
     return get_store(settings).list_runs(experiment, limit=limit)
+
+
+def get_run(
+    run_id: str,
+    settings: MlOpsSettings | None = None,
+) -> RunRecord | None:
+    return get_store(settings).get_run(run_id)
+
+
+def summarize_run_metrics(
+    run_id: str,
+    settings: MlOpsSettings | None = None,
+) -> dict[str, float]:
+    """Latest scalar value per metric key for a run."""
+    store = get_store(settings)
+    best: dict[str, tuple[int, float]] = {}
+    for row in store.list_run_metrics(run_id):
+        step = row.step if row.step is not None else 0
+        current = best.get(row.key)
+        if current is None or step >= current[0]:
+            best[row.key] = (step, float(row.value))
+    return {key: value for key, (_, value) in best.items()}
+
+
+def run_metric_history(
+    run_id: str,
+    settings: MlOpsSettings | None = None,
+) -> dict[str, list[dict[str, float | int | None]]]:
+    """Time series per metric key (MLflow-style metric charts)."""
+    store = get_store(settings)
+    grouped: dict[str, list[dict[str, float | int | None]]] = {}
+    for row in store.list_run_metrics(run_id):
+        grouped.setdefault(row.key, []).append(
+            {"step": row.step, "value": float(row.value)},
+        )
+    return grouped

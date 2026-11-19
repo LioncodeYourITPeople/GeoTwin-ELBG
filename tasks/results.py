@@ -6,7 +6,7 @@ import json
 import traceback
 from typing import Any
 
-from geotwin_paths import job_results_dir
+from geotwin_paths import job_results_dir, relativize_paths
 
 
 def save_job_result(job_id: int, payload: dict[str, Any]) -> None:
@@ -39,7 +39,8 @@ def load_job_result(job_id: int) -> dict[str, Any] | None:
     path = job_results_dir() / f"{job_id}.json"
     if not path.is_file():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return relativize_paths(payload)
 
 
 def delete_job_result(job_id: int) -> None:

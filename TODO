@@ -33,5 +33,5 @@ DONE: Pilot validation steps 1–2 [API smoke + hot-endpoint perf + Playwright c
 TODO: Parallelize cams backfill [parallelize the 3 retrieves inside one slot]
 TODO: Helpful error when fail because of incopatible (old) model [Display a helpful error message]
 DONE: Job queue [Procrastinate Postgres-backed job queue — jobs/ portable kit + tasks/ GeoTwin blueprints; scenario runs deferred via worker]
-TODO: Email [Send email notifications and alerts]
+DONE: Email [Send email notifications and alerts]
 TODO: MLflow [Replace our custom solution with MLflow]

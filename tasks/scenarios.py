@@ -6,6 +6,9 @@ import logging
 from pathlib import Path
 
 import procrastinate
+from procrastinate.exceptions import JobAborted
+
+from tasks.abort import raise_if_aborted
 
 from geotwin_paths import lstm_model_dir, random_forest_model_dir, training_dataset_dir
 from ml.whatif.config import WhatIfConfig
@@ -48,8 +51,8 @@ def _reconstruct_config(scenario_definition: dict) -> WhatIfConfig:
     )
 
 
-@scenarios_bp.task
-def execute_scenario_run(run_id: str) -> None:
+@scenarios_bp.task(pass_context=True)
+def execute_scenario_run(context: procrastinate.JobContext, run_id: str) -> None:
     """Execute a what-if scenario run by its persisted run_id.
 
     The run must already exist in ``ml_scenario_runs`` with status ``running``.
@@ -57,6 +60,7 @@ def execute_scenario_run(run_id: str) -> None:
     :func:`run_scenario_pipeline`.
     """
     logger.info("Worker starting scenario run_id=%s", run_id)
+    raise_if_aborted(context)
 
     run: ScenarioRun | None = get_scenario_run(run_id)
     if run is None:
@@ -68,9 +72,14 @@ def execute_scenario_run(run_id: str) -> None:
         return
 
     try:
+        raise_if_aborted(context)
         config = _reconstruct_config(run.scenario_definition)
         run_scenario_pipeline(config, existing_run=run)
+        raise_if_aborted(context)
         logger.info("Worker finished scenario run_id=%s", run_id)
+    except JobAborted:
+        logger.info("Worker aborted scenario run_id=%s", run_id)
+        raise
     except Exception:
         logger.exception("Worker failed scenario run_id=%s", run_id)
         run.status = "failed"

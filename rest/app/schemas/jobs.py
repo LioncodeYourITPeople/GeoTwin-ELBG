@@ -28,6 +28,10 @@ class JobItemResponse(BaseModel):
     priority: int = 0
     attempts: int = 0
     scheduled_at: datetime | None = None
+    queued_at: datetime | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    duration_seconds: float | None = None
     abort_requested: bool = False
     args: dict[str, Any] = Field(default_factory=dict)
     lock: str | None = None
@@ -64,3 +68,9 @@ class WorkerStatusResponse(BaseModel):
     log_file: str
     state_dir: str
     jobs_app: str
+
+
+class WorkerLogResponse(BaseModel):
+    log_file: str
+    lines: list[str]
+    truncated: bool = False

@@ -15,6 +15,10 @@ export type JobItem = {
   priority: number;
   attempts: number;
   scheduled_at: string | null;
+  queued_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_seconds: number | null;
   abort_requested: boolean;
   args: Record<string, unknown>;
   lock: string | null;
@@ -51,6 +55,12 @@ export type WorkerStatus = {
   log_file: string;
   state_dir: string;
   jobs_app: string;
+};
+
+export type WorkerLogResponse = {
+  log_file: string;
+  lines: string[];
+  truncated: boolean;
 };
 
 export type JobEnqueueResponse = {

@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from geotwin_paths import relative_path, relativize_paths, repo_root
+from geotwin_paths import (
+    relative_path,
+    relativize_paths,
+    relativize_repo_paths_in_text,
+    repo_root,
+)
 
 
 def test_relative_path_from_repo_root() -> None:
@@ -32,3 +37,24 @@ def test_relativize_paths_rewrites_nested_config_paths() -> None:
 def test_relative_path_falls_back_to_state_dir_marker() -> None:
     outside = Path("/tmp/.geotwin/data/processed/training/dataset_manifest.json")
     assert relative_path(outside) == ".geotwin/data/processed/training/dataset_manifest.json"
+
+
+def test_relativize_repo_paths_in_text_strips_repo_root() -> None:
+    root = repo_root()
+    traceback = (
+        f'Traceback (most recent call last):\n'
+        f'  File "{root / "rest" / "app" / "foo.py"}", line 1, in <module>\n'
+    )
+    rewritten = relativize_repo_paths_in_text(traceback)
+    assert str(root) not in rewritten
+    assert "rest/app/foo.py" in rewritten
+
+
+def test_relativize_paths_rewrites_traceback_field() -> None:
+    root = repo_root()
+    payload = {
+        "traceback": f'  File "{root / ".geotwin" / "jobs.log"}"',
+    }
+    rewritten = relativize_paths(payload)
+    assert str(root) not in rewritten["traceback"]
+    assert ".geotwin/jobs.log" in rewritten["traceback"]

@@ -207,6 +207,30 @@ async def list_recent_observations(
     return list(result.scalars().all())
 
 
+async def list_distinct_observation_times(
+    session: AsyncSession,
+    *,
+    entity_type: str,
+    pilot_cases: tuple[str, ...] | None,
+    since: datetime,
+    until: datetime,
+) -> list[datetime]:
+    """Distinct ``observed_at`` values in a range (for slot-level coverage)."""
+    query = (
+        select(NgsiObservationHistory.observed_at)
+        .where(NgsiObservationHistory.entity_type == entity_type)
+        .where(NgsiObservationHistory.observed_at >= since)
+        .where(NgsiObservationHistory.observed_at <= until)
+        .distinct()
+        .order_by(NgsiObservationHistory.observed_at)
+    )
+    if pilot_cases:
+        pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
+        query = query.where(pilot_case.in_(pilot_cases))
+    result = await session.execute(query)
+    return [row for row in result.scalars().all() if isinstance(row, datetime)]
+
+
 async def count_observations_by_day(
     session: AsyncSession,
     *,
