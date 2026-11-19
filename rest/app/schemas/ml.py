@@ -162,11 +162,21 @@ class MlRunResponse(BaseModel):
     ended_at: datetime | None = None
     tags: dict[str, str] = Field(default_factory=dict)
     params: dict[str, Any] = Field(default_factory=dict)
+    metrics: dict[str, float] = Field(default_factory=dict)
     artifact_dir: str | None = None
 
 
 class MlRunListResponse(BaseModel):
     runs: list[MlRunResponse]
+
+
+class MetricHistoryPoint(BaseModel):
+    step: int | None = None
+    value: float
+
+
+class MlRunDetailResponse(MlRunResponse):
+    metric_history: dict[str, list[MetricHistoryPoint]] = Field(default_factory=dict)
 
 
 class ModelVersionResponse(BaseModel):

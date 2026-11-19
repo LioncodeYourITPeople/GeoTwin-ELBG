@@ -411,27 +411,27 @@ cron.run-now: env install ## Run one ingestion pipeline now (make cron.run-now J
 .PHONY: jobs.worker
 jobs.worker: env install ## Run Procrastinate worker in foreground (async scenario runs)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m vendor.jobs worker
+	$(PYTHON) -m jobs worker
 
 .PHONY: jobs.start
 jobs.start: env install ## Start Procrastinate worker in background
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m vendor.jobs start
+	$(PYTHON) -m jobs start
 
 .PHONY: jobs.stop
 jobs.stop: env install ## Stop background Procrastinate worker
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m vendor.jobs stop
+	$(PYTHON) -m jobs stop
 
 .PHONY: jobs.status
 jobs.status: env install ## Show Procrastinate worker status (JSON)
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m vendor.jobs status
+	$(PYTHON) -m jobs status
 
 .PHONY: jobs.schema
 jobs.schema: env install ## Apply Procrastinate schema to local Postgres
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
-	$(PYTHON) -m vendor.jobs schema
+	$(PYTHON) -m jobs schema
 
 .PHONY: backup.postgres
 backup.postgres: env ## Dump geotwin Postgres to .geotwin/backups/postgres/

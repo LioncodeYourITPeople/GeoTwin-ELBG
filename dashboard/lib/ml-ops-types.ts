@@ -1,3 +1,8 @@
+export type MetricHistoryPoint = {
+  step: number | null;
+  value: number;
+};
+
 export type MlRun = {
   id: string;
   experiment_name: string;
@@ -8,6 +13,8 @@ export type MlRun = {
   ended_at: string | null;
   tags: Record<string, string>;
   params: Record<string, unknown>;
+  metrics: Record<string, number>;
+  metric_history?: Record<string, MetricHistoryPoint[]>;
   artifact_dir: string | null;
 };
 
@@ -23,6 +30,7 @@ export type ModelVersion = {
   artifact_dir: string;
   metrics_summary: Record<string, unknown>;
   manifest: Record<string, unknown>;
+  service_status?: "operating" | "uncertain" | "malfunctioning" | null;
   created_at: string;
   promoted_at: string | null;
   promoted_by: string | null;

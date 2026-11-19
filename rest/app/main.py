@@ -1,7 +1,13 @@
+import os
+
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 import json
 from typing import Any
+
+from geotwin_paths import repo_root as geotwin_repo_root
+
+os.environ.setdefault("GEOTWIN_ROOT", str(geotwin_repo_root()))
 
 from fastapi import FastAPI, Response
 from fastapi.responses import HTMLResponse

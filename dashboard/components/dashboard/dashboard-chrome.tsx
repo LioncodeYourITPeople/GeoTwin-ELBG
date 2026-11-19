@@ -31,6 +31,9 @@ export function DashboardChrome({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavTriggerRef = useRef<HTMLButtonElement>(null);
   const isMapPage = pathname === "/map";
+  const isMlOpsPage =
+    pathname === "/mlops" || pathname.startsWith("/mlops/");
+  const isFullWidthMain = isMapPage || isMlOpsPage;
   const standaloneBrief = isScenarioBriefPath(pathname);
 
   if (standaloneBrief) {
@@ -46,6 +49,7 @@ export function DashboardChrome({
       className={cn(
         "dashboard-shell flex min-h-full bg-muted/20",
         isMapPage && "lg:h-dvh lg:min-h-0 lg:overflow-hidden",
+        isMlOpsPage && "lg:min-h-dvh",
       )}
     >
       <DashboardSidebar
@@ -61,6 +65,7 @@ export function DashboardChrome({
         className={cn(
           "dashboard-content-column flex min-w-0 flex-1 flex-col lg:pl-60",
           isMapPage && "min-h-0 overflow-hidden",
+          isMlOpsPage && "min-h-0",
         )}
       >
         <header className="print:hidden sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:px-6 lg:hidden">
@@ -91,8 +96,13 @@ export function DashboardChrome({
           tabIndex={-1}
           className={cn(
             "mx-auto flex w-full flex-1 flex-col",
-            isMapPage
-              ? "min-h-0 max-w-none overflow-hidden px-3 py-3 sm:px-4 lg:px-5 lg:py-3 xl:px-6"
+            isFullWidthMain
+              ? cn(
+                  "min-h-0 max-w-none",
+                  isMapPage
+                    ? "overflow-hidden px-3 py-3 sm:px-4 lg:px-5 lg:py-3 xl:px-6"
+                    : "px-3 py-4 sm:px-4 lg:px-5 xl:px-6",
+                )
               : "max-w-6xl px-4 py-8 sm:px-6",
           )}
         >

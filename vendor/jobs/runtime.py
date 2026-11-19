@@ -7,13 +7,27 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+def repo_root() -> Path:
+    for key in (
+        "JOBS_REPO_ROOT",
+        "GEOTWIN_ROOT",
+        "AQUAGUARD_ROOT",
+        "AILIFT_ROOT",
+        "PERTOURISM_ROOT",
+    ):
+        value = os.getenv(key)
+        if value:
+            return Path(value)
+    return Path.cwd()
+
+
 def state_dir() -> Path:
     """Return the directory for worker PID/log files."""
     explicit = os.getenv("JOBS_STATE_DIR")
     if explicit:
         return Path(explicit)
-    root = os.getenv("GEOTWIN_ROOT", os.getcwd())
-    return Path(root) / ".geotwin"
+    state_name = os.getenv("JOBS_STATE_NAME", ".geotwin")
+    return repo_root() / state_name
 
 
 def pid_file() -> Path:
