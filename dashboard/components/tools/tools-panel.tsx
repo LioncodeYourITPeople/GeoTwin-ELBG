@@ -10,6 +10,7 @@ import { BrokerSetupTool } from "./broker-setup-tool";
 import { CollectedDataTool } from "./collected-data-tool";
 import { HistoryGapsTool } from "./history-gaps-tool";
 import { IngestionPipelinesTool } from "./ingestion-pipelines-tool";
+import { MapLayersTool } from "./map-layers-tool";
 import { PreflightTool } from "./preflight-tool";
 
 export function ToolsPanel() {
@@ -26,6 +27,7 @@ export function ToolsPanel() {
         <TabsList className="flex h-auto flex-wrap gap-1">
           <TabsTrigger value="history-gaps">{t("tab_history_gaps")}</TabsTrigger>
           <TabsTrigger value="ingestion">{t("tab_ingestion")}</TabsTrigger>
+          <TabsTrigger value="map-layers">{t("tab_map_layers")}</TabsTrigger>
           <TabsTrigger value="broker">{t("tab_broker")}</TabsTrigger>
           <TabsTrigger value="preflight">{t("tab_preflight")}</TabsTrigger>
           <TabsTrigger value="clear-data">{t("tab_clear_data")}</TabsTrigger>
@@ -35,6 +37,9 @@ export function ToolsPanel() {
         </TabsContent>
         <TabsContent value="ingestion" className="mt-4">
           <IngestionPipelinesTool />
+        </TabsContent>
+        <TabsContent value="map-layers" className="mt-4">
+          <MapLayersTool />
         </TabsContent>
         <TabsContent value="broker" className="mt-4">
           <BrokerSetupTool />
