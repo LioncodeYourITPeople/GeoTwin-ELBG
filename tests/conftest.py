@@ -14,6 +14,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "storage"))
 sys.path.insert(0, str(ROOT / "rest"))
 
+from geotwin_paths import apply_vendor_env
+
+apply_vendor_env()
+
 
 @pytest.fixture(autouse=True)
 def _reset_db_pool():

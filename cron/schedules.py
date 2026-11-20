@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from vendor.cron.timing import is_due, next_run, validate_schedules as _validate_schedules
-from vendor.cron.types import GdprJob, IngestionJob
+from cron.types import GdprJob, IngestionJob
 
 __all__ = (
     "GdprJob",

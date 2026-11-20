@@ -98,6 +98,10 @@ for module in "${PYTHON_APP_MODULES[@]}"; do
 done
 
 export GEOTWIN_ROOT="${REPO_ROOT}"
+export JOBS_REPO_ROOT="${REPO_ROOT}"
+export CRON_REPO_ROOT="${REPO_ROOT}"
+export JOBS_STATE_SUBDIR=".geotwin"
+export CRON_STATE_SUBDIR=".geotwin"
 export PYTHONPATH="$(IFS=:; echo "${pythonpath_entries[*]}")${PYTHONPATH:+:${PYTHONPATH}}"
 
 echo "[sourceme] Active venv: ${VENV_DIR}"

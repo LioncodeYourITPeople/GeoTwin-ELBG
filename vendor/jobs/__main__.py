@@ -83,11 +83,8 @@ def cmd_schema(_: argparse.Namespace) -> None:
     from vendor.jobs.schema import apply_schema
 
     app = _load_app()
-    _, applied = apply_schema(app)
-    if applied:
-        print("Procrastinate schema applied.")
-    else:
-        print("Procrastinate schema already present (nothing to do).")
+    apply_schema(app)
+    print("Procrastinate schema applied.")
 
 
 def main() -> None:

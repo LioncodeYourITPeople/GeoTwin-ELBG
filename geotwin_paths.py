@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,17 @@ STATE_DIR_NAME = ".geotwin"
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parent
+
+
+def apply_vendor_env() -> None:
+    """Default env for portable ``vendor.jobs`` / ``vendor.cron`` kits (``.geotwin`` state)."""
+    root = repo_root()
+    os.environ.setdefault("REPO_ROOT", str(root))
+    os.environ.setdefault("JOBS_REPO_ROOT", str(root))
+    os.environ.setdefault("CRON_REPO_ROOT", str(root))
+    os.environ.setdefault("JOBS_STATE_SUBDIR", STATE_DIR_NAME)
+    os.environ.setdefault("CRON_STATE_SUBDIR", STATE_DIR_NAME)
+    os.environ.setdefault("GEOTWIN_ROOT", str(root))
 
 
 def relative_path(path: Path | str, *, root: Path | None = None) -> str:

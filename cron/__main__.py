@@ -5,15 +5,17 @@ from __future__ import annotations
 import os
 import sys
 
-from geotwin_paths import repo_root
+from geotwin_paths import apply_vendor_env, repo_root
 
 
 def _bootstrap() -> None:
+    apply_vendor_env()
     root = repo_root()
-    os.environ.setdefault("CRON_ROOT_ENV_VAR", "GEOTWIN_ROOT")
+    os.environ.setdefault("CRON_REPO_ENV_KEY", "GEOTWIN_ROOT")
     os.environ.setdefault("CRON_BANNER", "GeoTwin ingestion")
-    if not os.environ.get("GEOTWIN_ROOT"):
-        os.environ["GEOTWIN_ROOT"] = str(root)
+    os.environ.setdefault("CRON_JOBS", "cron.schedules:INGESTION_JOBS")
+    os.environ.setdefault("CRON_EXTRA_JOBS", "cron.schedules:GDPR_JOBS")
+    os.environ.setdefault("CRON_COMMAND_BUILDER", "cron.commands:build_command")
     if not os.environ.get("CRON_PYTHONPATH_EXTRA"):
         os.environ["CRON_PYTHONPATH_EXTRA"] = str(root / "storage")
     os.environ.setdefault("CRON_CLI_MODULE", "cron")

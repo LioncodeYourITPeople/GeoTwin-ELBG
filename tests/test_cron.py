@@ -13,7 +13,7 @@ from cron.schedules import (
     validate_schedules,
 )
 from geotwin_paths import repo_root
-from vendor.cron.commands import ingestion_command
+from cron.commands import ingestion_command
 from vendor.cron.daemon import is_running, read_pid, remove_pid, write_pid
 from vendor.cron.env import load_env_file, runtime_env
 from vendor.cron.registry import load_registry
@@ -97,7 +97,7 @@ def test_is_not_due_immediately_after_last_run():
 
 def test_runtime_env_rewrites_docker_hostnames():
     root = repo_root()
-    env = runtime_env(root, root_env_var="GEOTWIN_ROOT", extra_pythonpath=[str(root / "storage")])
+    env = runtime_env(root, repo_env_key="GEOTWIN_ROOT", extra_pythonpath=[str(root / "storage")])
     assert env["GEOTWIN_ROOT"] == str(root)
     assert str(root / "storage") in env["PYTHONPATH"]
 
@@ -118,7 +118,8 @@ def test_pid_file_roundtrip(tmp_path, monkeypatch):
     assert read_pid(pid_path) is None
 
 
-def test_registry_loads_geotwin_ingestion_jobs():
+def test_registry_loads_geotwin_ingestion_jobs(monkeypatch):
+    monkeypatch.setenv("CRON_JOBS", "cron.schedules:INGESTION_JOBS")
+    monkeypatch.setenv("CRON_EXTRA_JOBS", "cron.schedules:GDPR_JOBS")
     registry = load_registry()
-    assert len(registry.jobs) == len(INGESTION_JOBS)
-    assert len(registry.gdpr_jobs) == len(GDPR_JOBS)
+    assert len(registry.jobs) == len(INGESTION_JOBS) + len(GDPR_JOBS)

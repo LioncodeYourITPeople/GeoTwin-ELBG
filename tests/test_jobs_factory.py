@@ -85,9 +85,10 @@ async def test_defer_scenario_task_via_get_app(monkeypatch: pytest.MonkeyPatch) 
 
 def test_worker_status_when_not_running(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("JOBS_STATE_DIR", str(tmp_path))
+    from geotwin_paths import relative_path
     from vendor.jobs.daemon import worker_status
 
     status = worker_status()
     assert status["running"] is False
     assert status["pid"] is None
-    assert status["log_file"] == "jobs.log"
+    assert relative_path(status["log_file"]) == "jobs.log"

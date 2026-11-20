@@ -5,13 +5,11 @@ from __future__ import annotations
 import os
 import sys
 
-from geotwin_paths import repo_root
+from geotwin_paths import apply_vendor_env
 
 
 def _bootstrap() -> None:
-    root = repo_root()
-    if not os.environ.get("GEOTWIN_ROOT"):
-        os.environ["GEOTWIN_ROOT"] = str(root)
+    apply_vendor_env()
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -5,9 +5,9 @@ from contextlib import asynccontextmanager
 import json
 from typing import Any
 
-from geotwin_paths import repo_root as geotwin_repo_root
+from geotwin_paths import apply_vendor_env
 
-os.environ.setdefault("GEOTWIN_ROOT", str(geotwin_repo_root()))
+apply_vendor_env()
 
 from fastapi import FastAPI, Response
 from fastapi.responses import HTMLResponse

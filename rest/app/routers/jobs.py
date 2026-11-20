@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
 from db.session import get_async_session
-from vendor.jobs.daemon import worker_status
+from geotwin_paths import relative_path
+from vendor.jobs.daemon import worker_status as _raw_worker_status
 from tasks.app import get_app
 from tasks.domain import mark_domain_cancelled, mark_domain_retry, resolve_job_result
 from app.job_timing import (
@@ -34,6 +35,15 @@ from app.worker_logs import read_job_log_tail, read_worker_log_tail
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 _TERMINAL = frozenset({"succeeded", "failed", "cancelled", "aborted"})
+
+
+def worker_status() -> dict[str, Any]:
+    raw = _raw_worker_status()
+    return {
+        **raw,
+        "log_file": relative_path(raw["log_file"]),
+        "state_dir": relative_path(raw["state_dir"]),
+    }
 
 
 def _job_to_item(

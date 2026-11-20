@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from vendor.jobs.runtime import display_state_path, resolve_worker_paths
+from geotwin_paths import relative_path
+from vendor.jobs.runtime import resolve_worker_paths
 
 JOB_ID_LINE = re.compile(r"job_id\s*=\s*(?P<id>\d+)")
 
@@ -62,7 +63,7 @@ def filter_lines_for_job(lines: list[str], job_id: int) -> list[str]:
 def read_worker_log_tail(*, max_lines: int = 300) -> tuple[str, list[str], bool]:
     path = worker_log_path()
     lines, truncated = tail_log_file(path, max_lines=max_lines)
-    return display_state_path(path), lines, truncated
+    return relative_path(path), lines, truncated
 
 
 def read_job_log_tail(
@@ -76,4 +77,4 @@ def read_job_log_tail(
     filtered = filter_lines_for_job(lines, job_id)
     if len(filtered) > return_lines:
         filtered = filtered[-return_lines:]
-    return display_state_path(path), filtered, truncated
+    return relative_path(path), filtered, truncated
