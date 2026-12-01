@@ -68,10 +68,11 @@ async function keycloakFetch(
           "Check make keycloak.logs — the server may be restarting.",
       );
     }
-    throw new Error(
-      `Keycloak is not reachable at ${keycloakUrl}. ` +
-        "Run make keycloak.up and wait until make keycloak.wait succeeds.",
-    );
+    const hint =
+      keycloakUrl.includes("keycloak:") || keycloakUrl.includes("host.docker.internal")
+        ? " If the admin UI loads in your browser but login fails, Keycloak may be crash-looping (check docker logs on the keycloak service — often low Docker RAM with Scorpio + API). Try: docker compose stop scorpio scorpio-db && docker compose up -d keycloak dashboard"
+        : " Run make keycloak.up and wait until make keycloak.wait succeeds. For host-run dashboard use KEYCLOAK_URL=http://127.0.0.1:8080 in dashboard/.env.local (not http://keycloak:8080).";
+    throw new Error(`Keycloak is not reachable at ${keycloakUrl}.${hint}`);
   }
 }
 
