@@ -66,26 +66,18 @@ function MetricChart({
             <CartesianGrid {...CHART_GRID} />
             <XAxis
               dataKey={hasSteps ? "stepLabel" : "index"}
-              tick={CHART_AXIS.tick}
-              axisLine={CHART_AXIS.axisLine}
-              tickLine={CHART_AXIS.tickLine}
+              {...CHART_AXIS}
               fontSize={10}
             />
             <YAxis
-              tick={CHART_AXIS.tick}
-              axisLine={CHART_AXIS.axisLine}
-              tickLine={CHART_AXIS.tickLine}
+              {...CHART_AXIS}
               fontSize={10}
               width={48}
               tickFormatter={(v: number) =>
                 Number.isInteger(v) ? String(v) : v.toFixed(3)
               }
             />
-            <Tooltip
-              contentStyle={CHART_TOOLTIP_STYLE.contentStyle}
-              labelStyle={CHART_TOOLTIP_STYLE.labelStyle}
-              itemStyle={CHART_TOOLTIP_STYLE.itemStyle}
-            />
+            <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
             <Line
               type="monotone"
               dataKey="value"

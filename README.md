@@ -23,14 +23,24 @@ Or install system libraries: `brew install hdf5` (then set `HDF5_DIR=$(brew --pr
 
 ### Setup
 
-After cloning, bring the full local stack up with:
+**All-in-one Docker stack** (Postgres, Garage, Scorpio, Keycloak, API, dashboard, jobs worker, ingestion cron):
+
+```bash
+docker compose up -d --build
+```
+
+- GeoTwin API: http://localhost:8000/docs  
+- Dashboard: http://localhost:3000  
+- First boot runs migrations, Garage website ACL, and Keycloak client setup via the `bootstrap` service.
+
+**Host dev stack** (auto-reload API/dashboard) — after cloning:
 
 ```bash
 ./setup up
 # or: make setup
 ```
 
-This creates `.env` / `dashboard/.env.local` if missing, starts Postgres + Garage + Scorpio, applies migrations, configures Garage and Keycloak, then runs the API, **jobs worker** (async scenario runs), and dashboard. Use Ctrl+C (or `./setup down`) to stop.
+This creates `.env` / `dashboard/.env.local` if missing, starts Postgres + Garage + Scorpio, applies migrations, configures Garage and Keycloak, then runs the API, **jobs worker** (async scenario runs), and dashboard on the host. Use Ctrl+C (or `./setup down`) to stop.
 
 ```bash
 ./setup up -d    # background (logs under .setup-logs/)

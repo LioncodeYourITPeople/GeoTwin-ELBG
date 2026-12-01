@@ -1,3 +1,17 @@
+x-geotwin-app-env: &geotwin-app-env
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-geotwin}:${POSTGRES_PASSWORD:-geotwin}@postgres:5432/${POSTGRES_DB:-geotwin}
+  BACKEND_PORT: "8000"
+  BACKEND_URL: http://api:8000
+  BACKEND_PUBLIC_URL: http://localhost:${BACKEND_PORT:-8000}
+  GARAGE_S3_ENDPOINT: http://garage:3900
+  GARAGE_S3_PUBLIC_ENDPOINT: http://localhost:${GARAGE_PORT:-3900}
+  GARAGE_WEB_PUBLIC_ENDPOINT: http://localhost:${GARAGE_WEB_PORT:-3902}
+  GARAGE_CONTAINER: geotwin-garage
+  SCORPIO_URL: http://scorpio:9090
+  KEYCLOAK_URL: http://keycloak:8080
+  NGSI_NOTIFICATION_CALLBACK_URL: http://api:8000/api/ngsi-ld/notifications
+  RUN_ENTRYPOINT_BOOTSTRAP: "false"
+
 services:
   postgres:
     build:
@@ -100,8 +114,133 @@ services:
       retries: 18
       start_period: 90s
 
+  garage-init:
+    image: dxflrs/garage:${GARAGE_VERSION:-v2.3.0}
+    container_name: geotwin-garage-init
+    restart: "no"
+    depends_on:
+      garage:
+        condition: service_healthy
+    network_mode: service:garage
+    volumes:
+      - ./docker/garage/garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    entrypoint:
+      [
+        "/garage",
+        "--config",
+        "/etc/garage.toml",
+        "bucket",
+        "website",
+        "--allow",
+        "geotwin-media",
+      ]
+
+  bootstrap:
+    image: geotwin-app:local
+    pull_policy: never
+    container_name: geotwin-bootstrap
+    restart: "no"
+    environment:
+      <<: *geotwin-app-env
+      RUN_KEYCLOAK_SETUP: "true"
+    command: ["/app/docker/app/bootstrap.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+    image: geotwin-app:local
+    pull_policy: build
+    container_name: geotwin-api
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    environment:
+      <<: *geotwin-app-env
+    volumes:
+      - app_data:/app/.geotwin
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      scorpio:
+        condition: service_started
+
+  worker:
+    image: geotwin-app:local
+    pull_policy: never
+    container_name: geotwin-worker
+    restart: unless-stopped
+    environment:
+      <<: *geotwin-app-env
+    volumes:
+      - app_data:/app/.geotwin
+    command: ["python", "-m", "jobs", "worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  cron:
+    image: geotwin-app:local
+    pull_policy: never
+    container_name: geotwin-cron
+    restart: unless-stopped
+    environment:
+      <<: *geotwin-app-env
+    volumes:
+      - app_data:/app/.geotwin
+    command:
+      [
+        "python",
+        "-m",
+        "cron",
+        "start",
+        "--foreground",
+        "--python",
+        "/usr/local/bin/python",
+      ]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/dashboard/Dockerfile
+      args:
+        NEXT_PUBLIC_KEYCLOAK_URL: ${NEXT_PUBLIC_KEYCLOAK_URL:-http://127.0.0.1:8080}
+        NEXT_PUBLIC_KEYCLOAK_REALMS: ${NEXT_PUBLIC_KEYCLOAK_REALMS:-nestos,sandanski}
+        NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${NEXT_PUBLIC_KEYCLOAK_CLIENT_ID:-geotwin-dashboard}
+        NEXT_PUBLIC_BACKEND_URL: http://localhost:${BACKEND_PORT:-8000}
+    image: geotwin-dashboard:local
+    pull_policy: build
+    container_name: geotwin-dashboard
+    restart: unless-stopped
+    ports:
+      - "${DASHBOARD_PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      BACKEND_URL: http://api:8000
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_REALMS: ${KEYCLOAK_REALMS:-nestos,sandanski}
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   garage_meta:
   garage_data:
   scorpio_db_data:
+  app_data:
