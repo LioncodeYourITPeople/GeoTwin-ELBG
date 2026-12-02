@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Build a minimal server deploy archive (no app source — pull images from GHCR).
+# Usage: scripts/bundle-deploy-pack [--zip] [--out dist/custom-name.tar.gz]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+format="tar.gz"
+out=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --zip) format="zip" ;;
+    --out)
+      shift
+      out="${1:?--out requires a path}"
+      ;;
+    -h | --help)
+      echo "Usage: $0 [--zip] [--out PATH]"
+      echo "Creates dist/<project>-deploy-<date>.{tar.gz|zip} with compose, docker config, and .env.example."
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+repo_slug="$(basename "$ROOT" | tr '[:upper:]' '[:lower:')"
+pack_name="${repo_slug}-deploy"
+stamp="$(date +%Y%m%d)"
+git_sha=""
+if command -v git >/dev/null 2>&1 && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git_sha="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || true)"
+fi
+suffix="${stamp}"
+[[ -n "$git_sha" ]] && suffix="${suffix}-${git_sha}"
+
+staging="$(mktemp -d "${TMPDIR:-/tmp}/deploy-pack.XXXXXX")"
+trap 'rm -rf "$staging"' EXIT
+
+pack_root="${staging}/${pack_name}"
+mkdir -p "${pack_root}/docker/garage" "${pack_root}/docker/keycloak/import" "${pack_root}/docker/env"
+
+require() {
+  if [[ ! -e "$1" ]]; then
+    echo "Missing required file: $1" >&2
+    exit 1
+  fi
+}
+
+require docker-compose.yml
+require docker-compose.registry.yml
+require .env.example
+require docker/garage/garage.toml
+
+cp docker-compose.yml docker-compose.registry.yml .env.example "${pack_root}/"
+if [[ -f docker-compose.plesk.yml ]]; then
+  cp docker-compose.plesk.yml "${pack_root}/"
+fi
+
+shopt -s nullglob
+kc_imports=(docker/keycloak/import/*.json)
+if [[ ${#kc_imports[@]} -eq 0 ]]; then
+  echo "No Keycloak realm JSON under docker/keycloak/import/" >&2
+  exit 1
+fi
+cp "${kc_imports[@]}" "${pack_root}/docker/keycloak/import/"
+cp docker/garage/garage.toml "${pack_root}/docker/garage/"
+
+[[ -f docker/GHCR.md ]] && cp docker/GHCR.md "${pack_root}/docker/"
+[[ -f docker/env/README.md ]] && cp docker/env/README.md "${pack_root}/docker/env/"
+
+cat >"${pack_root}/DEPLOY.txt" <<EOF
+Minimal deploy pack for ${repo_slug}
+Generated: $(date -u +%Y-%m-%dT%H:%M:%SZ)${git_sha:+ (git ${git_sha})}
+
+1. cp .env.example .env   — set secrets and public URLs (see docker/env/README.md)
+2. Set GHCR_OWNER, GHCR_REPO, GHCR_IMAGE_TAG in .env (see docker/GHCR.md)
+3. docker login ghcr.io
+4. docker compose -f docker-compose.yml -f docker-compose.registry.yml pull
+5. docker compose -f docker-compose.yml -f docker-compose.registry.yml up -d --no-build
+
+Optional on Plesk: add -f docker-compose.plesk.yml (if present in this pack).
+EOF
+
+mkdir -p "${ROOT}/dist"
+default_base="${ROOT}/dist/${pack_name}-${suffix}"
+if [[ -z "$out" ]]; then
+  if [[ "$format" == "zip" ]]; then
+    out="${default_base}.zip"
+  else
+    out="${default_base}.tar.gz"
+  fi
+fi
+
+mkdir -p "$(dirname "$out")"
+
+if [[ "$format" == "zip" ]]; then
+  if ! command -v zip >/dev/null 2>&1; then
+    echo "zip not found; use default tar.gz or install zip" >&2
+    exit 1
+  fi
+  (cd "$staging" && zip -rq "$out" "$pack_name")
+else
+  tar -czf "$out" -C "$staging" "$pack_name"
+fi
+
+echo "Wrote $out"
+echo "Unpack on server, configure .env, then pull images from GHCR."

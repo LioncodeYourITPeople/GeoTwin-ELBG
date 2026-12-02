@@ -542,6 +542,10 @@ infra.down: ## Stop Postgres, Garage, and Scorpio
 	-$(COMPOSE) $(SCORPIO_COMPOSE_KAFKA) stop scorpio scorpio-kafka scorpio-db
 	$(COMPOSE) stop postgres garage scorpio scorpio-db
 
+.PHONY: bundle-deploy-pack
+bundle-deploy-pack: ## Minimal GHCR deploy archive under dist/ (see docker/GHCR.md)
+	bash scripts/bundle-deploy-pack
+
 .PHONY: infra.logs
 infra.logs: ## Tail Postgres, Garage, and Scorpio logs
 	$(COMPOSE) logs -f postgres garage scorpio

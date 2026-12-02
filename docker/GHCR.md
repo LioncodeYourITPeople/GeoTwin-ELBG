@@ -21,6 +21,13 @@ GHCR normalizes the repository name to lowercase in URLs (`GeoTwin-ELBG` → `ge
 | `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | `geotwin-dashboard` |
 | `DASHBOARD_PUBLIC_URL` | `https://geotwin.example.com` |
 
+## Minimal deploy archive
+
+```bash
+make bundle-deploy-pack
+# produces dist/geotwin-elbg-deploy-<date>-<sha>.tar.gz
+```
+
 ## Plesk / server deploy
 
 ```bash
