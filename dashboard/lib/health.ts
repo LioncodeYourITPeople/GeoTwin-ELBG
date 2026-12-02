@@ -9,6 +9,7 @@ type BackendHealthResponse = {
   status?: string;
   database?: string;
   garage?: string;
+  garage_s3_public_endpoint?: string | null;
   scorpio?: string;
   catalog?: string;
   map_layers?: string;
@@ -77,6 +78,20 @@ export function getScorpioUrl(): string {
     process.env.SCORPIO_URL ??
     process.env.NEXT_PUBLIC_SCORPIO_URL ??
     "http://localhost:9090"
+  ).replace(/\/$/, "");
+}
+
+function getGarageDisplayEndpoint(health?: BackendHealthResponse): string {
+  const fromApi = health?.garage_s3_public_endpoint?.trim();
+  if (fromApi) {
+    return fromApi.replace(/\/$/, "");
+  }
+  return (
+    process.env.GARAGE_S3_PUBLIC_ENDPOINT ??
+    process.env.NEXT_PUBLIC_GARAGE_S3_PUBLIC_ENDPOINT ??
+    process.env.GARAGE_S3_ENDPOINT ??
+    process.env.NEXT_PUBLIC_GARAGE_S3_ENDPOINT ??
+    "http://localhost:3900"
   ).replace(/\/$/, "");
 }
 
@@ -326,10 +341,7 @@ async function checkBackendServices(): Promise<{
           name: "Garage",
           description: "S3-compatible object storage for media and exports",
           status: "unavailable",
-          endpoint:
-            process.env.GARAGE_S3_ENDPOINT ??
-            process.env.NEXT_PUBLIC_GARAGE_S3_ENDPOINT ??
-            "http://localhost:3900",
+          endpoint: getGarageDisplayEndpoint(),
           latencyMs: null,
           message: "Check requires a running REST API",
         },
@@ -426,10 +438,7 @@ async function checkBackendServices(): Promise<{
         name: "Garage",
         description: "S3-compatible object storage for media and exports",
         status: garageStatus,
-        endpoint:
-          process.env.GARAGE_S3_ENDPOINT ??
-          process.env.NEXT_PUBLIC_GARAGE_S3_ENDPOINT ??
-          "http://localhost:3900",
+        endpoint: getGarageDisplayEndpoint(payload),
         latencyMs: null,
         message: dependencyMessage(garageStatus, payload.garage),
       },

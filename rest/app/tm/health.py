@@ -9,6 +9,7 @@ from adapter import TmContext
 from broker.service import broker_is_configured, ping_broker
 from catalog.map_layers import load_map_registry
 from db.session import ping_database
+from files.config import get_garage_settings
 from files.service import garage_is_configured, ping_garage
 from sources.health import DEFAULT_HEALTH_PING_TIMEOUT_S, check_all_sources_report
 
@@ -90,11 +91,16 @@ class Health:
         else:
             overall = "ok"
 
+        garage_public_endpoint: str | None = None
+        if garage_is_configured():
+            garage_public_endpoint = get_garage_settings().garage_s3_public_endpoint
+
         return {
             "status": overall,
             "checks": checks,
             "database": database,
             "garage": garage,
+            "garage_s3_public_endpoint": garage_public_endpoint,
             "scorpio": scorpio,
             "catalog": catalog,
             "map_layers": map_layers,

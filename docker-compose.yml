@@ -3,9 +3,9 @@ x-geotwin-app-env: &geotwin-app-env
   BACKEND_PORT: "8000"
   BACKEND_URL: http://api:8000
   BACKEND_PUBLIC_URL: http://localhost:${BACKEND_PORT:-8000}
-  GARAGE_S3_ENDPOINT: http://garage:3900
-  GARAGE_S3_PUBLIC_ENDPOINT: http://localhost:${GARAGE_PORT:-3900}
-  GARAGE_WEB_PUBLIC_ENDPOINT: http://localhost:${GARAGE_WEB_PORT:-3902}
+  GARAGE_S3_ENDPOINT: ${GARAGE_S3_ENDPOINT:-http://garage:3900}
+  GARAGE_S3_PUBLIC_ENDPOINT: ${GARAGE_S3_PUBLIC_ENDPOINT:-http://localhost:${GARAGE_PORT:-3900}}
+  GARAGE_WEB_PUBLIC_ENDPOINT: ${GARAGE_WEB_PUBLIC_ENDPOINT:-http://localhost:${GARAGE_WEB_PORT:-3902}}
   GARAGE_CONTAINER: geotwin-garage
   SCORPIO_URL: http://scorpio:9090
   KEYCLOAK_URL: http://keycloak:8080
@@ -237,6 +237,7 @@ services:
       KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KEYCLOAK_REALMS: ${KEYCLOAK_REALMS:-nestos,sandanski}
+      GARAGE_S3_PUBLIC_ENDPOINT: ${GARAGE_S3_PUBLIC_ENDPOINT:-http://localhost:${GARAGE_PORT:-3900}}
     depends_on:
       api:
         condition: service_healthy
