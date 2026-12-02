@@ -1,15 +1,20 @@
+# Shared app configuration: set once in repo-root `.env` (see docker/env/README.md).
+x-geotwin-app-env-file: &geotwin-app-env-file
+  env_file:
+    - .env
+
 x-geotwin-app-env: &geotwin-app-env
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-geotwin}:${POSTGRES_PASSWORD:-geotwin}@postgres:5432/${POSTGRES_DB:-geotwin}
   BACKEND_PORT: "8000"
   BACKEND_URL: http://api:8000
-  BACKEND_PUBLIC_URL: http://localhost:${BACKEND_PORT:-8000}
+  BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:?Set BACKEND_PUBLIC_URL in .env, e.g. https://api.example.com}
   GARAGE_S3_ENDPOINT: ${GARAGE_S3_ENDPOINT:-http://garage:3900}
-  GARAGE_S3_PUBLIC_ENDPOINT: ${GARAGE_S3_PUBLIC_ENDPOINT:-http://localhost:${GARAGE_PORT:-3900}}
-  GARAGE_WEB_PUBLIC_ENDPOINT: ${GARAGE_WEB_PUBLIC_ENDPOINT:-http://localhost:${GARAGE_WEB_PORT:-3902}}
+  GARAGE_S3_PUBLIC_ENDPOINT: ${GARAGE_S3_PUBLIC_ENDPOINT:?Set GARAGE_S3_PUBLIC_ENDPOINT in .env, e.g. https://s3.example.com}
+  GARAGE_WEB_PUBLIC_ENDPOINT: ${GARAGE_WEB_PUBLIC_ENDPOINT:?Set GARAGE_WEB_PUBLIC_ENDPOINT in .env, e.g. https://media.example.com}
   GARAGE_CONTAINER: geotwin-garage
   SCORPIO_URL: http://scorpio:9090
-  KEYCLOAK_URL: http://keycloak:8080
-  NGSI_NOTIFICATION_CALLBACK_URL: http://api:8000/api/ngsi-ld/notifications
+  KEYCLOAK_URL: ${KEYCLOAK_URL:-http://keycloak:8080}
+  NGSI_NOTIFICATION_CALLBACK_URL: ${NGSI_NOTIFICATION_CALLBACK_URL:-http://api:8000/api/ngsi-ld/notifications}
   RUN_ENTRYPOINT_BOOTSTRAP: "false"
 
 services:
@@ -19,8 +24,6 @@ services:
     image: geotwin-postgres:local
     container_name: geotwin-postgres
     restart: unless-stopped
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-geotwin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geotwin}
@@ -44,9 +47,9 @@ services:
       GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_SECRET_KEY:-change_me_garage_secret_key_32_chars_min}
       GARAGE_DEFAULT_BUCKET: ${GARAGE_BUCKET:-geotwin-media}
     ports:
-      - "${GARAGE_PORT:-3900}:3900"
-      - "${GARAGE_WEB_PORT:-3902}:3902"
-      - "${GARAGE_ADMIN_PORT:-3903}:3903"
+      - "127.0.0.1:${GARAGE_PORT:-3900}:3900"
+      - "127.0.0.1:${GARAGE_WEB_PORT:-3902}:3902"
+      - "127.0.0.1:${GARAGE_ADMIN_PORT:-3903}:3903"
     volumes:
       - ./docker/garage/garage.toml:/etc/garage.toml:ro
       - garage_meta:/var/lib/garage/meta
@@ -62,8 +65,6 @@ services:
     image: postgis/postgis:16-3.4
     container_name: geotwin-scorpio-db
     restart: unless-stopped
-    ports:
-      - "${SCORPIO_DB_PORT:-5434}:5432"
     environment:
       POSTGRES_USER: ${SCORPIO_DB_USER:-ngb}
       POSTGRES_PASSWORD: ${SCORPIO_DB_PASSWORD:-ngb}
@@ -82,7 +83,7 @@ services:
     container_name: geotwin-scorpio
     restart: unless-stopped
     ports:
-      - "${SCORPIO_PORT:-9090}:9090"
+      - "127.0.0.1:${SCORPIO_PORT:-9090}:9090"
     environment:
       DBHOST: scorpio-db
     depends_on:
@@ -95,12 +96,16 @@ services:
     command: start-dev --import-realm
     restart: unless-stopped
     ports:
-      - "${KEYCLOAK_BIND_HOST:-127.0.0.1}:${KEYCLOAK_PORT:-8080}:8080"
+      - "127.0.0.1:${KEYCLOAK_BIND_HOST:-127.0.0.1}" # Keep explicit below
     volumes:
       - ./docker/keycloak/import:/opt/keycloak/data/import:ro
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_HOST:?Set KEYCLOAK_PUBLIC_HOST in .env, e.g. auth.example.com}
+      KC_HOSTNAME_STRICT: "false"
       # Keep heap small but leave enough Metaspace for Admin API writes (signup).
       JAVA_OPTS_APPEND: "-Xms64m -Xmx512m -XX:MaxMetaspaceSize=256m"
     healthcheck:
@@ -142,8 +147,10 @@ services:
     pull_policy: never
     container_name: geotwin-bootstrap
     restart: "no"
+    <<: *geotwin-app-env-file
     environment:
       <<: *geotwin-app-env
+      KEYCLOAK_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
       RUN_KEYCLOAK_SETUP: "true"
     command: ["/app/docker/app/bootstrap.sh"]
     depends_on:
@@ -163,11 +170,22 @@ services:
     container_name: geotwin-api
     restart: unless-stopped
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    <<: *geotwin-app-env-file
     environment:
       <<: *geotwin-app-env
     volumes:
       - app_data:/app/.geotwin
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()\" || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     depends_on:
       bootstrap:
         condition: service_completed_successfully
@@ -179,6 +197,7 @@ services:
     pull_policy: never
     container_name: geotwin-worker
     restart: unless-stopped
+    <<: *geotwin-app-env-file
     environment:
       <<: *geotwin-app-env
     volumes:
@@ -193,6 +212,7 @@ services:
     pull_policy: never
     container_name: geotwin-cron
     restart: unless-stopped
+    <<: *geotwin-app-env-file
     environment:
       <<: *geotwin-app-env
     volumes:
@@ -216,28 +236,24 @@ services:
       context: .
       dockerfile: docker/dashboard/Dockerfile
       args:
-        NEXT_PUBLIC_KEYCLOAK_URL: ${NEXT_PUBLIC_KEYCLOAK_URL:-http://127.0.0.1:8080}
+        NEXT_PUBLIC_KEYCLOAK_URL: ${NEXT_PUBLIC_KEYCLOAK_URL:?Set NEXT_PUBLIC_KEYCLOAK_URL in .env, e.g. https://auth.example.com}
         NEXT_PUBLIC_KEYCLOAK_REALMS: ${NEXT_PUBLIC_KEYCLOAK_REALMS:-nestos,sandanski}
         NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: ${NEXT_PUBLIC_KEYCLOAK_CLIENT_ID:-geotwin-dashboard}
-        NEXT_PUBLIC_BACKEND_URL: http://localhost:${BACKEND_PORT:-8000}
+        NEXT_PUBLIC_BACKEND_URL: ${DASHBOARD_PUBLIC_URL:?Set DASHBOARD_PUBLIC_URL in .env, e.g. https://api.example.com}
     image: geotwin-dashboard:local
     pull_policy: build
     container_name: geotwin-dashboard
     restart: unless-stopped
     ports:
-      - "${DASHBOARD_PORT:-3000}:3000"
+      - "127.0.0.1:${DASHBOARD_PORT:-3000}:3000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    <<: *geotwin-app-env-file
     environment:
       PORT: "3000"
       HOSTNAME: 0.0.0.0
       BACKEND_URL: http://api:8000
-      # Server-side login: reach Keycloak via the host-published port (same as the browser).
-      KEYCLOAK_URL: http://host.docker.internal:${KEYCLOAK_PORT:-8080}
-      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
-      KEYCLOAK_REALMS: ${KEYCLOAK_REALMS:-nestos,sandanski}
-      GARAGE_S3_PUBLIC_ENDPOINT: ${GARAGE_S3_PUBLIC_ENDPOINT:-http://localhost:${GARAGE_PORT:-3900}}
+      KEYCLOAK_URL: ${DASHBOARD_KEYCLOAK_URL:-http://keycloak:8080}
     depends_on:
       api:
         condition: service_healthy
