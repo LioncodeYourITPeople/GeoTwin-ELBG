@@ -1,0 +1,44 @@
+# Pull pre-built images from GitHub Container Registry (no local build).
+#
+#   ghcr.io/<org>/geotwin-elbg/app:latest
+#   ghcr.io/<org>/geotwin-elbg/dashboard:latest
+#   ghcr.io/<org>/geotwin-elbg/postgres:latest
+#
+# In .env:
+#   GHCR_OWNER=LioncodeYourITPeople
+#   GHCR_REPO=GeoTwin-ELBG
+#   GHCR_IMAGE_TAG=latest
+#
+# Login on the server:
+#   echo "$GHCR_TOKEN" | docker login ghcr.io -u USER --password-stdin
+#
+# Deploy:
+#   docker compose -f docker-compose.yml -f docker-compose.registry.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.registry.yml up -d --no-build
+
+services:
+  postgres:
+    image: ghcr.io/${GHCR_OWNER:?Set GHCR_OWNER}/${GHCR_REPO:?Set GHCR_REPO}/postgres:${GHCR_IMAGE_TAG:-latest}
+    build: !reset null
+
+  api:
+    image: ghcr.io/${GHCR_OWNER}/${GHCR_REPO}/app:${GHCR_IMAGE_TAG:-latest}
+    build: !reset null
+    pull_policy: always
+
+  worker:
+    image: ghcr.io/${GHCR_OWNER}/${GHCR_REPO}/app:${GHCR_IMAGE_TAG:-latest}
+    pull_policy: always
+
+  cron:
+    image: ghcr.io/${GHCR_OWNER}/${GHCR_REPO}/app:${GHCR_IMAGE_TAG:-latest}
+    pull_policy: always
+
+  bootstrap:
+    image: ghcr.io/${GHCR_OWNER}/${GHCR_REPO}/app:${GHCR_IMAGE_TAG:-latest}
+    pull_policy: always
+
+  dashboard:
+    image: ghcr.io/${GHCR_OWNER}/${GHCR_REPO}/dashboard:${GHCR_IMAGE_TAG:-latest}
+    build: !reset null
+    pull_policy: always
