@@ -58,9 +58,6 @@ require .env.example
 require docker/garage/garage.toml
 
 cp docker-compose.yml docker-compose.registry.yml .env.example "${pack_root}/"
-if [[ -f docker-compose.plesk.yml ]]; then
-  cp docker-compose.plesk.yml "${pack_root}/"
-fi
 
 shopt -s nullglob
 kc_imports=(docker/keycloak/import/*.json)
@@ -83,8 +80,6 @@ Generated: $(date -u +%Y-%m-%dT%H:%M:%SZ)${git_sha:+ (git ${git_sha})}
 3. docker login ghcr.io
 4. docker compose -f docker-compose.yml -f docker-compose.registry.yml pull
 5. docker compose -f docker-compose.yml -f docker-compose.registry.yml up -d --no-build
-
-Optional on Plesk: add -f docker-compose.plesk.yml (if present in this pack).
 EOF
 
 mkdir -p "${ROOT}/dist"
