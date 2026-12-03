@@ -9,6 +9,8 @@
     "map": "Map",
     "data_catalog": "Data catalog",
     "catalog": "Catalog",
+    "data_modeller": "Data Modeller",
+    "data_modeller_short": "Modeller",
     "collected_data": "Collected data",
     "collected_data_short": "Data",
     "machine_learning": "Machine learning",
@@ -51,6 +53,12 @@
     "all_guides": "All guides",
     "open_guide": "Read guide",
     "back_to_guides": "Back to all guides"
+  },
+  "dataModeller": {
+    "title": "Data Modeller",
+    "description": "Define schemas and generate synthetic data with the EU LDT Data Modeller. Sign in with the Nestos realm.",
+    "open": "Open Data Modeller",
+    "note": "This tool accepts Nestos tokens only. Sandanski sign-in is not supported yet."
   },
   "dashboard": {
     "welcome_back": "Welcome back, {name}",

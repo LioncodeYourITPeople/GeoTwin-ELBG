@@ -113,6 +113,18 @@ make postgres.reset   # stop and remove persisted data volume
 make postgres.down    # stop container
 ```
 
+### EU LDT Data Modeller
+
+Sidecar for schema modelling and synthetic data. It uses its own Postgres and the Nestos Keycloak realm (`tool9`). Sandanski tokens are not accepted.
+
+```bash
+make data-modeller.up     # UI http://localhost:5001  API http://127.0.0.1:3010
+make data-modeller.logs
+make data-modeller.down
+```
+
+`KEYCLOAK_URL` must be `http://localhost:8080` so issued tokens match the issuer Keycloak advertises. Sign in as the Nestos `demo` user. Open it from the dashboard at `/data-modeller`.
+
 ### Garage
 
 S3-compatible object storage for local development.

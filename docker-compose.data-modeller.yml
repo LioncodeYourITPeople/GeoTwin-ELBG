@@ -1,0 +1,114 @@
+# EU LDT Data Modeller sidecar. Do not use the submodule compose file:
+# it publishes Postgres on 5432 and the API on 3000, which GeoTwin already uses.
+# Runtime config is injected from this repo. The submodule is not modified.
+#
+#   make data-modeller.up
+
+services:
+  dm-postgres:
+    image: postgres:16
+    container_name: geotwin-dm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DM_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DM_DB_PASSWORD:-datamodeller}
+      POSTGRES_DB: ${DM_DB_NAME:-eu_ldt_dm}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${DM_DB_PORT:-5435}:5432"
+    volumes:
+      - dm_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  dm-backend:
+    build:
+      context: ./eu_ldt_data_modeller/backend
+      dockerfile: Dockerfile
+    image: geotwin-dm-backend:local
+    platform: linux/amd64
+    container_name: geotwin-dm-backend
+    restart: unless-stopped
+    extra_hosts:
+      - "localhost:host-gateway"
+    environment:
+      PORT: "3000"
+      NODE_ENV: development
+      CONTEXT_URL: /api/v1
+      SWAGGER_GEN_DOC_FILE: "true"
+      JWT_ENABLE_CHECK: "true"
+      JWT_ENABLE_ADMIN_CHECK: "false"
+      AUDIENCE: tool9
+      JWT_EXPECTED_ISSUER: http://localhost:8080/realms/${DM_KEYCLOAK_REALM:-nestos}
+      OIDC_CLIENT_ID: tool9
+      OIDC_TOKEN_ENDPOINT: http://localhost:8080/realms/${DM_KEYCLOAK_REALM:-nestos}/protocol/openid-connect/token
+      CORS_ENABLED: "true"
+      CORS_ORIGINS: http://localhost:${DM_FRONTEND_PORT:-5001},http://127.0.0.1:${DM_FRONTEND_PORT:-5001}
+      CORS_CREDENTIALS: "true"
+      CORS_METHODS: GET,POST,PUT,DELETE,OPTIONS,PATCH
+      CORS_EXPOSED_HEADERS: Content-Range,X-Total-Count
+      CSRF_ENABLED: "false"
+      CSRF_SECRET: change-this-in-production
+      CSRF_SAME_SITE: lax
+      CSRF_SECURE: "false"
+      CSRF_URL: /csrf-token
+      CSRF_EXCLUDED_URLS: /documentation,/api/v1/oauth,/api/v1/health
+      DB_USERNAME: ${DM_DB_USER:-postgres}
+      DB_PASSWORD: ${DM_DB_PASSWORD:-datamodeller}
+      DB_NAME: ${DM_DB_NAME:-eu_ldt_dm}
+      DB_HOST: dm-postgres
+      DB_PORT: "5432"
+      DB_DIALECT: postgres
+      DB_SCHEMA: public
+      DB_SSL: "false"
+      DB_MAX_POOL: "20"
+      DB_MIN_POOL: "2"
+      DB_IDLE_POOL: "10000"
+      SEQUELIZE_SEEDER_STORAGE: sequelize
+      SEQUELIZE_SEEDER_STORAGE_TABLE_NAME: SequelizeData
+      SEQUELIZE_MIGRATION_STORAGE: sequelize
+      SEQUELIZE_MIGRATION_STORAGE_TABLE_NAME: SequelizeData
+      LOGGER_LEVEL: info
+      LOGGER_CONSOLE: "true"
+      LOGGER_FILE: "false"
+      CYPHER_SECRET: mysecretkey
+      CYPHER_SALT: randomsalt
+      COOKIE_DOMAIN: localhost
+      COOKIE_SAMESITE: lax
+      COOKIE_SECURE: "false"
+      IE_MOCK: "true"
+      MARKETPLACE_MOCK: "true"
+      SYNTH_CLI: synth-cli_x86_64-linux
+    ports:
+      - "127.0.0.1:${DM_BACKEND_PORT:-3010}:3000"
+    depends_on:
+      dm-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  dm-frontend:
+    build:
+      context: ./eu_ldt_data_modeller/frontend
+      dockerfile: Dockerfile
+    image: geotwin-dm-frontend:local
+    container_name: geotwin-dm-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DM_FRONTEND_PORT:-5001}:8080"
+    volumes:
+      - ./docker/data-modeller/config.json:/usr/share/nginx/html/config/config.json:ro
+    depends_on:
+      dm-backend:
+        condition: service_healthy
+
+volumes:
+  dm_postgres_data:

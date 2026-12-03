@@ -9,6 +9,8 @@
     "map": "Карта",
     "data_catalog": "Каталог на данни",
     "catalog": "Каталог",
+    "data_modeller": "Моделиране на данни",
+    "data_modeller_short": "Модели",
     "collected_data": "Събрани данни",
     "collected_data_short": "Данни",
     "machine_learning": "Машинно обучение",
@@ -51,6 +53,12 @@
     "all_guides": "Всички ръководства",
     "open_guide": "Прочети ръководството",
     "back_to_guides": "Назад към всички ръководства"
+  },
+  "dataModeller": {
+    "title": "Моделиране на данни",
+    "description": "Дефинирайте схеми и генерирайте синтетични данни с EU LDT Data Modeller. Влезте с realm Nestos.",
+    "open": "Отвори Data Modeller",
+    "note": "Инструментът приема само токени от Nestos. Входът със Sandanski все още не се поддържа."
   },
   "dashboard": {
     "welcome_back": "Добре дошли отново, {name}",

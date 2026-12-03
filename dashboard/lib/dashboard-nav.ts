@@ -3,6 +3,7 @@ import {
   Activity,
   BarChart3,
   BookOpen,
+  Boxes,
   BrainCircuit,
   ClipboardCheck,
   Database,
@@ -81,6 +82,14 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         icon: BookOpen,
         tKey: "data_catalog",
         tShortKey: "catalog",
+      },
+      {
+        href: "/data-modeller",
+        label: "Data Modeller",
+        shortLabel: "Modeller",
+        icon: Boxes,
+        tKey: "data_modeller",
+        tShortKey: "data_modeller_short",
       },
       {
         href: "/observations",

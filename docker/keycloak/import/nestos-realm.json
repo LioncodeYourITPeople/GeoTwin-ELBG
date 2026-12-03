@@ -27,7 +27,15 @@
         "name": "researcher",
         "description": "Ερευνητής — ανάλυση δεδομένων και επιστημονική επικύρωση"
       }
-    ]
+    ],
+    "client": {
+      "tool9": [
+        {
+          "name": "User",
+          "description": "EU LDT Data Modeller access"
+        }
+      ]
+    }
   },
   "clients": [
     {
@@ -77,6 +85,39 @@
       "implicitFlowEnabled": false,
       "protocol": "openid-connect",
       "fullScopeAllowed": true
+    },
+    {
+      "clientId": "tool9",
+      "name": "EU LDT Data Modeller",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:5001/*",
+        "http://127.0.0.1:5001/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5001",
+        "http://127.0.0.1:5001",
+        "+"
+      ],
+      "protocol": "openid-connect",
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "audience-tool9",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "tool9",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -88,6 +129,9 @@
       "firstName": "Demo",
       "lastName": "Nestos",
       "realmRoles": ["municipal-employee"],
+      "clientRoles": {
+        "tool9": ["User"]
+      },
       "attributes": {
         "pilotCase": ["nestos"]
       },

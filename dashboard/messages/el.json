@@ -9,6 +9,8 @@
     "map": "Χάρτης",
     "data_catalog": "Κατάλογος δεδομένων",
     "catalog": "Κατάλογος",
+    "data_modeller": "Μοντελοποιητής δεδομένων",
+    "data_modeller_short": "Μοντέλα",
     "collected_data": "Συλλεγόμενα δεδομένα",
     "collected_data_short": "Δεδομένα",
     "machine_learning": "Μηχανική μάθηση",
@@ -51,6 +53,12 @@
     "all_guides": "Όλοι οι οδηγοί",
     "open_guide": "Διάβασε τον οδηγό",
     "back_to_guides": "Πίσω στους οδηγούς"
+  },
+  "dataModeller": {
+    "title": "Μοντελοποιητής δεδομένων",
+    "description": "Ορίστε σχήματα και δημιουργήστε συνθετικά δεδομένα με τον EU LDT Data Modeller. Συνδεθείτε με το realm Nestos.",
+    "open": "Άνοιγμα Data Modeller",
+    "note": "Το εργαλείο δέχεται μόνο διακριτικά Nestos. Η σύνδεση Sandanski δεν υποστηρίζεται ακόμη."
   },
   "dashboard": {
     "welcome_back": "Καλωσήρθες, {name}",

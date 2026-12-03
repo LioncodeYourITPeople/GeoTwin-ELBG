@@ -1,0 +1,3 @@
+[submodule "eu_ldt_data_modeller"]
+	path = eu_ldt_data_modeller
+	url = https://code.europa.eu/ldt-toolbox/eu_ldt_data_modeller.git
