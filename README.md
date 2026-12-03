@@ -125,6 +125,8 @@ make data-modeller.down
 
 `KEYCLOAK_URL` must be `http://localhost:8080` so issued tokens match the issuer Keycloak advertises. Sign in as the Nestos `demo` user. Open it from the dashboard at `/data-modeller`.
 
+Give Docker at least 4 GB of memory. Keycloak is killed on a 2 GB Docker limit once this sidecar is running next to Scorpio.
+
 ### Garage
 
 S3-compatible object storage for local development.

@@ -3,6 +3,9 @@
 # Runtime config is injected from this repo. The submodule is not modified.
 #
 #   make data-modeller.up
+#
+# Own Compose project so `down` cannot see the rest of the GeoTwin stack.
+name: geotwin-data-modeller
 
 services:
   dm-postgres:
@@ -33,8 +36,6 @@ services:
     platform: linux/amd64
     container_name: geotwin-dm-backend
     restart: unless-stopped
-    extra_hosts:
-      - "localhost:host-gateway"
     environment:
       PORT: "3000"
       NODE_ENV: development
@@ -46,6 +47,11 @@ services:
       JWT_EXPECTED_ISSUER: http://localhost:8080/realms/${DM_KEYCLOAK_REALM:-nestos}
       OIDC_CLIENT_ID: tool9
       OIDC_TOKEN_ENDPOINT: http://localhost:8080/realms/${DM_KEYCLOAK_REALM:-nestos}/protocol/openid-connect/token
+      # The health check probes these URLs. Point them at this process so a
+      # missing Marketplace or monitor does not mark the API degraded.
+      HEALTH_AUTH_URL: http://127.0.0.1:3000/api/v1/health/live
+      HEALTH_MONITOR_URL: http://127.0.0.1:3000/api/v1/health/live
+      HEALTH_CLUSTERS_URL: http://127.0.0.1:3000/api/v1/health/live
       CORS_ENABLED: "true"
       CORS_ORIGINS: http://localhost:${DM_FRONTEND_PORT:-5001},http://127.0.0.1:${DM_FRONTEND_PORT:-5001}
       CORS_CREDENTIALS: "true"
@@ -94,6 +100,22 @@ services:
       timeout: 5s
       retries: 12
       start_period: 40s
+
+  # Node resolves localhost to ::1, so extra_hosts cannot steer issuer
+  # calls at http://localhost:8080 onto the host. This proxy shares the
+  # backend network namespace and forwards that port to Keycloak.
+  dm-keycloak-proxy:
+    image: alpine:3.20
+    container_name: geotwin-dm-keycloak-proxy
+    network_mode: service:dm-backend
+    depends_on:
+      dm-backend:
+        condition: service_started
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - apk add --no-cache socat && exec socat TCP6-LISTEN:8080,fork,reuseaddr,bind=[::],ipv6only=0 TCP:host.docker.internal:8080
 
   dm-frontend:
     build:
