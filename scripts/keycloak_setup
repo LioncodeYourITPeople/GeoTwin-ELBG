@@ -292,33 +292,36 @@ PY
       -d '{"name":"User","description":"EU LDT Data Modeller access"}' >/dev/null
   fi
 
-  local role_json user_id
+  local role_json username user_id already
   role_json="$(
     curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${client_uuid}/roles/User" \
       "${auth_header[@]}"
   )"
-  user_id="$(
-    curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/users?username=demo&exact=true" \
-      "${auth_header[@]}" \
-    | python3 -c 'import json,sys; data=json.load(sys.stdin); print(data[0]["id"] if data else "")'
-  )"
-  if [[ -z "${user_id}" ]]; then
-    echo "[keycloak_setup] Nestos user demo not found; client role User was not assigned" >&2
-    return
-  fi
+  # Keycloak omits resource_access when a user has no client roles. The API
+  # then crashes on resource_access[azp] and the SPA treats that 401 as a new login.
+  for username in demo researcher admin; do
+    user_id="$(
+      curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/users?username=${username}&exact=true" \
+        "${auth_header[@]}" \
+      | python3 -c 'import json,sys; data=json.load(sys.stdin); print(data[0]["id"] if data else "")'
+    )"
+    if [[ -z "${user_id}" ]]; then
+      echo "[keycloak_setup] Nestos user ${username} not found; client role User was not assigned" >&2
+      continue
+    fi
 
-  local already
-  already="$(
-    curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/users/${user_id}/role-mappings/clients/${client_uuid}" \
-      "${auth_header[@]}" \
-    | python3 -c 'import json,sys; data=json.load(sys.stdin); print("yes" if any(r.get("name")=="User" for r in data) else "")'
-  )"
-  if [[ -z "${already}" ]]; then
-    echo "[keycloak_setup] Assigning ${client_id} role User to demo"
-    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/users/${user_id}/role-mappings/clients/${client_uuid}" \
-      "${auth_header[@]}" \
-      -d "[${role_json}]" >/dev/null
-  fi
+    already="$(
+      curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/users/${user_id}/role-mappings/clients/${client_uuid}" \
+        "${auth_header[@]}" \
+      | python3 -c 'import json,sys; data=json.load(sys.stdin); print("yes" if any(r.get("name")=="User" for r in data) else "")'
+    )"
+    if [[ -z "${already}" ]]; then
+      echo "[keycloak_setup] Assigning ${client_id} role User to ${username}"
+      curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/users/${user_id}/role-mappings/clients/${client_uuid}" \
+        "${auth_header[@]}" \
+        -d "[${role_json}]" >/dev/null
+    fi
+  done
 }
 
 setup_data_modeller_client
@@ -334,4 +337,4 @@ echo "[keycloak_setup] Done."
 echo "  Realms          : ${REALMS[*]}"
 echo "  Dashboard client: ${DASHBOARD_CLIENT_ID} (direct access grants enabled)"
 echo "  API client      : ${API_CLIENT_ID} (bearer only)"
-echo "  Data Modeller   : tool9 on nestos (public, audience mapper, demo has User)"
+echo "  Data Modeller   : tool9 on nestos (public, audience mapper, demo/researcher/admin have User)"

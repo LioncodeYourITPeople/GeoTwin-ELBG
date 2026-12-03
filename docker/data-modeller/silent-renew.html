@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Silent renew</title>
+	</head>
+	<body>
+		<script>
+			(function () {
+				var payload = { source: 'oidc-client', url: window.location.href, keepOpen: false };
+				if (window.parent && window.parent !== window) {
+					window.parent.postMessage(payload, window.location.origin);
+				}
+			})();
+		</script>
+	</body>
+</html>

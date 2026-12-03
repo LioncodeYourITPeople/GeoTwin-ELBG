@@ -128,6 +128,7 @@ services:
       - "127.0.0.1:${DM_FRONTEND_PORT:-5001}:8080"
     volumes:
       - ./docker/data-modeller/config.json:/usr/share/nginx/html/config/config.json:ro
+      - ./docker/data-modeller/silent-renew.html:/usr/share/nginx/html/silent-renew.html:ro
     depends_on:
       dm-backend:
         condition: service_healthy

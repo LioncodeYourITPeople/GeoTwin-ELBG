@@ -13,6 +13,6 @@
   "auth.redirect_uri": "http://localhost:5001/auth/callback",
   "auth.post_logout_redirect_uri": "http://localhost:5001/",
   "auth.post_login_redirect_path": "http://localhost:5001/",
-  "auth.silent_redirect_uri": "http://localhost:5001/",
+  "auth.silent_redirect_uri": "http://localhost:5001/silent-renew.html",
   "auth.storageKey": "oidc.user:http://localhost:8080/realms/nestos:tool9"
 }

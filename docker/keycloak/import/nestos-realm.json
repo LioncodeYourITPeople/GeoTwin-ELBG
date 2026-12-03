@@ -151,6 +151,9 @@
       "firstName": "Research",
       "lastName": "Nestos",
       "realmRoles": ["researcher"],
+      "clientRoles": {
+        "tool9": ["User"]
+      },
       "attributes": {
         "pilotCase": ["nestos"]
       },
@@ -170,6 +173,9 @@
       "firstName": "Platform",
       "lastName": "Admin",
       "realmRoles": ["admin"],
+      "clientRoles": {
+        "tool9": ["User"]
+      },
       "attributes": {
         "pilotCase": ["nestos"]
       },
