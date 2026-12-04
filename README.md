@@ -123,9 +123,21 @@ make data-modeller.logs
 make data-modeller.down
 ```
 
-`KEYCLOAK_URL` must be `http://localhost:8080` so issued tokens match the issuer Keycloak advertises. Sign in as the Nestos `demo` user. Open it from the dashboard at `/data-modeller`.
+`KEYCLOAK_URL` must be `http://localhost:8080` so issued tokens match the issuer Keycloak advertises. Sign in as the Nestos `demo` user. The dashboard link at `/data-modeller` is shown only while the UI answers. Nothing starts this sidecar except `make data-modeller.up`.
 
 Give Docker at least 4 GB of memory. Keycloak is killed on a 2 GB Docker limit once this sidecar is running next to Scorpio.
+
+### EU LDT Participate
+
+Decidim sidecar for consultations and votes. It has its own Postgres and Redis, and signs in through both the Nestos and Sandanski realms (`geotwin-participate`).
+
+```bash
+make participate.up       # UI http://localhost:5010
+make participate.logs
+make participate.down
+```
+
+Run `make keycloak.setup` once so both realms have the client. The dashboard link at `/participate` is shown only while Decidim answers. It is not part of `make infra.up`.
 
 ### Garage
 

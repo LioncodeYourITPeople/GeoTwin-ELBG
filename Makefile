@@ -1,5 +1,6 @@
 COMPOSE := docker compose
 DM_COMPOSE := docker compose -f docker-compose.data-modeller.yml
+PART_COMPOSE := docker compose -f docker-compose.participate.yml
 VENV_DIR := .venv
 PYTHON := $(VENV_DIR)/bin/python
 PIP := $(VENV_DIR)/bin/pip
@@ -536,6 +537,18 @@ data-modeller.down: ## Stop EU LDT Data Modeller
 .PHONY: data-modeller.logs
 data-modeller.logs: ## Tail EU LDT Data Modeller logs
 	$(DM_COMPOSE) logs -f dm-backend dm-frontend dm-postgres
+
+.PHONY: participate.up
+participate.up: ## Start EU LDT Participate (Decidim UI :5010)
+	$(PART_COMPOSE) up -d --build
+
+.PHONY: participate.down
+participate.down: ## Stop EU LDT Participate
+	$(PART_COMPOSE) stop
+
+.PHONY: participate.logs
+participate.logs: ## Tail EU LDT Participate logs
+	$(PART_COMPOSE) logs -f participate participate-postgres participate-redis
 
 .PHONY: keycloak.roles
 keycloak.roles: env keycloak.wait ## Create GeoTwin realm roles and groups (Admin API)

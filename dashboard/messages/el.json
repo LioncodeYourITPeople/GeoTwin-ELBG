@@ -11,6 +11,8 @@
     "catalog": "Κατάλογος",
     "data_modeller": "Μοντελοποιητής δεδομένων",
     "data_modeller_short": "Μοντέλα",
+    "participate": "Συμμετοχή",
+    "participate_short": "Συμμετοχή",
     "collected_data": "Συλλεγόμενα δεδομένα",
     "collected_data_short": "Δεδομένα",
     "machine_learning": "Μηχανική μάθηση",
@@ -59,6 +61,12 @@
     "description": "Ορίστε σχήματα και δημιουργήστε συνθετικά δεδομένα με τον EU LDT Data Modeller. Συνδεθείτε με το realm Nestos.",
     "open": "Άνοιγμα Data Modeller",
     "note": "Το εργαλείο δέχεται μόνο διακριτικά Nestos. Η σύνδεση Sandanski δεν υποστηρίζεται ακόμη."
+  },
+  "participate": {
+    "title": "Συμμετοχή",
+    "description": "Διαβουλεύσεις και ψηφοφορίες για τον Νέστο και το Σαντάνσκι. Συνδεθείτε με τον λογαριασμό του δήμου που ήδη χρησιμοποιείτε στο GeoTwin.",
+    "signInNestos": "Σύνδεση με Nestos",
+    "signInSandanski": "Σύνδεση με Sandanski"
   },
   "dashboard": {
     "welcome_back": "Καλωσήρθες, {name}",

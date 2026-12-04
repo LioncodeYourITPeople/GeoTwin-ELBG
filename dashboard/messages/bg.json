@@ -11,6 +11,8 @@
     "catalog": "Каталог",
     "data_modeller": "Моделиране на данни",
     "data_modeller_short": "Модели",
+    "participate": "Участие",
+    "participate_short": "Участие",
     "collected_data": "Събрани данни",
     "collected_data_short": "Данни",
     "machine_learning": "Машинно обучение",
@@ -59,6 +61,12 @@
     "description": "Дефинирайте схеми и генерирайте синтетични данни с EU LDT Data Modeller. Влезте с realm Nestos.",
     "open": "Отвори Data Modeller",
     "note": "Инструментът приема само токени от Nestos. Входът със Sandanski все още не се поддържа."
+  },
+  "participate": {
+    "title": "Участие",
+    "description": "Консултации и гласуване за Нестос и Сандански. Влезте с общинския акаунт, който вече използвате в GeoTwin.",
+    "signInNestos": "Вход с Nestos",
+    "signInSandanski": "Вход със Sandanski"
   },
   "dashboard": {
     "welcome_back": "Добре дошли отново, {name}",

@@ -11,6 +11,8 @@
     "catalog": "Catalog",
     "data_modeller": "Data Modeller",
     "data_modeller_short": "Modeller",
+    "participate": "Participate",
+    "participate_short": "Participate",
     "collected_data": "Collected data",
     "collected_data_short": "Data",
     "machine_learning": "Machine learning",
@@ -59,6 +61,12 @@
     "description": "Define schemas and generate synthetic data with the EU LDT Data Modeller. Sign in with the Nestos realm.",
     "open": "Open Data Modeller",
     "note": "This tool accepts Nestos tokens only. Sandanski sign-in is not supported yet."
+  },
+  "participate": {
+    "title": "Participate",
+    "description": "Consultations and votes for Nestos and Sandanski. Sign in with the municipality account you already use for GeoTwin.",
+    "signInNestos": "Sign in with Nestos",
+    "signInSandanski": "Sign in with Sandanski"
   },
   "dashboard": {
     "welcome_back": "Welcome back, {name}",

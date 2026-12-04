@@ -31,6 +31,7 @@ type DashboardSidebarProps = {
   onMobileOpenChange: (open: boolean) => void;
   mobileNavTriggerRef?: RefObject<HTMLButtonElement | null>;
   initialUnreadCount?: number;
+  hiddenHrefs?: readonly string[];
 };
 
 function SidebarNavLink({
@@ -127,11 +128,13 @@ function SidebarContent({
   activePath,
   onNavigate,
   initialUnreadCount,
+  hiddenHrefs = [],
 }: {
   user: AuthUser;
   activePath: string;
   onNavigate?: () => void;
   initialUnreadCount?: number;
+  hiddenHrefs?: readonly string[];
 }) {
   const tNav = useTranslations("nav");
   const tDash = useTranslations("dashboard");
@@ -144,7 +147,11 @@ function SidebarContent({
     profile === "admin"
       ? tDash("all_pilots")
       : municipalityLabel(user.pilotCase ?? user.realm);
-  const navGroups = filterDashboardNavGroups(DASHBOARD_NAV_GROUPS, user.roles);
+  const navGroups = filterDashboardNavGroups(
+    DASHBOARD_NAV_GROUPS,
+    user.roles,
+    hiddenHrefs,
+  );
   const platformHealthOverall = usePlatformHealthOverall();
 
   return (
@@ -229,6 +236,7 @@ export function DashboardSidebar({
   onMobileOpenChange,
   mobileNavTriggerRef,
   initialUnreadCount = 0,
+  hiddenHrefs = [],
 }: DashboardSidebarProps) {
   const t = useTranslations("common");
   const mobileNavRef = useRef<HTMLElement>(null);
@@ -272,6 +280,7 @@ export function DashboardSidebar({
           user={user}
           activePath={activePath}
           initialUnreadCount={initialUnreadCount}
+          hiddenHrefs={hiddenHrefs}
         />
       </aside>
 
@@ -293,6 +302,7 @@ export function DashboardSidebar({
               activePath={activePath}
               onNavigate={() => onMobileOpenChange(false)}
               initialUnreadCount={initialUnreadCount}
+              hiddenHrefs={hiddenHrefs}
             />
           </aside>
         </>

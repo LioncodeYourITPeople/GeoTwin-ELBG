@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -8,11 +9,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-
-const DATA_MODELLER_URL =
-  process.env.NEXT_PUBLIC_DATA_MODELLER_URL ?? "http://localhost:5001";
+import { dataModellerUrl, probeHttp } from "@/lib/sidecar-probe";
 
 export default async function DataModellerPage() {
+  const modellerUrl = dataModellerUrl();
+  if (!(await probeHttp(modellerUrl))) {
+    notFound();
+  }
+
   const t = await getTranslations("dataModeller");
 
   return (
@@ -24,7 +28,7 @@ export default async function DataModellerPage() {
         </CardHeader>
         <CardContent className="flex flex-col items-start gap-4">
           <a
-            href={DATA_MODELLER_URL}
+            href={modellerUrl}
             target="_blank"
             rel="noreferrer"
             className={buttonVariants()}

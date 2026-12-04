@@ -326,6 +326,78 @@ PY
 
 setup_data_modeller_client
 
+setup_participate_clients() {
+  local client_id="${PARTICIPATE_OIDC_CLIENT_ID:-geotwin-participate}"
+  local client_secret="${PARTICIPATE_OIDC_CLIENT_SECRET:-change-me-participate-oidc-secret}"
+  local port="${PARTICIPATE_PORT:-5010}"
+  local realm realm_name in_realms existing payload
+  for realm in nestos sandanski; do
+    in_realms="false"
+    for realm_name in "${REALMS[@]}"; do
+      realm_name="$(echo "${realm_name}" | xargs)"
+      if [[ "${realm_name}" == "${realm}" ]]; then
+        in_realms="true"
+        break
+      fi
+    done
+    if [[ "${in_realms}" != "true" ]]; then
+      echo "[keycloak_setup] Skipping ${client_id}; realm ${realm} is not configured"
+      continue
+    fi
+    if ! realm_exists "${realm}"; then
+      echo "[keycloak_setup] Skipping ${client_id}; realm ${realm} does not exist" >&2
+      continue
+    fi
+
+    existing="$(client_id_for "${realm}" "${client_id}")"
+    payload="$(
+      CLIENT_ID="${client_id}" CLIENT_SECRET="${client_secret}" PORT="${port}" python3 - <<'PY'
+import json, os
+port = os.environ["PORT"]
+print(json.dumps({
+  "clientId": os.environ["CLIENT_ID"],
+  "name": "EU LDT Participate",
+  "enabled": True,
+  "publicClient": False,
+  "secret": os.environ["CLIENT_SECRET"],
+  "clientAuthenticatorType": "client-secret",
+  "directAccessGrantsEnabled": False,
+  "standardFlowEnabled": True,
+  "implicitFlowEnabled": False,
+  "serviceAccountsEnabled": False,
+  "redirectUris": [
+    f"http://localhost:{port}/users/auth/nestos/callback",
+    f"http://localhost:{port}/users/auth/sandanski/callback",
+    f"http://127.0.0.1:{port}/users/auth/nestos/callback",
+    f"http://127.0.0.1:{port}/users/auth/sandanski/callback",
+  ],
+  "webOrigins": [
+    f"http://localhost:{port}",
+    f"http://127.0.0.1:{port}",
+    "+",
+  ],
+  "protocol": "openid-connect",
+  "fullScopeAllowed": True,
+}))
+PY
+    )"
+
+    if [[ -n "${existing}" ]]; then
+      echo "[keycloak_setup] Updating client ${client_id} in ${realm}"
+      curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${existing}" \
+        "${auth_header[@]}" \
+        -d "${payload}" >/dev/null
+    else
+      echo "[keycloak_setup] Creating client ${client_id} in ${realm}"
+      curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/clients" \
+        "${auth_header[@]}" \
+        -d "${payload}" >/dev/null
+    fi
+  done
+}
+
+setup_participate_clients
+
 echo "[keycloak_setup] Syncing realm roles and groups"
 PYTHON_BIN="${ROOT_DIR}/.venv/bin/python"
 if [[ ! -x "${PYTHON_BIN}" ]]; then
@@ -338,3 +410,4 @@ echo "  Realms          : ${REALMS[*]}"
 echo "  Dashboard client: ${DASHBOARD_CLIENT_ID} (direct access grants enabled)"
 echo "  API client      : ${API_CLIENT_ID} (bearer only)"
 echo "  Data Modeller   : tool9 on nestos (public, audience mapper, demo/researcher/admin have User)"
+echo "  Participate     : geotwin-participate on nestos and sandanski (confidential)"

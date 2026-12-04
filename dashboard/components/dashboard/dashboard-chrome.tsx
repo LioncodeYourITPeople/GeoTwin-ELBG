@@ -20,12 +20,14 @@ type DashboardChromeProps = {
   user: AuthUser;
   children: ReactNode;
   initialUnreadCount?: number;
+  hiddenHrefs?: readonly string[];
 };
 
 export function DashboardChrome({
   user,
   children,
   initialUnreadCount = 0,
+  hiddenHrefs = [],
 }: DashboardChromeProps) {
   const t = useTranslations("common");
   const pathname = usePathname();
@@ -62,6 +64,7 @@ export function DashboardChrome({
         onMobileOpenChange={setMobileNavOpen}
         mobileNavTriggerRef={mobileNavTriggerRef}
         initialUnreadCount={initialUnreadCount}
+        hiddenHrefs={hiddenHrefs}
       />
 
       <div

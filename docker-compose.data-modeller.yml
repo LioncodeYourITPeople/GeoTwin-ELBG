@@ -11,7 +11,7 @@ services:
   dm-postgres:
     image: postgres:16
     container_name: geotwin-dm-postgres
-    restart: unless-stopped
+    restart: "no"
     environment:
       POSTGRES_USER: ${DM_DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DM_DB_PASSWORD:-datamodeller}
@@ -35,7 +35,7 @@ services:
     image: geotwin-dm-backend:local
     platform: linux/amd64
     container_name: geotwin-dm-backend
-    restart: unless-stopped
+    restart: "no"
     environment:
       PORT: "3000"
       NODE_ENV: development
@@ -111,7 +111,7 @@ services:
     depends_on:
       dm-backend:
         condition: service_started
-    restart: unless-stopped
+    restart: "no"
     command:
       - sh
       - -c
@@ -123,7 +123,7 @@ services:
       dockerfile: Dockerfile
     image: geotwin-dm-frontend:local
     container_name: geotwin-dm-frontend
-    restart: unless-stopped
+    restart: "no"
     ports:
       - "127.0.0.1:${DM_FRONTEND_PORT:-5001}:8080"
     volumes:
