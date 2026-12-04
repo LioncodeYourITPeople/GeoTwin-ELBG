@@ -96,6 +96,10 @@ smoke.stack: install ## HTTP smoke against a running API (SMOKE_BASE_URL, SMOKE_
 perf.endpoints: install ## Hot-endpoint latency budgets against a running API
 	$(PYTHON) $(CURDIR)/scripts/perf_hot_endpoints.py
 
+.PHONY: perf.audit
+perf.audit: ## Sample host, containers, and health probes; write .geotwin/perf/
+	$(PYTHON) $(CURDIR)/scripts/perf_audit.py
+
 .PHONY: validate.api
 validate.api: smoke.stack perf.endpoints ## Smoke + perf against running API (see docs/platform/Validation.md)
 

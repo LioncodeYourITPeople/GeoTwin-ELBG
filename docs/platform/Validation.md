@@ -16,6 +16,7 @@ Programme steps **1–2** before municipal deployment: integration testing acros
 | API critical routes (CI) | `pytest tests/test_smoke_hot_endpoints.py` | Catalog, map, LDES, `/health`, JSON-LD respond |
 | Live stack smoke | `scripts/smoke_stack.py` / `make smoke.stack` | Running REST (+ optional Keycloak) against real infra |
 | Hot-endpoint latency | `scripts/perf_hot_endpoints.py` / `make perf.endpoints` | Median latency under budgets |
+| System audit | `scripts/perf_audit.py` / `make perf.audit` | Idle baseline plus a short read-load, exported for analysis |
 | Dashboard critical path | Playwright `e2e/critical-path.spec.ts` | Login, map, catalog, scenarios, sharing, health, ML notice |
 | Accessibility | Playwright `e2e/a11y.spec.ts` | WCAG serious/critical empty on public + auth routes |
 
@@ -32,6 +33,7 @@ make test
 # Against a running API (make infra.up && make migrate && make dev.backend)
 make smoke.stack
 make perf.endpoints
+make perf.audit           # writes .geotwin/perf/ (needs the running stack; not a CI gate)
 
 # Full local infra (fail if Garage/Scorpio unhealthy)
 SMOKE_STRICT_INFRA=1 make smoke.stack
@@ -55,6 +57,12 @@ make validate.dashboard    # Playwright e2e with mock auth
 | `GET /catalog.jsonld` | 3000 ms |
 
 Override with `PERF_BUDGET_*_MS` env vars. Write JSON: `PERF_REPORT_JSON=artifacts/perf.json make perf.endpoints`.
+
+## System audit
+
+`make perf.audit` samples the machine twice and writes `.geotwin/perf/audit-*.json` plus a short `.md` summary. The first pass is the idle baseline: host load, memory on Linux, `docker stats` for `geotwin-*` containers, an emulation flag when an amd64 image is running on arm64, and one timed request to the API hot paths, Keycloak, Scorpio, the dashboard, and the optional sidecars. The second pass repeats the container samples while a few concurrent readers call every service that answered. The summary shows the CPU change and the idle latency next to the load median and max. A down service is skipped for the load and stays a row in the idle probe table. The command exits 0 once the files are written.
+
+`PERF_AUDIT_SAMPLES` and `PERF_AUDIT_INTERVAL_S` change both Docker windows. `PERF_AUDIT_LOAD_CONCURRENCY` defaults to 4. `PERF_AUDIT_LOAD=0` keeps the idle sample only. This audit is not part of `make validate.api` or CI, because those jobs have no Compose stack. `make perf.endpoints` stays the pass/fail latency gate.
 
 ## CI
 
