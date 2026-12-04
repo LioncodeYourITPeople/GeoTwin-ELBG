@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """One-shot performance audit of the machine running GeoTwin.
 
-Samples host load, geotwin-* containers, and one timed request per known
-URL. Writes JSON and Markdown under .geotwin/perf/. A missing Docker daemon
-or a down sidecar is a row in the report, not a failed command.
+Samples the stack while idle, then again while a few concurrent readers hit
+every service that answered. Writes JSON and Markdown under .geotwin/perf/.
+A missing Docker daemon or a down sidecar is a row in the report, not a
+failed command. Set PERF_AUDIT_LOAD=0 to keep the idle sample only.
 
   python scripts/perf_audit.py
   PERF_AUDIT_SAMPLES=1 PERF_AUDIT_INTERVAL_S=0 python scripts/perf_audit.py
@@ -16,8 +17,10 @@ import json
 import os
 import platform
 import re
+import statistics
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -295,6 +298,34 @@ def run_probes(targets: list[dict[str, Any]], probe: ProbeFn, *, timeout_s: floa
     return rows
 
 
+def request_stats(
+    name: str,
+    url: str,
+    samples: list[float],
+    errors: int,
+    budget_ms: float | None,
+) -> dict[str, Any]:
+    median = statistics.median(samples) if samples else None
+    return {
+        "name": name,
+        "url": url,
+        "count": len(samples),
+        "median_ms": None if median is None else round(float(median), 1),
+        "max_ms": None if not samples else round(max(samples), 1),
+        "errors": errors,
+        "budget_ms": budget_ms,
+        "over_budget": bool(budget_ms is not None and median is not None and median > float(budget_ms)),
+    }
+
+
+def load_enabled() -> bool:
+    return os.getenv("PERF_AUDIT_LOAD", "1").lower() not in {"0", "false", "no"}
+
+
+def load_concurrency() -> int:
+    return max(1, int(os.getenv("PERF_AUDIT_LOAD_CONCURRENCY", "4")))
+
+
 def assemble_report(
     *,
     host: dict[str, Any],
@@ -305,6 +336,7 @@ def assemble_report(
     docker_error: str | None,
     generated_at: str,
     images: list[dict[str, Any]] | None = None,
+    load: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     parsed = [parse_stats_stream(blob) for blob in stats_samples]
     platforms = platforms_from_inspect(inspect_payload or [], images)
@@ -319,6 +351,15 @@ def assemble_report(
             "containers": aggregate_containers(parsed, platforms, str(host.get("arch") or "")),
         },
         "probes": probes,
+        "load": load
+        or {
+            "concurrency": None,
+            "skipped": "not run",
+            "samples": 0,
+            "error": None,
+            "containers": [],
+            "requests": [],
+        },
     }
 
 
@@ -431,7 +472,75 @@ def render_markdown(report: dict[str, Any]) -> str:
                 note=note,
             )
         )
-    lines.extend(["", "## Needs a look", ""])
+    lines.extend(["", "## Under read load", ""])
+    load = report.get("load") or {}
+    if load.get("skipped"):
+        lines.append(f"Load phase skipped: {load['skipped']}.")
+        lines.append("")
+    else:
+        lines.append(
+            f"Concurrency {load.get('concurrency')} across the services that answered the idle probe."
+        )
+        if load.get("error"):
+            lines.append(f"Docker during load: {load['error']}")
+        load_containers = load.get("containers") or []
+        if not load_containers:
+            lines.append("No container samples during load.")
+            lines.append("")
+        else:
+            idle_cpu = {
+                item["name"]: item["cpu_percent_mean"]
+                for item in containers
+                if item["cpu_percent_mean"] is not None
+            }
+            lines.append("| container | cpu mean | change from idle | memory mean |")
+            lines.append("| --- | --- | --- | --- |")
+            for container in load_containers:
+                cpu = container["cpu_percent_mean"]
+                previous = idle_cpu.get(container["name"])
+                if cpu is None or previous is None:
+                    change = "n/a"
+                else:
+                    change = f"{cpu - previous:+.2f} pp"
+                lines.append(
+                    "| {name} | {cpu} | {change} | {mem} |".format(
+                        name=container["name"],
+                        cpu="n/a" if cpu is None else f"{cpu:.2f}%",
+                        change=change,
+                        mem=format_bytes(container["mem_bytes_mean"]),
+                    )
+                )
+            lines.append("")
+        lines.append("| probe | idle ms | load median | load max | requests | errors | note |")
+        lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+        idle_ms = {item["name"]: item.get("ms") for item in report["probes"]}
+        for row in load.get("requests") or []:
+            if row.get("errors"):
+                note = "errors"
+                noun = "request" if row["errors"] == 1 else "requests"
+                attention.append(f"{row['name']} had {row['errors']} failed {noun} under load")
+            elif row.get("over_budget"):
+                note = "over budget"
+                attention.append(
+                    f"{row['name']} load median is over budget "
+                    f"({row['median_ms']} ms > {row['budget_ms']} ms)"
+                )
+            else:
+                note = "ok"
+            lines.append(
+                "| {name} | {idle} | {median} | {max_ms} | {count} | {errors} | {note} |".format(
+                    name=row["name"],
+                    idle="n/a" if idle_ms.get(row["name"]) is None else idle_ms[row["name"]],
+                    median="n/a" if row.get("median_ms") is None else row["median_ms"],
+                    max_ms="n/a" if row.get("max_ms") is None else row["max_ms"],
+                    count=row.get("count", 0),
+                    errors=row.get("errors", 0),
+                    note=note,
+                )
+            )
+        lines.append("")
+
+    lines.extend(["## Needs a look", ""])
     if attention or emulated:
         for name in emulated:
             lines.append(f"- {name} is emulated")
@@ -465,6 +574,99 @@ def _run(argv: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(argv, check=False, capture_output=True, text=True)
 
 
+def _docker_samples(
+    samples: int,
+    interval_s: float,
+    run: RunFn,
+    sleep: Callable[[float], None],
+) -> tuple[list[str], str | None]:
+    blobs: list[str] = []
+    error: str | None = None
+    try:
+        for index in range(samples):
+            if index:
+                sleep(interval_s)
+            completed = run(["docker", "stats", "--no-stream", "--format", "{{json .}}"])
+            if completed.returncode != 0:
+                error = (completed.stderr or completed.stdout or "docker stats failed").strip()
+                break
+            blobs.append(completed.stdout)
+    except OSError as exc:
+        error = str(exc)
+    return blobs, error
+
+
+def _drive_load(
+    probes: list[dict[str, Any]],
+    *,
+    samples: int,
+    interval_s: float,
+    concurrency: int,
+    run: RunFn,
+    sleep: Callable[[float], None],
+    probe: ProbeFn,
+    platforms: dict[str, str],
+    host_arch: str,
+) -> dict[str, Any]:
+    reachable = [item for item in probes if item.get("ok")]
+    if not reachable:
+        return {
+            "concurrency": concurrency,
+            "skipped": "no reachable probes",
+            "samples": 0,
+            "error": None,
+            "containers": [],
+            "requests": [],
+        }
+
+    stop = threading.Event()
+    latencies: dict[str, list[float]] = {str(item["url"]): [] for item in reachable}
+    errors = {str(item["url"]): 0 for item in reachable}
+    lock = threading.Lock()
+
+    def worker() -> None:
+        while not stop.is_set():
+            for item in reachable:
+                if stop.is_set():
+                    return
+                status, elapsed, _error = probe(str(item["url"]), PROBE_TIMEOUT_S)
+                with lock:
+                    if status is not None and status < 500 and elapsed is not None:
+                        latencies[str(item["url"])].append(elapsed)
+                    else:
+                        errors[str(item["url"])] += 1
+
+    threads = [
+        threading.Thread(target=worker, name=f"perf-audit-load-{index}", daemon=True)
+        for index in range(concurrency)
+    ]
+    for thread in threads:
+        thread.start()
+    blobs, error = _docker_samples(samples, interval_s, run, sleep)
+    stop.set()
+    for thread in threads:
+        thread.join(timeout=PROBE_TIMEOUT_S + 1)
+
+    parsed = [parse_stats_stream(blob) for blob in blobs]
+    return {
+        "concurrency": concurrency,
+        "skipped": None,
+        "samples": len(blobs),
+        "error": error,
+        "containers": aggregate_containers(parsed, platforms, host_arch),
+        "requests": [
+            request_stats(
+                str(item["name"]),
+                str(item["url"]),
+                latencies[str(item["url"])],
+                errors[str(item["url"])],
+                item.get("budget_ms"),
+            )
+            for item in reachable
+        ],
+    }
+
+
 def collect(
     *,
     samples: int,
@@ -476,19 +678,7 @@ def collect(
     generated_at: str | None = None,
 ) -> dict[str, Any]:
     host_info = host if host is not None else host_snapshot()
-    docker_error: str | None = None
-    blobs: list[str] = []
-    try:
-        for index in range(samples):
-            if index:
-                sleep(interval_s)
-            completed = run(["docker", "stats", "--no-stream", "--format", "{{json .}}"])
-            if completed.returncode != 0:
-                docker_error = (completed.stderr or completed.stdout or "docker stats failed").strip()
-                break
-            blobs.append(completed.stdout)
-    except OSError as exc:
-        docker_error = str(exc)
+    blobs, docker_error = _docker_samples(samples, interval_s, run, sleep)
 
     inspect_payload: list[dict[str, Any]] = []
     if blobs:
@@ -524,6 +714,28 @@ def collect(
             docker_error = (images.stderr or "docker image inspect failed").strip()
 
     probes = run_probes(probe_targets(), probe, timeout_s=PROBE_TIMEOUT_S)
+    platforms = platforms_from_inspect(inspect_payload, image_payload)
+    if load_enabled():
+        load = _drive_load(
+            probes,
+            samples=samples,
+            interval_s=interval_s,
+            concurrency=load_concurrency(),
+            run=run,
+            sleep=sleep,
+            probe=probe,
+            platforms=platforms,
+            host_arch=str(host_info.get("arch") or ""),
+        )
+    else:
+        load = {
+            "concurrency": None,
+            "skipped": "disabled",
+            "samples": 0,
+            "error": None,
+            "containers": [],
+            "requests": [],
+        }
     stamp = generated_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     if not blobs and docker_error is None:
         docker_error = "docker stats produced no sample"
@@ -536,6 +748,7 @@ def collect(
         interval_s=interval_s,
         docker_error=docker_error,
         generated_at=stamp,
+        load=load,
     )
 
 

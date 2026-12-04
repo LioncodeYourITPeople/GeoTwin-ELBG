@@ -83,7 +83,7 @@ def test_report_mean_cpu_and_emulation() -> None:
         generated_at="2026-12-04T10:00:00Z",
     )
 
-    assert set(report) == {"generated_at", "host", "docker", "probes"}
+    assert set(report) == {"generated_at", "host", "docker", "probes", "load"}
     containers = {item["name"]: item for item in report["docker"]["containers"]}
     assert set(containers) == {"geotwin-api", "geotwin-vulens"}
     assert containers["geotwin-vulens"]["cpu_percent_mean"] == 20.0
@@ -148,3 +148,80 @@ def test_docker_outage_still_keeps_probes() -> None:
     assert report["docker"]["containers"] == []
     assert report["probes"][0]["down"] is True
     assert "Cannot connect to the Docker daemon" in audit.render_markdown(report)
+
+
+def test_load_phase_shows_cpu_and_latency_change() -> None:
+    audit = _audit()
+    idle = "\n".join(
+        [
+            _stats_line("geotwin-api", "2.0%", "40MiB / 1GiB"),
+            _stats_line("geotwin-keycloak", "1.0%", "500MiB / 2GiB"),
+        ]
+    )
+    probes = [
+        {
+            "name": "health",
+            "url": "http://127.0.0.1:8000/health",
+            "status": 200,
+            "ms": 12.0,
+            "ok": True,
+            "down": False,
+            "budget_ms": 800,
+            "over_budget": False,
+        },
+        {
+            "name": "vulens",
+            "url": "http://127.0.0.1:5020/v2/health/ready",
+            "status": None,
+            "ms": None,
+            "ok": False,
+            "down": True,
+            "budget_ms": None,
+            "over_budget": False,
+        },
+    ]
+    report = audit.assemble_report(
+        host={"arch": "arm64", "load_average": {"1m": 0.4, "5m": 0.3, "15m": 0.2}},
+        stats_samples=[idle],
+        inspect_payload=[{"Name": "/geotwin-api", "Platform": "linux/arm64"}],
+        probes=probes,
+        interval_s=5,
+        docker_error=None,
+        generated_at="2026-12-04T10:00:00Z",
+        load={
+            "concurrency": 4,
+            "skipped": None,
+            "samples": 1,
+            "error": None,
+            "containers": [
+                {
+                    "name": "geotwin-api",
+                    "platform": "linux/arm64",
+                    "emulated": False,
+                    "samples": [],
+                    "cpu_percent_mean": 40.0,
+                    "mem_bytes_mean": 50 * 1024 * 1024,
+                    "mem_limit_bytes": 1024**3,
+                }
+            ],
+            "requests": [
+                audit.request_stats(
+                    "health",
+                    "http://127.0.0.1:8000/health",
+                    [10.0, 20.0, 30.0],
+                    1,
+                    800,
+                )
+            ],
+        },
+    )
+    health = report["load"]["requests"][0]
+    assert health["count"] == 3
+    assert health["median_ms"] == 20.0
+    assert health["max_ms"] == 30.0
+    assert health["errors"] == 1
+    markdown = audit.render_markdown(report)
+    assert "Under read load" in markdown
+    assert "geotwin-api" in markdown
+    assert "+38.00 pp" in markdown
+    assert "health had 1 failed request under load" in markdown
