@@ -71,3 +71,12 @@ External standards, tools, and programme resources referenced by GeoTwin documen
 
 - [todo](https://github.com/KDesp73/todo)
 - [devdocs](https://github.com/KDesp73/devdocs)
+
+## EU LDT Toolbox
+
+- [Catalogue](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solutions-catalogue)
+- [Data Modeller](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solution/eu-ldt-data-modeller)
+- [Urban Planning Vulnerability Mitigation](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solution/urban-planning-vulnerability-mitigation)
+- [Data Platform](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solution/eu-ldt-data-platform)
+- [Marketplace](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solution/eu-ldt-marketplace)
+- [Participate](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solution/eu-ldt-participate)

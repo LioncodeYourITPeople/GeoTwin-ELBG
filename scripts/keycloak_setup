@@ -200,6 +200,204 @@ for REALM in "${REALMS[@]}"; do
   upsert_bearer_client "${REALM}" "${API_CLIENT_ID}"
 done
 
+setup_data_modeller_client() {
+  local realm="nestos"
+  local client_id="tool9"
+  local in_realms="false"
+  local realm_name
+  for realm_name in "${REALMS[@]}"; do
+    realm_name="$(echo "${realm_name}" | xargs)"
+    if [[ "${realm_name}" == "${realm}" ]]; then
+      in_realms="true"
+      break
+    fi
+  done
+  if [[ "${in_realms}" != "true" ]]; then
+    echo "[keycloak_setup] Skipping ${client_id}; realm ${realm} is not configured"
+    return
+  fi
+  if ! realm_exists "${realm}"; then
+    echo "[keycloak_setup] Skipping ${client_id}; realm ${realm} does not exist" >&2
+    return
+  fi
+
+  local existing payload
+  existing="$(client_id_for "${realm}" "${client_id}")"
+  payload="$(python3 - <<'PY'
+import json
+print(json.dumps({
+  "clientId": "tool9",
+  "name": "EU LDT Data Modeller",
+  "enabled": True,
+  "publicClient": True,
+  "directAccessGrantsEnabled": True,
+  "standardFlowEnabled": True,
+  "implicitFlowEnabled": False,
+  "redirectUris": ["http://localhost:5001/*", "http://127.0.0.1:5001/*"],
+  "webOrigins": ["http://localhost:5001", "http://127.0.0.1:5001", "+"],
+  "protocol": "openid-connect",
+  "fullScopeAllowed": True,
+}))
+PY
+)"
+
+  if [[ -n "${existing}" ]]; then
+    echo "[keycloak_setup] Updating client ${client_id} in ${realm}"
+    curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${existing}" \
+      "${auth_header[@]}" \
+      -d "${payload}" >/dev/null
+  else
+    echo "[keycloak_setup] Creating client ${client_id} in ${realm}"
+    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/clients" \
+      "${auth_header[@]}" \
+      -d "${payload}" >/dev/null
+  fi
+
+  local client_uuid
+  client_uuid="$(client_id_for "${realm}" "${client_id}")"
+
+  local mapper_id
+  mapper_id="$(
+    curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${client_uuid}/protocol-mappers/models" \
+      "${auth_header[@]}" \
+    | python3 -c 'import json,sys; data=json.load(sys.stdin); print(next((m["id"] for m in data if m.get("name")=="audience-tool9"), ""))'
+  )"
+  if [[ -z "${mapper_id}" ]]; then
+    echo "[keycloak_setup] Adding audience mapper for ${client_id}"
+    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${client_uuid}/protocol-mappers/models" \
+      "${auth_header[@]}" \
+      -d '{
+        "name": "audience-tool9",
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-audience-mapper",
+        "consentRequired": false,
+        "config": {
+          "included.client.audience": "tool9",
+          "id.token.claim": "false",
+          "access.token.claim": "true"
+        }
+      }' >/dev/null
+  fi
+
+  local role_code
+  role_code="$(
+    curl -sS -o /dev/null -w "%{http_code}" \
+      "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${client_uuid}/roles/User" \
+      "${auth_header[@]}"
+  )"
+  if [[ "${role_code}" != "200" ]]; then
+    echo "[keycloak_setup] Creating client role User on ${client_id}"
+    curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${client_uuid}/roles" \
+      "${auth_header[@]}" \
+      -d '{"name":"User","description":"EU LDT Data Modeller access"}' >/dev/null
+  fi
+
+  local role_json username user_id already
+  role_json="$(
+    curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${client_uuid}/roles/User" \
+      "${auth_header[@]}"
+  )"
+  # Keycloak omits resource_access when a user has no client roles. The API
+  # then crashes on resource_access[azp] and the SPA treats that 401 as a new login.
+  for username in demo researcher admin; do
+    user_id="$(
+      curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/users?username=${username}&exact=true" \
+        "${auth_header[@]}" \
+      | python3 -c 'import json,sys; data=json.load(sys.stdin); print(data[0]["id"] if data else "")'
+    )"
+    if [[ -z "${user_id}" ]]; then
+      echo "[keycloak_setup] Nestos user ${username} not found; client role User was not assigned" >&2
+      continue
+    fi
+
+    already="$(
+      curl -fsS "${KEYCLOAK_URL}/admin/realms/${realm}/users/${user_id}/role-mappings/clients/${client_uuid}" \
+        "${auth_header[@]}" \
+      | python3 -c 'import json,sys; data=json.load(sys.stdin); print("yes" if any(r.get("name")=="User" for r in data) else "")'
+    )"
+    if [[ -z "${already}" ]]; then
+      echo "[keycloak_setup] Assigning ${client_id} role User to ${username}"
+      curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/users/${user_id}/role-mappings/clients/${client_uuid}" \
+        "${auth_header[@]}" \
+        -d "[${role_json}]" >/dev/null
+    fi
+  done
+}
+
+setup_data_modeller_client
+
+setup_participate_clients() {
+  local client_id="${PARTICIPATE_OIDC_CLIENT_ID:-geotwin-participate}"
+  local client_secret="${PARTICIPATE_OIDC_CLIENT_SECRET:-change-me-participate-oidc-secret}"
+  local port="${PARTICIPATE_PORT:-5010}"
+  local realm realm_name in_realms existing payload
+  for realm in nestos sandanski; do
+    in_realms="false"
+    for realm_name in "${REALMS[@]}"; do
+      realm_name="$(echo "${realm_name}" | xargs)"
+      if [[ "${realm_name}" == "${realm}" ]]; then
+        in_realms="true"
+        break
+      fi
+    done
+    if [[ "${in_realms}" != "true" ]]; then
+      echo "[keycloak_setup] Skipping ${client_id}; realm ${realm} is not configured"
+      continue
+    fi
+    if ! realm_exists "${realm}"; then
+      echo "[keycloak_setup] Skipping ${client_id}; realm ${realm} does not exist" >&2
+      continue
+    fi
+
+    existing="$(client_id_for "${realm}" "${client_id}")"
+    payload="$(
+      CLIENT_ID="${client_id}" CLIENT_SECRET="${client_secret}" PORT="${port}" python3 - <<'PY'
+import json, os
+port = os.environ["PORT"]
+print(json.dumps({
+  "clientId": os.environ["CLIENT_ID"],
+  "name": "EU LDT Participate",
+  "enabled": True,
+  "publicClient": False,
+  "secret": os.environ["CLIENT_SECRET"],
+  "clientAuthenticatorType": "client-secret",
+  "directAccessGrantsEnabled": False,
+  "standardFlowEnabled": True,
+  "implicitFlowEnabled": False,
+  "serviceAccountsEnabled": False,
+  "redirectUris": [
+    f"http://localhost:{port}/users/auth/nestos/callback",
+    f"http://localhost:{port}/users/auth/sandanski/callback",
+    f"http://127.0.0.1:{port}/users/auth/nestos/callback",
+    f"http://127.0.0.1:{port}/users/auth/sandanski/callback",
+  ],
+  "webOrigins": [
+    f"http://localhost:{port}",
+    f"http://127.0.0.1:{port}",
+    "+",
+  ],
+  "protocol": "openid-connect",
+  "fullScopeAllowed": True,
+}))
+PY
+    )"
+
+    if [[ -n "${existing}" ]]; then
+      echo "[keycloak_setup] Updating client ${client_id} in ${realm}"
+      curl -fsS -X PUT "${KEYCLOAK_URL}/admin/realms/${realm}/clients/${existing}" \
+        "${auth_header[@]}" \
+        -d "${payload}" >/dev/null
+    else
+      echo "[keycloak_setup] Creating client ${client_id} in ${realm}"
+      curl -fsS -X POST "${KEYCLOAK_URL}/admin/realms/${realm}/clients" \
+        "${auth_header[@]}" \
+        -d "${payload}" >/dev/null
+    fi
+  done
+}
+
+setup_participate_clients
+
 echo "[keycloak_setup] Syncing realm roles and groups"
 PYTHON_BIN="${ROOT_DIR}/.venv/bin/python"
 if [[ ! -x "${PYTHON_BIN}" ]]; then
@@ -211,3 +409,5 @@ echo "[keycloak_setup] Done."
 echo "  Realms          : ${REALMS[*]}"
 echo "  Dashboard client: ${DASHBOARD_CLIENT_ID} (direct access grants enabled)"
 echo "  API client      : ${API_CLIENT_ID} (bearer only)"
+echo "  Data Modeller   : tool9 on nestos (public, audience mapper, demo/researcher/admin have User)"
+echo "  Participate     : geotwin-participate on nestos and sandanski (confidential)"

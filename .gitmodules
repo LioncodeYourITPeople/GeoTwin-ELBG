@@ -1,0 +1,6 @@
+[submodule "eu_ldt_data_modeller"]
+	path = eu_ldt_data_modeller
+	url = https://code.europa.eu/ldt-toolbox/eu_ldt_data_modeller.git
+[submodule "eu_ldt_vulnerability_mitigation"]
+	path = eu_ldt_vulnerability_mitigation
+	url = https://code.europa.eu/ldt-toolbox/ai_models/eu_ldt_vulnerability_mitigation.git

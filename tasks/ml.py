@@ -26,6 +26,7 @@ _ML_ACTIONS = frozenset(
         "train-random-forest",
         "evaluate-random-forest",
         "score-random-forest",
+        "cluster-vulens",
         "inference-run",
         "inference-forecast",
         "inference-score",
@@ -52,6 +53,7 @@ def run_ml_action(
         InferenceRunRequest,
         LstmPathsRequest,
         LstmTuneRequest,
+        ClusterVulensRequest,
         RandomForestPathsRequest,
         ScoreRandomForestRequest,
         TrainLstmRequest,
@@ -60,6 +62,7 @@ def run_ml_action(
     from app.routers.ml import (
         _run_backtest_lstm,
         _run_build_dataset,
+        _run_cluster_vulens,
         _run_evaluate_lstm,
         _run_evaluate_random_forest,
         _run_inference,
@@ -98,6 +101,8 @@ def run_ml_action(
             result = _run_evaluate_random_forest(RandomForestPathsRequest(**payload))
         elif action == "score-random-forest":
             result = _run_score_random_forest(ScoreRandomForestRequest(**payload))
+        elif action == "cluster-vulens":
+            result = _run_cluster_vulens(ClusterVulensRequest(**payload))
         elif action in {"inference-run", "inference-forecast", "inference-score"}:
             mode = {
                 "inference-run": "full",

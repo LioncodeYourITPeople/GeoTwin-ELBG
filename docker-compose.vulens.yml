@@ -1,0 +1,33 @@
+# EU LDT VuLens (NEVULA). Not part of infra.up.
+# Start it only with: make vulens.up
+#
+# The inference API is on 127.0.0.1:5020. Inside the container KServe
+# keeps port 8080, which on the host belongs to Keycloak.
+name: geotwin-vulens
+
+services:
+  vulens:
+    # torch==2.5.1+cpu is published for linux/amd64 only.
+    platform: linux/amd64
+    build:
+      context: ./eu_ldt_vulnerability_mitigation
+      dockerfile: ../docker/vulens/Dockerfile
+    image: geotwin-vulens:local
+    container_name: geotwin-vulens
+    restart: "no"
+    environment:
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:${VULENS_PORT:-5020}:8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/v2/health/ready', timeout=3).read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s

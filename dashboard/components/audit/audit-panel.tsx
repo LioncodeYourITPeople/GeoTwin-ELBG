@@ -194,6 +194,8 @@ export function AuditPanel() {
 
   useEffect(() => {
     if (tab === "access") {
+      // Intentional fetch when the tab or filters change; the loader sets loading.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       void loadAccess();
     } else {
       void loadSharing();

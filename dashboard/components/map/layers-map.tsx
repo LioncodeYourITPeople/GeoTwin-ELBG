@@ -33,6 +33,8 @@ import {
   defaultLinePaint,
   defaultPolygonFillPaint,
   defaultPolygonLinePaint,
+  vulensClusterFillPaint,
+  vulensClusterLinePaint,
   landuseFillPaint,
   landuseLinePaint,
   pointCirclePaint,
@@ -76,6 +78,9 @@ function overlayStackRank(layerId: string): number {
   if (layerId.startsWith(VECTOR_FILL_PREFIX)) {
     const id = layerId.slice(VECTOR_FILL_PREFIX.length);
     const kind = referenceOverlayKind(id);
+    if (id === "vulens_clusters") {
+      return 52;
+    }
     if (kind === "landuse") {
       return 20;
     }
@@ -93,6 +98,9 @@ function overlayStackRank(layerId: string): number {
   if (layerId.startsWith(VECTOR_LINE_PREFIX)) {
     const id = layerId.slice(VECTOR_LINE_PREFIX.length);
     const kind = referenceOverlayKind(id);
+    if (id === "vulens_clusters") {
+      return 54;
+    }
     if (kind === "landuse") {
       return 22;
     }
@@ -799,17 +807,21 @@ function ensureVectorLayers(
 
   if (geometry === "polygon") {
     const fillPaint =
-      kind === "landuse"
-        ? landuseFillPaint()
-        : kind === "boundaries"
-          ? adminFillPaint()
-          : defaultPolygonFillPaint();
+      layerId === "vulens_clusters"
+        ? vulensClusterFillPaint()
+        : kind === "landuse"
+          ? landuseFillPaint()
+          : kind === "boundaries"
+            ? adminFillPaint()
+            : defaultPolygonFillPaint();
     const linePaint =
-      kind === "landuse"
-        ? landuseLinePaint()
-        : kind === "boundaries"
-          ? adminLinePaint()
-          : defaultPolygonLinePaint();
+      layerId === "vulens_clusters"
+        ? vulensClusterLinePaint()
+        : kind === "landuse"
+          ? landuseLinePaint()
+          : kind === "boundaries"
+            ? adminLinePaint()
+            : defaultPolygonLinePaint();
 
     const fillId = `${VECTOR_FILL_PREFIX}${layerId}`;
     const lineId = `${VECTOR_LINE_PREFIX}${layerId}`;

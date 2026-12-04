@@ -3,6 +3,7 @@ import {
   Activity,
   BarChart3,
   BookOpen,
+  Boxes,
   BrainCircuit,
   ClipboardCheck,
   Database,
@@ -16,6 +17,8 @@ import {
   Share2,
   ShieldCheck,
   TriangleAlert,
+  MessagesSquare,
+  ScanSearch,
   Users,
   Wrench,
 } from "lucide-react";
@@ -83,6 +86,14 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         tShortKey: "catalog",
       },
       {
+        href: "/data-modeller",
+        label: "Data Modeller",
+        shortLabel: "Modeller",
+        icon: Boxes,
+        tKey: "data_modeller",
+        tShortKey: "data_modeller_short",
+      },
+      {
         href: "/observations",
         label: "Collected data",
         shortLabel: "Data",
@@ -130,6 +141,14 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
           },
         ],
       },
+      {
+        href: "/vulens",
+        label: "VuLens",
+        shortLabel: "VuLens",
+        icon: ScanSearch,
+        tKey: "vulens",
+        tShortKey: "vulens_short",
+      },
     ],
   },
   {
@@ -137,6 +156,14 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
     label: "Governance",
     tKey: "governance",
     items: [
+      {
+        href: "/participate",
+        label: "Participate",
+        shortLabel: "Participate",
+        icon: MessagesSquare,
+        tKey: "participate",
+        tShortKey: "participate_short",
+      },
       {
         href: "/proposals",
         label: "Proposals",
@@ -319,21 +346,24 @@ function navItemAllowed(item: DashboardNavItem, roles: string[]): boolean {
 export function filterDashboardNavGroups(
   groups: DashboardNavGroup[],
   roles: string[],
+  hiddenHrefs: readonly string[] = [],
 ): DashboardNavGroup[] {
+  const hidden = new Set(hiddenHrefs);
+  const visible = (item: DashboardNavItem) =>
+    !hidden.has(item.href) && navItemAllowed(item, roles);
+
   return groups
     .map((group) => ({
       ...group,
       items: group.items
         .map((item) => {
-          if (!navItemAllowed(item, roles)) {
+          if (!visible(item)) {
             return null;
           }
           if (!item.children?.length) {
             return item;
           }
-          const children = item.children.filter((child) =>
-            navItemAllowed(child, roles),
-          );
+          const children = item.children.filter(visible);
           return { ...item, children };
         })
         .filter((item): item is DashboardNavItem => item != null),

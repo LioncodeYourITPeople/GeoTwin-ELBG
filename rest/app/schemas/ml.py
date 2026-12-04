@@ -146,6 +146,26 @@ class ScoreRandomForestResponse(BaseModel):
     status: str = "completed"
 
 
+class ClusterVulensRequest(BaseModel):
+    epochs: int = 200
+    pilot_cases: list[str] = Field(default_factory=lambda: ["nestos", "sandanski"])
+
+
+class VulensClusterSummary(BaseModel):
+    cluster_label: float | int | str
+    higher: list[str] = Field(default_factory=list)
+    lower: list[str] = Field(default_factory=list)
+
+
+class ClusterVulensResponse(BaseModel):
+    output_path: str
+    n_cells: int
+    n_clusters: int
+    clusters: list[VulensClusterSummary]
+    missing_sources: list[str]
+    status: str = "completed"
+
+
 class ArtifactStatusResponse(BaseModel):
     path: str
     exists: bool

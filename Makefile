@@ -1,4 +1,7 @@
 COMPOSE := docker compose
+DM_COMPOSE := docker compose -f docker-compose.data-modeller.yml
+PART_COMPOSE := docker compose -f docker-compose.participate.yml
+VULENS_COMPOSE := docker compose -f docker-compose.vulens.yml
 VENV_DIR := .venv
 PYTHON := $(VENV_DIR)/bin/python
 PIP := $(VENV_DIR)/bin/pip
@@ -523,6 +526,42 @@ keycloak.wait: ## Block until Keycloak responds on port 8080
 .PHONY: keycloak.setup
 keycloak.setup: env keycloak.wait ## Update realm/clients via Admin API (optional if import file is used)
 	$(CURDIR)/scripts/keycloak_setup
+
+.PHONY: data-modeller.up
+data-modeller.up: ## Start EU LDT Data Modeller (UI :5001, API :3010, Postgres :5435)
+	$(DM_COMPOSE) up -d --build
+
+.PHONY: data-modeller.down
+data-modeller.down: ## Stop EU LDT Data Modeller
+	$(DM_COMPOSE) stop
+
+.PHONY: data-modeller.logs
+data-modeller.logs: ## Tail EU LDT Data Modeller logs
+	$(DM_COMPOSE) logs -f dm-backend dm-frontend dm-postgres
+
+.PHONY: participate.up
+participate.up: ## Start EU LDT Participate (Decidim UI :5010)
+	$(PART_COMPOSE) up -d --build
+
+.PHONY: participate.down
+participate.down: ## Stop EU LDT Participate
+	$(PART_COMPOSE) stop
+
+.PHONY: participate.logs
+participate.logs: ## Tail EU LDT Participate logs
+	$(PART_COMPOSE) logs -f participate participate-postgres participate-redis
+
+.PHONY: vulens.up
+vulens.up: ## Start EU LDT VuLens (inference API :5020)
+	$(VULENS_COMPOSE) up -d --build
+
+.PHONY: vulens.down
+vulens.down: ## Stop EU LDT VuLens
+	$(VULENS_COMPOSE) stop
+
+.PHONY: vulens.logs
+vulens.logs: ## Tail EU LDT VuLens logs
+	$(VULENS_COMPOSE) logs -f vulens
 
 .PHONY: keycloak.roles
 keycloak.roles: env keycloak.wait ## Create GeoTwin realm roles and groups (Admin API)

@@ -24,6 +24,8 @@ services:
     image: geotwin-postgres:local
     container_name: geotwin-postgres
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-geotwin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geotwin}

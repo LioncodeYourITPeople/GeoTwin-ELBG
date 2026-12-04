@@ -18,13 +18,22 @@ from app.dependencies.database import get_async_session
 router = APIRouter(prefix="/map", tags=["map"])
 
 
+def _published_layers(layers: list) -> list:
+    """Hide VuLens until a cluster file exists."""
+    from ml.vulens.paths import clusters_path
+
+    if clusters_path().is_file():
+        return layers
+    return [layer for layer in layers if layer.id != "vulens_clusters"]
+
+
 async def list_map_layers(
     group: str | None = None,
     pilot_region: str | None = None,
     kind: str | None = None,
 ) -> dict[str, Any]:
     registry = load_map_registry()
-    layers = registry.layers
+    layers = _published_layers(registry.layers)
     if group:
         layers = [layer for layer in layers if layer.group == group]
     if pilot_region:
@@ -35,8 +44,16 @@ async def list_map_layers(
         ]
     if kind:
         layers = [layer for layer in layers if layer.kind == kind]
+    from ml.vulens.paths import clusters_path
+
+    hidden = set() if clusters_path().is_file() else {"vulens_clusters"}
+    groups = []
+    for layer_group in registry.layer_groups:
+        dumped = layer_group.model_dump()
+        dumped["layers"] = [layer_id for layer_id in dumped["layers"] if layer_id not in hidden]
+        groups.append(dumped)
     return {
-        "layer_groups": [group.model_dump() for group in registry.layer_groups],
+        "layer_groups": groups,
         "items": [layer_to_dict(layer) for layer in layers],
         "total": len(layers),
     }

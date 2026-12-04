@@ -113,6 +113,44 @@ make postgres.reset   # stop and remove persisted data volume
 make postgres.down    # stop container
 ```
 
+### EU LDT Data Modeller
+
+Sidecar for schema modelling and synthetic data. It uses its own Postgres and the Nestos Keycloak realm (`tool9`). Sandanski tokens are not accepted.
+
+```bash
+make data-modeller.up     # UI http://localhost:5001  API http://127.0.0.1:3010
+make data-modeller.logs
+make data-modeller.down
+```
+
+`KEYCLOAK_URL` must be `http://localhost:8080` so issued tokens match the issuer Keycloak advertises. Sign in as the Nestos `demo` user. The dashboard link at `/data-modeller` is shown only while the UI answers. Nothing starts this sidecar except `make data-modeller.up`.
+
+Give Docker at least 4 GB of memory. Keycloak is killed on a 2 GB Docker limit once this sidecar is running next to Scorpio.
+
+### EU LDT Participate
+
+Decidim sidecar for consultations and votes. It has its own Postgres and Redis, and signs in through both the Nestos and Sandanski realms (`geotwin-participate`).
+
+```bash
+make participate.up       # UI http://localhost:5010
+make participate.logs
+make participate.down
+```
+
+Run `make keycloak.setup` once so both realms have the client. The dashboard link at `/participate` is shown only while Decidim answers. It is not part of `make infra.up`.
+
+### EU LDT VuLens
+
+Inference sidecar for the NEVULA vulnerability model. It has no sign-in and no database. A request trains the encoder on the records you send and returns clustered GeoJSON. The dashboard job builds those records from neighbourhood cells that already have downscaling covariates, Eurostat population shares, or a facility-distance flag, then saves the clusters for the layers map.
+
+```bash
+make vulens.up            # API http://localhost:5020
+make vulens.logs
+make vulens.down
+```
+
+The dashboard link at `/vulens` is shown only while `GET /v2/health/ready` answers. It is not part of `make infra.up`. The host port is 5020 so Keycloak can keep 8080. The image is linux/amd64 because the pinned Torch wheel has no arm64 build.
+
 ### Garage
 
 S3-compatible object storage for local development.

@@ -9,6 +9,10 @@
     "map": "Map",
     "data_catalog": "Data catalog",
     "catalog": "Catalog",
+    "data_modeller": "Data Modeller",
+    "data_modeller_short": "Modeller",
+    "participate": "Participate",
+    "participate_short": "Participate",
     "collected_data": "Collected data",
     "collected_data_short": "Data",
     "machine_learning": "Machine learning",
@@ -19,6 +23,8 @@
     "what_if": "What-if",
     "sensitivity_analysis": "Sensitivity analysis",
     "sensitivity": "Sensitivity",
+    "vulens": "VuLens",
+    "vulens_short": "VuLens",
     "governance": "Governance",
     "proposals": "Proposals",
     "alerts": "Alerts",
@@ -51,6 +57,32 @@
     "all_guides": "All guides",
     "open_guide": "Read guide",
     "back_to_guides": "Back to all guides"
+  },
+  "dataModeller": {
+    "title": "Data Modeller",
+    "description": "Define schemas and generate synthetic data with the EU LDT Data Modeller. Sign in with the Nestos realm.",
+    "open": "Open Data Modeller",
+    "note": "This tool accepts Nestos tokens only. Sandanski sign-in is not supported yet."
+  },
+  "participate": {
+    "title": "Participate",
+    "description": "Consultations and votes for Nestos and Sandanski. Sign in with the municipality account you already use for GeoTwin.",
+    "signInNestos": "Sign in with Nestos",
+    "signInSandanski": "Sign in with Sandanski"
+  },
+  "vulens": {
+    "title": "VuLens",
+    "description": "Groups Nestos and Sandanski neighbourhood cells that share the same vulnerability pattern.",
+    "cluster": "Cluster neighbourhoods",
+    "running": "Clustering neighbourhoods. This trains the encoder for up to 200 epochs and can take several minutes.",
+    "results": "Clusters",
+    "higher": "Higher",
+    "lower": "Lower",
+    "missing": "Not included: {sources}",
+    "empty": "No clusters yet. Run clustering to colour the neighbourhood cells.",
+    "cells": "{count} cells in {clusters} clusters",
+    "cluster_label": "Cluster {label}",
+    "note": "The job uses elevation, roads, vegetation, nitrogen dioxide, and urban land when a downscaling grid exists, plus municipality population shares and a flag for facilities farther than 500 m. It does not fill missing indicators."
   },
   "dashboard": {
     "welcome_back": "Welcome back, {name}",

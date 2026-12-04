@@ -514,7 +514,7 @@ export function MlOpsPanel({
 
             <section className="flex min-h-0 min-w-0 flex-col border border-border bg-card shadow-sm">
               <div className="border-b border-primary/20 bg-primary/5 px-3 py-2.5">
-                <p className="text-[10px] font-medium uppercase tracking-wide text-primary/80">
+                <p className="text-[10px] font-medium uppercase tracking-wide text-primary">
                   {t("experiment")}
                 </p>
                 <h2 className="text-base font-semibold tracking-tight">
