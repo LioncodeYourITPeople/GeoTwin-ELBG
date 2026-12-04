@@ -279,6 +279,9 @@ function JobsPanelInner({
       void refreshSelected();
     }, 3_000);
     return () => window.clearInterval(interval);
+    // `jobs` is read once to skip polling a finished row. Including it would
+    // reset the interval on every status update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, loadJobResult, loadLogs]);
 
   async function onCancel(jobId: number) {
