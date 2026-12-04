@@ -72,9 +72,17 @@
   },
   "vulens": {
     "title": "VuLens",
-    "description": "Groups areas that share the same vulnerability pattern. Send census sections that already include iXX indicators, an ISV score, and a geometry.",
-    "open": "Open inference endpoint",
-    "note": "POST JSON to /v2/models/vulens/infer. Each request trains the encoder (up to 3000 epochs) and can take several minutes."
+    "description": "Groups Nestos and Sandanski neighbourhood cells that share the same vulnerability pattern.",
+    "cluster": "Cluster neighbourhoods",
+    "running": "Clustering neighbourhoods. This trains the encoder for up to 200 epochs and can take several minutes.",
+    "results": "Clusters",
+    "higher": "Higher",
+    "lower": "Lower",
+    "missing": "Not included: {sources}",
+    "empty": "No clusters yet. Run clustering to colour the neighbourhood cells.",
+    "cells": "{count} cells in {clusters} clusters",
+    "cluster_label": "Cluster {label}",
+    "note": "The job uses elevation, roads, vegetation, nitrogen dioxide, and urban land when a downscaling grid exists, plus municipality population shares and a flag for facilities farther than 500 m. It does not fill missing indicators."
   },
   "dashboard": {
     "welcome_back": "Welcome back, {name}",

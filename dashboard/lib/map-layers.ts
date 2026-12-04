@@ -25,8 +25,54 @@ export const VECTOR_LAYER_GEOMETRY: Record<string, MapGeometryKind> = {
   nestos_admin_boundaries: "polygon",
   sandanski_admin_boundaries: "polygon",
   poi_vulnerability: "point",
+  vulens_clusters: "polygon",
   aq_observations: "point",
 };
+
+const VULENS_CLUSTER_COLORS = [
+  "#e03131",
+  "#f76707",
+  "#f59f00",
+  "#74b816",
+  "#0ca678",
+  "#1098ad",
+  "#1c7ed6",
+  "#7048e8",
+  "#ae3ec9",
+  "#d6336c",
+  "#868e96",
+];
+
+export function vulensClusterColor(label: string | number): string {
+  const index = Number(label);
+  if (!Number.isFinite(index) || index < 0) {
+    return VULENS_CLUSTER_COLORS[VULENS_CLUSTER_COLORS.length - 1];
+  }
+  return VULENS_CLUSTER_COLORS[index % VULENS_CLUSTER_COLORS.length];
+}
+
+export function vulensClusterFillPaint(): Record<string, unknown> {
+  const expression: unknown[] = [
+    "match",
+    ["to-string", ["get", "cluster_label"]],
+  ];
+  VULENS_CLUSTER_COLORS.forEach((color, index) => {
+    expression.push(String(index), color);
+  });
+  expression.push(VULENS_CLUSTER_COLORS[VULENS_CLUSTER_COLORS.length - 1]);
+  return {
+    "fill-color": expression,
+    "fill-opacity": 0.55,
+  };
+}
+
+export function vulensClusterLinePaint(): Record<string, unknown> {
+  return {
+    "line-color": "#212529",
+    "line-width": 0.4,
+    "line-opacity": 0.35,
+  };
+}
 
 export const REFERENCE_VECTOR_LAYERS = [
   "nestos_admin_boundaries",

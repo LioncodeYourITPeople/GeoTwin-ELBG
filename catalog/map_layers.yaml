@@ -56,6 +56,13 @@ layers:
     filter:
       entity_type: PointOfInterest
     style: poi_vulnerability
+  - id: vulens_clusters
+    title: VuLens neighbourhood clusters
+    kind: vector_reference
+    group: vulnerability
+    source: vulens_geojson
+    geometry: polygon
+    style: vulens_clusters
   - id: aq_observations
     title: Air quality observations
     kind: vector_points
@@ -107,3 +114,8 @@ layer_groups:
       - sentinel_no2_nestos
       - sentinel_lst_nestos
       - aq_observations
+  - id: vulnerability
+    title: Vulnerability
+    layers:
+      - poi_vulnerability
+      - vulens_clusters

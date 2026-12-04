@@ -141,7 +141,7 @@ Run `make keycloak.setup` once so both realms have the client. The dashboard lin
 
 ### EU LDT VuLens
 
-Inference sidecar for the NEVULA vulnerability model. It has no sign-in and no database. A request trains the encoder on the records you send and returns clustered GeoJSON. Those records must already carry `iXX` indicators, an `isv` score, and a geometry.
+Inference sidecar for the NEVULA vulnerability model. It has no sign-in and no database. A request trains the encoder on the records you send and returns clustered GeoJSON. The dashboard job builds those records from neighbourhood cells that already have downscaling covariates, Eurostat population shares, or a facility-distance flag, then saves the clusters for the layers map.
 
 ```bash
 make vulens.up            # API http://localhost:5020

@@ -39,7 +39,7 @@ import {
   vectorLayerGeometry,
   type ReferenceOverlayKind,
 } from "@/lib/map-layers";
-import type { MapLayerItem } from "@/lib/map-layer-types";
+import type { MapLayerItem, MapLayerListResponse } from "@/lib/map-layer-types";
 import { cn } from "@/lib/utils";
 import { LINK_HIGHLIGHT, SELECTED_LIST_ITEM } from "@/lib/theme-highlights";
 
@@ -452,6 +452,7 @@ export function LayersMapPanel({
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [showRasterOverlay, setShowRasterOverlay] = useState(true);
   const [showVulnerabilityWfs, setShowVulnerabilityWfs] = useState(true);
+  const [vulensPublished, setVulensPublished] = useState(false);
   const [showAqWfs, setShowAqWfs] = useState(false);
   const [showAqHeatmap, setShowAqHeatmap] = useState(false);
   const [rasterOpacity, setRasterOpacity] = useState(0.8);
@@ -465,6 +466,28 @@ export function LayersMapPanel({
   const [loading, setLoading] = useState(initialLayers.length === 0);
   const [error, setError] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState("layers");
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/open/map/layers", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: MapLayerListResponse | null) => {
+        if (cancelled || !payload) {
+          return;
+        }
+        setVulensPublished(
+          payload.items.some((item) => item.id === "vulens_clusters"),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setVulensPublished(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filteredLayers = useMemo(() => {
     return layers.filter((layer) => {
@@ -552,6 +575,13 @@ export function LayersMapPanel({
         geometry: "point",
         visible: true,
       });
+      if (vulensPublished) {
+        overlays.push({
+          layerId: "vulens_clusters",
+          geometry: "polygon",
+          visible: true,
+        });
+      }
     }
     if (showAqWfs) {
       overlays.push({
@@ -572,6 +602,7 @@ export function LayersMapPanel({
     showLanduse,
     showRoads,
     showVulnerabilityWfs,
+    vulensPublished,
   ]);
 
   const rasterTileOverlay = useMemo((): RasterTileOverlayState | null => {

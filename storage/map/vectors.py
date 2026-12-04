@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from geoalchemy2.shape import to_shape
@@ -23,6 +24,18 @@ from map.facility_alerts import (
 )
 
 MAX_FEATURES = 10_000
+
+
+def _vulens_clusters_geojson() -> dict[str, Any]:
+    from ml.vulens.paths import clusters_path
+
+    path = clusters_path()
+    if not path.is_file():
+        raise KeyError("VuLens clusters have not been built")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("VuLens clusters file is not a GeoJSON object")
+    return payload
 
 _TABLE_MODELS = {
     "reference_osm_roads": ReferenceOsmRoad,
@@ -65,6 +78,8 @@ async def fetch_vector_geojson(
     layer = get_map_layer(layer_id)
     if layer is None:
         raise KeyError(f"Unknown map layer: {layer_id}")
+    if layer.source == "vulens_geojson":
+        return _vulens_clusters_geojson()
     if layer.kind not in ("vector_reference", "vector_points"):
         raise ValueError(f"Layer {layer_id} is not a vector layer")
     if not layer.source:

@@ -57,6 +57,8 @@ from app.schemas.ml import (
     BacktestLstmResponse,
     BuildDatasetRequest,
     BuildDatasetResponse,
+    ClusterVulensRequest,
+    ClusterVulensResponse,
     EvaluateLstmResponse,
     EvaluateRandomForestResponse,
     InferenceRunDetailResponse,
@@ -159,6 +161,13 @@ _ML_JOBS: tuple[MlJobInfo, ...] = (
         description="Score risk levels and export red_zones.geojson for high-risk alerts",
         method="POST",
         path="/api/ml/models/random-forest/score",
+    ),
+    MlJobInfo(
+        id="cluster-vulens",
+        name="Cluster neighbourhoods with VuLens",
+        description="Send neighbourhood cells to VuLens and save the cluster GeoJSON",
+        method="POST",
+        path="/api/ml/models/vulens/cluster",
     ),
     MlJobInfo(
         id="run-inference",
@@ -533,6 +542,50 @@ async def random_forest_model_status(
     _user: Annotated[User, Depends(RequireAuthenticated)],
 ) -> ArtifactStatusResponse:
     return _artifact_status(random_forest_model_dir() / "metrics.json")
+
+
+def _run_cluster_vulens(request: ClusterVulensRequest) -> ClusterVulensResponse:
+    from ml.vulens.client import VulensUnavailable
+    from ml.vulens.records import VulensInputError
+    from ml.vulens.run import run_vulens_clustering
+
+    try:
+        result = run_vulens_clustering(
+            pilot_cases=tuple(request.pilot_cases),
+            epochs=request.epochs,
+        )
+    except VulensInputError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except VulensUnavailable as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    result["output_path"] = relative_path(result["output_path"])
+    return ClusterVulensResponse.model_validate(result)
+
+
+@router.post("/models/vulens/cluster")
+async def cluster_vulens_model(
+    request: ClusterVulensRequest,
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+    sync: bool = Query(False, description="Block until complete (tests/CLI)"),
+) -> ClusterVulensResponse | JobEnqueueResponse:
+    if sync:
+        return await _run_in_thread(_run_cluster_vulens, request)
+    return await _enqueue_ml("cluster-vulens", request.model_dump(mode="json"))
+
+
+@router.get("/models/vulens/clusters")
+async def read_vulens_clusters(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> dict[str, Any]:
+    from ml.vulens.paths import clusters_path
+
+    path = clusters_path()
+    if not path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No VuLens clusters yet",
+        )
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _ml_run_to_response(
