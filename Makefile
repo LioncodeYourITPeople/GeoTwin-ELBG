@@ -1,6 +1,7 @@
 COMPOSE := docker compose
 DM_COMPOSE := docker compose -f docker-compose.data-modeller.yml
 PART_COMPOSE := docker compose -f docker-compose.participate.yml
+VULENS_COMPOSE := docker compose -f docker-compose.vulens.yml
 VENV_DIR := .venv
 PYTHON := $(VENV_DIR)/bin/python
 PIP := $(VENV_DIR)/bin/pip
@@ -549,6 +550,18 @@ participate.down: ## Stop EU LDT Participate
 .PHONY: participate.logs
 participate.logs: ## Tail EU LDT Participate logs
 	$(PART_COMPOSE) logs -f participate participate-postgres participate-redis
+
+.PHONY: vulens.up
+vulens.up: ## Start EU LDT VuLens (inference API :5020)
+	$(VULENS_COMPOSE) up -d --build
+
+.PHONY: vulens.down
+vulens.down: ## Stop EU LDT VuLens
+	$(VULENS_COMPOSE) stop
+
+.PHONY: vulens.logs
+vulens.logs: ## Tail EU LDT VuLens logs
+	$(VULENS_COMPOSE) logs -f vulens
 
 .PHONY: keycloak.roles
 keycloak.roles: env keycloak.wait ## Create GeoTwin realm roles and groups (Admin API)

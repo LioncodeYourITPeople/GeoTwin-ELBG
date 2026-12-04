@@ -23,6 +23,8 @@
     "what_if": "Какво-ако",
     "sensitivity_analysis": "Анализ на чувствителността",
     "sensitivity": "Чувствителност",
+    "vulens": "VuLens",
+    "vulens_short": "VuLens",
     "governance": "Управление",
     "proposals": "Предложения",
     "alerts": "Сигнали",
@@ -67,6 +69,12 @@
     "description": "Консултации и гласуване за Нестос и Сандански. Влезте с общинския акаунт, който вече използвате в GeoTwin.",
     "signInNestos": "Вход с Nestos",
     "signInSandanski": "Вход със Sandanski"
+  },
+  "vulens": {
+    "title": "VuLens",
+    "description": "Групира райони с еднакъв модел на уязвимост. Изпратете преброителни секции, които вече имат показатели iXX, оценка ISV и геометрия.",
+    "open": "Отвори крайната точка за извод",
+    "note": "POST JSON към /v2/models/vulens/infer. Всяка заявка обучава енкодера (до 3000 епохи) и може да отнеме няколко минути."
   },
   "dashboard": {
     "welcome_back": "Добре дошли отново, {name}",

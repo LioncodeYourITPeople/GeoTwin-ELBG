@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   TriangleAlert,
   MessagesSquare,
+  ScanSearch,
   Users,
   Wrench,
 } from "lucide-react";
@@ -139,6 +140,14 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
             tShortKey: "sensitivity",
           },
         ],
+      },
+      {
+        href: "/vulens",
+        label: "VuLens",
+        shortLabel: "VuLens",
+        icon: ScanSearch,
+        tKey: "vulens",
+        tShortKey: "vulens_short",
       },
     ],
   },

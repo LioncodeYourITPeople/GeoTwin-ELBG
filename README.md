@@ -139,6 +139,18 @@ make participate.down
 
 Run `make keycloak.setup` once so both realms have the client. The dashboard link at `/participate` is shown only while Decidim answers. It is not part of `make infra.up`.
 
+### EU LDT VuLens
+
+Inference sidecar for the NEVULA vulnerability model. It has no sign-in and no database. A request trains the encoder on the records you send and returns clustered GeoJSON. Those records must already carry `iXX` indicators, an `isv` score, and a geometry.
+
+```bash
+make vulens.up            # API http://localhost:5020
+make vulens.logs
+make vulens.down
+```
+
+The dashboard link at `/vulens` is shown only while `GET /v2/health/ready` answers. It is not part of `make infra.up`. The host port is 5020 so Keycloak can keep 8080. The image is linux/amd64 because the pinned Torch wheel has no arm64 build.
+
 ### Garage
 
 S3-compatible object storage for local development.

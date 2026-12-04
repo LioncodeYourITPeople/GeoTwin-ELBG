@@ -23,6 +23,8 @@
     "what_if": "What-if",
     "sensitivity_analysis": "Ανάλυση ευαισθησίας",
     "sensitivity": "Ευαισθησία",
+    "vulens": "VuLens",
+    "vulens_short": "VuLens",
     "governance": "Διακυβέρνηση",
     "proposals": "Προτάσεις",
     "alerts": "Ειδοποιήσεις",
@@ -67,6 +69,12 @@
     "description": "Διαβουλεύσεις και ψηφοφορίες για τον Νέστο και το Σαντάνσκι. Συνδεθείτε με τον λογαριασμό του δήμου που ήδη χρησιμοποιείτε στο GeoTwin.",
     "signInNestos": "Σύνδεση με Nestos",
     "signInSandanski": "Σύνδεση με Sandanski"
+  },
+  "vulens": {
+    "title": "VuLens",
+    "description": "Ομαδοποιεί περιοχές με το ίδιο μοτίβο ευαλωτότητας. Στείλτε τμήματα απογραφής που έχουν ήδη δείκτες iXX, βαθμό ISV και γεωμετρία.",
+    "open": "Άνοιγμα σημείου συμπερασμού",
+    "note": "POST JSON στο /v2/models/vulens/infer. Κάθε αίτημα εκπαιδεύει τον κωδικοποιητή (έως 3000 εποχές) και μπορεί να διαρκέσει αρκετά λεπτά."
   },
   "dashboard": {
     "welcome_back": "Καλωσήρθες, {name}",

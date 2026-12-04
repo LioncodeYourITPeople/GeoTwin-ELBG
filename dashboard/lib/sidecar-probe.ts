@@ -14,6 +14,12 @@ export function participateUrl(): string {
   ).replace(/\/$/, "");
 }
 
+export function vulensUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_VULENS_URL ?? "http://localhost:5020"
+  ).replace(/\/$/, "");
+}
+
 /** True when the sidecar answers. A redirect still counts as up. */
 export async function probeHttp(url: string): Promise<boolean> {
   const controller = new AbortController();
@@ -34,12 +40,14 @@ export async function probeHttp(url: string): Promise<boolean> {
 }
 
 export async function hiddenSidecarHrefs(): Promise<string[]> {
-  const [modellerUp, participateUp] = await Promise.all([
+  const [modellerUp, participateUp, vulensUp] = await Promise.all([
     probeHttp(dataModellerUrl()),
     probeHttp(participateUrl()),
+    probeHttp(`${vulensUrl()}/v2/health/ready`),
   ]);
   const hidden: string[] = [];
   if (!modellerUp) hidden.push("/data-modeller");
   if (!participateUp) hidden.push("/participate");
+  if (!vulensUp) hidden.push("/vulens");
   return hidden;
 }

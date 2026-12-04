@@ -23,6 +23,8 @@
     "what_if": "What-if",
     "sensitivity_analysis": "Sensitivity analysis",
     "sensitivity": "Sensitivity",
+    "vulens": "VuLens",
+    "vulens_short": "VuLens",
     "governance": "Governance",
     "proposals": "Proposals",
     "alerts": "Alerts",
@@ -67,6 +69,12 @@
     "description": "Consultations and votes for Nestos and Sandanski. Sign in with the municipality account you already use for GeoTwin.",
     "signInNestos": "Sign in with Nestos",
     "signInSandanski": "Sign in with Sandanski"
+  },
+  "vulens": {
+    "title": "VuLens",
+    "description": "Groups areas that share the same vulnerability pattern. Send census sections that already include iXX indicators, an ISV score, and a geometry.",
+    "open": "Open inference endpoint",
+    "note": "POST JSON to /v2/models/vulens/infer. Each request trains the encoder (up to 3000 epochs) and can take several minutes."
   },
   "dashboard": {
     "welcome_back": "Welcome back, {name}",
