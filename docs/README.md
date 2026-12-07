@@ -61,6 +61,7 @@ docs/
 | Folder | Contents |
 | --- | --- |
 | [ml/](ml/README.md) | Forecast, risk, what-if, fairness, downscaling |
+| [marketplace/](marketplace/Listing.md) | LDT Toolbox Marketplace listing and KServe models |
 | [ingestion/](ingestion/README.md) | Pipeline architecture; NiFi mapping |
 | [smart-data-models/](smart-data-models/README.md) | AirQualityObserved, WeatherObserved, POI |
 

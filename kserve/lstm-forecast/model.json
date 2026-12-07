@@ -1,0 +1,9 @@
+{
+  "model_name": "lstm-forecast",
+  "kind": "torchscript",
+  "image_name": "geotwin-lstm-forecast",
+  "framework": "pytorch",
+  "framework_version": ">=2.2",
+  "licence": "EUPL-1.2",
+  "endpoint": "/v2/models/lstm-forecast/infer"
+}

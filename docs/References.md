@@ -79,4 +79,5 @@ External standards, tools, and programme resources referenced by GeoTwin documen
 - [Urban Planning Vulnerability Mitigation](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solution/urban-planning-vulnerability-mitigation)
 - [Data Platform](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solution/eu-ldt-data-platform)
 - [Marketplace](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solution/eu-ldt-marketplace)
+- [GeoTwin Marketplace listing](marketplace/Listing.md)
 - [Participate](https://interoperable-europe.ec.europa.eu/collection/ldttoolbox/solution/eu-ldt-participate)

@@ -1,0 +1,9 @@
+{
+  "model_name": "random-forest-risk",
+  "kind": "classifier",
+  "image_name": "geotwin-random-forest-risk",
+  "framework": "scikit-learn",
+  "framework_version": ">=1.5",
+  "licence": "EUPL-1.2",
+  "endpoint": "/v2/models/random-forest-risk/infer"
+}

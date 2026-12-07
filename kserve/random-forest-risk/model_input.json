@@ -1,0 +1,16 @@
+{
+  "id": "geotwin-random-forest-risk-sample",
+  "inputs": [
+    {
+      "name": "records",
+      "shape": [
+        2
+      ],
+      "datatype": "BYTES",
+      "data": [
+        "{\"temperature\": 18.5, \"relative_humidity\": 62.0, \"wind_speed\": 3.1, \"hour_sin\": 0.0, \"hour_cos\": 1.0}",
+        "{\"temperature\": 27.0, \"relative_humidity\": 40.0, \"wind_speed\": 1.2, \"hour_sin\": 1.0, \"hour_cos\": 0.0}"
+      ]
+    }
+  ]
+}

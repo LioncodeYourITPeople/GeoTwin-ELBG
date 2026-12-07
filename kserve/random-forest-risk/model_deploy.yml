@@ -1,0 +1,22 @@
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  annotations:
+    sidecar.istio.io/inject: "false"
+  name: random-forest-risk
+spec:
+  predictor:
+    containers:
+      - name: kserve-container
+        image: ain-registry-int.ldttoolbox.app/user1/ai-models-registry/geotwin-random-forest-risk:v1
+        env:
+          - name: MODEL_NAME
+            value: random-forest-risk
+        resources:
+          requests:
+            cpu: "1"
+            memory: 512Mi
+          limits:
+            cpu: "2"
+            memory: 1Gi
+    timeout: 600

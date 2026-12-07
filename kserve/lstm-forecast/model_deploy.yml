@@ -1,0 +1,22 @@
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  annotations:
+    sidecar.istio.io/inject: "false"
+  name: lstm-forecast
+spec:
+  predictor:
+    containers:
+      - name: kserve-container
+        image: ain-registry-int.ldttoolbox.app/user1/ai-models-registry/geotwin-lstm-forecast:v1
+        env:
+          - name: MODEL_NAME
+            value: lstm-forecast
+        resources:
+          requests:
+            cpu: "1"
+            memory: 1Gi
+          limits:
+            cpu: "2"
+            memory: 2Gi
+    timeout: 600
