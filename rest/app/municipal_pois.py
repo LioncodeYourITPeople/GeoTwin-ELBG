@@ -10,11 +10,14 @@ from broker.exceptions import BrokerError
 from broker.extensions import FacilityType
 from broker.historization import list_latest_entity_payloads, record_entity_observation
 from broker.municipal_poi import (
+    MunicipalPoiCsvError,
     MunicipalPoiError,
     build_municipal_poi_entity,
     entity_matches_allowed_pilots,
     is_municipal_managed_entity,
     municipal_poi_summary,
+    parse_facility_type,
+    parse_municipal_poi_csv,
     resolve_entity_id,
 )
 from broker.schemas import EntityQuery
@@ -92,10 +95,7 @@ class MunicipalPoiServiceError(RuntimeError):
 
 
 def _facility_type(raw: str) -> FacilityType:
-    try:
-        return FacilityType(raw.strip().lower())
-    except ValueError as exc:
-        raise MunicipalPoiError(f"Invalid facility_type: {raw}") from exc
+    return parse_facility_type(raw)
 
 
 def _home_pilot_scope(user: User) -> tuple[str, ...]:
@@ -183,6 +183,53 @@ async def create_municipal_poi(
     await record_entity_observation(session, entity, source=MUNICIPAL_UI_SOURCE, replace_existing=True)
     await upsert_entity_location(session, entity)
     return municipal_poi_summary(entity)
+
+
+async def import_municipal_pois_from_csv(
+    session: AsyncSession,
+    user: User,
+    csv_text: str,
+) -> dict[str, Any]:
+    try:
+        parsed_rows = parse_municipal_poi_csv(csv_text)
+    except MunicipalPoiCsvError as exc:
+        raise MunicipalPoiError(str(exc)) from exc
+
+    rows: list[dict[str, Any]] = []
+    created = 0
+    failed = 0
+    for row in parsed_rows:
+        try:
+            summary = await create_municipal_poi(
+                session,
+                user,
+                name=row.name,
+                facility_type=row.facility_type,
+                longitude=row.longitude,
+                latitude=row.latitude,
+            )
+            created += 1
+            rows.append(
+                {
+                    "line": row.line,
+                    "name": row.name,
+                    "status": "created",
+                    "entity_id": summary["entity_id"],
+                    "error": None,
+                },
+            )
+        except (MunicipalPoiError, MunicipalPoiServiceError) as exc:
+            failed += 1
+            rows.append(
+                {
+                    "line": row.line,
+                    "name": row.name,
+                    "status": "failed",
+                    "entity_id": None,
+                    "error": str(exc),
+                },
+            )
+    return {"created": created, "failed": failed, "rows": rows}
 
 
 async def update_municipal_poi(

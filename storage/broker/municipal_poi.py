@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 from auth.models import User
 from auth.pilot_scope import allowed_pilot_cases, municipality_label, pilot_in_scope
 from broker.context import ENTITY_TYPE_POINT_OF_INTEREST
-from broker.extensions import CountryCode, DataSource, FacilityType, PilotCase
+from broker.extensions import (
+    CountryCode,
+    DataSource,
+    FacilityType,
+    PilotCase,
+    facility_type_allowed_label,
+)
 from broker.ngsi_attrs import ngsi_property_value
 from broker.scorpio_location_sync import coords_from_entity, pilot_region_for_point
 from broker.smart_models import build_point_of_interest, is_municipal_poi_entity_id, municipal_poi_entity_id
@@ -19,6 +28,138 @@ from sources.pilot_regions import PILOT_REGIONS
 
 class MunicipalPoiError(ValueError):
     """Invalid municipal POI input or state."""
+
+
+class MunicipalPoiCsvError(ValueError):
+    """Invalid municipal POI CSV upload."""
+
+
+MUNICIPAL_POI_CSV_MAX_ROWS = 500
+
+_CSV_HEADER_ALIASES: dict[str, frozenset[str]] = {
+    "name": frozenset({"name", "facility_name", "facility name"}),
+    "facility_type": frozenset(
+        {"facility_type", "facilitytype", "facility type", "type"},
+    ),
+    "longitude": frozenset({"longitude", "lon", "lng", "long"}),
+    "latitude": frozenset({"latitude", "lat"}),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class MunicipalPoiCsvRow:
+    line: int
+    name: str
+    facility_type: str
+    longitude: float
+    latitude: float
+
+
+def parse_facility_type(raw: str) -> FacilityType:
+    """Validate and normalize a facility type string."""
+    try:
+        return FacilityType(raw.strip().lower())
+    except ValueError as exc:
+        raise MunicipalPoiError(
+            f"Invalid facility_type: {raw!r}. Allowed values: {facility_type_allowed_label()}",
+        ) from exc
+
+
+def _parse_csv_facility_type(line_no: int, raw: str) -> FacilityType:
+    try:
+        return FacilityType(raw.strip().lower())
+    except ValueError as exc:
+        raise MunicipalPoiCsvError(
+            "Line "
+            f"{line_no}: invalid facility_type {raw!r}; "
+            f"allowed values: {facility_type_allowed_label()}",
+        ) from exc
+
+
+def _normalize_csv_header(label: str) -> str | None:
+    normalized = label.strip().lower().replace(" ", "_")
+    for canonical, aliases in _CSV_HEADER_ALIASES.items():
+        if normalized in aliases:
+            return canonical
+    return None
+
+
+def parse_municipal_poi_csv(text: str) -> list[MunicipalPoiCsvRow]:
+    """Parse facility rows from CSV (header required)."""
+    if not text.strip():
+        raise MunicipalPoiCsvError("CSV file is empty")
+
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+    if not reader.fieldnames:
+        raise MunicipalPoiCsvError("CSV header row is required")
+
+    column_map: dict[str, str] = {}
+    for header in reader.fieldnames:
+        if header is None:
+            continue
+        canonical = _normalize_csv_header(header)
+        if canonical and canonical not in column_map:
+            column_map[canonical] = header
+
+    missing = [key for key in _CSV_HEADER_ALIASES if key not in column_map]
+    if missing:
+        raise MunicipalPoiCsvError(
+            "CSV must include columns: name, facility_type, longitude, latitude",
+        )
+
+    rows: list[MunicipalPoiCsvRow] = []
+    for line_no, raw in enumerate(reader, start=2):
+        if len(rows) >= MUNICIPAL_POI_CSV_MAX_ROWS:
+            raise MunicipalPoiCsvError(
+                f"CSV exceeds the maximum of {MUNICIPAL_POI_CSV_MAX_ROWS} data rows",
+            )
+        if not raw or not any((value or "").strip() for value in raw.values()):
+            continue
+
+        name = (raw.get(column_map["name"]) or "").strip()
+        facility_raw = (raw.get(column_map["facility_type"]) or "").strip()
+        lon_raw = (raw.get(column_map["longitude"]) or "").strip()
+        lat_raw = (raw.get(column_map["latitude"]) or "").strip()
+
+        if name.startswith("#"):
+            continue
+        if not name:
+            raise MunicipalPoiCsvError(f"Line {line_no}: name is required")
+        if not facility_raw:
+            raise MunicipalPoiCsvError(
+                f"Line {line_no}: facility_type is required "
+                f"(allowed: {facility_type_allowed_label()})",
+            )
+        facility = _parse_csv_facility_type(line_no, facility_raw)
+        try:
+            longitude = float(lon_raw)
+            latitude = float(lat_raw)
+        except ValueError as exc:
+            raise MunicipalPoiCsvError(
+                f"Line {line_no}: longitude and latitude must be numbers",
+            ) from exc
+        if not -180 <= longitude <= 180:
+            raise MunicipalPoiCsvError(
+                f"Line {line_no}: longitude must be between -180 and 180",
+            )
+        if not -90 <= latitude <= 90:
+            raise MunicipalPoiCsvError(
+                f"Line {line_no}: latitude must be between -90 and 90",
+            )
+
+        rows.append(
+            MunicipalPoiCsvRow(
+                line=line_no,
+                name=name,
+                facility_type=facility.value,
+                longitude=longitude,
+                latitude=latitude,
+            ),
+        )
+
+    if not rows:
+        raise MunicipalPoiCsvError("CSV contains no data rows")
+    return rows
 
 
 def is_municipal_managed_entity(entity: dict[str, Any]) -> bool:

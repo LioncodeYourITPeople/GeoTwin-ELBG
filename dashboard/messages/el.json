@@ -1125,7 +1125,15 @@
     "facility_hospital": "Νοσοκομείο",
     "facility_care_home": "Μονάδα φροντίδας",
     "facility_park": "Πάρκο",
-    "facility_monitoring_station": "Σταθμός παρακολούθησης"
+    "facility_monitoring_station": "Σταθμός παρακολούθησης",
+    "import_title": "Μαζική εισαγωγή (CSV)",
+    "import_description": "Ανεβάστε πολλές εγκαταστάσεις μαζί. Οι συντεταγμένες πρέπει να είναι εντός ορίων του πιλότου σας.",
+    "import_columns": "Υποχρεωτικές στήλες: name, facility_type, longitude, latitude. Το facility_type πρέπει να είναι ένα από: {types}.",
+    "download_template": "Λήψη προτύπου",
+    "import_csv": "Ανέβασμα CSV",
+    "import_failed": "Αποτυχία εισαγωγής CSV",
+    "import_summary": "Ολοκληρώθηκε: {created} δημιουργήθηκαν, {failed} απέτυχαν.",
+    "import_row_failed": "Αποτυχία γραμμής"
   },
   "sharing": {
     "page_title": "Διαμοιρασμός δεδομένων",

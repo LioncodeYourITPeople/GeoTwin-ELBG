@@ -1125,7 +1125,15 @@
     "facility_hospital": "Болница",
     "facility_care_home": "Дом за възрастни",
     "facility_park": "Парк",
-    "facility_monitoring_station": "Станция за мониторинг"
+    "facility_monitoring_station": "Станция за мониторинг",
+    "import_title": "Масов импорт (CSV)",
+    "import_description": "Качете много обекти наведнъж. Координатите трябва да са в границите на вашия пилот.",
+    "import_columns": "Задължителни колони: name, facility_type, longitude, latitude. facility_type трябва да е един от: {types}.",
+    "download_template": "Изтегли шаблон",
+    "import_csv": "Качи CSV",
+    "import_failed": "Неуспешен импорт на CSV",
+    "import_summary": "Готово: {created} създадени, {failed} неуспешни.",
+    "import_row_failed": "Неуспешен ред"
   },
   "sharing": {
     "page_title": "Споделяне на данни",

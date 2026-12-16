@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
@@ -14,11 +14,13 @@ from app.municipal_pois import (
     create_municipal_poi,
     delete_municipal_poi,
     get_municipal_poi,
+    import_municipal_pois_from_csv,
     list_municipal_pois,
     update_municipal_poi,
 )
 from app.schemas.municipal_pois import (
     CreateMunicipalPoiBody,
+    MunicipalPoiImportResponse,
     MunicipalPoiItem,
     MunicipalPoiListResponse,
     MunicipalPoiMutationResponse,
@@ -26,6 +28,8 @@ from app.schemas.municipal_pois import (
 )
 
 router = APIRouter(prefix="/municipal/pois", tags=["municipal-pois"])
+
+_MUNICIPAL_CSV_MAX_BYTES = 1_000_000
 
 
 def _http_error(exc: MunicipalPoiError | MunicipalPoiServiceError) -> HTTPException:
@@ -85,6 +89,32 @@ async def post_municipal_poi(
     except (MunicipalPoiError, MunicipalPoiServiceError) as exc:
         raise _http_error(exc) from exc
     return MunicipalPoiItem(**row)
+
+
+@router.post("/import", response_model=MunicipalPoiImportResponse)
+async def import_municipal_pois_csv(
+    user: Annotated[User, Depends(RequireOperator)],
+    session: AsyncSession = Depends(get_async_session),
+    file: UploadFile = File(...),
+) -> MunicipalPoiImportResponse:
+    raw = await file.read(_MUNICIPAL_CSV_MAX_BYTES + 1)
+    if len(raw) > _MUNICIPAL_CSV_MAX_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CSV file exceeds 1 MB limit",
+        )
+    try:
+        csv_text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CSV must be UTF-8 encoded",
+        ) from exc
+    try:
+        result = await import_municipal_pois_from_csv(session, user, csv_text)
+    except (MunicipalPoiError, MunicipalPoiServiceError) as exc:
+        raise _http_error(exc) from exc
+    return MunicipalPoiImportResponse(**result)
 
 
 @router.patch("/{reference:path}", response_model=MunicipalPoiItem)

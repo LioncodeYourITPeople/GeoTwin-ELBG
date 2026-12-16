@@ -11,12 +11,14 @@ from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE
 from auth.models import User
 from broker.extensions import DataSource, FacilityType
 from broker.municipal_poi import (
+    MunicipalPoiCsvError,
     assert_coordinates_in_pilot,
     assert_user_pilot,
     build_municipal_poi_entity,
     entity_matches_allowed_pilots,
     is_municipal_managed_entity,
     municipal_poi_summary,
+    parse_municipal_poi_csv,
     pilot_case_from_entity,
 )
 from broker.smart_models import is_municipal_poi_entity_id
@@ -42,6 +44,39 @@ def _user(
         roles=frozenset(roles),
         claims=claims,
     )
+
+
+def test_parse_municipal_poi_csv_accepts_header_aliases() -> None:
+    csv_text = "facility name,type,lon,lat\nAlpha school,school,24.7,41.13\n"
+    rows = parse_municipal_poi_csv(csv_text)
+    assert len(rows) == 1
+    assert rows[0].name == "Alpha school"
+    assert rows[0].facility_type == "school"
+    assert rows[0].line == 2
+
+
+def test_parse_municipal_poi_csv_rejects_missing_columns() -> None:
+    with pytest.raises(MunicipalPoiCsvError, match="must include columns"):
+        parse_municipal_poi_csv("name,longitude,latitude\nx,1,2\n")
+
+
+def test_parse_municipal_poi_csv_rejects_invalid_facility_type() -> None:
+    csv_text = "name,facility_type,longitude,latitude\nBad,chapel,24.7,41.13\n"
+    with pytest.raises(MunicipalPoiCsvError, match="invalid facility_type") as exc:
+        parse_municipal_poi_csv(csv_text)
+    assert "school" in str(exc.value)
+    assert "hospital" in str(exc.value)
+
+
+def test_parse_municipal_poi_csv_skips_comment_rows() -> None:
+    csv_text = (
+        "name,facility_type,longitude,latitude\n"
+        "# notes only,school,24.7,41.13\n"
+        "Real school,school,24.7,41.13\n"
+    )
+    rows = parse_municipal_poi_csv(csv_text)
+    assert len(rows) == 1
+    assert rows[0].name == "Real school"
 
 
 def test_municipal_poi_entity_id_uses_geotwin_municipal_prefix() -> None:
@@ -96,6 +131,56 @@ def test_is_municipal_managed_rejects_pipeline_poi_without_marker() -> None:
 async def _mock_session():
     session = AsyncMock()
     yield session
+
+
+def test_import_municipal_pois_csv_endpoint() -> None:
+    user = _user(ROLE_MUNICIPAL_EMPLOYEE, pilot_case="nestos")
+    csv_body = "name,facility_type,longitude,latitude\nImport school,school,24.7,41.13\n"
+
+    def override_user() -> User:
+        return user
+
+    app.dependency_overrides[RequireOperator] = override_user
+    app.dependency_overrides[get_async_session] = _mock_session
+    try:
+        summary = municipal_poi_summary(
+            build_municipal_poi_entity(
+                pilot_case="nestos",
+                name="Import school",
+                facility_type=FacilityType.SCHOOL,
+                longitude=NESTOS_LON,
+                latitude=NESTOS_LAT,
+            ),
+        )
+        with patch(
+            "app.municipal_pois.import_municipal_pois_from_csv",
+            AsyncMock(
+                return_value={
+                    "created": 1,
+                    "failed": 0,
+                    "rows": [
+                        {
+                            "line": 2,
+                            "name": "Import school",
+                            "status": "created",
+                            "entity_id": summary["entity_id"],
+                            "error": None,
+                        },
+                    ],
+                },
+            ),
+        ):
+            client = TestClient(app)
+            response = client.post(
+                "/api/municipal/pois/import",
+                files={"file": ("facilities.csv", csv_body, "text/csv")},
+            )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["created"] == 1
+        assert payload["failed"] == 0
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_get_municipal_pois_uses_historization_payloads() -> None:

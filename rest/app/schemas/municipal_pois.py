@@ -37,3 +37,17 @@ class UpdateMunicipalPoiBody(BaseModel):
 class MunicipalPoiMutationResponse(BaseModel):
     entity_id: str
     status: str
+
+
+class MunicipalPoiImportRowResult(BaseModel):
+    line: int
+    name: str | None = None
+    status: str
+    entity_id: str | None = None
+    error: str | None = None
+
+
+class MunicipalPoiImportResponse(BaseModel):
+    created: int
+    failed: int
+    rows: list[MunicipalPoiImportRowResult]

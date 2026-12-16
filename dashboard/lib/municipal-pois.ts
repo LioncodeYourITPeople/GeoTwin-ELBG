@@ -25,6 +25,27 @@ export type MunicipalPoiListResponse = {
   total: number;
 };
 
+export type MunicipalPoiImportRowResult = {
+  line: number;
+  name: string | null;
+  status: "created" | "failed" | string;
+  entity_id: string | null;
+  error: string | null;
+};
+
+export type MunicipalPoiImportResponse = {
+  created: number;
+  failed: number;
+  rows: MunicipalPoiImportRowResult[];
+};
+
+export const FACILITY_TYPES_CSV_HINT = FACILITY_TYPES.join(", ");
+
+export const MUNICIPAL_POI_CSV_TEMPLATE = `name,facility_type,longitude,latitude
+# facility_type: ${FACILITY_TYPES_CSV_HINT}
+Example primary school,school,24.70000,41.13000
+`;
+
 const API_BASE = "/api/backend/api/municipal/pois";
 
 export async function fetchMunicipalPois(): Promise<MunicipalPoi[]> {
@@ -74,6 +95,20 @@ export async function updateMunicipalPoi(
     throw new Error(detail || "Failed to update facility");
   }
   return (await res.json()) as MunicipalPoi;
+}
+
+export async function importMunicipalPoisCsv(file: File): Promise<MunicipalPoiImportResponse> {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${API_BASE}/import`, {
+    method: "POST",
+    body,
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw new Error(detail || "Failed to import CSV");
+  }
+  return (await res.json()) as MunicipalPoiImportResponse;
 }
 
 export async function deleteMunicipalPoi(reference: string): Promise<void> {

@@ -1125,7 +1125,15 @@
     "facility_hospital": "Hospital",
     "facility_care_home": "Care home",
     "facility_park": "Park",
-    "facility_monitoring_station": "Monitoring station"
+    "facility_monitoring_station": "Monitoring station",
+    "import_title": "Bulk import (CSV)",
+    "import_description": "Upload many facilities at once. Rows use your signed-in municipality; coordinates must stay inside the pilot boundary.",
+    "import_columns": "Required columns: name, facility_type, longitude, latitude. facility_type must be one of: {types}.",
+    "download_template": "Download template",
+    "import_csv": "Upload CSV",
+    "import_failed": "Could not import CSV",
+    "import_summary": "Import finished: {created} created, {failed} failed.",
+    "import_row_failed": "Row failed"
   },
   "sharing": {
     "page_title": "Data sharing",

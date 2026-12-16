@@ -3,7 +3,16 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Building2, LoaderCircle, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  Building2,
+  Download,
+  FileUp,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 
 import { PoiPickerMap } from "@/components/facilities/poi-picker-map";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -30,8 +39,11 @@ import {
   createMunicipalPoi,
   deleteMunicipalPoi,
   fetchMunicipalPois,
+  importMunicipalPoisCsv,
+  MUNICIPAL_POI_CSV_TEMPLATE,
   updateMunicipalPoi,
   type MunicipalPoi,
+  type MunicipalPoiImportResponse,
 } from "@/lib/municipal-pois";
 import { municipalityLabel, normalizePilotRealm } from "@/lib/pilots";
 import { homePilotFromUser } from "@/lib/sharing-types";
@@ -68,6 +80,8 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
   const [facilityType, setFacilityType] = useState<string>(FACILITY_TYPES[0]);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [latitude, setLatitude] = useState<number | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<MunicipalPoiImportResponse | null>(null);
 
   const mapPilot =
     mode === "edit" && editing?.pilot_case
@@ -146,6 +160,39 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
     setLongitude(lng);
     setLatitude(lat);
   }, []);
+
+  const downloadCsvTemplate = useCallback(() => {
+    const blob = new Blob([MUNICIPAL_POI_CSV_TEMPLATE], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "facilities-template.csv";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }, []);
+
+  const onCsvFileChange = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) {
+        return;
+      }
+      setImporting(true);
+      setError(null);
+      setImportResult(null);
+      try {
+        const result = await importMunicipalPoisCsv(file);
+        setImportResult(result);
+        await refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t("import_failed"));
+      } finally {
+        setImporting(false);
+      }
+    },
+    [refresh, t],
+  );
 
   const submit = useCallback(async () => {
     if (!name.trim()) {
@@ -255,6 +302,54 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
         </Link>
         .
       </p>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("import_title")}</CardTitle>
+          <CardDescription>{t("import_description")}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {t("import_columns", { types: FACILITY_TYPES.join(", ") })}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={downloadCsvTemplate}>
+              <Download className="mr-2 h-4 w-4" />
+              {t("download_template")}
+            </Button>
+            <Label
+              htmlFor="facilities-csv-import"
+              className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 has-[:disabled]:opacity-50"
+            >
+              {importing ? (
+                <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <FileUp className="mr-2 h-4 w-4" />
+              )}
+              {t("import_csv")}
+              <Input
+                id="facilities-csv-import"
+                type="file"
+                accept=".csv,text/csv"
+                className="sr-only"
+                disabled={importing}
+                onChange={(event) => void onCsvFileChange(event)}
+              />
+            </Label>
+          </div>
+          {importResult ? (
+            <p className="text-sm text-muted-foreground">
+              {t("import_summary", {
+                created: importResult.created,
+                failed: importResult.failed,
+              })}
+            </p>
+          ) : null}
+          {importResult && importResult.rows.some((row) => row.status === "failed") ? (
+            <ImportErrors rows={importResult.rows} failedLabel={t("import_row_failed")} />
+          ) : null}
+        </CardContent>
+      </Card>
 
       {mode !== "closed" ? (
         <Card>
@@ -384,6 +479,29 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function ImportErrors({
+  rows,
+  failedLabel,
+}: {
+  rows: MunicipalPoiImportResponse["rows"];
+  failedLabel: string;
+}) {
+  const failures = rows.filter((row) => row.status === "failed");
+  if (failures.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-sm text-destructive">
+      {failures.map((row) => (
+        <li key={`${row.line}-${row.name ?? ""}`}>
+          {failedLabel}: line {row.line}
+          {row.name ? ` (${row.name})` : ""} — {row.error}
+        </li>
+      ))}
+    </ul>
   );
 }
 
