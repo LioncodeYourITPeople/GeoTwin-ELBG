@@ -56,3 +56,16 @@ Vulnerability-sensitive facilities and AI-derived risk scores for environmental 
 ```
 
 Builder: `build_point_of_interest()` in [`storage/broker/smart_models.py`](../../storage/broker/smart_models.py).
+
+## Municipal dashboard CRUD
+
+Operators (`municipal-employee`, `admin`) manage pilot-owned facilities from the dashboard **Data → Facilities** page (`/facilities`). Writes go through `POST/PATCH/DELETE /api/municipal/pois` (not the raw NGSI-LD entity API). **Create** always uses the signed-in user’s home municipality (`pilotCase` / Keycloak realm); coordinates must fall inside that pilot bbox.
+
+| Convention | Value |
+| --- | --- |
+| Entity id | `urn:ngsi-ld:PointOfInterest:GeoTwin:municipal:{pilot}:{uuid}` |
+| `dataSource` | `municipal` (required for edit/delete) |
+| Historization source | `municipal-ui` |
+| Map layer | `poi_vulnerability` (via `scorpio_locations` upsert) |
+
+Pipeline-ingested POIs (`GeoTwin:local:…`, EEA stations, GIS imports without `dataSource=municipal`) are read-only in this UI.

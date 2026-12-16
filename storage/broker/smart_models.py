@@ -35,6 +35,16 @@ def _entity_id(entity_type: str, local_id: str) -> str:
     return f"urn:ngsi-ld:{entity_type}:GeoTwin:local:{local_id}"
 
 
+def municipal_poi_entity_id(pilot_case: str, local_id: str) -> str:
+    pilot = pilot_case.strip().lower()
+    return f"urn:ngsi-ld:{ENTITY_TYPE_POINT_OF_INTEREST}:GeoTwin:municipal:{pilot}:{local_id}"
+
+
+def is_municipal_poi_entity_id(entity_id: str) -> bool:
+    marker = ":GeoTwin:municipal:"
+    return marker in entity_id and ENTITY_TYPE_POINT_OF_INTEREST in entity_id
+
+
 def _cross_border_attrs(
     *,
     municipality: str,
@@ -139,9 +149,16 @@ def build_point_of_interest(
     category: str = "environmentalMonitoring",
     facility_type: FacilityType | None = None,
     vulnerability_score: float | None = None,
+    data_source: DataSource | None = None,
+    municipal_managed: bool = False,
 ) -> dict[str, Any]:
+    entity_id = (
+        municipal_poi_entity_id(pilot_case.value, local_id)
+        if municipal_managed
+        else _entity_id(ENTITY_TYPE_POINT_OF_INTEREST, local_id)
+    )
     entity: dict[str, Any] = {
-        "id": _entity_id(ENTITY_TYPE_POINT_OF_INTEREST, local_id),
+        "id": entity_id,
         "type": ENTITY_TYPE_POINT_OF_INTEREST,
         "location": _geo_property(coordinates),
         "name": _property(name),
@@ -150,6 +167,8 @@ def build_point_of_interest(
         "countryCode": _property(country_code.value),
         "category": _property(category),
     }
+    if data_source is not None:
+        entity["dataSource"] = _property(data_source.value)
     if facility_type is not None:
         entity["facilityType"] = _property(facility_type.value)
     if vulnerability_score is not None:

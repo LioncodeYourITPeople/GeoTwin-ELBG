@@ -85,6 +85,15 @@ def dashboard_profile(user: User) -> DashboardProfile:
     return DashboardProfile.RESEARCH
 
 
+def operator_home_pilot(user: User) -> str:
+    """Home municipality for operator CRUD (Keycloak pilotCase / realm), not admin-wide scope."""
+    pilot = extract_pilot_case(user) or DEFAULT_MUNICIPAL_PILOT
+    all_cases = _all_pilot_cases()
+    if pilot not in all_cases:
+        return DEFAULT_MUNICIPAL_PILOT
+    return pilot.strip().lower()
+
+
 def allowed_pilot_cases(user: User) -> tuple[str, ...]:
     profile = dashboard_profile(user)
     all_cases = _all_pilot_cases()

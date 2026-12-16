@@ -7,7 +7,6 @@ import { getLocale, getMessages, getTimeZone } from "next-intl/server";
 import { AiDisclosureBanner } from "@/components/ai-disclosure-banner";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { SkipLink } from "@/components/skip-link";
-import { ThemeScript } from "@/components/theme-script";
 import { resolveThemeMode, themeModeToClass, THEME_COOKIE } from "@/lib/theme-config";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -54,7 +53,6 @@ export default async function RootLayout({
       )}
     >
       <body className="min-h-full flex flex-col">
-        <ThemeScript />
         <NextIntlClientProvider
           locale={locale}
           messages={messages}

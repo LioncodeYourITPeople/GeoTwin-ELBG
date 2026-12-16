@@ -1,0 +1,266 @@
+"""Tests for municipal PointOfInterest CRUD."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE
+from auth.models import User
+from broker.extensions import DataSource, FacilityType
+from broker.municipal_poi import (
+    assert_coordinates_in_pilot,
+    assert_user_pilot,
+    build_municipal_poi_entity,
+    entity_matches_allowed_pilots,
+    is_municipal_managed_entity,
+    municipal_poi_summary,
+    pilot_case_from_entity,
+)
+from broker.smart_models import is_municipal_poi_entity_id
+from app.dependencies.database import get_async_session
+from app.dependencies.roles import RequireOperator
+from app.main import app
+
+NESTOS_LON, NESTOS_LAT = 24.7, 41.13
+SANDANSKI_LON, SANDANSKI_LAT = 23.25, 41.55
+OUTSIDE_LON, OUTSIDE_LAT = 22.0, 41.0
+
+
+def _user(
+    *roles: str,
+    pilot_case: str | None = None,
+) -> User:
+    claims: dict[str, object] = {}
+    if pilot_case:
+        claims["pilotCase"] = pilot_case
+    return User(
+        sub="test-user",
+        username="demo",
+        roles=frozenset(roles),
+        claims=claims,
+    )
+
+
+def test_municipal_poi_entity_id_uses_geotwin_municipal_prefix() -> None:
+    entity = build_municipal_poi_entity(
+        pilot_case="nestos",
+        name="Demo school",
+        facility_type=FacilityType.SCHOOL,
+        longitude=NESTOS_LON,
+        latitude=NESTOS_LAT,
+        local_id="abc-123",
+    )
+    entity_id = str(entity["id"])
+    assert is_municipal_poi_entity_id(entity_id)
+    assert ":GeoTwin:municipal:nestos:abc-123" in entity_id
+    assert entity["dataSource"]["value"] == DataSource.MUNICIPAL.value
+
+
+def test_bbox_rejection_outside_pilot() -> None:
+    with pytest.raises(ValueError, match="outside"):
+        assert_coordinates_in_pilot(OUTSIDE_LON, OUTSIDE_LAT, "nestos")
+
+
+def test_municipal_user_cannot_target_peer_pilot() -> None:
+    user = _user(ROLE_MUNICIPAL_EMPLOYEE, pilot_case="nestos")
+    with pytest.raises(ValueError, match="not in your scope"):
+        assert_user_pilot(user, "sandanski")
+
+
+def test_pilot_case_from_municipal_urn_when_attrs_omitted() -> None:
+    entity = {
+        "id": "urn:ngsi-ld:PointOfInterest:GeoTwin:municipal:nestos:abc-123",
+        "type": "PointOfInterest",
+    }
+    assert pilot_case_from_entity(entity) == "nestos"
+    assert entity_matches_allowed_pilots(entity, ("nestos",))
+    summary = municipal_poi_summary(
+        {**entity, "name": {"type": "Property", "value": "School A"}},
+    )
+    assert summary["pilot_case"] == "nestos"
+    assert summary["name"] == "School A"
+
+
+def test_is_municipal_managed_rejects_pipeline_poi_without_marker() -> None:
+    entity = {
+        "id": "urn:ngsi-ld:PointOfInterest:GeoTwin:local:eea-station-1",
+        "type": "PointOfInterest",
+        "dataSource": {"type": "Property", "value": "eea"},
+    }
+    assert is_municipal_managed_entity(entity) is False
+
+
+async def _mock_session():
+    session = AsyncMock()
+    yield session
+
+
+def test_get_municipal_pois_uses_historization_payloads() -> None:
+    user = _user(ROLE_MUNICIPAL_EMPLOYEE, pilot_case="nestos")
+    entity = build_municipal_poi_entity(
+        pilot_case="nestos",
+        name="Listed school",
+        facility_type=FacilityType.SCHOOL,
+        longitude=NESTOS_LON,
+        latitude=NESTOS_LAT,
+        local_id="list-test-1",
+    )
+
+    def override_user() -> User:
+        return user
+
+    app.dependency_overrides[RequireOperator] = override_user
+    app.dependency_overrides[get_async_session] = _mock_session
+    try:
+        with (
+            patch(
+                "app.municipal_pois.list_latest_entity_payloads",
+                AsyncMock(return_value=[entity]),
+            ),
+            patch("app.municipal_pois.broker_is_configured", return_value=False),
+        ):
+            client = TestClient(app)
+            response = client.get("/api/municipal/pois")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["total"] == 1
+        assert payload["items"][0]["name"] == "Listed school"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_create_rejects_coordinates_outside_home_pilot_bbox() -> None:
+    user = _user(ROLE_MUNICIPAL_EMPLOYEE, pilot_case="nestos")
+
+    def override_user() -> User:
+        return user
+
+    app.dependency_overrides[RequireOperator] = override_user
+    app.dependency_overrides[get_async_session] = _mock_session
+    try:
+        with patch("app.municipal_pois.broker_is_configured", return_value=True):
+            client = TestClient(app)
+            response = client.post(
+                "/api/municipal/pois",
+                json={
+                    "name": "Sandanski site",
+                    "facility_type": "school",
+                    "longitude": SANDANSKI_LON,
+                    "latitude": SANDANSKI_LAT,
+                },
+            )
+        assert response.status_code == 400
+        assert "outside" in response.json()["detail"].lower()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_admin_creates_only_in_home_municipality_mock_broker() -> None:
+    user = _user(ROLE_ADMIN, pilot_case="nestos")
+    create_mock = AsyncMock()
+    record_mock = AsyncMock()
+    upsert_mock = AsyncMock()
+
+    def override_user() -> User:
+        return user
+
+    app.dependency_overrides[RequireOperator] = override_user
+    app.dependency_overrides[get_async_session] = _mock_session
+    try:
+        with (
+            patch("app.municipal_pois.broker_is_configured", return_value=True),
+            patch("app.municipal_pois.create_entity", create_mock),
+            patch("app.municipal_pois.record_entity_observation", record_mock),
+            patch("app.municipal_pois.upsert_entity_location", upsert_mock),
+        ):
+            client = TestClient(app)
+            response = client.post(
+                "/api/municipal/pois",
+                json={
+                    "name": "Nestos hospital",
+                    "facility_type": "hospital",
+                    "longitude": NESTOS_LON,
+                    "latitude": NESTOS_LAT,
+                },
+            )
+            assert response.status_code == 201, response.text
+            assert ":GeoTwin:municipal:nestos:" in response.json()["entity_id"]
+
+            response_peer = client.post(
+                "/api/municipal/pois",
+                json={
+                    "name": "Sandanski hospital",
+                    "facility_type": "hospital",
+                    "longitude": SANDANSKI_LON,
+                    "latitude": SANDANSKI_LAT,
+                },
+            )
+            assert response_peer.status_code == 400
+            assert "outside" in response_peer.json()["detail"].lower()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_patch_rejects_non_municipal_entity() -> None:
+    user = _user(ROLE_MUNICIPAL_EMPLOYEE, pilot_case="nestos")
+    eea_entity = {
+        "id": "urn:ngsi-ld:PointOfInterest:GeoTwin:local:monitor-1",
+        "type": "PointOfInterest",
+        "pilotCase": {"type": "Property", "value": "nestos"},
+        "dataSource": {"type": "Property", "value": "eea"},
+        "name": {"type": "Property", "value": "EEA station"},
+        "location": {
+            "type": "GeoProperty",
+            "value": {"type": "Point", "coordinates": [NESTOS_LON, NESTOS_LAT]},
+        },
+    }
+    get_mock = AsyncMock(return_value=eea_entity)
+
+    def override_user() -> User:
+        return user
+
+    app.dependency_overrides[RequireOperator] = override_user
+    app.dependency_overrides[get_async_session] = _mock_session
+    try:
+        with (
+            patch("app.municipal_pois.broker_is_configured", return_value=True),
+            patch("app.municipal_pois.get_entity", get_mock),
+        ):
+            client = TestClient(app)
+            response = client.patch(
+                "/api/municipal/pois/some-local-id",
+                json={"name": "Renamed"},
+            )
+        assert response.status_code == 404
+        assert "municipal" in response.json()["detail"].lower()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_create_rejects_coordinates_outside_pilot_bbox() -> None:
+    user = _user(ROLE_MUNICIPAL_EMPLOYEE, pilot_case="nestos")
+
+    def override_user() -> User:
+        return user
+
+    app.dependency_overrides[RequireOperator] = override_user
+    app.dependency_overrides[get_async_session] = _mock_session
+    try:
+        with patch("app.municipal_pois.broker_is_configured", return_value=True):
+            client = TestClient(app)
+            response = client.post(
+                "/api/municipal/pois",
+                json={
+                    "name": "Out of bounds",
+                    "facility_type": "school",
+                    "longitude": OUTSIDE_LON,
+                    "latitude": OUTSIDE_LAT,
+                },
+            )
+        assert response.status_code == 400
+        assert "outside" in response.json()["detail"].lower()
+    finally:
+        app.dependency_overrides.clear()
