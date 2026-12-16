@@ -1129,6 +1129,8 @@
     "import_title": "Масов импорт (CSV)",
     "import_description": "Качете много обекти наведнъж. Координатите трябва да са в границите на вашия пилот.",
     "import_columns": "Задължителни колони: name, facility_type, longitude, latitude. facility_type трябва да е един от: {types}.",
+    "export_csv": "Експорт CSV",
+    "export_failed": "Неуспешен експорт на обекти",
     "download_template": "Изтегли шаблон",
     "import_csv": "Качи CSV",
     "import_failed": "Неуспешен импорт на CSV",

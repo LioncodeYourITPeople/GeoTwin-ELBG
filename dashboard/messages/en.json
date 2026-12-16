@@ -1129,6 +1129,8 @@
     "import_title": "Bulk import (CSV)",
     "import_description": "Upload many facilities at once. Rows use your signed-in municipality; coordinates must stay inside the pilot boundary.",
     "import_columns": "Required columns: name, facility_type, longitude, latitude. facility_type must be one of: {types}.",
+    "export_csv": "Export CSV",
+    "export_failed": "Could not export facilities",
     "download_template": "Download template",
     "import_csv": "Upload CSV",
     "import_failed": "Could not import CSV",

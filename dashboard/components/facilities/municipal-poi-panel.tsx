@@ -38,6 +38,7 @@ import {
   FACILITY_TYPES,
   createMunicipalPoi,
   deleteMunicipalPoi,
+  downloadMunicipalPoisCsv,
   fetchMunicipalPois,
   importMunicipalPoisCsv,
   MUNICIPAL_POI_CSV_TEMPLATE,
@@ -81,6 +82,7 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
   const [longitude, setLongitude] = useState<number | null>(null);
   const [latitude, setLatitude] = useState<number | null>(null);
   const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [importResult, setImportResult] = useState<MunicipalPoiImportResponse | null>(null);
 
   const mapPilot =
@@ -160,6 +162,18 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
     setLongitude(lng);
     setLatitude(lat);
   }, []);
+
+  const exportCsv = useCallback(async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      await downloadMunicipalPoisCsv();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("export_failed"));
+    } finally {
+      setExporting(false);
+    }
+  }, [t]);
 
   const downloadCsvTemplate = useCallback(() => {
     const blob = new Blob([MUNICIPAL_POI_CSV_TEMPLATE], { type: "text/csv;charset=utf-8" });
@@ -313,6 +327,20 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
             {t("import_columns", { types: FACILITY_TYPES.join(", ") })}
           </p>
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void exportCsv()}
+              disabled={exporting || items.length === 0}
+            >
+              {exporting ? (
+                <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
+              {t("export_csv")}
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={downloadCsvTemplate}>
               <Download className="mr-2 h-4 w-4" />
               {t("download_template")}

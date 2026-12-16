@@ -1129,6 +1129,8 @@
     "import_title": "Μαζική εισαγωγή (CSV)",
     "import_description": "Ανεβάστε πολλές εγκαταστάσεις μαζί. Οι συντεταγμένες πρέπει να είναι εντός ορίων του πιλότου σας.",
     "import_columns": "Υποχρεωτικές στήλες: name, facility_type, longitude, latitude. Το facility_type πρέπει να είναι ένα από: {types}.",
+    "export_csv": "Εξαγωγή CSV",
+    "export_failed": "Αποτυχία εξαγωγής εγκαταστάσεων",
     "download_template": "Λήψη προτύπου",
     "import_csv": "Ανέβασμα CSV",
     "import_failed": "Αποτυχία εισαγωγής CSV",

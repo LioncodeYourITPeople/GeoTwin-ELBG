@@ -97,6 +97,31 @@ export async function updateMunicipalPoi(
   return (await res.json()) as MunicipalPoi;
 }
 
+function filenameFromContentDisposition(header: string | null): string | null {
+  if (!header) {
+    return null;
+  }
+  const match = /filename="([^"]+)"/i.exec(header);
+  return match?.[1] ?? null;
+}
+
+export async function downloadMunicipalPoisCsv(): Promise<void> {
+  const res = await fetch(`${API_BASE}/export`, { cache: "no-store" });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw new Error(detail || "Failed to export facilities");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download =
+    filenameFromContentDisposition(res.headers.get("Content-Disposition")) ??
+    "facilities-export.csv";
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function importMunicipalPoisCsv(file: File): Promise<MunicipalPoiImportResponse> {
   const body = new FormData();
   body.append("file", file);

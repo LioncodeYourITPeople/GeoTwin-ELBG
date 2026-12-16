@@ -18,6 +18,7 @@ from broker.municipal_poi import (
     entity_matches_allowed_pilots,
     is_municipal_managed_entity,
     municipal_poi_summary,
+    format_municipal_pois_csv,
     parse_municipal_poi_csv,
     pilot_case_from_entity,
 )
@@ -44,6 +45,52 @@ def _user(
         roles=frozenset(roles),
         claims=claims,
     )
+
+
+def test_format_municipal_pois_csv_round_trips_through_parser() -> None:
+    summaries = [
+        {
+            "name": "Alpha",
+            "facility_type": "school",
+            "longitude": 24.7,
+            "latitude": 41.13,
+        },
+    ]
+    csv_text = format_municipal_pois_csv(summaries)
+    rows = parse_municipal_poi_csv(csv_text)
+    assert rows[0].name == "Alpha"
+    assert rows[0].facility_type == "school"
+
+
+def test_export_municipal_pois_csv_endpoint() -> None:
+    user = _user(ROLE_MUNICIPAL_EMPLOYEE, pilot_case="nestos")
+
+    def override_user() -> User:
+        return user
+
+    app.dependency_overrides[RequireOperator] = override_user
+    app.dependency_overrides[get_async_session] = _mock_session
+    try:
+        entity = build_municipal_poi_entity(
+            pilot_case="nestos",
+            name="Export me",
+            facility_type=FacilityType.PARK,
+            longitude=NESTOS_LON,
+            latitude=NESTOS_LAT,
+            local_id="export-1",
+        )
+        with patch(
+            "app.routers.municipal_pois.list_municipal_pois",
+            AsyncMock(return_value=[municipal_poi_summary(entity)]),
+        ):
+            client = TestClient(app)
+            response = client.get("/api/municipal/pois/export")
+        assert response.status_code == 200
+        assert "text/csv" in response.headers["content-type"]
+        assert "Export me" in response.text
+        assert "park" in response.text
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_parse_municipal_poi_csv_accepts_header_aliases() -> None:

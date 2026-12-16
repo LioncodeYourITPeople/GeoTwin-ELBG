@@ -1,12 +1,15 @@
 """Municipal PointOfInterest CRUD for dashboard operators."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.models import User
-from broker.municipal_poi import MunicipalPoiError
+from auth.pilot_scope import operator_home_pilot
+from broker.municipal_poi import MunicipalPoiError, format_municipal_pois_csv
 from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireOperator
 from app.municipal_pois import (
@@ -52,6 +55,26 @@ async def get_municipal_pois(
     return MunicipalPoiListResponse(
         items=[MunicipalPoiItem(**row) for row in items],
         total=len(items),
+    )
+
+
+@router.get("/export")
+async def export_municipal_pois_csv(
+    user: Annotated[User, Depends(RequireOperator)],
+    session: AsyncSession = Depends(get_async_session),
+) -> Response:
+    try:
+        items = await list_municipal_pois(session, user)
+    except MunicipalPoiServiceError as exc:
+        raise _http_error(exc) from exc
+    pilot = operator_home_pilot(user)
+    stamp = datetime.now(UTC).strftime("%Y%m%d")
+    filename = f"facilities-{pilot}-{stamp}.csv"
+    body = format_municipal_pois_csv(items)
+    return Response(
+        content=body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

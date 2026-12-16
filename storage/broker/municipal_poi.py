@@ -35,6 +35,12 @@ class MunicipalPoiCsvError(ValueError):
 
 
 MUNICIPAL_POI_CSV_MAX_ROWS = 500
+MUNICIPAL_POI_CSV_COLUMNS: tuple[str, ...] = (
+    "name",
+    "facility_type",
+    "longitude",
+    "latitude",
+)
 
 _CSV_HEADER_ALIASES: dict[str, frozenset[str]] = {
     "name": frozenset({"name", "facility_name", "facility name"}),
@@ -160,6 +166,25 @@ def parse_municipal_poi_csv(text: str) -> list[MunicipalPoiCsvRow]:
     if not rows:
         raise MunicipalPoiCsvError("CSV contains no data rows")
     return rows
+
+
+def format_municipal_pois_csv(summaries: list[dict[str, Any]]) -> str:
+    """Serialize facility summaries for download (import-compatible columns)."""
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=list(MUNICIPAL_POI_CSV_COLUMNS))
+    writer.writeheader()
+    for row in summaries:
+        longitude = row.get("longitude")
+        latitude = row.get("latitude")
+        writer.writerow(
+            {
+                "name": row.get("name") or "",
+                "facility_type": row.get("facility_type") or "",
+                "longitude": f"{float(longitude):.5f}" if longitude is not None else "",
+                "latitude": f"{float(latitude):.5f}" if latitude is not None else "",
+            },
+        )
+    return buffer.getvalue()
 
 
 def is_municipal_managed_entity(entity: dict[str, Any]) -> bool:
