@@ -21,6 +21,10 @@ class SensitivityOutput:
     delta_no2: float
     delta_pm25_pct: float | None
     delta_no2_pct: float | None
+    delta_pm10: float = 0.0
+    delta_o3: float = 0.0
+    delta_pm10_pct: float | None = None
+    delta_o3_pct: float | None = None
     pm25_pct_samples: tuple[float, ...] | None = None
     pm25_abs_samples: tuple[float, ...] | None = None
 

@@ -7,6 +7,7 @@ from typing import Iterable
 
 import pandas as pd
 
+from ml.data.schema import PRIMARY_POLLUTANT_COLUMNS
 from ml.downscaling.features import FEATURE_COLUMNS, attach_covariates
 from ml.downscaling.grid import build_neighbourhood_grid
 from ml.downscaling.model import load_residual_models, predict_residuals
@@ -22,7 +23,7 @@ def downscale_to_grid(
     model_path,
     pilot_cases: tuple[str, ...] = ("nestos", "sandanski"),
     grid_deg: float = 0.01,
-    pollutants: tuple[str, ...] = ("pm25", "no2"),
+    pollutants: tuple[str, ...] = PRIMARY_POLLUTANT_COLUMNS,
     observed_at: datetime | None = None,
     observation_times: Iterable[datetime] | None = None,
     hour_index: int = 12,

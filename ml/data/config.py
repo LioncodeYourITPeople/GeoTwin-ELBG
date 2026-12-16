@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+
+from ml.data.schema import TARGET_COLUMNS_DEFAULT
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -42,7 +44,7 @@ class DatasetBuildConfig:
     cams_weather_sidecar_prefix: str = "pipelines/cams/weather"
     osm_sidecar_prefix: str = "pipelines/osm"
     eurostat_sidecar_prefix: str = "pipelines/eurostat"
-    target_columns: tuple[str, ...] = ("pm25", "no2")
+    target_columns: tuple[str, ...] = TARGET_COLUMNS_DEFAULT
     lag_steps: tuple[int, ...] = (1, 2, 3)
     rolling_window_hours: int = 24
     min_history_steps: int = 3

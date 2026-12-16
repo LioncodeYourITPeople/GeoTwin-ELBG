@@ -147,7 +147,11 @@ export function ScenarioResultsMap({
               ${name ? `${name}<br/>` : ""}
               ${translate("horizon_label")} ${props.horizon_hours}h<br/>
               PM2.5: ${props.baseline_pm25 ?? "—"} → ${props.scenario_pm25 ?? "—"}<br/>
+              PM10: ${props.baseline_pm10 ?? "—"} → ${props.scenario_pm10 ?? "—"}<br/>
+              O₃: ${props.baseline_o3 ?? "—"} → ${props.scenario_o3 ?? "—"}<br/>
               ${translate("delta_pm25")}: ${formatDelta(Number(props.delta_pm25))}<br/>
+              ${translate("delta_pm10")}: ${formatDelta(Number(props.delta_pm10 ?? 0))}<br/>
+              ${translate("delta_o3")}: ${formatDelta(Number(props.delta_o3 ?? 0))}<br/>
               ${translate("trend")}: ${props.trend}
               ${attribution}
             </div>`,

@@ -41,6 +41,8 @@ class ScorpioLocationRecord:
     vulnerability_score: float | None = None
     pm25: float | None = None
     no2: float | None = None
+    pm10: float | None = None
+    o3: float | None = None
     observed_at: Any = None
     properties: dict[str, Any] | None = None
 
@@ -153,6 +155,8 @@ async def upsert_scorpio_locations(
             "vulnerability_score": record.vulnerability_score,
             "pm25": record.pm25,
             "no2": record.no2,
+            "pm10": record.pm10,
+            "o3": record.o3,
             "observed_at": record.observed_at,
             "geom": _to_point(record.longitude, record.latitude),
             "properties": record.properties or {},
@@ -168,6 +172,8 @@ async def upsert_scorpio_locations(
             "vulnerability_score": stmt.excluded.vulnerability_score,
             "pm25": stmt.excluded.pm25,
             "no2": stmt.excluded.no2,
+            "pm10": stmt.excluded.pm10,
+            "o3": stmt.excluded.o3,
             "observed_at": stmt.excluded.observed_at,
             "geom": stmt.excluded.geom,
             "properties": stmt.excluded.properties,
@@ -190,6 +196,8 @@ async def scorpio_summary_by_pilot_region(
             func.count(ScorpioLocation.id).label("entities"),
             func.avg(ScorpioLocation.pm25).label("pm25_avg"),
             func.avg(ScorpioLocation.no2).label("no2_avg"),
+            func.avg(ScorpioLocation.pm10).label("pm10_avg"),
+            func.avg(ScorpioLocation.o3).label("o3_avg"),
             func.avg(ScorpioLocation.vulnerability_score).label("vulnerability_avg"),
         )
         .where(ScorpioLocation.pilot_region.is_not(None))
@@ -207,6 +215,8 @@ async def scorpio_summary_by_pilot_region(
             "entities": int(row.entities or 0),
             "pm25_avg": float(row.pm25_avg) if row.pm25_avg is not None else None,
             "no2_avg": float(row.no2_avg) if row.no2_avg is not None else None,
+            "pm10_avg": float(row.pm10_avg) if row.pm10_avg is not None else None,
+            "o3_avg": float(row.o3_avg) if row.o3_avg is not None else None,
             "vulnerability_avg": (
                 float(row.vulnerability_avg) if row.vulnerability_avg is not None else None
             ),

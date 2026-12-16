@@ -13,6 +13,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from ml.data.schema import PRIMARY_POLLUTANT_COLUMNS
 from ml.downscaling.features import FEATURE_COLUMNS
 
 
@@ -41,7 +42,7 @@ def train_residual_models(
     training_frame: pd.DataFrame,
     *,
     feature_columns: tuple[str, ...] = FEATURE_COLUMNS,
-    pollutants: tuple[str, ...] = ("pm25", "no2"),
+    pollutants: tuple[str, ...] = PRIMARY_POLLUTANT_COLUMNS,
     output_dir: Path,
     random_seed: int = 42,
 ) -> DownscaleModelResult:

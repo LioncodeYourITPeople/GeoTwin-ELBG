@@ -75,6 +75,8 @@ class RegionalComparisonRow(BaseModel):
     pilot_case: str
     pm25_avg: float | None = None
     no2_avg: float | None = None
+    pm10_avg: float | None = None
+    o3_avg: float | None = None
     observations: int = 0
     raster_layers: int = 0
     live_entities: int = 0
@@ -159,7 +161,12 @@ def _pollutant_kpi_points(
     points: list[ChartDataPoint] = []
     for pilot_case, metrics in kpis.items():
         municipality = municipality_label(pilot_case)
-        for metric_key, label in (("pm25_avg", "PM2.5 avg"), ("no2_avg", "NO₂ avg")):
+        for metric_key, label in (
+            ("pm25_avg", "PM2.5 avg"),
+            ("no2_avg", "NO₂ avg"),
+            ("pm10_avg", "PM10 avg"),
+            ("o3_avg", "O₃ avg"),
+        ):
             value = metrics.get(metric_key)
             if value is not None:
                 points.append(
@@ -280,6 +287,8 @@ def _build_regional_comparison(
                 pilot_case=pilot_case,
                 pm25_avg=metrics.get("pm25_avg"),  # type: ignore[arg-type]
                 no2_avg=metrics.get("no2_avg"),  # type: ignore[arg-type]
+                pm10_avg=metrics.get("pm10_avg"),  # type: ignore[arg-type]
+                o3_avg=metrics.get("o3_avg"),  # type: ignore[arg-type]
                 observations=int(metrics.get("observations") or 0),
                 raster_layers=layers_by_region.get(pilot_case, 0),
                 live_entities=live_by_pilot.get(pilot_case, 0),

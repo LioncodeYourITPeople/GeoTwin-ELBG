@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from ml.data.config import DatasetBuildConfig
-from ml.data.schema import SEASONALITY_COLUMNS
+from ml.data.schema import PRIMARY_POLLUTANT_COLUMNS, SEASONALITY_COLUMNS
 
 
 def _add_lags(
@@ -64,8 +64,9 @@ def engineer_features(
     if frame.empty:
         return frame
 
-    lag_columns = [col for col in ("pm25", "no2", "temperature") if col in frame.columns]
-    rolling_columns = [col for col in ("pm25", "no2", "temperature") if col in frame.columns]
+    lag_base = (*PRIMARY_POLLUTANT_COLUMNS, "temperature")
+    lag_columns = [col for col in lag_base if col in frame.columns]
+    rolling_columns = [col for col in lag_base if col in frame.columns]
 
     parts: list[pd.DataFrame] = []
     for _, group in frame.groupby("pilot_case", sort=False):

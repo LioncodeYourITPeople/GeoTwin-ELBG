@@ -74,6 +74,8 @@ class ScorpioLocation(Base):
     vulnerability_score: Mapped[float | None] = mapped_column(Float)
     pm25: Mapped[float | None] = mapped_column(Float)
     no2: Mapped[float | None] = mapped_column(Float)
+    pm10: Mapped[float | None] = mapped_column(Float)
+    o3: Mapped[float | None] = mapped_column(Float)
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     geom: Mapped[Any] = mapped_column(Geometry("POINT", srid=4326), nullable=False)
     properties: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)

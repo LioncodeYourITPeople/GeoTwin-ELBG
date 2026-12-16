@@ -21,8 +21,10 @@ Rule-based labels are derived before training. The classifier learns to predict 
 | --- | --- | --- | --- |
 | PM2.5 | &lt; 15 | 15 – 35 | &gt; 35 |
 | NO2 | &lt; 25 | 25 – 50 | &gt; 50 |
+| PM10 | &lt; 30 | 30 – 50 | &gt; 50 |
+| O3 | &lt; 60 | 60 – 100 | &gt; 100 |
 
-The base tier is the **worst** pollutant tier for each observation.
+The base tier is the **worst** primary pollutant tier (PM2.5, NO₂, PM10, O₃) for each observation.
 
 ### Vulnerable populations
 

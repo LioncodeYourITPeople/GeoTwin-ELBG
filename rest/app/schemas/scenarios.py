@@ -43,6 +43,14 @@ class ImpactSummaryResponse(BaseModel):
     scenario_no2: float
     delta_no2: float
     delta_no2_pct: float | None = None
+    baseline_pm10: float = 0.0
+    scenario_pm10: float = 0.0
+    delta_pm10: float = 0.0
+    delta_pm10_pct: float | None = None
+    baseline_o3: float = 0.0
+    scenario_o3: float = 0.0
+    delta_o3: float = 0.0
+    delta_o3_pct: float | None = None
     baseline_risk_level: str | None = None
     scenario_risk_level: str | None = None
     risk_level_change: str | None = None
@@ -185,6 +193,10 @@ class QuantifiedImpactResponse(BaseModel):
     absolute_delta_no2: float
     relative_delta_pm25_pct: float | None = None
     relative_delta_no2_pct: float | None = None
+    absolute_delta_pm10: float = 0.0
+    absolute_delta_o3: float = 0.0
+    relative_delta_pm10_pct: float | None = None
+    relative_delta_o3_pct: float | None = None
     elasticity: float | None = None
     importance_share_pct: float | None = None
     impact_intervals: list[ImpactIntervalResponse] = Field(default_factory=list)

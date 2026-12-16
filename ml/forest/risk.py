@@ -1,8 +1,8 @@
 """Health risk level definitions and rule-based label derivation.
 
 Labels are WHO/EU-inspired pollutant threshold rules with optional demographic
-boosts — not clinical health outcomes. Rows missing both PM2.5 and NO₂ do not
-receive a label.
+boosts — not clinical health outcomes. Rows with all primary pollutants missing
+do not receive a label.
 """
 
 from __future__ import annotations
@@ -37,6 +37,10 @@ class RiskThresholds:
     pm25_moderate: float = 35.0
     no2_low: float = 25.0
     no2_moderate: float = 50.0
+    pm10_low: float = 30.0
+    pm10_moderate: float = 50.0
+    o3_low: float = 60.0
+    o3_moderate: float = 100.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,31 +92,73 @@ def _pollutant_tier(
     return RiskLevel.LOW
 
 
-def pollution_risk_index(
+def _primary_pollutant_tiers(
+    cfg: RiskThresholds,
+    *,
     pm25: float | None,
     no2: float | None,
+    pm10: float | None,
+    o3: float | None,
+) -> list[RiskLevel]:
+    return [
+        tier
+        for tier in (
+            _pollutant_tier(pm25, low=cfg.pm25_low, moderate=cfg.pm25_moderate),
+            _pollutant_tier(no2, low=cfg.no2_low, moderate=cfg.no2_moderate),
+            _pollutant_tier(pm10, low=cfg.pm10_low, moderate=cfg.pm10_moderate),
+            _pollutant_tier(o3, low=cfg.o3_low, moderate=cfg.o3_moderate),
+        )
+        if tier is not None
+    ]
+
+
+def pollution_risk_index(
+    pm25: float | None = None,
+    no2: float | None = None,
+    *,
+    pm10: float | None = None,
+    o3: float | None = None,
+    thresholds: RiskThresholds | None = None,
+) -> RiskLevel | None:
+    """Return the worst primary pollutant tier, or None when all are missing."""
+    cfg = thresholds or RiskThresholds()
+    tiers = _primary_pollutant_tiers(
+        cfg,
+        pm25=pm25,
+        no2=no2,
+        pm10=pm10,
+        o3=o3,
+    )
+    if not tiers:
+        return None
+    return RiskLevel(max(tiers))
+
+
+def pollutant_moderate_threshold(pollutant: str, *, thresholds: RiskThresholds) -> float:
+    """Moderate-tier upper bound used for alert threshold reporting."""
+    key = f"{pollutant}_moderate"
+    if not hasattr(thresholds, key):
+        raise ValueError(f"Unknown pollutant for thresholds: {pollutant}")
+    return float(getattr(thresholds, key))
+
+
+def pollutant_tier_for_value(
+    pollutant: str,
+    value: float | None,
     *,
     thresholds: RiskThresholds | None = None,
 ) -> RiskLevel | None:
-    """Return the worst pollutant tier, or None when both pollutants are missing."""
+    """Tier for a single primary pollutant reading."""
     cfg = thresholds or RiskThresholds()
-    pm25_tier = _pollutant_tier(
-        pm25,
-        low=cfg.pm25_low,
-        moderate=cfg.pm25_moderate,
-    )
-    no2_tier = _pollutant_tier(
-        no2,
-        low=cfg.no2_low,
-        moderate=cfg.no2_moderate,
-    )
-    if pm25_tier is None and no2_tier is None:
+    low_key = f"{pollutant}_low"
+    moderate_key = f"{pollutant}_moderate"
+    if not hasattr(cfg, low_key):
         return None
-    if pm25_tier is None:
-        return no2_tier
-    if no2_tier is None:
-        return pm25_tier
-    return RiskLevel(max(pm25_tier, no2_tier))
+    return _pollutant_tier(
+        value,
+        low=float(getattr(cfg, low_key)),
+        moderate=float(getattr(cfg, moderate_key)),
+    )
 
 
 def _column_value(row: pd.Series, column: str) -> float | None:
@@ -163,11 +209,13 @@ def derive_risk_level(
     *,
     config: RiskLabelConfig | None = None,
 ) -> RiskLevel | None:
-    """Derive a risk level, or None when both PM2.5 and NO₂ are missing."""
+    """Derive a risk level, or None when all primary pollutants are missing."""
     cfg = config or RiskLabelConfig()
     base = pollution_risk_index(
         _column_value(row, "pm25"),
         _column_value(row, "no2"),
+        pm10=_column_value(row, "pm10"),
+        o3=_column_value(row, "o3"),
         thresholds=cfg.thresholds,
     )
     if base is None:

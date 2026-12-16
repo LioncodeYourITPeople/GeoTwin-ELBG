@@ -80,6 +80,8 @@ function ImpactsTable({ impacts }: { impacts: ImpactSummary[] }) {
             <th className="px-3 py-2">{t('horizon')}</th>
             <th className="px-3 py-2">{t('delta_pm25')}</th>
             <th className="px-3 py-2">{t('delta_no2')}</th>
+            <th className="px-3 py-2">{t('delta_pm10')}</th>
+            <th className="px-3 py-2">{t('delta_o3')}</th>
             <th className="px-3 py-2">{t('risk')}</th>
             <th className="px-3 py-2">{t('trend')}</th>
           </tr>
@@ -104,6 +106,12 @@ function ImpactsTable({ impacts }: { impacts: ImpactSummary[] }) {
               </td>
               <td className="px-3 py-2 font-mono text-xs">
                 {formatDelta(impact.delta_no2)}
+              </td>
+              <td className="px-3 py-2 font-mono text-xs">
+                {formatDelta(impact.delta_pm10 ?? 0)}
+              </td>
+              <td className="px-3 py-2 font-mono text-xs">
+                {formatDelta(impact.delta_o3 ?? 0)}
               </td>
               <td className="px-3 py-2 text-xs">
                 {impact.baseline_risk_level ?? "—"} → {impact.scenario_risk_level ?? "—"}

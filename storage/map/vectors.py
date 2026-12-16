@@ -55,6 +55,8 @@ def _row_properties(row: Any, *, layer_id: str) -> dict[str, Any]:
             "vulnerability_score": row.vulnerability_score,
             "pm25": row.pm25,
             "no2": row.no2,
+            "pm10": row.pm10,
+            "o3": row.o3,
             "observed_at": row.observed_at.isoformat() if row.observed_at else None,
             **(row.properties or {}),
         }

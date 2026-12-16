@@ -15,6 +15,7 @@ from sklearn.preprocessing import StandardScaler
 pytest.importorskip("torch")
 import torch
 
+from ml.data.schema import TARGET_COLUMNS_DEFAULT
 from ml.prediction.backtest import backtest_lstm, evaluate_lstm
 from ml.prediction.config import DatasetPaths, LstmConfig, TuneConfig
 from ml.prediction.export import export_model_bundle, load_scripted_model
@@ -62,7 +63,7 @@ def _synthetic_frame(
 def _write_synthetic_dataset(tmp_path: Path, *, n_rows: int = 120) -> DatasetPaths:
     frame = _synthetic_frame(n_rows=n_rows)
     feature_columns = ("feat_a", "feat_b", "hour_sin", "hour_cos")
-    target_columns = ("pm25", "no2")
+    target_columns = TARGET_COLUMNS_DEFAULT
 
     train_end = int(n_rows * 0.7)
     val_end = int(n_rows * 0.85)
@@ -117,12 +118,12 @@ def test_build_sequences_shapes_and_no_cross_pilot_leakage(tmp_path: Path) -> No
     batch = build_sequences(
         frame,
         feature_columns=("feat_a", "feat_b", "hour_sin", "hour_cos"),
-        target_columns=("pm25", "no2"),
+        target_columns=TARGET_COLUMNS_DEFAULT,
         config=config,
     )
 
     assert batch.features.shape[1:] == (12, 4)
-    assert batch.targets.shape[1:] == (8, 2)
+    assert batch.targets.shape[1:] == (8, len(TARGET_COLUMNS_DEFAULT))
     assert batch.n_samples > 0
     assert set(batch.pilot_cases) <= {"nestos", "sandanski"}
 
@@ -149,9 +150,9 @@ def test_metrics_rmse_mae() -> None:
     assert mae(y_true, y_pred) == pytest.approx(0.3333333333, rel=1e-3)
 
     report = compute_metrics(
-        np.array([[[1.0, 2.0], [2.0, 3.0]]], dtype=np.float32),
-        np.array([[[1.0, 2.0], [3.0, 3.0]]], dtype=np.float32),
-        target_columns=("pm25", "no2"),
+        np.array([[[1.0, 2.0, 3.0, 4.0], [2.0, 3.0, 4.0, 5.0]]], dtype=np.float32),
+        np.array([[[1.0, 2.0, 3.0, 4.0], [3.0, 3.0, 4.0, 5.0]]], dtype=np.float32),
+        target_columns=TARGET_COLUMNS_DEFAULT,
         eval_horizons=(1, 2),
     )
     assert "overall" in report
@@ -229,7 +230,7 @@ def test_export_roundtrip_matches_eager(tmp_path: Path) -> None:
     state = torch.load(output_dir / "model.pt", map_location="cpu", weights_only=True)
     eager = EncoderDecoderLSTM.from_config(
         n_features=4,
-        n_targets=2,
+        n_targets=len(TARGET_COLUMNS_DEFAULT),
         forecast_steps=config.forecast_steps,
         hidden_units=config.hidden_units,
         encoder_layers=config.encoder_layers,
