@@ -177,6 +177,18 @@ function buildRegionalKpiCards(
       icon: Activity,
     },
     {
+      label: t('pm10_avg_window', { days }),
+      value: `${formatPollutant(primary.pm10_avg)} µg/m³`,
+      description: t('pm10_avg_window_desc', { municipality: primary.municipality }),
+      icon: Wind,
+    },
+    {
+      label: t('o3_avg_window', { days }),
+      value: `${formatPollutant(primary.o3_avg)} µg/m³`,
+      description: t('o3_avg_window_desc', { municipality: primary.municipality }),
+      icon: Activity,
+    },
+    {
       label: t('observations'),
       value: formatNumber(primary.observations),
       description: t('observations_desc'),
@@ -266,6 +278,8 @@ function buildComparisonChartData(rows: RegionalComparisonRow[]) {
     municipality: row.municipality,
     "PM2.5 avg": row.pm25_avg ?? 0,
     "NO₂ avg": row.no2_avg ?? 0,
+    "PM10 avg": row.pm10_avg ?? 0,
+    "O₃ avg": row.o3_avg ?? 0,
   }));
 }
 

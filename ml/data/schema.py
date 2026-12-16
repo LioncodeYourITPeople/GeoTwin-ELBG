@@ -41,7 +41,9 @@ WEATHER_COLUMNS: tuple[str, ...] = (
 
 SATELLITE_INDICATORS: tuple[str, ...] = ("ndvi", "no2", "aerosol", "lst")
 
-TARGET_COLUMNS_DEFAULT: tuple[str, ...] = ("pm25", "no2")
+PRIMARY_POLLUTANT_COLUMNS: tuple[str, ...] = ("pm25", "no2", "pm10", "o3")
+
+TARGET_COLUMNS_DEFAULT: tuple[str, ...] = PRIMARY_POLLUTANT_COLUMNS
 
 SEASONALITY_COLUMNS: tuple[str, ...] = (
     "hour_sin",

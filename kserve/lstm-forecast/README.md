@@ -1,6 +1,6 @@
 # GeoTwin LSTM pollution forecast
 
-Encoder-decoder LSTM that forecasts neighbourhood-scale PM2.5 and NO2 for Nestos and Sandanski. The production model uses a 24-step lookback and a 12-step forecast on 6-hourly data (48–72 h horizons). This service runs the TorchScript module exported by `ml/prediction/export.py`.
+Encoder-decoder LSTM that forecasts neighbourhood-scale PM2.5, NO₂, PM10, and O₃ for Nestos and Sandanski. The production model uses a 24-step lookback and a 12-step forecast on 6-hourly data (48–72 h horizons). This service runs the TorchScript module exported by `ml/prediction/export.py`.
 
 This package is the Marketplace form of `ml/prediction`. The model was trained outside the EU LDT AI Notebook, so it ships as a KServe custom container the notebook can deploy.
 
@@ -24,7 +24,7 @@ The sample payload is a `[1, 4, 4]` window so the contract is visible without a 
 The response has:
 
 - `forecast` (`FP32`): shape `[batch, forecast_steps, n_targets]`
-- `forecast_json` (`BYTES`): the same tensor plus `target_columns` (default `pm25`, `no2`)
+- `forecast_json` (`BYTES`): the same tensor plus `target_columns` (default `pm25`, `no2`, `pm10`, `o3`)
 
 ## Artefact
 

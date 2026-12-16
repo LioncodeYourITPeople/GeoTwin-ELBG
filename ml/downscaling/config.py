@@ -7,6 +7,8 @@ from pathlib import Path
 
 from geotwin_paths import downscaling_dir
 
+from ml.data.schema import PRIMARY_POLLUTANT_COLUMNS
+
 
 @dataclass(frozen=True, slots=True)
 class DownscaleConfig:
@@ -16,7 +18,7 @@ class DownscaleConfig:
     pilot_cases: tuple[str, ...] = ("nestos", "sandanski")
     # ~1 km cells near 41°N (Description Service 1 neighbourhood scale).
     grid_deg: float = 0.01
-    pollutants: tuple[str, ...] = ("pm25", "no2")
+    pollutants: tuple[str, ...] = PRIMARY_POLLUTANT_COLUMNS
     # Opt-in only: live path requires real DEM / land-use / satellite covariates.
     use_synthetic_covariates: bool = False
     random_seed: int = 42

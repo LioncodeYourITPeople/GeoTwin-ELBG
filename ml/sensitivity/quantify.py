@@ -25,6 +25,10 @@ class QuantifiedImpact:
     absolute_delta_no2: float
     relative_delta_pm25_pct: float | None
     relative_delta_no2_pct: float | None
+    absolute_delta_pm10: float = 0.0
+    absolute_delta_o3: float = 0.0
+    relative_delta_pm10_pct: float | None = None
+    relative_delta_o3_pct: float | None = None
     elasticity: float | None
     importance_share_pct: float | None = None
     impact_intervals: tuple[ImpactInterval, ...] = ()
@@ -64,39 +68,45 @@ def _interpolate_impact(curve: OATCurve, at_value: float) -> dict[str, float | N
     elif at_value >= values[-1]:
         index = -1
     else:
-        pm25 = np.interp(
-            at_value,
-            values,
-            [item["delta_pm25"] for item in curve.impact_outputs],
-        )
-        no2 = np.interp(
-            at_value,
-            values,
-            [item["delta_no2"] for item in curve.impact_outputs],
-        )
-        pm25_pct = _paired_interp(
-            at_value,
-            values,
-            [item["delta_pm25_pct"] for item in curve.impact_outputs],
-        )
-        no2_pct = _paired_interp(
-            at_value,
-            values,
-            [item["delta_no2_pct"] for item in curve.impact_outputs],
-        )
-        return {
-            "delta_pm25": float(pm25),
-            "delta_no2": float(no2),
-            "delta_pm25_pct": pm25_pct,
-            "delta_no2_pct": no2_pct,
-        }
+        result: dict[str, float | None] = {}
+        for key in (
+            "delta_pm25",
+            "delta_no2",
+            "delta_pm10",
+            "delta_o3",
+            "delta_pm25_pct",
+            "delta_no2_pct",
+            "delta_pm10_pct",
+            "delta_o3_pct",
+        ):
+            if key.endswith("_pct"):
+                result[key] = _paired_interp(
+                    at_value,
+                    values,
+                    [item.get(key) for item in curve.impact_outputs],
+                )
+            else:
+                series = [float(item.get(key, 0.0)) for item in curve.impact_outputs]
+                result[key] = float(np.interp(at_value, values, series))
+        return result
 
     impact = curve.impact_outputs[index]
     return {
-        "delta_pm25": float(impact["delta_pm25"]),
-        "delta_no2": float(impact["delta_no2"]),
-        "delta_pm25_pct": impact["delta_pm25_pct"],
-        "delta_no2_pct": impact["delta_no2_pct"],
+        key: (
+            float(impact[key])
+            if not key.endswith("_pct") and impact.get(key) is not None
+            else impact.get(key)
+        )
+        for key in (
+            "delta_pm25",
+            "delta_no2",
+            "delta_pm10",
+            "delta_o3",
+            "delta_pm25_pct",
+            "delta_no2_pct",
+            "delta_pm10_pct",
+            "delta_o3_pct",
+        )
     }
 
 
@@ -193,6 +203,10 @@ def quantify_oat_impact(
         absolute_delta_no2=float(impact["delta_no2"]),
         relative_delta_pm25_pct=impact["delta_pm25_pct"],
         relative_delta_no2_pct=impact["delta_no2_pct"],
+        absolute_delta_pm10=float(impact.get("delta_pm10") or 0.0),
+        absolute_delta_o3=float(impact.get("delta_o3") or 0.0),
+        relative_delta_pm10_pct=impact.get("delta_pm10_pct"),
+        relative_delta_o3_pct=impact.get("delta_o3_pct"),
         elasticity=elasticity,
         importance_share_pct=importance_share_pct,
         impact_intervals=tuple(intervals),

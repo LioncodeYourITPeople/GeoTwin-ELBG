@@ -307,6 +307,8 @@ async def air_quality_kpis_by_pilot(
     pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
     pm25 = cast(NgsiObservationHistory.payload["pm25"]["value"].as_string(), Float)
     no2 = cast(NgsiObservationHistory.payload["no2"]["value"].as_string(), Float)
+    pm10 = cast(NgsiObservationHistory.payload["pm10"]["value"].as_string(), Float)
+    o3 = cast(NgsiObservationHistory.payload["o3"]["value"].as_string(), Float)
 
     query = (
         select(
@@ -315,6 +317,10 @@ async def air_quality_kpis_by_pilot(
             func.max(pm25).label("pm25_max"),
             func.avg(no2).label("no2_avg"),
             func.max(no2).label("no2_max"),
+            func.avg(pm10).label("pm10_avg"),
+            func.max(pm10).label("pm10_max"),
+            func.avg(o3).label("o3_avg"),
+            func.max(o3).label("o3_max"),
             func.count(NgsiObservationHistory.id).label("observations"),
         )
         .where(NgsiObservationHistory.entity_type == "AirQualityObserved")
@@ -332,6 +338,10 @@ async def air_quality_kpis_by_pilot(
             "pm25_max": float(row.pm25_max) if row.pm25_max is not None else None,
             "no2_avg": float(row.no2_avg) if row.no2_avg is not None else None,
             "no2_max": float(row.no2_max) if row.no2_max is not None else None,
+            "pm10_avg": float(row.pm10_avg) if row.pm10_avg is not None else None,
+            "pm10_max": float(row.pm10_max) if row.pm10_max is not None else None,
+            "o3_avg": float(row.o3_avg) if row.o3_avg is not None else None,
+            "o3_max": float(row.o3_max) if row.o3_max is not None else None,
             "observations": int(row.observations or 0),
         }
     return kpis

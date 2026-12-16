@@ -11,6 +11,7 @@ import pandas as pd
 
 from ml.data.async_bridge import run_async
 from ml.data.config import DatasetBuildConfig
+from ml.data.schema import PRIMARY_POLLUTANT_COLUMNS
 from ml.data.sources.air_quality import load_air_quality_async
 from sources.cams.pilot import PILOT_SITES
 
@@ -81,7 +82,7 @@ def _long_format_eea_rows(frame: pd.DataFrame) -> pd.DataFrame:
             parts = station_id.removeprefix("eea-aq-").rsplit("-", maxsplit=1)
             station_id = parts[0] if parts else station_id
         local_id = f"eea-{station_id}"
-        for pollutant in ("pm25", "no2"):
+        for pollutant in PRIMARY_POLLUTANT_COLUMNS:
             value = record.get(pollutant)
             if value is None or (isinstance(value, float) and np.isnan(value)):
                 continue
@@ -147,7 +148,7 @@ def require_live_eea_measurements(
     if long_frame.empty:
         raise ValueError(
             "Live EEA reference measurements are required for downscaling. "
-            "EEA AirQualityObserved rows had no usable pm25/no2 values.",
+            "EEA AirQualityObserved rows had no usable primary pollutant values.",
         )
     # Attach live CAMS baseline at station times (best-effort; missing → NaN for train filter).
     cams = frame[frame.get("data_source", pd.Series(dtype=str)).astype(str).str.upper() == "CAMS"]
@@ -263,7 +264,7 @@ def synthetic_eea_measurements(
             road_density = max(0.05, 1.4 * np.exp(-dist / 4.0))
             elevation = 50.0 + (lat - 41.0) * 400.0 + (lon - 24.0) * 80.0
 
-            for pollutant in ("pm25", "no2"):
+            for pollutant in PRIMARY_POLLUTANT_COLUMNS:
                 cams = cams_baseline_at_pilot(pilot, pollutant=pollutant, hour_index=step)
                 residual = 4.0 * road_density + 0.01 * elevation + float(rng.normal(0, 0.4))
                 if pollutant == "no2":

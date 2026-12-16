@@ -18,7 +18,7 @@ Upstream Toolbox components that already live in the Marketplace are not publish
 
 Nestos (Greece) and Sandanski (Bulgaria) need a neighbourhood view of air-quality health risk over the next two to three days. GeoTwin ingests air quality, weather, Sentinel indicators, OSM, and Eurostat sidecars, then:
 
-1. Forecasts PM2.5 and NO2 with an encoder-decoder LSTM.
+1. Forecasts PM2.5, NO₂, PM10, and O₃ with an encoder-decoder LSTM.
 2. Classifies health risk as low, moderate, or high with a Random Forest that does not see the current pollutant reading.
 3. Downscales CAMS fields, runs what-if and Sobol sensitivity, and checks geographic fairness.
 

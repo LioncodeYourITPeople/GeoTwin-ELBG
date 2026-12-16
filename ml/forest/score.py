@@ -13,6 +13,7 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 
 from ml.data.dataset import load_training_dataset
+from ml.data.schema import PRIMARY_POLLUTANT_COLUMNS
 from ml.forest.risk import (
     RISK_LEVEL_NAMES,
     RiskLabelConfig,
@@ -121,7 +122,7 @@ def export_red_zones_geojson(
                 else row.observed_at
             ),
         }
-        for pollutant in ("pm25", "no2"):
+        for pollutant in PRIMARY_POLLUTANT_COLUMNS:
             if hasattr(row, pollutant):
                 value = getattr(row, pollutant)
                 if pd.notna(value):

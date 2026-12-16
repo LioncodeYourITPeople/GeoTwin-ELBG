@@ -112,6 +112,12 @@ async def _sync_entities(session: AsyncSession) -> ScorpioSyncResult:
                     no2=_optional_float(
                         ngsi_property_value(entity, "no2", entity_type=entity_type),
                     ),
+                    pm10=_optional_float(
+                        ngsi_property_value(entity, "pm10", entity_type=entity_type),
+                    ),
+                    o3=_optional_float(
+                        ngsi_property_value(entity, "o3", entity_type=entity_type),
+                    ),
                     observed_at=_parse_observed_at(
                         ngsi_property_value(entity, "dateObserved", entity_type=entity_type),
                     ),

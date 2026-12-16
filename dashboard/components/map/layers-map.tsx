@@ -632,6 +632,16 @@ function buildVectorFeaturePopupHtml(
       `<div><span style="color:#64748b">NO₂:</span> ${formatPropNumber(props.no2)} µg/m³</div>`,
     );
   }
+  if (props.pm10 != null) {
+    rows.push(
+      `<div><span style="color:#64748b">PM10:</span> ${formatPropNumber(props.pm10)} µg/m³</div>`,
+    );
+  }
+  if (props.o3 != null) {
+    rows.push(
+      `<div><span style="color:#64748b">O₃:</span> ${formatPropNumber(props.o3)} µg/m³</div>`,
+    );
+  }
   if (layerId === "poi_vulnerability" || props.vulnerability_score != null) {
     rows.push(
       `<div><span style="color:#64748b">Vulnerability:</span> ${formatPropNumber(props.vulnerability_score, 2)}</div>`,
@@ -696,11 +706,13 @@ function syncAqHeatmapLayer(
     circleId,
     sourceId,
     visible,
+    aqMetric = "pm25",
   }: {
     heatmapId: string;
     circleId: string;
     sourceId: string;
     visible: boolean;
+    aqMetric?: import("@/lib/map-layers").AqMapMetric;
   },
 ) {
   const layerExists = () => {
@@ -730,6 +742,7 @@ function syncAqHeatmapLayer(
   if (layerExists()) {
     try {
       map.setLayoutProperty(heatmapId, "visibility", "visible");
+      applyPaintProperties(map, heatmapId, aqHeatmapPaint(aqMetric));
     } catch {
       // ignore
     }
@@ -743,7 +756,7 @@ function syncAqHeatmapLayer(
       type: "heatmap",
       source: sourceId,
       layout: { visibility: "visible" },
-      paint: aqHeatmapPaint(),
+      paint: aqHeatmapPaint(aqMetric),
     } as maplibregl.AddLayerObject,
     (() => {
       try {
@@ -760,15 +773,17 @@ function ensureVectorLayers(
   layerId: string,
   geometry: MapGeometryKind,
   sourceId: string,
-  options: { heatmap?: boolean } = {},
+  options: { heatmap?: boolean; aqMetric?: import("@/lib/map-layers").AqMapMetric } = {},
 ) {
   const heatmap = Boolean(options.heatmap);
+  const aqMetric = options.aqMetric ?? "pm25";
   if (geometry === "point") {
     const heatmapId = `${VECTOR_HEATMAP_PREFIX}${layerId}`;
     const circleId = `${VECTOR_CIRCLE_PREFIX}${layerId}`;
     const wantsHeatmap = heatmap && supportsAqHeatmap(layerId);
     const circlePaint = pointCirclePaint(layerId, {
       heatSymbology: wantsHeatmap,
+      aqMetric,
     });
 
     if (supportsAqHeatmap(layerId)) {
@@ -777,6 +792,7 @@ function ensureVectorLayers(
         circleId,
         sourceId,
         visible: wantsHeatmap,
+        aqMetric,
       });
     } else if (hasLayer(map, heatmapId)) {
       map.removeLayer(heatmapId);
@@ -974,6 +990,7 @@ function applyVectorOverlayData(
     ensureGeoJsonSource(map, sourceId, data);
     ensureVectorLayers(map, overlay.layerId, overlay.geometry, sourceId, {
       heatmap: Boolean(overlay.heatmap),
+      aqMetric: overlay.aqMetric,
     });
   }
 
@@ -1767,6 +1784,10 @@ export function LayersMap({
       (overlay) => overlay.layerId === "aq_observations" && overlay.visible,
     );
     const showHeat = aqVisible && aqHeatmapEnabled;
+    const aqOverlay = vectorOverlays.find(
+      (overlay) => overlay.layerId === "aq_observations",
+    );
+    const aqMetric = aqOverlay?.aqMetric ?? "pm25";
 
     if (!map.getSource(sourceId)) {
       return;
@@ -1778,11 +1799,13 @@ export function LayersMap({
         circleId,
         sourceId,
         visible: showHeat,
+        aqMetric,
       });
 
       if (hasLayer(map, circleId)) {
         const circlePaint = pointCirclePaint("aq_observations", {
           heatSymbology: showHeat,
+          aqMetric,
         });
         applyPaintProperties(map, circleId, circlePaint);
       }

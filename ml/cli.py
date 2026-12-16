@@ -1059,7 +1059,16 @@ def build_parser() -> argparse.ArgumentParser:
     sensitivity_study.add_argument(
         "--output-metric",
         default="delta_pm25_pct",
-        choices=["delta_pm25", "delta_no2", "delta_pm25_pct", "delta_no2_pct"],
+        choices=[
+            "delta_pm25",
+            "delta_no2",
+            "delta_pm10",
+            "delta_o3",
+            "delta_pm25_pct",
+            "delta_no2_pct",
+            "delta_pm10_pct",
+            "delta_o3_pct",
+        ],
     )
     sensitivity_study.add_argument(
         "--ranking-method",

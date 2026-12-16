@@ -30,6 +30,14 @@ def _model_available(model_dir: Path, *, lstm: bool) -> bool:
     return (model_dir / "model.joblib").is_file()
 
 
+def _mean(values: list[float]) -> float:
+    return float(sum(values) / len(values))
+
+
+def _mean_optional(values: list[float]) -> float | None:
+    return _mean(values) if values else None
+
+
 def _aggregate_impacts(impacts: list[ImpactSummary]) -> SensitivityOutput:
     if not impacts:
         return SensitivityOutput(
@@ -39,19 +47,32 @@ def _aggregate_impacts(impacts: list[ImpactSummary]) -> SensitivityOutput:
             delta_no2_pct=None,
         )
 
+    def _collect(name: str, *, pct: bool) -> list[float]:
+        key = f"delta_{name}_pct" if pct else f"delta_{name}"
+        collected: list[float] = []
+        for item in impacts:
+            value = getattr(item, key, None)
+            if value is not None:
+                collected.append(float(value))
+        return collected
+
     pm25_values = [item.delta_pm25 for item in impacts]
     no2_values = [item.delta_no2 for item in impacts]
-    pm25_pct = [item.delta_pm25_pct for item in impacts if item.delta_pm25_pct is not None]
-    no2_pct = [item.delta_no2_pct for item in impacts if item.delta_no2_pct is not None]
+    pm25_pct = _collect("pm25", pct=True)
+    no2_pct = _collect("no2", pct=True)
 
     pm25_pct_samples = tuple(pm25_pct) if len(pm25_pct) >= 2 else None
     pm25_abs_samples = tuple(pm25_values) if len(pm25_values) >= 2 else None
 
     return SensitivityOutput(
-        delta_pm25=float(sum(pm25_values) / len(pm25_values)),
-        delta_no2=float(sum(no2_values) / len(no2_values)),
-        delta_pm25_pct=float(sum(pm25_pct) / len(pm25_pct)) if pm25_pct else None,
-        delta_no2_pct=float(sum(no2_pct) / len(no2_pct)) if no2_pct else None,
+        delta_pm25=_mean(pm25_values),
+        delta_no2=_mean(no2_values),
+        delta_pm25_pct=_mean_optional(pm25_pct),
+        delta_no2_pct=_mean_optional(no2_pct),
+        delta_pm10=_mean([item.delta_pm10 for item in impacts]),
+        delta_o3=_mean([item.delta_o3 for item in impacts]),
+        delta_pm10_pct=_mean_optional(_collect("pm10", pct=True)),
+        delta_o3_pct=_mean_optional(_collect("o3", pct=True)),
         pm25_pct_samples=pm25_pct_samples,
         pm25_abs_samples=pm25_abs_samples,
     )

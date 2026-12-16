@@ -43,7 +43,9 @@ def _country_code(value: str) -> CountryCode | None:
         return None
 
 
-def _aqi_from_pm25(pm25: float) -> int:
+def _aqi_from_pm25(pm25: float | None) -> int:
+    if pm25 is None:
+        return 0
     return min(500, max(0, round(pm25 * 2.5)))
 
 
@@ -84,6 +86,8 @@ def forecast_entity(
         coordinates=(point.longitude, point.latitude),
         pm25=point.pm25,
         no2=point.no2,
+        pm10=point.pm10,
+        o3=point.o3,
         air_quality_index=_aqi_from_pm25(point.pm25),
         is_forecast=True,
         forecast_horizon_hours=point.horizon_hours,
@@ -112,7 +116,9 @@ def risk_entity(
         coordinates=(point.longitude, point.latitude),
         pm25=point.pm25 or 0.0,
         no2=point.no2,
-        air_quality_index=_aqi_from_pm25(point.pm25 or 0.0),
+        pm10=point.pm10,
+        o3=point.o3,
+        air_quality_index=_aqi_from_pm25(point.pm25),
         is_forecast=False,
         date_observed=point.observed_at,
     )

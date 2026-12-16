@@ -291,10 +291,16 @@ class Platform:
             "sensitivityOutputMetrics": [
                 {"id": "delta_pm25_pct", "label": "Δ PM2.5 (%)"},
                 {"id": "delta_no2_pct", "label": "Δ NO₂ (%)"},
+                {"id": "delta_pm10_pct", "label": "Δ PM10 (%)"},
+                {"id": "delta_o3_pct", "label": "Δ O₃ (%)"},
                 {"id": "delta_pm25", "label": "Δ PM2.5 (absolute)"},
                 {"id": "delta_no2", "label": "Δ NO₂ (absolute)"},
+                {"id": "delta_pm10", "label": "Δ PM10 (absolute)"},
+                {"id": "delta_o3", "label": "Δ O₃ (absolute)"},
                 {"id": "pm25", "label": "PM2.5 (alias → Δ %)"},
                 {"id": "no2", "label": "NO₂ (alias → Δ %)"},
+                {"id": "pm10", "label": "PM10 (alias → Δ %)"},
+                {"id": "o3", "label": "O₃ (alias → Δ %)"},
             ],
             "scenarioInterventionTypes": [
                 {
