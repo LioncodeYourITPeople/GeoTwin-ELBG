@@ -25,7 +25,7 @@ DONE: WCAG full dashboard coverage [Extend axe and manual audits beyond public r
 TODO: Production disaster recovery [Offsite backups, monitoring alerts, Keycloak production mode, RPO/RTO per Backup-Retention-DR §11]
 DONE: Stale ML docs cleanup [Update docs/ml/README.md — forecast publish to NGSI-LD is implemented in ml/inference/publish.py and cron ml-forecast]
 DONE: Replace Geoserver [Implement basic functionality of geoserver in our rest service and use postgres to store its data]
-DONE: Avoid EDC [Implement EDC basic functionality in rest service — internal ODRL/share-grant dataspace in REST API]
+DONE: EDC MVD overlay [REST ODRL remains governance source; optional EDC bridge — sharing/edc/, docker-compose.edc.yml, docs/platform/EDC.md]
 DONE: Correct Backfill [Currently most backfilled records have zero values]
 DONE: Documentation [Both dev and user focused]
 DONE: User management [Admins should be able to manage users (data, roles, permissions)]

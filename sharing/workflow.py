@@ -207,6 +207,12 @@ async def decide_share_request(
         actor=user,
         payload={"expires_at": expires_at.isoformat(), "rationale": rationale},
     )
+    try:
+        from sharing.edc.bridge import EdcBridgeError, sync_grant_to_edc
+
+        await sync_grant_to_edc(session, grant, request)
+    except EdcBridgeError as exc:
+        raise ShareWorkflowError(str(exc)) from exc
     await session.commit()
     await session.refresh(request)
     return request
@@ -254,6 +260,12 @@ async def revoke_grant(
         actor=user,
         payload={"rationale": rationale},
     )
+    try:
+        from sharing.edc.bridge import EdcBridgeError, sync_revoke_to_edc
+
+        await sync_revoke_to_edc(session, grant)
+    except EdcBridgeError as exc:
+        raise ShareWorkflowError(str(exc)) from exc
     await session.commit()
     await session.refresh(grant)
     return grant

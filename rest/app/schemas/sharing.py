@@ -55,6 +55,8 @@ class ShareGrantResponse(BaseModel):
     consumer_pilot: str
     granted_to_roles: list[str]
     granted_to_sub: str | None = None
+    edc_agreement_id: str | None = None
+    edc_asset_id: str | None = None
     expires_at: datetime
     revoked_at: datetime | None = None
     created_at: datetime

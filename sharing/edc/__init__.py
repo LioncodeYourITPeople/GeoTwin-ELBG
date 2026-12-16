@@ -1,0 +1,1 @@
+"""Eclipse Dataspace Connector bridge for REST ODRL grants."""
