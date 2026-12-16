@@ -125,6 +125,44 @@ def _apply_observation_filters(
     return query
 
 
+async def list_latest_entity_payloads(
+    session: AsyncSession,
+    *,
+    entity_type: str,
+    source: str | None = None,
+    entity_id_contains: str | None = None,
+    pilot_cases: tuple[str, ...] | None = None,
+    limit: int = 500,
+) -> list[dict[str, Any]]:
+    """Latest historized payload per entity (PostgreSQL DISTINCT ON entity_id)."""
+    query = select(NgsiObservationHistory).where(
+        NgsiObservationHistory.entity_type == entity_type,
+    )
+    if source:
+        query = query.where(NgsiObservationHistory.source == source)
+    if entity_id_contains:
+        query = query.where(
+            NgsiObservationHistory.entity_id.contains(entity_id_contains),
+        )
+    if pilot_cases:
+        pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
+        query = query.where(pilot_case.in_(pilot_cases))
+    query = (
+        query.distinct(NgsiObservationHistory.entity_id)
+        .order_by(
+            NgsiObservationHistory.entity_id,
+            NgsiObservationHistory.observed_at.desc(),
+        )
+        .limit(max(1, min(limit, 1000)))
+    )
+    result = await session.execute(query)
+    payloads: list[dict[str, Any]] = []
+    for row in result.scalars():
+        if isinstance(row.payload, dict):
+            payloads.append(row.payload)
+    return payloads
+
+
 async def list_observations(
     session: AsyncSession,
     *,

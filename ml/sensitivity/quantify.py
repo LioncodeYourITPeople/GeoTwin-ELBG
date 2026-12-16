@@ -25,11 +25,11 @@ class QuantifiedImpact:
     absolute_delta_no2: float
     relative_delta_pm25_pct: float | None
     relative_delta_no2_pct: float | None
+    elasticity: float | None
     absolute_delta_pm10: float = 0.0
     absolute_delta_o3: float = 0.0
     relative_delta_pm10_pct: float | None = None
     relative_delta_o3_pct: float | None = None
-    elasticity: float | None
     importance_share_pct: float | None = None
     impact_intervals: tuple[ImpactInterval, ...] = ()
 
