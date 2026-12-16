@@ -136,7 +136,7 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
     setLongitude(null);
     setLatitude(null);
     setError(null);
-  }, [homePilot]);
+  }, []);
 
   const openCreate = useCallback(() => {
     setMode("create");
@@ -146,7 +146,7 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
     setLongitude(null);
     setLatitude(null);
     setError(null);
-  }, [homePilot]);
+  }, []);
 
   const openEdit = useCallback((poi: MunicipalPoi) => {
     setMode("edit");
@@ -397,7 +397,14 @@ export function MunicipalPoiPanel({ initialItems, user }: MunicipalPoiPanelProps
               </div>
               <div className="space-y-2">
                 <Label htmlFor="poi-type">{t("facility_type")}</Label>
-                <Select value={facilityType} onValueChange={setFacilityType}>
+                <Select
+                  value={facilityType}
+                  onValueChange={(value) => {
+                    if (value) {
+                      setFacilityType(value);
+                    }
+                  }}
+                >
                   <SelectTrigger id="poi-type">
                     <SelectValue />
                   </SelectTrigger>

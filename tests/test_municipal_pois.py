@@ -180,6 +180,41 @@ async def _mock_session():
     yield session
 
 
+def test_import_municipal_pois_from_csv_service_counts_rows() -> None:
+    import asyncio
+
+    from app.municipal_pois import import_municipal_pois_from_csv, MunicipalPoiServiceError
+
+    user = _user(ROLE_MUNICIPAL_EMPLOYEE, pilot_case="nestos")
+    csv_body = "name,facility_type,longitude,latitude\nA,school,24.7,41.13\nB,hospital,24.71,41.14\n"
+    summary = municipal_poi_summary(
+        build_municipal_poi_entity(
+            pilot_case="nestos",
+            name="A",
+            facility_type=FacilityType.SCHOOL,
+            longitude=NESTOS_LON,
+            latitude=NESTOS_LAT,
+            local_id="bulk-a",
+        ),
+    )
+
+    async def _run() -> dict:
+        session = AsyncMock()
+        with (
+            patch("app.municipal_pois.broker_is_configured", return_value=True),
+            patch("app.municipal_pois.create_entity", AsyncMock(return_value=None)),
+            patch(
+                "app.municipal_pois.create_municipal_poi",
+                AsyncMock(side_effect=[summary, MunicipalPoiServiceError("broker unavailable")]),
+            ),
+        ):
+            return await import_municipal_pois_from_csv(session, user, csv_body)
+
+    result = asyncio.run(_run())
+    assert result["created"] == 1
+    assert result["failed"] == 1
+
+
 def test_import_municipal_pois_csv_endpoint() -> None:
     user = _user(ROLE_MUNICIPAL_EMPLOYEE, pilot_case="nestos")
     csv_body = "name,facility_type,longitude,latitude\nImport school,school,24.7,41.13\n"
@@ -200,7 +235,7 @@ def test_import_municipal_pois_csv_endpoint() -> None:
             ),
         )
         with patch(
-            "app.municipal_pois.import_municipal_pois_from_csv",
+            "app.routers.municipal_pois.import_municipal_pois_from_csv",
             AsyncMock(
                 return_value={
                     "created": 1,
@@ -292,9 +327,9 @@ def test_create_rejects_coordinates_outside_home_pilot_bbox() -> None:
 
 def test_admin_creates_only_in_home_municipality_mock_broker() -> None:
     user = _user(ROLE_ADMIN, pilot_case="nestos")
-    create_mock = AsyncMock()
-    record_mock = AsyncMock()
-    upsert_mock = AsyncMock()
+    create_mock = AsyncMock(return_value=None)
+    record_mock = AsyncMock(return_value=None)
+    upsert_mock = AsyncMock(return_value=True)
 
     def override_user() -> User:
         return user

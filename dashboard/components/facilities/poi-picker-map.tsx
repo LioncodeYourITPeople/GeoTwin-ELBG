@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import maplibregl from "maplibre-gl";
 
-import { getBasemapStyle, type MapDisplaySettings } from "@/lib/map-config";
+import { getBasemapStyle } from "@/lib/map-config";
 import {
   isPointInPilotBbox,
   pilotBboxAspectRatio,
@@ -15,8 +15,6 @@ import type { PilotRealm } from "@/lib/pilots";
 import type { MunicipalPoi } from "@/lib/municipal-pois";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-
-const DISPLAY: MapDisplaySettings = { basemapId: "positron" };
 
 const PILOT_BBOX_SOURCE = "pilot-bbox";
 const PILOT_BBOX_FILL = "pilot-bbox-fill";
@@ -86,15 +84,21 @@ export function PoiPickerMap({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const pilotRef = useRef(pilot);
-  pilotRef.current = pilot;
   const onPickRef = useRef(onPick);
-  onPickRef.current = onPick;
   const positionRef = useRef<{ longitude: number; latitude: number } | null>(null);
-  if (longitude != null && latitude != null) {
-    positionRef.current = { longitude, latitude };
-  }
 
   const aspectRatio = useMemo(() => pilotBboxAspectRatio(pilot), [pilot]);
+
+  useEffect(() => {
+    pilotRef.current = pilot;
+    onPickRef.current = onPick;
+  }, [pilot, onPick]);
+
+  useEffect(() => {
+    if (longitude != null && latitude != null) {
+      positionRef.current = { longitude, latitude };
+    }
+  }, [longitude, latitude]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -105,7 +109,7 @@ export function PoiPickerMap({
     const [centerLng, centerLat] = pilotBboxCenter(pilot);
     const map = new maplibregl.Map({
       container,
-      style: getBasemapStyle(DISPLAY),
+      style: getBasemapStyle("positron"),
       center: [centerLng, centerLat],
       zoom: 9,
       maxBounds: bounds,
