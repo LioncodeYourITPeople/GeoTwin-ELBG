@@ -39,6 +39,7 @@ from app.routers.platform import router as platform_router
 from app.routers.privacy import router as privacy_router
 from app.routers.proposals import router as proposals_router
 from app.routers.sharing import router as sharing_router
+from app.routers.municipal_pois import router as municipal_pois_router
 from app.routers.root_health import router as root_health_router
 from app.tm.router import build_tm_router
 
@@ -99,6 +100,7 @@ app.include_router(open_data_router, prefix="/api")
 app.include_router(map_router, prefix="/api")
 app.include_router(platform_router, prefix="/api")
 app.include_router(proposals_router, prefix="/api")
+app.include_router(municipal_pois_router, prefix="/api")
 app.include_router(sharing_router, prefix="/api")
 
 
