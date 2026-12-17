@@ -200,8 +200,9 @@ for REALM in "${REALMS[@]}"; do
   upsert_bearer_client "${REALM}" "${API_CLIENT_ID}"
 done
 
-setup_data_modeller_client() {
-  local realm="nestos"
+setup_data_modeller_client_for_realm() {
+  local realm="$1"
+  local frontend_port="$2"
   local client_id="tool9"
   local in_realms="false"
   local realm_name
@@ -223,8 +224,9 @@ setup_data_modeller_client() {
 
   local existing payload
   existing="$(client_id_for "${realm}" "${client_id}")"
-  payload="$(python3 - <<'PY'
-import json
+  payload="$(DM_FE_PORT="${frontend_port}" python3 - <<'PY'
+import json, os
+port = os.environ["DM_FE_PORT"]
 print(json.dumps({
   "clientId": "tool9",
   "name": "EU LDT Data Modeller",
@@ -233,8 +235,8 @@ print(json.dumps({
   "directAccessGrantsEnabled": True,
   "standardFlowEnabled": True,
   "implicitFlowEnabled": False,
-  "redirectUris": ["http://localhost:5001/*", "http://127.0.0.1:5001/*"],
-  "webOrigins": ["http://localhost:5001", "http://127.0.0.1:5001", "+"],
+  "redirectUris": [f"http://localhost:{port}/*", f"http://127.0.0.1:{port}/*"],
+  "webOrigins": [f"http://localhost:{port}", f"http://127.0.0.1:{port}", "+"],
   "protocol": "openid-connect",
   "fullScopeAllowed": True,
 }))
@@ -306,7 +308,7 @@ PY
       | python3 -c 'import json,sys; data=json.load(sys.stdin); print(data[0]["id"] if data else "")'
     )"
     if [[ -z "${user_id}" ]]; then
-      echo "[keycloak_setup] Nestos user ${username} not found; client role User was not assigned" >&2
+      echo "[keycloak_setup] ${realm} user ${username} not found; client role User was not assigned" >&2
       continue
     fi
 
@@ -324,7 +326,8 @@ PY
   done
 }
 
-setup_data_modeller_client
+setup_data_modeller_client_for_realm nestos 5001
+setup_data_modeller_client_for_realm sandanski 5002
 
 setup_participate_clients() {
   local client_id="${PARTICIPATE_OIDC_CLIENT_ID:-geotwin-participate}"
@@ -409,5 +412,5 @@ echo "[keycloak_setup] Done."
 echo "  Realms          : ${REALMS[*]}"
 echo "  Dashboard client: ${DASHBOARD_CLIENT_ID} (direct access grants enabled)"
 echo "  API client      : ${API_CLIENT_ID} (bearer only)"
-echo "  Data Modeller   : tool9 on nestos (public, audience mapper, demo/researcher/admin have User)"
+echo "  Data Modeller   : tool9 on nestos and sandanski (:5001 / :5002, audience mapper, demo/researcher/admin have User)"
 echo "  Participate     : geotwin-participate on nestos and sandanski (confidential)"

@@ -62,9 +62,10 @@
   },
   "dataModeller": {
     "title": "Μοντελοποιητής δεδομένων",
-    "description": "Ορίστε σχήματα και δημιουργήστε συνθετικά δεδομένα με τον EU LDT Data Modeller. Συνδεθείτε με το realm Nestos.",
-    "open": "Άνοιγμα Data Modeller",
-    "note": "Το εργαλείο δέχεται μόνο διακριτικά Nestos. Η σύνδεση Sandanski δεν υποστηρίζεται ακόμη."
+    "description": "Περιήγηση στα μοντέλα NGSI-LD του GeoTwin (AirQualityObserved, WeatherObserved, PointOfInterest) και συνθετικά δείγματα με τον EU LDT Data Modeller.",
+    "signInNestos": "Άνοιγμα (Νέστος)",
+    "signInSandanski": "Άνοιγμα (Sandanski)",
+    "note": "Χρησιμοποιήστε τον λογαριασμό Keycloak του δήμου σας. Οι τεχνικοί ορισμοί πεδίων βρίσκονται επίσης στον οδηγό smart data models."
   },
   "participate": {
     "title": "Συμμετοχή",

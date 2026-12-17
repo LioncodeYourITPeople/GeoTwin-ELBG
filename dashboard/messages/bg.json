@@ -62,9 +62,10 @@
   },
   "dataModeller": {
     "title": "Моделиране на данни",
-    "description": "Дефинирайте схеми и генерирайте синтетични данни с EU LDT Data Modeller. Влезте с realm Nestos.",
-    "open": "Отвори Data Modeller",
-    "note": "Инструментът приема само токени от Nestos. Входът със Sandanski все още не се поддържа."
+    "description": "Преглед на NGSI-LD моделите на GeoTwin (AirQualityObserved, WeatherObserved, PointOfInterest) и синтетични примери с EU LDT Data Modeller.",
+    "signInNestos": "Отвори (Нестос)",
+    "signInSandanski": "Отвори (Сандански)",
+    "note": "Използвайте Keycloak акаунта на общината. Техническите дефиниции са и в ръководството за smart data models."
   },
   "participate": {
     "title": "Участие",

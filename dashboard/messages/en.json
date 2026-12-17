@@ -62,9 +62,10 @@
   },
   "dataModeller": {
     "title": "Data Modeller",
-    "description": "Define schemas and generate synthetic data with the EU LDT Data Modeller. Sign in with the Nestos realm.",
-    "open": "Open Data Modeller",
-    "note": "This tool accepts Nestos tokens only. Sandanski sign-in is not supported yet."
+    "description": "Browse GeoTwin NGSI-LD data models (AirQualityObserved, WeatherObserved, PointOfInterest) and generate synthetic samples with the EU LDT Data Modeller.",
+    "signInNestos": "Open modeller (Nestos)",
+    "signInSandanski": "Open modeller (Sandanski)",
+    "note": "Use your municipality Keycloak account. Technical field definitions also live in the platform smart data models guide."
   },
   "participate": {
     "title": "Participate",

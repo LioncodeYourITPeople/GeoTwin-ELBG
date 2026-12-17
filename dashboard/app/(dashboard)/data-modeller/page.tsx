@@ -9,11 +9,22 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { dataModellerUrl, probeHttp } from "@/lib/sidecar-probe";
+import {
+  dataModellerSandanskiUrl,
+  dataModellerUrl,
+  probeHttp,
+} from "@/lib/sidecar-probe";
+import { cn } from "@/lib/utils";
 
 export default async function DataModellerPage() {
-  const modellerUrl = dataModellerUrl();
-  if (!(await probeHttp(modellerUrl))) {
+  const nestosUrl = dataModellerUrl();
+  const sandanskiUrl = dataModellerSandanskiUrl();
+  const [nestosUp, sandanskiUp] = await Promise.all([
+    probeHttp(nestosUrl),
+    probeHttp(sandanskiUrl),
+  ]);
+
+  if (!nestosUp && !sandanskiUp) {
     notFound();
   }
 
@@ -26,15 +37,22 @@ export default async function DataModellerPage() {
           <CardTitle>{t("title")}</CardTitle>
           <CardDescription>{t("description")}</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col items-start gap-4">
-          <a
-            href={modellerUrl}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants()}
-          >
-            {t("open")}
-          </a>
+        <CardContent className="flex flex-col items-start gap-3">
+          {nestosUp ? (
+            <a href={nestosUrl} target="_blank" rel="noreferrer" className={buttonVariants()}>
+              {t("signInNestos")}
+            </a>
+          ) : null}
+          {sandanskiUp ? (
+            <a
+              href={sandanskiUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants({ variant: nestosUp ? "outline" : "default" }))}
+            >
+              {t("signInSandanski")}
+            </a>
+          ) : null}
           <p className="text-sm text-muted-foreground">{t("note")}</p>
         </CardContent>
       </Card>
