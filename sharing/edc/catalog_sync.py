@@ -14,19 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 def _protected_distribution_url(dataset_id: str) -> str | None:
-    from catalog.dcat import DistributionKind
+    from sharing.edc.distributions import protected_api_distribution
 
-    dataset = get_dataset(dataset_id)
-    if dataset is None:
-        return None
-    for distribution in dataset.distributions:
-        if distribution.kind == DistributionKind.PROTECTED_API:
-            settings = get_edc_settings()
-            return (
-                f"{settings.api_public_url}/api/sharing/datasets/"
-                f"{dataset_id}/distribution/{distribution.id}"
-            )
-    return None
+    found = protected_api_distribution(dataset_id)
+    return found[1] if found else None
 
 
 async def sync_municipal_catalog() -> list[dict[str, Any]]:

@@ -13,19 +13,21 @@ contract agreements for WP4 (T4.6 / T4.9).
    make edc.up
    ```
 
-3. Configure `.env` for the API container (or host `uvicorn`):
+3. Configure `.env` for the API process:
 
-   | Variable | Example (Nestos-side dev) |
-   |----------|---------------------------|
-   | `EDC_ENABLED` | `true` |
-   | `EDC_PARTICIPANT_ID` | `nestos` |
-   | `EDC_MANAGEMENT_URL` | `http://localhost:19181` |
-   | `EDC_PROTOCOL_URL` | `http://localhost:19181` (stub) |
-   | `EDC_PEER_PARTICIPANT_ID` | `sandanski` |
-   | `EDC_PEER_PROTOCOL_URL` | `http://localhost:29181` |
-   | `EDC_TRANSFER_JWT_SECRET` | long random string |
-   | `EDC_REQUIRED` | `false` |
-   | `API_PUBLIC_URL` | `http://localhost:8000` |
+   | Variable | Host `uvicorn` (Nestos-side) | API in Docker (`api` service) |
+   |----------|------------------------------|-------------------------------|
+   | `EDC_ENABLED` | `true` | `true` |
+   | `EDC_PARTICIPANT_ID` | `nestos` | `nestos` |
+   | `EDC_MANAGEMENT_URL` | `http://localhost:19181` | `http://edc-management-nestos:8181` |
+   | `EDC_PROTOCOL_URL` | `http://localhost:19181` | `http://edc-management-nestos:8181` |
+   | `EDC_PEER_PARTICIPANT_ID` | `sandanski` | `sandanski` |
+   | `EDC_PEER_PROTOCOL_URL` | `http://localhost:29181` | `http://edc-management-sandanski:8181` |
+   | `EDC_TRANSFER_JWT_SECRET` | long random string | same |
+   | `EDC_REQUIRED` | `false` | `false` |
+   | `API_PUBLIC_URL` | `http://localhost:8000` | `http://localhost:8000` or public URL clients use |
+
+   Use `make edc.up` with the merged compose project (`docker-compose.yml` + `docker-compose.edc.yml`) so stubs share the app network with `api`.
 
 4. Bootstrap catalog assets + contract definitions:
 
@@ -72,7 +74,8 @@ HttpData template (bootstrap):
 {API_PUBLIC_URL}/api/sharing/datasets/{dataset_id}/distribution/{distribution_id}
 ```
 
-Pass the grant-scoped transfer JWT via `Authorization: Bearer` (minted on REST approve).
+Pass the grant-scoped transfer JWT via `Authorization: Bearer` (mint on demand via
+`GET /api/sharing/grants/{grant_id}/transfer-credentials`).
 
 ## Makefile targets
 
@@ -83,9 +86,13 @@ Pass the grant-scoped transfer JWT via `Authorization: Bearer` (minted on REST a
 | `edc.logs` | Tail stub logs |
 | `edc.bootstrap` | Sync municipal assets + contract definitions |
 | `edc.negotiate-dev` | Dev helper for consumer-side negotiation smoke |
+| `edc.verify` | Check EDC config + management reachability |
+| `edc.pull-dev` | HttpData smoke: `GRANT_ID=...` transfer JWT → protected distribution |
 
 ## Verification
 
-1. `GET /api/platform/status` — `dataspace.mode` is `edc` when enabled and management is reachable.
-2. Approve a cross-pilot share request — grant rows include `edc_agreement_id` when sync succeeds.
-3. `GET` protected distribution with transfer JWT — same payload as user JWT path.
+1. `make edc.verify` or `GET /api/platform/status` — `dataspace.mode` is `edc` when enabled and management is reachable.
+2. Approve a cross-pilot share request — `GET /api/sharing/grants` shows `edc_agreement_id` when sync succeeds.
+3. `GET /api/sharing/grants/{grant_id}/transfer-credentials` as consumer — returns `transfer_token` and `distribution_url`.
+4. `GET` `distribution_url` with `Authorization: Bearer <transfer_token>` only — same payload as the user JWT path.
+5. `make edc.pull-dev GRANT_ID=<grant_id>` — steps 3–4 without Keycloak (uses DB grant + mint).

@@ -67,12 +67,39 @@ and management is reachable.
 
 ## Transfer authentication
 
-On grant approval the bridge mints a short-lived **transfer JWT** (HS256). EDC
-HttpData requests use:
+GeoTwin mints a short-lived **transfer JWT** (HS256) on demand for active grants.
+EDC HttpData requests (and local dev smoke scripts) use:
 
 ```http
 Authorization: Bearer <transfer-jwt>
 ```
 
 The protected distribution endpoint accepts either a Keycloak user token or a valid
-transfer JWT (`sharing/access.py`).
+transfer JWT ([`sharing/access.py`](../../sharing/access.py)).
+
+### Obtain credentials (after approve)
+
+1. `GET /api/sharing/grants` — find `grant_id` for the approved request.
+2. `GET /api/sharing/grants/{grant_id}/transfer-credentials` — as the consumer (or admin).
+3. `GET {distribution_url}` with `Authorization: Bearer {transfer_token}` only (no user JWT).
+
+Example:
+
+```bash
+curl -s -H "Authorization: Bearer <consumer-keycloak-jwt>" \
+  "http://localhost:8000/api/sharing/grants/<grant_id>/transfer-credentials"
+
+curl -s -H "Authorization: Bearer <transfer_token>" \
+  "http://localhost:8000/api/sharing/datasets/nestos-municipal-observations/distribution/nestos-municipal-history"
+```
+
+Or: `make edc.pull-dev GRANT_ID=<grant_id>` (mints via DB, no Keycloak required).
+
+## Local verification checklist
+
+```bash
+make edc.verify          # EDC env + management ping
+make edc.up && make edc.bootstrap
+# Approve a cross-pilot share request in the dashboard or via REST
+make edc.pull-dev GRANT_ID=<grant_id>
+```

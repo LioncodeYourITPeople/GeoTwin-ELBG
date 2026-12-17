@@ -16,7 +16,10 @@ from sharing.edc.catalog_sync import sync_municipal_catalog
 from sharing.edc.client import EdcClientError, EdcManagementClient
 from sharing.edc.policy_map import contract_policy_for_grant
 from sharing.edc.settings import asset_id_for_dataset, get_edc_settings, is_edc_enabled
-from sharing.edc.transfer_token import mint_transfer_token
+from sharing.edc.transfer_credentials import (
+    TransferCredentialsError,
+    transfer_credentials_for_grant,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -53,12 +56,11 @@ async def sync_grant_to_edc(
     asset_id = asset_id_for_dataset(grant.dataset_id)
     grant.edc_asset_id = asset_id
 
-    transfer_token = mint_transfer_token(
-        grant_id=grant.grant_id,
-        dataset_id=grant.dataset_id,
-        consumer_pilot=grant.consumer_pilot,
-        expires_at=grant.expires_at,
-    )
+    transfer_token = ""
+    try:
+        transfer_token = transfer_credentials_for_grant(grant).transfer_token
+    except TransferCredentialsError:
+        logger.warning("EDC transfer token not minted during sync for grant %s", grant.grant_id)
 
     peer_id = settings.peer_for_pilot(grant.consumer_pilot) or grant.consumer_pilot
     peer_address = settings.peer_protocol_url or settings.protocol_url or settings.management_url
@@ -114,7 +116,7 @@ async def sync_grant_to_edc(
         payload={
             "edc_agreement_id": grant.edc_agreement_id,
             "edc_asset_id": asset_id,
-            "transfer_token_preview": transfer_token[:16] + "...",
+            "transfer_token_preview": (transfer_token[:16] + "...") if transfer_token else None,
         },
     )
     return {

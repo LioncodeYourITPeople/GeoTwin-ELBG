@@ -88,3 +88,14 @@ class DatasetAccessResponse(BaseModel):
     allowed: bool
     reason: str
     grant_id: str | None = None
+
+
+class GrantTransferCredentialsResponse(BaseModel):
+    grant_id: str
+    dataset_id: str
+    distribution_id: str
+    distribution_url: str
+    transfer_token: str
+    expires_at: datetime
+    edc_agreement_id: str | None = None
+    edc_asset_id: str | None = None

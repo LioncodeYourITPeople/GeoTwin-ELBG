@@ -576,6 +576,14 @@ edc.bootstrap: env ## Sync municipal datasets to EDC assets + contract definitio
 edc.negotiate-dev: env ## Dev smoke: consumer-side contract negotiation against peer stub
 	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m sharing.edc.negotiate_dev
 
+.PHONY: edc.pull-dev
+edc.pull-dev: env ## HttpData smoke: GET protected distribution with transfer JWT (GRANT_ID=...)
+	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m sharing.edc.pull_dev $(GRANT_ID)
+
+.PHONY: edc.verify
+edc.verify: env ## Check EDC config and management API reachability
+	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m sharing.edc.pull_dev verify
+
 .PHONY: vulens.up
 vulens.up: ## Start EU LDT VuLens (inference API :5020)
 	$(VULENS_COMPOSE) up -d --build

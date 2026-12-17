@@ -6,6 +6,9 @@
 #
 # These management stubs mirror Management API v3 paths used by sharing/edc/client.py.
 # For MVD-faithful DSP negotiation, see docker/edc/README.md.
+#
+# When merged with docker-compose.yml, services join the default network; the API
+# container should use http://edc-management-nestos:8181 (not localhost) for EDC_MANAGEMENT_URL.
 
 services:
   edc-management-nestos:
