@@ -49,6 +49,10 @@ class DataspaceStatus(BaseModel):
     mode: str
     grants_active: int
     status: str
+    participant_id: str | None = None
+    management_configured: bool | None = None
+    detail: str | None = None
+    missing: list[str] | None = None
 
 
 class PlatformStatusResponse(BaseModel):

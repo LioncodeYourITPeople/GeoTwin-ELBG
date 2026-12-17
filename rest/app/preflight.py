@@ -11,6 +11,8 @@ from broker.service import ping_broker
 from db.session import ping_database
 from files.service import ping_garage
 from sources.cams import cams_is_configured, ping_cams
+from sharing.edc.bridge import ping_management
+from sharing.edc.settings import get_edc_settings
 
 PreflightStatus = Literal["ok", "failed", "not_configured"]
 PING_TIMEOUT_S = 5.0
@@ -57,6 +59,37 @@ async def _run_check(
     return PreflightCheck(id=check_id, label=label, status="ok")
 
 
+async def _check_edc_management() -> PreflightCheck:
+    settings = get_edc_settings()
+    if not settings.enabled:
+        return PreflightCheck(
+            id="edc_management",
+            label="EDC management API",
+            status="not_configured",
+            detail="EDC bridge is disabled (EDC_ENABLED=false)",
+        )
+    config_err = settings.configuration_error()
+    if config_err:
+        return PreflightCheck(
+            id="edc_management",
+            label="EDC management API",
+            status="failed",
+            detail=config_err,
+        )
+    async def _ping_edc() -> bool:
+        ok = await ping_management()
+        if not ok:
+            raise RuntimeError("EDC management API unreachable")
+        return ok
+
+    return await _run_check(
+        "edc_management",
+        "EDC management API",
+        configured=bool(settings.management_url),
+        ping_coro=_ping_edc(),
+    )
+
+
 async def _check_cams() -> PreflightCheck:
     configured = cams_is_configured()
     if not configured:
@@ -74,6 +107,7 @@ async def build_preflight_report() -> dict[str, object]:
         _run_check("postgres", "Postgres", ping_coro=ping_database()),
         _run_check("scorpio", "Scorpio NGSI-LD", ping_coro=ping_broker()),
         _run_check("garage", "Garage storage", ping_coro=ping_garage()),
+        _check_edc_management(),
         _check_cams(),
     )
     return {

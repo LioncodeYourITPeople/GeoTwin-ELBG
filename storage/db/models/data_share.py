@@ -57,6 +57,8 @@ class DataShareGrant(Base):
     consumer_pilot: Mapped[str] = mapped_column(String(32), index=True)
     granted_to_roles: Mapped[list[str]] = mapped_column(JSONB, default=list)
     granted_to_sub: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    edc_agreement_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    edc_asset_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(

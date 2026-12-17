@@ -1,34 +1,42 @@
-"""Sovereign cross-pilot data sharing routes (EDC substitute)."""
+"""Sovereign cross-pilot data sharing routes (REST + optional EDC bridge)."""
 
 from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.keycloak_roles import ROLE_ADMIN
 from auth.models import User
 from broker.historization import list_observations
 from catalog.dcat import DistributionKind, get_dataset
-from sharing.access import can_access_dataset
+from sharing.access import can_access_dataset, resolve_dataset_access
+from sharing.edc.transfer_credentials import (
+    TransferCredentialsError,
+    transfer_credentials_for_grant,
+)
 from sharing.workflow import (
     ShareWorkflowError,
     create_share_request,
     decide_share_request,
+    get_active_grant,
     get_share_request,
     list_active_grants,
     list_audit_events,
     list_share_requests,
     revoke_grant,
+    user_may_obtain_transfer_credentials,
 )
 
+from app.dependencies.auth import get_optional_user
 from app.dependencies.database import get_async_session
 from app.dependencies.roles import RequireAuthenticated
 from app.schemas.sharing import (
     CreateShareRequestBody,
     DatasetAccessResponse,
     DecideShareRequestBody,
+    GrantTransferCredentialsResponse,
     RevokeGrantBody,
     ShareAuditEventResponse,
     ShareAuditListResponse,
@@ -71,6 +79,8 @@ def _grant_response(grant) -> ShareGrantResponse:
         consumer_pilot=grant.consumer_pilot,
         granted_to_roles=list(grant.granted_to_roles or []),
         granted_to_sub=grant.granted_to_sub,
+        edc_agreement_id=grant.edc_agreement_id,
+        edc_asset_id=grant.edc_asset_id,
         expires_at=grant.expires_at,
         revoked_at=grant.revoked_at,
         created_at=grant.created_at,
@@ -158,6 +168,42 @@ async def get_share_grants(
     return ShareGrantListResponse(grants=items, total=len(items))
 
 
+@router.get(
+    "/grants/{grant_id}/transfer-credentials",
+    response_model=GrantTransferCredentialsResponse,
+)
+async def read_grant_transfer_credentials(
+    grant_id: str,
+    user: Annotated[User, Depends(RequireAuthenticated)],
+    session: AsyncSession = Depends(get_async_session),
+) -> GrantTransferCredentialsResponse:
+    grant = await get_active_grant(session, grant_id)
+    if grant is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Grant not found")
+    if not user_may_obtain_transfer_credentials(user, grant):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not permitted")
+    try:
+        credentials = transfer_credentials_for_grant(grant)
+    except TransferCredentialsError as exc:
+        message = str(exc)
+        if "not configured" in message.lower():
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=message,
+            ) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message) from exc
+    return GrantTransferCredentialsResponse(
+        grant_id=credentials.grant_id,
+        dataset_id=credentials.dataset_id,
+        distribution_id=credentials.distribution_id,
+        distribution_url=credentials.distribution_url,
+        transfer_token=credentials.transfer_token,
+        expires_at=credentials.expires_at,
+        edc_agreement_id=credentials.edc_agreement_id,
+        edc_asset_id=credentials.edc_asset_id,
+    )
+
+
 @router.post("/grants/{grant_id}/revoke", response_model=ShareGrantResponse)
 async def post_revoke_grant(
     grant_id: str,
@@ -217,11 +263,22 @@ async def read_dataset_access(
 async def read_protected_distribution(
     dataset_id: str,
     distribution_id: str,
-    user: Annotated[User, Depends(RequireAuthenticated)],
     session: AsyncSession = Depends(get_async_session),
     limit: int = Query(default=50, ge=1, le=200),
+    authorization: Annotated[str | None, Header()] = None,
+    user: Annotated[User | None, Depends(get_optional_user)] = None,
 ) -> dict[str, Any]:
-    decision = await can_access_dataset(session, user, dataset_id)
+    if user is None and not authorization:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="authentication_required",
+        )
+    decision = await resolve_dataset_access(
+        session,
+        dataset_id,
+        user=user,
+        authorization=authorization,
+    )
     if not decision.allowed:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

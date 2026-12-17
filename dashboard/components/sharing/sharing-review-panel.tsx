@@ -22,19 +22,25 @@ import {
 import { userHasMinRole } from "@/lib/api-test-roles";
 import { cn } from "@/lib/utils";
 import type { AuthUser } from "@/lib/session";
+import { DataspaceStatusBanner } from "@/components/sharing/dataspace-status-banner";
+import type { DataspaceStatus } from "@/lib/sharing-types";
 
 type SharingReviewPanelProps = {
   request: ShareRequest;
+  initialDataspace: DataspaceStatus | null;
   user: AuthUser;
 };
 
-export function SharingReviewPanel({ request, user }: SharingReviewPanelProps) {
+export function SharingReviewPanel({
+  request,
+  initialDataspace,
+  user,
+}: SharingReviewPanelProps) {
   const t = useTranslations("sharing");
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rationale, setRationale] = useState("");
-
   const homePilot = homePilotFromUser(user);
   const canDecide = canReviewShareRequest(request, {
     homePilot,
@@ -80,6 +86,8 @@ export function SharingReviewPanel({ request, user }: SharingReviewPanelProps) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
+
+      <DataspaceStatusBanner dataspace={initialDataspace} />
 
       {!canDecide && request.status === "pending" ? (
         <Alert>

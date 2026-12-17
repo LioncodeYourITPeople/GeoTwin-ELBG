@@ -31,6 +31,35 @@ class ShareWorkflowError(ValueError):
     """Invalid data sharing workflow transition or input."""
 
 
+def user_may_obtain_transfer_credentials(user: User, grant: DataShareGrant) -> bool:
+    """Whether the user may request an EDC transfer JWT for this grant."""
+    if user.has_role(ROLE_ADMIN):
+        return True
+    if grant.granted_to_sub == user.sub:
+        return True
+    user_pilot = extract_pilot_case(user)
+    if user_pilot and user_pilot == grant.consumer_pilot.strip().lower():
+        if any(user.has_role(role) for role in grant.granted_to_roles):
+            return True
+    return False
+
+
+async def get_active_grant(
+    session: AsyncSession,
+    grant_id: str,
+) -> DataShareGrant | None:
+    result = await session.execute(
+        select(DataShareGrant).where(DataShareGrant.grant_id == grant_id)
+    )
+    grant = result.scalar_one_or_none()
+    if grant is None:
+        return None
+    now = datetime.now(UTC)
+    if grant.revoked_at is not None or grant.expires_at <= now:
+        return None
+    return grant
+
+
 def _display_name(user: User | None) -> str:
     if user is None:
         return "system"
@@ -207,6 +236,12 @@ async def decide_share_request(
         actor=user,
         payload={"expires_at": expires_at.isoformat(), "rationale": rationale},
     )
+    try:
+        from sharing.edc.bridge import EdcBridgeError, sync_grant_to_edc
+
+        await sync_grant_to_edc(session, grant, request)
+    except EdcBridgeError as exc:
+        raise ShareWorkflowError(str(exc)) from exc
     await session.commit()
     await session.refresh(request)
     return request
@@ -254,6 +289,12 @@ async def revoke_grant(
         actor=user,
         payload={"rationale": rationale},
     )
+    try:
+        from sharing.edc.bridge import EdcBridgeError, sync_revoke_to_edc
+
+        await sync_revoke_to_edc(session, grant)
+    except EdcBridgeError as exc:
+        raise ShareWorkflowError(str(exc)) from exc
     await session.commit()
     await session.refresh(grant)
     return grant

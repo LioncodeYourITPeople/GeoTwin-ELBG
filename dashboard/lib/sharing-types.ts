@@ -36,9 +36,36 @@ export type ShareGrant = {
   consumer_pilot: string;
   granted_to_roles: string[];
   granted_to_sub: string | null;
+  edc_agreement_id?: string | null;
+  edc_asset_id?: string | null;
   expires_at: string;
   revoked_at: string | null;
   created_at: string;
+};
+
+export type DataspaceStatus = {
+  mode: string;
+  grants_active: number;
+  status: string;
+  participant_id?: string | null;
+  management_configured?: boolean | null;
+  detail?: string | null;
+  missing?: string[] | null;
+};
+
+export type PlatformStatusResponse = {
+  dataspace: DataspaceStatus;
+};
+
+export type GrantTransferCredentials = {
+  grant_id: string;
+  dataset_id: string;
+  distribution_id: string;
+  distribution_url: string;
+  transfer_token: string;
+  expires_at: string;
+  edc_agreement_id?: string | null;
+  edc_asset_id?: string | null;
 };
 
 export type ShareGrantListResponse = {
@@ -67,6 +94,14 @@ export function homePilotFromUser(user: {
   realm: string | null;
 }): PilotRealm {
   return normalizePilotRealm(user.pilotCase ?? user.realm);
+}
+
+export function isConsumerGrant(grant: ShareGrant, homePilot: PilotRealm): boolean {
+  return normalizePilotRealm(grant.consumer_pilot) === homePilot;
+}
+
+export function edcBridgeActive(status: DataspaceStatus | null): boolean {
+  return status?.mode === "edc" && status.status !== "misconfigured";
 }
 
 export function canReviewShareRequest(

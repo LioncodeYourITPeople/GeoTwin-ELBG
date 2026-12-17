@@ -305,7 +305,7 @@ Copy [`.env.example`](../../.env.example) to `.env`. Critical groups:
 | Keycloak | `KEYCLOAK_*`, `NEXT_PUBLIC_KEYCLOAK_*` | API JWT validation, dashboard |
 | External APIs | `CAMS_*`, `EEA_*`, `CDSE_*`, `OPENEO_*`, `OSM_*`, `EUROSTAT_*` | Pipelines, source proxies |
 | Pipelines | `PIPELINES_*` | Bonobo graphs |
-| Platform | internal dataspace | ODRL share grants (`/api/sharing/*`), `/health` dataspace status |
+| Platform | dataspace (`internal` or `edc`) | ODRL share grants (`/api/sharing/*`), optional EDC bridge — [EDC.md](EDC.md) |
 | Cron | `GEOTWIN_CRON_*` | Ingestion scheduler daemon |
 
 ---

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE, ROLE_RESEARCHER
 from auth.models import User
+from app.dependencies.auth import get_optional_user
 from app.dependencies.roles import RequireAuthenticated
 from app.main import app
 from catalog.dcat import get_dataset
@@ -145,12 +146,12 @@ def test_open_history_excludes_municipal_rows() -> None:
 def test_sandanski_user_denied_nestos_distribution_without_grant() -> None:
     from sharing.models import AccessDecision
 
-    app.dependency_overrides[RequireAuthenticated] = _override_user(
+    app.dependency_overrides[get_optional_user] = _override_user(
         ROLE_MUNICIPAL_EMPLOYEE,
         pilot_case="sandanski",
     )
     with patch(
-        "app.routers.sharing.can_access_dataset",
+        "app.routers.sharing.resolve_dataset_access",
         new_callable=AsyncMock,
         return_value=AccessDecision(
             allowed=False,
