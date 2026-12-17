@@ -1191,7 +1191,19 @@
     "edc_copy_url": "Αντιγραφή URL διανομής",
     "edc_copy_token": "Αντιγραφή transfer token",
     "edc_copied": "Αντιγράφηκε",
-    "edc_provider_sync_hint": "Η έγκριση αυτού του αιτήματος καταχωρεί συμφωνία σύμβασης στο τοπικό EDC management API."
+    "edc_provider_sync_hint": "Η έγκριση αυτού του αιτήματος καταχωρεί συμφωνία σύμβασης στο τοπικό EDC management API.",
+    "edc_page_link": "Ομοσπονδία EDC",
+    "edc_page_title": "Ομοσπονδία EDC",
+    "edc_page_desc": "Κατάσταση γέφυρας Eclipse Dataspace Connector και τοπικές λειτουργίες. Οι χορηγήσεις REST ODRL παραμένουν η πηγή διακυβέρνησης.",
+    "edc_page_back_sharing": "Επιστροφή στον διαμοιρασμό",
+    "edc_page_ops_title": "Τοπικές λειτουργίες",
+    "edc_page_ops_desc": "Εκτέλεση από τη ρίζα του repo με EDC_* στο .env (βλ. docker/edc/README.md).",
+    "edc_page_cmd_up": "εκκίνηση management API stubs",
+    "edc_page_cmd_bootstrap": "συγχρονισμός restricted datasets σε assets",
+    "edc_page_cmd_verify": "έλεγχος διαμόρφωσης και προσβασιμότητας management",
+    "edc_page_cmd_pull": "δοκιμή HttpData για ενεργή χορήγηση",
+    "edc_page_grants_hint": "Μετά την έγκριση αιτήματος διαμοιρασμού, ανοίξτε τον Διαμοιρασμό για μεταδεδομένα EDC και διαπιστευτήρια μεταφοράς.",
+    "edc_page_open_sharing": "Άνοιγμα διαμοιρασμού"
   },
   "api_test": {
     "page_title": "API δοκιμές",

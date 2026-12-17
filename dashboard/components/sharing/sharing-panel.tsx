@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { LoaderCircle, RefreshCw, Share2 } from "lucide-react";
@@ -140,6 +141,14 @@ export function SharingPanel({
         description={t("page_desc")}
         icon={Share2}
         meta={t("your_pilot", { pilot: municipalityLabel(homePilot) })}
+        actions={
+          <Link
+            href="/sharing/edc"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+          >
+            {t("edc_page_link")}
+          </Link>
+        }
       />
 
       {error ? (

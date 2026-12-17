@@ -1191,7 +1191,19 @@
     "edc_copy_url": "Copy distribution URL",
     "edc_copy_token": "Copy transfer token",
     "edc_copied": "Copied",
-    "edc_provider_sync_hint": "Approving this request registers a contract agreement in the local EDC management API."
+    "edc_provider_sync_hint": "Approving this request registers a contract agreement in the local EDC management API.",
+    "edc_page_link": "EDC federation",
+    "edc_page_title": "EDC federation",
+    "edc_page_desc": "Eclipse Dataspace Connector bridge status and local operations. REST ODRL grants remain the governance source of truth.",
+    "edc_page_back_sharing": "Back to data sharing",
+    "edc_page_ops_title": "Local operations",
+    "edc_page_ops_desc": "Run these from the repo root with EDC_* configured in .env (see docker/edc/README.md).",
+    "edc_page_cmd_up": "start management API stubs",
+    "edc_page_cmd_bootstrap": "sync restricted DCAT datasets to assets",
+    "edc_page_cmd_verify": "check config and management reachability",
+    "edc_page_cmd_pull": "HttpData smoke for an active grant",
+    "edc_page_grants_hint": "After approving a cross-pilot share request, open Data sharing to view grant EDC metadata and copy transfer credentials.",
+    "edc_page_open_sharing": "Open data sharing"
   },
   "api_test": {
     "page_title": "API tests",
