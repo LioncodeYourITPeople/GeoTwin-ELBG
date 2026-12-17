@@ -14,9 +14,11 @@ from sharing.edc.settings import asset_id_for_dataset, get_edc_settings, load_re
 async def _run() -> dict:
     load_repo_dotenv()
     settings = get_edc_settings()
-    if not settings.is_bootstrap_ready():
-        missing = ", ".join(settings.missing_for_bootstrap())
-        raise EdcClientError(f"EDC is not configured: {missing}")
+    if not settings.enabled:
+        raise EdcClientError("EDC bridge is disabled (EDC_ENABLED=false)")
+    config_err = settings.configuration_error()
+    if config_err:
+        raise EdcClientError(config_err)
 
     # Consumer negotiates for peer-owned municipal dataset.
     peer = settings.peer_participant_id or "sandanski"

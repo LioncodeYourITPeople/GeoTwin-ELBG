@@ -65,6 +65,15 @@ class EdcSettings:
             missing.append("EDC_TRANSFER_JWT_SECRET=<long random secret>")
         return missing
 
+    def configuration_error(self) -> str | None:
+        """Return an error message when the bridge is enabled but not fully configured."""
+        if not self.enabled:
+            return None
+        missing = self.missing_for_runtime()
+        if not missing:
+            return None
+        return "EDC is enabled but not configured: " + "; ".join(missing)
+
     def peer_for_pilot(self, pilot: str) -> str | None:
         normalized = pilot.strip().lower()
         if self.peer_participant_id and self.participant_id:
@@ -86,7 +95,7 @@ def get_edc_settings() -> EdcSettings:  # noqa: PLW0603 — cached env snapshot
         peer = _PEER_BY_PILOT.get(participant.strip().lower())
 
     return EdcSettings(
-        enabled=_env_bool("EDC_ENABLED"),
+        enabled=_env_bool("EDC_ENABLED", default=True),
         required=_env_bool("EDC_REQUIRED"),
         participant_id=participant,
         management_url=(os.environ.get("EDC_MANAGEMENT_URL") or "").strip() or None,

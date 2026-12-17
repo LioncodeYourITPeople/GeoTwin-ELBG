@@ -8,7 +8,7 @@ from datetime import datetime
 from db.models.data_share import DataShareGrant
 
 from sharing.edc.distributions import protected_api_distribution
-from sharing.edc.settings import is_edc_enabled
+from sharing.edc.settings import get_edc_settings
 from sharing.edc.transfer_token import TransferTokenError, mint_transfer_token
 
 
@@ -29,8 +29,12 @@ class TransferCredentials:
 
 
 def transfer_credentials_for_grant(grant: DataShareGrant) -> TransferCredentials:
-    if not is_edc_enabled():
-        raise TransferCredentialsError("EDC transfer credentials are not configured")
+    settings = get_edc_settings()
+    if not settings.enabled:
+        raise TransferCredentialsError("EDC bridge is disabled (EDC_ENABLED=false)")
+    config_err = settings.configuration_error()
+    if config_err:
+        raise TransferCredentialsError(config_err)
 
     dist = protected_api_distribution(grant.dataset_id)
     if dist is None:

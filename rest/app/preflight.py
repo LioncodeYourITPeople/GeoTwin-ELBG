@@ -12,7 +12,7 @@ from db.session import ping_database
 from files.service import ping_garage
 from sources.cams import cams_is_configured, ping_cams
 from sharing.edc.bridge import ping_management
-from sharing.edc.settings import get_edc_settings, is_edc_enabled
+from sharing.edc.settings import get_edc_settings
 
 PreflightStatus = Literal["ok", "failed", "not_configured"]
 PING_TIMEOUT_S = 5.0
@@ -60,14 +60,22 @@ async def _run_check(
 
 
 async def _check_edc_management() -> PreflightCheck:
-    if not is_edc_enabled():
+    settings = get_edc_settings()
+    if not settings.enabled:
         return PreflightCheck(
             id="edc_management",
             label="EDC management API",
             status="not_configured",
-            detail="Set EDC_ENABLED and EDC_MANAGEMENT_URL",
+            detail="EDC bridge is disabled (EDC_ENABLED=false)",
         )
-    settings = get_edc_settings()
+    config_err = settings.configuration_error()
+    if config_err:
+        return PreflightCheck(
+            id="edc_management",
+            label="EDC management API",
+            status="failed",
+            detail=config_err,
+        )
     async def _ping_edc() -> bool:
         ok = await ping_management()
         if not ok:

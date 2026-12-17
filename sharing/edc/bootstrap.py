@@ -14,16 +14,12 @@ from sharing.edc.settings import get_edc_settings, load_repo_dotenv
 def main() -> int:
     load_repo_dotenv()
     settings = get_edc_settings()
-    if not settings.is_bootstrap_ready():
-        missing = settings.missing_for_bootstrap()
-        message = "\n".join(
-            [
-                "EDC bootstrap failed: missing or disabled configuration.",
-                "Set in repo-root .env then re-run `make edc.bootstrap`:",
-                *[f"  - {item}" for item in missing],
-            ]
-        )
-        print(message, file=sys.stderr)
+    if not settings.enabled:
+        print("EDC bootstrap failed: EDC bridge is disabled (EDC_ENABLED=false)", file=sys.stderr)
+        return 1
+    config_err = settings.configuration_error()
+    if config_err:
+        print(f"EDC bootstrap failed: {config_err}", file=sys.stderr)
         return 1
     try:
         results = asyncio.run(bootstrap_catalog())

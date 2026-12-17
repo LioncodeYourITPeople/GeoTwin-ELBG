@@ -25,6 +25,46 @@ def _edc_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.asyncio
+async def test_sync_grant_raises_when_enabled_but_misconfigured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from db.models.data_share import DataShareGrant, DataShareRequest
+    from sharing.edc.bridge import EdcBridgeError, sync_grant_to_edc
+    from sharing.models import ShareRequestStatus
+
+    monkeypatch.setenv("EDC_ENABLED", "true")
+    monkeypatch.delenv("EDC_PARTICIPANT_ID", raising=False)
+    monkeypatch.delenv("EDC_MANAGEMENT_URL", raising=False)
+    monkeypatch.delenv("EDC_TRANSFER_JWT_SECRET", raising=False)
+    clear_edc_settings_cache()
+
+    request = DataShareRequest(
+        request_id="req-misconfig",
+        dataset_id="nestos-municipal-observations",
+        provider_pilot="nestos",
+        consumer_pilot="sandanski",
+        requested_by="sub-1",
+        requested_by_name="Researcher",
+        purpose="cross-border-research",
+        status=ShareRequestStatus.APPROVED,
+        policy_id="cross-pilot-municipal",
+        odrl_offer={},
+    )
+    grant = DataShareGrant(
+        grant_id="grant-misconfig",
+        request_id=request.request_id,
+        dataset_id=request.dataset_id,
+        provider_pilot="nestos",
+        consumer_pilot="sandanski",
+        granted_to_roles=["researcher"],
+        granted_to_sub="sub-1",
+        expires_at=datetime.now(UTC) + timedelta(days=90),
+    )
+    with pytest.raises(EdcBridgeError, match="not configured"):
+        await sync_grant_to_edc(MagicMock(), grant, request)
+
+
+@pytest.mark.asyncio
 async def test_sync_grant_sets_agreement_id() -> None:
     from db.models.data_share import DataShareGrant, DataShareRequest
     from sharing.models import ShareRequestStatus

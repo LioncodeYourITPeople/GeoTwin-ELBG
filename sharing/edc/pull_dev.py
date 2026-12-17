@@ -20,8 +20,12 @@ from sharing.workflow import get_active_grant
 
 
 async def _pull(grant_id: str) -> dict[str, object]:
-    if not is_edc_enabled():
-        raise TransferCredentialsError("EDC is not configured (set EDC_ENABLED and secrets in .env)")
+    settings = get_edc_settings()
+    if not settings.enabled:
+        raise TransferCredentialsError("EDC bridge is disabled (EDC_ENABLED=false)")
+    config_err = settings.configuration_error()
+    if config_err:
+        raise TransferCredentialsError(config_err)
 
     async with AsyncSessionLocal() as session:
         grant = await get_active_grant(session, grant_id)
@@ -58,14 +62,17 @@ async def _pull(grant_id: str) -> dict[str, object]:
 
 async def _verify() -> dict[str, object]:
     settings = get_edc_settings()
+    config_err = settings.configuration_error()
     checks: dict[str, object] = {
-        "edc_enabled": is_edc_enabled(),
+        "edc_requested": settings.enabled,
+        "edc_configured": is_edc_enabled(),
         "participant_id": settings.participant_id,
         "management_url": settings.management_url,
+        "configuration_error": config_err,
         "management_reachable": False,
         "hint": "Run make edc.up && make edc.bootstrap, approve a share grant, then make edc.pull-dev GRANT_ID=<id>",
     }
-    if is_edc_enabled():
+    if settings.enabled and not config_err:
         checks["management_reachable"] = await ping_management()
     return checks
 
@@ -77,7 +84,12 @@ def main() -> int:
     if args and args[0] == "verify":
         result = asyncio.run(_verify())
         print(json.dumps(result, indent=2))
-        if result.get("edc_enabled") and not result.get("management_reachable"):
+        if result.get("configuration_error"):
+            print(str(result["configuration_error"]), file=sys.stderr)
+            return 1
+        if result.get("edc_requested") and result.get("edc_configured") and not result.get(
+            "management_reachable"
+        ):
             print("EDC management is not reachable.", file=sys.stderr)
             return 1
         return 0

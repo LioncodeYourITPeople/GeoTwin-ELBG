@@ -22,9 +22,11 @@ def _protected_distribution_url(dataset_id: str) -> str | None:
 
 async def sync_municipal_catalog() -> list[dict[str, Any]]:
     settings = get_edc_settings()
-    if not settings.is_bootstrap_ready():
-        missing = ", ".join(settings.missing_for_bootstrap())
-        raise EdcClientError(f"EDC bootstrap is not configured (set in .env): {missing}")
+    if not settings.enabled:
+        raise EdcClientError("EDC bridge is disabled (EDC_ENABLED=false)")
+    config_err = settings.configuration_error()
+    if config_err:
+        raise EdcClientError(config_err)
 
     client = EdcManagementClient(settings)
     results: list[dict[str, Any]] = []

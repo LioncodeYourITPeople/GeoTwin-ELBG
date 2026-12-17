@@ -38,7 +38,7 @@ sequenceDiagram
 
 | Variable | Purpose |
 |----------|---------|
-| `EDC_ENABLED` | Turn bridge on |
+| `EDC_ENABLED` | Turn bridge on (defaults to `true`; set `false` to disable). When on, missing `EDC_*` vars fail approve/revoke and report `dataspace.status: misconfigured` in health |
 | `EDC_PARTICIPANT_ID` | `nestos` or `sandanski` on this stack |
 | `EDC_MANAGEMENT_URL` | Management API base URL |
 | `EDC_PEER_PROTOCOL_URL` | Peer connector for cross-border dev |

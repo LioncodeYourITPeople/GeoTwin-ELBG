@@ -15,7 +15,7 @@ from db.session import AsyncSessionLocal
 from sharing.edc.catalog_sync import sync_municipal_catalog
 from sharing.edc.client import EdcClientError, EdcManagementClient
 from sharing.edc.policy_map import contract_policy_for_grant
-from sharing.edc.settings import asset_id_for_dataset, get_edc_settings, is_edc_enabled
+from sharing.edc.settings import EdcSettings, asset_id_for_dataset, get_edc_settings
 from sharing.edc.transfer_credentials import (
     TransferCredentialsError,
     transfer_credentials_for_grant,
@@ -28,6 +28,17 @@ class EdcBridgeError(RuntimeError):
     """EDC sync failed after REST grant mutation."""
 
 
+def _edc_settings_for_bridge() -> tuple[EdcSettings | None, str | None]:
+    """Return (settings, error). settings is None when the bridge is disabled."""
+    settings = get_edc_settings()
+    if not settings.enabled:
+        return None, None
+    config_err = settings.configuration_error()
+    if config_err:
+        return None, config_err
+    return settings, None
+
+
 async def bootstrap_catalog() -> list[dict[str, Any]]:
     return await sync_municipal_catalog()
 
@@ -38,10 +49,11 @@ async def sync_grant_to_edc(
     request: DataShareRequest,
 ) -> dict[str, Any] | None:
     """Sync an approved grant to EDC within the caller's transaction."""
-    if not is_edc_enabled():
+    settings, config_err = _edc_settings_for_bridge()
+    if config_err:
+        raise EdcBridgeError(config_err)
+    if settings is None:
         return None
-
-    settings = get_edc_settings()
     dataset = get_dataset(grant.dataset_id)
     if dataset is None or not dataset.owner_pilot:
         return None
@@ -130,10 +142,11 @@ async def sync_revoke_to_edc(
     session: AsyncSession,
     grant: DataShareGrant,
 ) -> None:
-    if not is_edc_enabled() or not grant.edc_agreement_id:
+    settings, config_err = _edc_settings_for_bridge()
+    if config_err:
+        raise EdcBridgeError(config_err)
+    if settings is None or not grant.edc_agreement_id:
         return
-
-    settings = get_edc_settings()
     try:
         client = EdcManagementClient(settings)
         await client.terminate_agreement(grant.edc_agreement_id)
@@ -196,10 +209,11 @@ async def _append_audit_event(
 
 
 async def ping_management() -> bool:
-    if not is_edc_enabled():
+    settings, config_err = _edc_settings_for_bridge()
+    if settings is None or config_err:
         return False
     try:
-        client = EdcManagementClient()
+        client = EdcManagementClient(settings)
         return await client.ping()
     except EdcClientError:
         return False
