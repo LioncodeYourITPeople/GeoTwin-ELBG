@@ -569,7 +569,7 @@ edc.logs: ## Tail EDC management stub logs
 	$(EDC_COMPOSE) logs -f edc-management-nestos edc-management-sandanski
 
 .PHONY: edc.bootstrap
-edc.bootstrap: env ## Sync municipal datasets to EDC assets + contract definitions
+edc.bootstrap: env ## Sync restricted DCAT datasets to EDC assets + contract definitions
 	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m sharing.edc.bootstrap
 
 .PHONY: edc.negotiate-dev

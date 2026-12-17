@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from catalog.dcat import get_dataset
 from db.models.data_share import DataShareAuditEvent, DataShareGrant, DataShareRequest
 from db.session import AsyncSessionLocal
-from sharing.edc.catalog_sync import sync_municipal_catalog
+from sharing.edc.catalog_sync import sync_restricted_catalog
 from sharing.edc.client import EdcClientError, EdcManagementClient
 from sharing.edc.policy_map import contract_policy_for_grant
 from sharing.edc.settings import EdcSettings, asset_id_for_dataset, get_edc_settings
@@ -40,7 +40,7 @@ def _edc_settings_for_bridge() -> tuple[EdcSettings | None, str | None]:
 
 
 async def bootstrap_catalog() -> list[dict[str, Any]]:
-    return await sync_municipal_catalog()
+    return await sync_restricted_catalog()
 
 
 async def sync_grant_to_edc(

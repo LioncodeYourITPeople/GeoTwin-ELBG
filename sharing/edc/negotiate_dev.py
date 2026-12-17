@@ -6,8 +6,10 @@ import asyncio
 import json
 import sys
 
+from catalog.dcat import get_dataset
 from sharing.edc.client import EdcClientError, EdcManagementClient
 from sharing.edc.policy_map import odrl_to_edc_policy
+from sharing.edc.catalog_datasets import first_restricted_dataset_for_owner
 from sharing.edc.settings import asset_id_for_dataset, get_edc_settings, load_repo_dotenv
 
 
@@ -20,15 +22,15 @@ async def _run() -> dict:
     if config_err:
         raise EdcClientError(config_err)
 
-    # Consumer negotiates for peer-owned municipal dataset.
     peer = settings.peer_participant_id or "sandanski"
-    if settings.participant_id == "nestos":
-        dataset_id = "sandanski-municipal-observations"
-    else:
-        dataset_id = "nestos-municipal-observations"
+    dataset_id = first_restricted_dataset_for_owner(peer)
+    if dataset_id is None:
+        raise EdcClientError(f"No restricted DCAT dataset found for peer pilot {peer}")
 
+    dataset = get_dataset(dataset_id)
+    policy_id = (dataset.policy_id if dataset else None) or "cross-pilot-municipal"
     asset_id = asset_id_for_dataset(dataset_id)
-    policy = odrl_to_edc_policy("cross-pilot-municipal")
+    policy = odrl_to_edc_policy(policy_id)
     peer_address = settings.peer_protocol_url or ""
     if not peer_address:
         raise EdcClientError("EDC_PEER_PROTOCOL_URL is not set")

@@ -5,10 +5,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from catalog.dcat import AccessLevel, get_dataset
+from catalog.dcat import get_dataset
+from sharing.edc.catalog_datasets import restricted_edc_dataset_ids
 from sharing.edc.client import EdcClientError, EdcManagementClient
 from sharing.edc.policy_map import odrl_to_edc_policy
-from sharing.edc.settings import asset_id_for_dataset, get_edc_settings, municipal_dataset_ids
+from sharing.edc.settings import asset_id_for_dataset, get_edc_settings
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,8 @@ def _protected_distribution_url(dataset_id: str) -> str | None:
     return found[1] if found else None
 
 
-async def sync_municipal_catalog() -> list[dict[str, Any]]:
+async def sync_restricted_catalog() -> list[dict[str, Any]]:
+    """Sync all restricted DCAT datasets (with protected API distributions) owned by this participant."""
     settings = get_edc_settings()
     if not settings.enabled:
         raise EdcClientError("EDC bridge is disabled (EDC_ENABLED=false)")
@@ -31,9 +33,9 @@ async def sync_municipal_catalog() -> list[dict[str, Any]]:
     client = EdcManagementClient(settings)
     results: list[dict[str, Any]] = []
 
-    for dataset_id in sorted(municipal_dataset_ids()):
+    for dataset_id in restricted_edc_dataset_ids():
         dataset = get_dataset(dataset_id)
-        if dataset is None or dataset.access_level != AccessLevel.RESTRICTED:
+        if dataset is None:
             continue
         if not dataset.owner_pilot or not settings.owns_dataset_pilot(dataset.owner_pilot):
             logger.info("skip EDC asset %s (not owned by participant %s)", dataset_id, settings.participant_id)
@@ -64,4 +66,9 @@ async def sync_municipal_catalog() -> list[dict[str, Any]]:
         results.append({"dataset_id": dataset_id, "asset_id": asset_id, "contract_definition_id": def_id})
 
     return results
+
+
+async def sync_municipal_catalog() -> list[dict[str, Any]]:
+    """Backward-compatible alias (all restricted DCAT datasets, not only municipal observations)."""
+    return await sync_restricted_catalog()
 

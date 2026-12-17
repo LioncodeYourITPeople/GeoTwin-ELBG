@@ -84,7 +84,7 @@ Pass the grant-scoped transfer JWT via `Authorization: Bearer` (mint on demand v
 | `edc.up` | Start local management stubs |
 | `edc.down` | Stop stubs |
 | `edc.logs` | Tail stub logs |
-| `edc.bootstrap` | Sync municipal assets + contract definitions |
+| `edc.bootstrap` | Sync all restricted DCAT datasets (protected API) owned by this participant |
 | `edc.negotiate-dev` | Dev helper for consumer-side negotiation smoke |
 | `edc.verify` | Check EDC config + management reachability |
 | `edc.pull-dev` | HttpData smoke: `GRANT_ID=...` transfer JWT → protected distribution |

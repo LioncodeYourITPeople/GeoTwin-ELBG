@@ -32,10 +32,14 @@ import {
 import { cn } from "@/lib/utils";
 import { LINK_HIGHLIGHT } from "@/lib/theme-highlights";
 import type { AuthUser } from "@/lib/session";
+import { DataspaceStatusBanner } from "@/components/sharing/dataspace-status-banner";
+import { GrantEdcPanel } from "@/components/sharing/grant-edc-panel";
+import type { DataspaceStatus, PlatformStatusResponse } from "@/lib/sharing-types";
 
 type SharingPanelProps = {
   initialRequests: ShareRequest[];
   initialGrants: ShareGrant[];
+  initialDataspace: DataspaceStatus | null;
   user: AuthUser;
 };
 
@@ -60,6 +64,7 @@ function formatTimestamp(value: string | null | undefined): string {
 export function SharingPanel({
   initialRequests,
   initialGrants,
+  initialDataspace,
   user,
 }: SharingPanelProps) {
   const [requests, setRequests] = useState(initialRequests);
@@ -67,6 +72,7 @@ export function SharingPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
+  const [dataspace, setDataspace] = useState<DataspaceStatus | null>(initialDataspace);
   const t = useTranslations("sharing");
   const tc = useTranslations("common");
 
@@ -80,9 +86,10 @@ export function SharingPanel({
     setLoading(true);
     setError(null);
     try {
-      const [reqRes, grantRes] = await Promise.all([
+      const [reqRes, grantRes, statusRes] = await Promise.all([
         fetch("/api/backend/api/sharing/requests", { cache: "no-store" }),
         fetch("/api/backend/api/sharing/grants", { cache: "no-store" }),
+        fetch("/api/backend/api/platform/status", { cache: "no-store" }),
       ]);
       if (!reqRes.ok || !grantRes.ok) {
         throw new Error("Failed to load sharing data");
@@ -91,6 +98,10 @@ export function SharingPanel({
       const grantPayload = (await grantRes.json()) as ShareGrantListResponse;
       setRequests(reqPayload.requests);
       setGrants(grantPayload.grants);
+      if (statusRes.ok) {
+        const statusPayload = (await statusRes.json()) as PlatformStatusResponse;
+        setDataspace(statusPayload.dataspace);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t("could_not_load"));
     } finally {
@@ -137,6 +148,8 @@ export function SharingPanel({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
+
+      <DataspaceStatusBanner dataspace={dataspace} />
 
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={loading}>
@@ -236,6 +249,12 @@ export function SharingPanel({
                 <p className="text-xs text-muted-foreground">
                   {t("expires")} {formatTimestamp(grant.expires_at)}
                 </p>
+                <GrantEdcPanel
+                  grant={grant}
+                  user={user}
+                  homePilot={homePilot}
+                  dataspace={dataspace}
+                />
               </div>
             ))
           )}

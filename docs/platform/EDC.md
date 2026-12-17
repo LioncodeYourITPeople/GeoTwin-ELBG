@@ -61,7 +61,7 @@ and management is reachable.
 ## Pilot rollout
 
 1. Deploy one connector per pilot VM (`EDC_PARTICIPANT_ID` matches municipality).
-2. Run `make edc.bootstrap` after catalog changes.
+2. Run `make edc.bootstrap` after catalog changes (every **restricted** DCAT dataset with a protected API distribution and matching `owner_pilot`).
 3. Exchange peer DSP URLs per [Minimum Viable Dataspace](https://github.com/eclipse-edc/MinimumViableDataspace) (pin `0.10.0` in ops docs).
 4. Verify REST approve → `edc_agreement_id` on grant → EDC transfer returns municipal history JSON.
 

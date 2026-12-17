@@ -7,13 +7,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-_MUNICIPAL_DATASET_IDS = frozenset(
-    {
-        "nestos-municipal-observations",
-        "sandanski-municipal-observations",
-    }
-)
-
 _PEER_BY_PILOT: dict[str, str] = {
     "nestos": "sandanski",
     "sandanski": "nestos",
@@ -110,10 +103,6 @@ def get_edc_settings() -> EdcSettings:  # noqa: PLW0603 — cached env snapshot
 
 def is_edc_enabled() -> bool:
     return get_edc_settings().is_configured()
-
-
-def municipal_dataset_ids() -> frozenset[str]:
-    return _MUNICIPAL_DATASET_IDS
 
 
 def clear_edc_settings_cache() -> None:
