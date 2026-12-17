@@ -4,7 +4,6 @@ import { getTranslations } from "next-intl/server";
 
 import { PageHeader } from "@/components/page-header";
 import { DataspaceStatusBanner } from "@/components/sharing/dataspace-status-banner";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -60,9 +59,9 @@ export async function SharingEdcPanel({ initialDataspace }: SharingEdcPanelProps
             </li>
           </ul>
           <p className="text-muted-foreground">{t("edc_page_grants_hint")}</p>
-          <Button asChild size="sm">
-            <Link href="/sharing">{t("edc_page_open_sharing")}</Link>
-          </Button>
+          <Link href="/sharing" className={cn(buttonVariants({ size: "sm" }))}>
+            {t("edc_page_open_sharing")}
+          </Link>
         </CardContent>
       </Card>
     </div>
