@@ -45,7 +45,9 @@ GeoTwin can call Tool 9’s data generator and upsert **validated** NGSI-LD enti
 3. **Admin Tools → Broker**: **Load synthetic from Data Modeller**, or `POST /api/ngsi-ld/seed/synthetic` (operator role).
 4. Optional body: `records_per_schema` (1–20), `pilot_case` (`nestos` \| `sandanski`), or `reference_names` for a subset of presets.
 
-Admins see preset **drift** on the dashboard `/data-modeller` page and via `GET /api/platform/data-modeller/status` (compares `geotwin-schemas.json` to Tool 9 rows). If status is **drift** or **missing**, run `python3 data-modeller/presets/build_geotwin_schemas.py && make data-modeller.seed`.
+The dashboard **Data Modeller** page (`/data-modeller`) is the steward console when the Tool 9 sidecar is running: **catalog** (approval + repo sync per preset), **preview samples** (operator), **approve** (admin, score 80–100), and **load into Scorpio** (operator). It calls the platform API only (`GET /api/platform/data-modeller/catalog`, preview, approve)—not the Tool 9 SPA. Full row-by-row evaluation sliders and **Submit to Marketplace** remain in the Tool 9 UI (links at the bottom of the page).
+
+Legacy admin-only drift: `GET /api/platform/data-modeller/status`. Prefer the catalog endpoint. If sync is **drift** or **missing**, run `python3 data-modeller/presets/build_geotwin_schemas.py && make data-modeller.seed`.
 
 Infrastructure preflight includes a lightweight Data Modeller health check when credentials are configured.
 

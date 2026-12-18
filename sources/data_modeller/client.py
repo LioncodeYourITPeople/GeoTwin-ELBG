@@ -176,14 +176,67 @@ class DataModellerClient:
         *,
         token: str | None = None,
     ) -> str | None:
-        for row in (await self.schemas_by_reference_name(token=token)).get(
+        row = await self.resolve_schema_row(reference_name, token=token)
+        if row and row.get("id"):
+            return str(row["id"])
+        return None
+
+    async def resolve_schema_row(
+        self,
+        reference_name: str,
+        *,
+        token: str | None = None,
+    ) -> dict[str, Any] | None:
+        rows = (await self.schemas_by_reference_name(token=token)).get(
             reference_name,
             [],
-        ):
-            schema_id = row.get("id")
-            if schema_id:
-                return str(schema_id)
+        )
+        for row in rows:
+            if row.get("id"):
+                return row
         return None
+
+    async def get_schema_by_id(
+        self,
+        schema_id: str,
+        *,
+        token: str | None = None,
+    ) -> dict[str, Any]:
+        response = await self._authed_request(
+            "GET",
+            f"/api/v1/schemas/{schema_id}",
+            token=token,
+        )
+        if response.status_code >= 400:
+            raise SourceOperationError(
+                f"Cannot fetch schema ({response.status_code}): {response_detail(response)}",
+            )
+        payload = response.json()
+        if isinstance(payload, dict) and isinstance(payload.get("data"), dict):
+            return payload["data"]
+        if isinstance(payload, dict):
+            return payload
+        raise SourceOperationError("Unexpected schema response shape")
+
+    async def approve_schema(
+        self,
+        schema_id: str,
+        evaluation_score: int,
+        *,
+        token: str | None = None,
+    ) -> dict[str, Any]:
+        response = await self._authed_request(
+            "PUT",
+            f"/api/v1/schemas/{schema_id}/approve",
+            token=token,
+            json_body={"evaluationScore": evaluation_score},
+        )
+        if response.status_code >= 400:
+            raise SourceOperationError(
+                f"Schema approve failed ({response.status_code}): {response_detail(response)}",
+            )
+        payload = response.json()
+        return payload if isinstance(payload, dict) else {}
 
     async def generate_records(
         self,
