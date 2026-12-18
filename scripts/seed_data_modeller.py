@@ -137,7 +137,7 @@ def _schema_list_items(payload: object) -> list[dict]:
     return []
 
 
-def existing_reference_names(base_url: str, token: str) -> set[str]:
+def _list_schema_items(base_url: str, token: str) -> list[dict]:
     url = f"{base_url.rstrip('/')}/api/v1/schemas?limit=200"
     status, body = _request("GET", url, token)
     if status != 200:
@@ -146,12 +146,52 @@ def existing_reference_names(base_url: str, token: str) -> set[str]:
             f"({status}): {body.decode('utf-8', errors='replace')}"
         )
     payload = json.loads(body.decode("utf-8"))
+    return _schema_list_items(payload)
+
+
+def existing_reference_names(base_url: str, token: str) -> set[str]:
     names: set[str] = set()
-    for item in _schema_list_items(payload):
+    for item in _list_schema_items(base_url, token):
         ref = item.get("referenceName")
         if ref:
             names.add(str(ref))
     return names
+
+
+def schemas_by_reference_name(base_url: str, token: str) -> dict[str, list[dict]]:
+    """All list rows per referenceName (re-imports / uploads create duplicates)."""
+    by_ref: dict[str, list[dict]] = {}
+    for item in _list_schema_items(base_url, token):
+        ref = item.get("referenceName")
+        if ref:
+            by_ref.setdefault(str(ref), []).append(item)
+    return by_ref
+
+
+def _normalize_json(value: object) -> str:
+    if isinstance(value, str):
+        value = json.loads(value)
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def refresh_preset_synth_json(
+    base_url: str, token: str, schema_id: str, synth_json: object, *, label: str
+) -> None:
+    url = f"{base_url.rstrip('/')}/api/v1/schemas/{schema_id}"
+    body = json.dumps({"JSON": synth_json, "validate": False}).encode("utf-8")
+    status, resp_body = _request(
+        "PUT",
+        url,
+        token,
+        data=body,
+        headers={"Content-Type": "application/json"},
+    )
+    if status != 200:
+        raise SystemExit(
+            f"Failed to refresh synth JSON for {label} ({status}): "
+            f"{resp_body.decode('utf-8', errors='replace')}"
+        )
+    print(f"Refreshed synth JSON for {label} ({schema_id}).")
 
 
 def import_presets(base_url: str, token: str, presets: list[dict]) -> None:
@@ -189,11 +229,29 @@ def main() -> int:
     presets = json.loads(PRESETS.read_text(encoding="utf-8"))
     present = existing_reference_names(base_url, token)
     needed = [p for p in presets if p["referenceName"] not in present]
+    if needed:
+        print(f"Importing {len(needed)} schema preset(s)…")
+        import_presets(base_url, token, needed)
+
+    by_ref = schemas_by_reference_name(base_url, token)
+    for preset in presets:
+        ref = preset["referenceName"]
+        desired = _normalize_json(preset["JSON"])
+        for row in by_ref.get(ref, []):
+            if not row.get("id"):
+                continue
+            schema_id = str(row["id"])
+            current = row.get("JSON")
+            if current is None or _normalize_json(current) != desired:
+                refresh_preset_synth_json(
+                    base_url, token, schema_id, preset["JSON"], label=f"{ref} ({schema_id[:8]}…)"
+                )
+
     if not needed:
-        print("All GeoTwin schema presets already present; skipping import.")
-        return 0
-    print(f"Importing {len(needed)} schema preset(s)…")
-    import_presets(base_url, token, needed)
+        print(
+            "GeoTwin schema presets present; synth JSON refreshed on every row "
+            "with a matching referenceName."
+        )
     print("Done.")
     return 0
 

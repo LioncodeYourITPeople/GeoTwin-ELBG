@@ -51,6 +51,19 @@ docker compose -f docker-compose.data-modeller.yml up -d --force-recreate \
 
 Also run `make keycloak.setup` so both realms have `tool9` with the **User** client role (without it the API returns `403` and the SPA may retry login).
 
+### Evaluate schema shows “Invalid JSON payload”
+
+Usually two causes:
+
+1. **Backend not rebuilt** after the GeoTwin patch that parses Sequelize `json` columns (stored object vs string). Rebuild and recreate the API containers:
+   `docker compose -f docker-compose.data-modeller.yml build dm-backend && make data-modeller.up`
+2. **Outdated synth JSON** on seeded models (invalid `date` / faker types). Regenerate presets and refresh the DB:
+   `python3 data-modeller/presets/build_geotwin_schemas.py && make data-modeller.seed`
+
+`make data-modeller.seed` updates synth JSON on **every** schema row whose `referenceName` matches a preset (including duplicate uploads). Old synth definitions used invalid types (`date`, faker `word`) and always fail generation with **Schema is invalid**.
+
+If duplicates are confusing, delete extra rows in the UI and keep one schema per `referenceName`.
+
 ## Seeded models
 
 | Reference name | NGSI-LD type |

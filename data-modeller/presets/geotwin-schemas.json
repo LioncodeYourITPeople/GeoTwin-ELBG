@@ -25,78 +25,75 @@
         "location": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "dateObserved": {
-          "type": "date",
-          "faker": {
-            "generator": "date"
-          }
+          "type": "date_time",
+          "subtype": "naive_date_time",
+          "format": "%Y-%m-%dT%H:%M:%S"
         },
         "pm25": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         },
         "pm10": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         },
         "no2": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         },
         "o3": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         },
         "so2": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         },
         "airQualityIndex": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         },
         "municipality": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "pilotCase": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "countryCode": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "dataSource": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "isForecast": {
-          "type": "string",
-          "faker": {
-            "generator": "word"
-          }
+          "type": "bool",
+          "frequency": 0.5
         },
         "forecastHorizonHours": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         }
       }
@@ -132,52 +129,51 @@
         "location": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "dateObserved": {
-          "type": "date",
-          "faker": {
-            "generator": "date"
-          }
+          "type": "date_time",
+          "subtype": "naive_date_time",
+          "format": "%Y-%m-%dT%H:%M:%S"
         },
         "temperature": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         },
         "relativeHumidity": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         },
         "windSpeed": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         },
         "municipality": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "pilotCase": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "countryCode": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "dataSource": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         }
       }
@@ -213,48 +209,48 @@
         "location": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "name": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "category": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "municipality": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "pilotCase": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "countryCode": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "facilityType": {
           "type": "string",
           "faker": {
-            "generator": "word"
+            "generator": "bs"
           }
         },
         "vulnerabilityScore": {
           "type": "number",
-          "subtype": "f64",
+          "subtype": "u64",
           "constant": 1
         }
       }

@@ -6,15 +6,24 @@ from typing import Any
 
 
 def _string_field() -> dict[str, Any]:
-    return {"type": "string", "faker": {"generator": "word"}}
+    # Align with Tool 9 e2e / UI defaults (faker generator "bs").
+    return {"type": "string", "faker": {"generator": "bs"}}
 
 
 def _number_field() -> dict[str, Any]:
-    return {"type": "number", "subtype": "f64", "constant": 1}
+    return {"type": "number", "subtype": "u64", "constant": 1}
 
 
 def _date_field() -> dict[str, Any]:
-    return {"type": "date", "faker": {"generator": "date"}}
+    return {
+        "type": "date_time",
+        "subtype": "naive_date_time",
+        "format": "%Y-%m-%dT%H:%M:%S",
+    }
+
+
+def _bool_field() -> dict[str, Any]:
+    return {"type": "bool", "frequency": 0.5}
 
 
 def synth_fields(field_names: list[str], *, numeric: frozenset[str] | None = None) -> dict[str, Any]:
@@ -23,6 +32,8 @@ def synth_fields(field_names: list[str], *, numeric: frozenset[str] | None = Non
     for name in field_names:
         if name in numeric:
             content[name] = _number_field()
+        elif name == "isForecast":
+            content[name] = _bool_field()
         elif "date" in name.lower() or name.endswith("At"):
             content[name] = _date_field()
         else:
