@@ -65,7 +65,15 @@
     "description": "Browse GeoTwin NGSI-LD data models (AirQualityObserved, WeatherObserved, PointOfInterest) and generate synthetic samples with the EU LDT Data Modeller.",
     "signInNestos": "Open modeller (Nestos)",
     "signInSandanski": "Open modeller (Sandanski)",
-    "note": "Use your municipality Keycloak account. Technical field definitions also live in the platform smart data models guide."
+    "note": "Use your municipality Keycloak account. Technical field definitions also live in the platform smart data models guide.",
+    "syncTitle": "Preset sync with repo",
+    "syncDescription": "Compares geotwin-schemas.json in this repository with seeded rows in the Data Modeller API.",
+    "syncApiReachable": "Data Modeller API is reachable.",
+    "syncApiUnreachable": "Data Modeller API is not reachable from the platform API.",
+    "syncStatus_in_sync": "In sync",
+    "syncStatus_missing": "Missing in Tool 9",
+    "syncStatus_drift": "Drift",
+    "syncStatus_unreachable": "Unreachable"
   },
   "participate": {
     "title": "Participate",
@@ -300,6 +308,10 @@
     "broker_timescale": "Timescale historization",
     "broker_postgis": "PostGIS sync",
     "broker_status_unavailable": "Could not load historization status.",
+    "broker_seed_synthetic": "Load synthetic from Data Modeller",
+    "broker_seed_synthetic_hint": "Requires make data-modeller.up and make data-modeller.seed. Generates samples in Tool 9 and upserts validated NGSI-LD entities into Scorpio (demo only).",
+    "broker_seed_synthetic_done": "Loaded {count} synthetic entity(ies) from Data Modeller into Scorpio.",
+    "broker_seed_synthetic_warnings": "({count} warning(s) — see server logs or API response.)",
     "broker_seed": "Seed demo entities",
     "broker_subscriptions": "Register GeoTwin subscriptions",
     "broker_flow_test": "Run flow test",

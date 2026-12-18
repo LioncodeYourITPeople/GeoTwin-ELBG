@@ -13,6 +13,9 @@ from files.service import ping_garage
 from sources.cams import cams_is_configured, ping_cams
 from sharing.edc.bridge import ping_management
 from sharing.edc.settings import get_edc_settings
+from sources.data_modeller.client import DataModellerClient
+from sources.data_modeller.config import data_modeller_is_configured
+from sources.exceptions import SourceNotConfiguredError
 
 PreflightStatus = Literal["ok", "failed", "not_configured"]
 PING_TIMEOUT_S = 5.0
@@ -90,6 +93,33 @@ async def _check_edc_management() -> PreflightCheck:
     )
 
 
+async def _check_data_modeller() -> PreflightCheck:
+    if not data_modeller_is_configured():
+        return PreflightCheck(
+            id="data_modeller",
+            label="EU LDT Data Modeller",
+            status="not_configured",
+            detail="Set DM_API_URL and DM_SEED_USERNAME / DM_SEED_PASSWORD",
+        )
+
+    async def _ping_dm() -> bool:
+        try:
+            client = DataModellerClient()
+        except SourceNotConfiguredError as exc:
+            raise RuntimeError(str(exc)) from exc
+        ok = await client.ping_live()
+        if not ok:
+            raise RuntimeError("Data Modeller API health check failed")
+        return ok
+
+    return await _run_check(
+        "data_modeller",
+        "EU LDT Data Modeller",
+        configured=True,
+        ping_coro=_ping_dm(),
+    )
+
+
 async def _check_cams() -> PreflightCheck:
     configured = cams_is_configured()
     if not configured:
@@ -108,6 +138,7 @@ async def build_preflight_report() -> dict[str, object]:
         _run_check("scorpio", "Scorpio NGSI-LD", ping_coro=ping_broker()),
         _run_check("garage", "Garage storage", ping_coro=ping_garage()),
         _check_edc_management(),
+        _check_data_modeller(),
         _check_cams(),
     )
     return {

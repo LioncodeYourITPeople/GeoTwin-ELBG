@@ -36,6 +36,19 @@ Sign in with your municipality Keycloak user (`demo` in local dev). The dashboar
 
 Both backends share one Postgres database (`dm-postgres`); seeding once is enough for both pilots.
 
+## Synthetic samples into Scorpio (demo)
+
+GeoTwin can call Tool 9’s data generator and upsert **validated** NGSI-LD entities into Scorpio (same validators as production). This does not change canonical schemas in `storage/broker/schemas/` — it is for workshops, flow tests, and operator demos.
+
+1. `make data-modeller.up && make data-modeller.seed`
+2. Set `DM_API_URL` (and seed credentials) in repo-root `.env` so the **platform API** can reach the Nestos API (`http://host.docker.internal:3010` when the API runs in Docker and the sidecar binds `127.0.0.1:3010`).
+3. **Admin Tools → Broker**: **Load synthetic from Data Modeller**, or `POST /api/ngsi-ld/seed/synthetic` (operator role).
+4. Optional body: `records_per_schema` (1–20), `pilot_case` (`nestos` \| `sandanski`), or `reference_names` for a subset of presets.
+
+Admins see preset **drift** on the dashboard `/data-modeller` page and via `GET /api/platform/data-modeller/status` (compares `geotwin-schemas.json` to Tool 9 rows). If status is **drift** or **missing**, run `python3 data-modeller/presets/build_geotwin_schemas.py && make data-modeller.seed`.
+
+Infrastructure preflight includes a lightweight Data Modeller health check when credentials are configured.
+
 ### Login callback loop (Sandanski or Nestos)
 
 The Data Modeller API validates JWTs against Keycloak at `http://localhost:8080/...` via a **socat** sidecar that shares the backend network namespace. If you `docker restart` only `geotwin-dm-backend-sandanski` (or Nestos), the proxy can stay attached to an old netns and the SPA will loop on `/auth/callback` with API `401` / `fetch failed`.
@@ -90,6 +103,6 @@ See also [LDT Toolbox Marketplace listing](../marketplace/Listing.md) for KServe
 | Variable | Purpose |
 | --- | --- |
 | `DM_SEED_USERNAME` / `DM_SEED_PASSWORD` | Nestos user for `make data-modeller.seed` (default `demo` / `demo1234`; needs `tool9` **User** role) |
-| `DM_API_URL` | API base for seed script (default `http://127.0.0.1:3010`) |
+| `DM_API_URL` | API base for seed script and platform API client (default `http://127.0.0.1:3010`; use `http://host.docker.internal:3010` from Docker) |
 | `NEXT_PUBLIC_DATA_MODELLER_URL` | Dashboard link for Nestos UI |
 | `NEXT_PUBLIC_DATA_MODELLER_SANDANSKI_URL` | Dashboard link for Sandanski UI |

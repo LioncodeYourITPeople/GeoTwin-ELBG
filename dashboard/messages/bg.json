@@ -65,7 +65,15 @@
     "description": "Преглед на NGSI-LD моделите на GeoTwin (AirQualityObserved, WeatherObserved, PointOfInterest) и синтетични примери с EU LDT Data Modeller.",
     "signInNestos": "Отвори (Нестос)",
     "signInSandanski": "Отвори (Сандански)",
-    "note": "Използвайте Keycloak акаунта на общината. Техническите дефиниции са и в ръководството за smart data models."
+    "note": "Използвайте Keycloak акаунта на общината. Техническите дефиниции са и в ръководството за smart data models.",
+    "syncTitle": "Синхрон на presets с хранилището",
+    "syncDescription": "Сравнява geotwin-schemas.json в хранилището с редовете в Data Modeller API.",
+    "syncApiReachable": "Data Modeller API е достъпен.",
+    "syncApiUnreachable": "Data Modeller API не е достъпен от platform API.",
+    "syncStatus_in_sync": "Синхронизиран",
+    "syncStatus_missing": "Липсва в Tool 9",
+    "syncStatus_drift": "Разминаване",
+    "syncStatus_unreachable": "Недостъпен"
   },
   "participate": {
     "title": "Участие",
@@ -300,6 +308,10 @@
     "broker_timescale": "Timescale",
     "broker_postgis": "PostGIS",
     "broker_status_unavailable": "Статусът не е наличен.",
+    "broker_seed_synthetic": "Синтетични от Data Modeller",
+    "broker_seed_synthetic_hint": "Изисква make data-modeller.up и make data-modeller.seed. Генерира примери в Tool 9 и ги записва в Scorpio (само demo).",
+    "broker_seed_synthetic_done": "Заредени {count} синтетични обекта от Data Modeller в Scorpio.",
+    "broker_seed_synthetic_warnings": "({count} предупреждение(я).)",
     "broker_seed": "Seed demo",
     "broker_subscriptions": "Абонаменти GeoTwin",
     "broker_flow_test": "Flow test",

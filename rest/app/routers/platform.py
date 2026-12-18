@@ -27,6 +27,7 @@ from app.municipal_reports import (
 from app.data_health import build_platform_data_health
 from app.kpi_evidence import KpiEvidenceResponse, build_kpi_evidence
 from app.preflight import build_preflight_report
+from sources.data_modeller.sync import build_preset_sync_report
 from db.collected_data_clear import (
     COLLECTED_DATA_CLEAR_PHRASE,
     clear_collected_data,
@@ -71,6 +72,18 @@ class PreflightResponse(BaseModel):
     checks: list[PreflightCheckItem]
 
 
+class DataModellerPresetStatusItem(BaseModel):
+    reference_name: str
+    status: Literal["in_sync", "missing", "drift", "unreachable"]
+    detail: str | None = None
+
+
+class DataModellerStatusResponse(BaseModel):
+    configured: bool
+    reachable: bool
+    presets: list[DataModellerPresetStatusItem]
+
+
 class CollectedDataPreviewResponse(BaseModel):
     table_counts: dict[str, int]
     total_rows: int
@@ -104,6 +117,25 @@ async def read_platform_preflight(
 ) -> PreflightResponse:
     report = await build_preflight_report()
     return PreflightResponse(**report)
+
+
+@router.get("/data-modeller/status", response_model=DataModellerStatusResponse)
+async def read_data_modeller_status(
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> DataModellerStatusResponse:
+    configured, reachable, presets = await build_preset_sync_report()
+    return DataModellerStatusResponse(
+        configured=configured,
+        reachable=reachable,
+        presets=[
+            DataModellerPresetStatusItem(
+                reference_name=item.reference_name,
+                status=item.status,
+                detail=item.detail,
+            )
+            for item in presets
+        ],
+    )
 
 
 @router.get("/collected-data/preview", response_model=CollectedDataPreviewResponse)

@@ -65,7 +65,15 @@
     "description": "Περιήγηση στα μοντέλα NGSI-LD του GeoTwin (AirQualityObserved, WeatherObserved, PointOfInterest) και συνθετικά δείγματα με τον EU LDT Data Modeller.",
     "signInNestos": "Άνοιγμα (Νέστος)",
     "signInSandanski": "Άνοιγμα (Sandanski)",
-    "note": "Χρησιμοποιήστε τον λογαριασμό Keycloak του δήμου σας. Οι τεχνικοί ορισμοί πεδίων βρίσκονται επίσης στον οδηγό smart data models."
+    "note": "Χρησιμοποιήστε τον λογαριασμό Keycloak του δήμου σας. Οι τεχνικοί ορισμοί πεδίων βρίσκονται επίσης στον οδηγό smart data models.",
+    "syncTitle": "Συγχρονισμός presets με το αποθετήριο",
+    "syncDescription": "Συγκρίνει το geotwin-schemas.json με τις εγγραφές στο Data Modeller API.",
+    "syncApiReachable": "Το Data Modeller API είναι προσβάσιμο.",
+    "syncApiUnreachable": "Το Data Modeller API δεν είναι προσβάσιμο από το platform API.",
+    "syncStatus_in_sync": "Σε συγχρονισμό",
+    "syncStatus_missing": "Λείπει από Tool 9",
+    "syncStatus_drift": "Απόκλιση",
+    "syncStatus_unreachable": "Μη προσβάσιμο"
   },
   "participate": {
     "title": "Συμμετοχή",
@@ -300,6 +308,10 @@
     "broker_timescale": "Timescale",
     "broker_postgis": "PostGIS",
     "broker_status_unavailable": "Μη διαθέσιμη κατάσταση.",
+    "broker_seed_synthetic": "Συνθετικά από Data Modeller",
+    "broker_seed_synthetic_hint": "Απαιτεί make data-modeller.up και make data-modeller.seed. Δημιουργεί δείγματα στο Tool 9 και τα εισάγει στο Scorpio (μόνο demo).",
+    "broker_seed_synthetic_done": "Φορτώθηκαν {count} συνθετικές οντότητες από το Data Modeller στο Scorpio.",
+    "broker_seed_synthetic_warnings": "({count} προειδοποίηση(εις).)",
     "broker_seed": "Seed demo",
     "broker_subscriptions": "Συνδρομές GeoTwin",
     "broker_flow_test": "Flow test",

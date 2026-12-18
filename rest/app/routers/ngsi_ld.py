@@ -43,8 +43,12 @@ from app.schemas.ngsi_ld import (
     ObservationSummaryResponse,
     ObservationTypeSummary,
     SeedEntitiesResponse,
+    SeedSyntheticRequest,
+    SeedSyntheticResponse,
     SubscriptionSetupResponse,
 )
+from sources.data_modeller.ingest import seed_synthetic_from_data_modeller
+from sources.exceptions import SourceNotConfiguredError, SourceOperationError
 from tasks.ops import run_flow_test as defer_flow_test
 
 router = APIRouter(prefix="/ngsi-ld", tags=["ngsi-ld"])
@@ -222,6 +226,38 @@ async def seed_entities(
         )
     except BrokerError as exc:
         raise broker_http_exception(exc) from exc
+
+
+@router.post("/seed/synthetic", response_model=SeedSyntheticResponse)
+async def seed_synthetic_entities(
+    body: SeedSyntheticRequest,
+    _user: Annotated[User, Depends(RequireOperator)],
+) -> SeedSyntheticResponse:
+    _require_broker()
+    try:
+        outcome = await seed_synthetic_from_data_modeller(
+            reference_names=body.reference_names,
+            records_per_schema=body.records_per_schema,
+            pilot_case=body.pilot_case,
+        )
+    except SourceNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except SourceOperationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+    except BrokerError as exc:
+        raise broker_http_exception(exc) from exc
+    return SeedSyntheticResponse(
+        seeded=outcome.seeded,
+        entity_ids=outcome.entity_ids,
+        skipped=outcome.skipped,
+        warnings=outcome.warnings,
+    )
 
 
 @router.post("/subscriptions/geotwin", response_model=SubscriptionSetupResponse)
