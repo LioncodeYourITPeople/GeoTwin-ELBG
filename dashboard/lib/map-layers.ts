@@ -74,6 +74,89 @@ export function vulensClusterLinePaint(): Record<string, unknown> {
   };
 }
 
+export type AqMapMetric = "pm25" | "no2" | "pm10" | "o3";
+
+export const AQ_MAP_METRICS: AqMapMetric[] = ["pm25", "no2", "pm10", "o3"];
+
+/** [value µg/m³, weight] stops for heatmap density by pollutant. */
+const AQ_HEATMAP_STOPS: Record<AqMapMetric, [number, number][]> = {
+  pm25: [
+    [0, 0.2],
+    [10, 0.45],
+    [20, 0.7],
+    [35, 0.9],
+    [55, 1],
+  ],
+  no2: [
+    [0, 0.2],
+    [25, 0.45],
+    [40, 0.7],
+    [55, 0.9],
+    [80, 1],
+  ],
+  pm10: [
+    [0, 0.2],
+    [20, 0.45],
+    [35, 0.7],
+    [50, 0.9],
+    [80, 1],
+  ],
+  o3: [
+    [0, 0.2],
+    [60, 0.45],
+    [90, 0.7],
+    [110, 0.9],
+    [140, 1],
+  ],
+};
+
+/** Color ramp stops (µg/m³) shared across circle symbology. */
+const AQ_COLOR_STOPS: Record<AqMapMetric, [number, string][]> = {
+  pm25: [
+    [0, "#22c55e"],
+    [12, "#84cc16"],
+    [20, "#eab308"],
+    [30, "#f97316"],
+    [45, "#ef4444"],
+    [60, "#7f1d1d"],
+  ],
+  no2: [
+    [0, "#22c55e"],
+    [25, "#84cc16"],
+    [40, "#eab308"],
+    [50, "#f97316"],
+    [70, "#ef4444"],
+    [100, "#7f1d1d"],
+  ],
+  pm10: [
+    [0, "#22c55e"],
+    [20, "#84cc16"],
+    [35, "#eab308"],
+    [50, "#f97316"],
+    [70, "#ef4444"],
+    [100, "#7f1d1d"],
+  ],
+  o3: [
+    [0, "#22c55e"],
+    [60, "#84cc16"],
+    [85, "#eab308"],
+    [100, "#f97316"],
+    [120, "#ef4444"],
+    [160, "#7f1d1d"],
+  ],
+};
+
+function buildInterpolateStops(
+  property: string,
+  stops: [number, number | string][],
+): unknown[] {
+  const expression: unknown[] = ["interpolate", ["linear"], propNumber(property)];
+  for (const [value, stop] of stops) {
+    expression.push(value, stop);
+  }
+  return expression;
+}
+
 export const REFERENCE_VECTOR_LAYERS = [
   "nestos_admin_boundaries",
   "nestos_landuse",
@@ -142,33 +225,16 @@ function propNumber(property: string, fallback = 0): unknown[] {
   ];
 }
 
-/**
- * PM2.5 → heatmap weight. Floor keeps sparse/low readings visible;
- * typical municipal values (~5–40) map into a readable density range.
- */
-function pm25HeatmapWeight(): unknown[] {
-  return [
-    "interpolate",
-    ["linear"],
-    propNumber("pm25"),
-    0,
-    0.2,
-    10,
-    0.45,
-    20,
-    0.7,
-    35,
-    0.9,
-    55,
-    1,
-  ];
+function aqHeatmapWeight(metric: AqMapMetric = "pm25"): unknown[] {
+  return buildInterpolateStops(metric, AQ_HEATMAP_STOPS[metric]) as unknown[];
 }
 
 /** Data-driven circle paint for AQ stations (PM2.5) or vulnerability POIs. */
 export function pointCirclePaint(
   layerId: string,
-  options: { heatSymbology?: boolean } = {},
+  options: { heatSymbology?: boolean; aqMetric?: AqMapMetric } = {},
 ): Record<string, unknown> {
+  const aqMetric = options.aqMetric ?? "pm25";
   if (layerId === "aq_observations") {
     // Flat station markers when heatmap mode is off — otherwise the PM2.5
     // color ramp looks like a heatmap and the checkbox appears broken.
@@ -193,6 +259,10 @@ export function pointCirclePaint(
       };
     }
 
+    const radiusStops = AQ_HEATMAP_STOPS[aqMetric];
+    const mid = radiusStops[Math.min(2, radiusStops.length - 1)][0];
+    const high = radiusStops[radiusStops.length - 1][0];
+
     return {
       "circle-radius": [
         "interpolate",
@@ -202,44 +272,28 @@ export function pointCirclePaint(
         [
           "interpolate",
           ["linear"],
-          propNumber("pm25"),
+          propNumber(aqMetric),
           0,
           5,
-          25,
+          mid,
           8,
-          55,
+          high,
           11,
         ],
         14,
         [
           "interpolate",
           ["linear"],
-          propNumber("pm25"),
+          propNumber(aqMetric),
           0,
           8,
-          25,
+          mid,
           14,
-          55,
+          high,
           20,
         ],
       ],
-      "circle-color": [
-        "interpolate",
-        ["linear"],
-        propNumber("pm25"),
-        0,
-        "#22c55e",
-        12,
-        "#84cc16",
-        20,
-        "#eab308",
-        30,
-        "#f97316",
-        45,
-        "#ef4444",
-        60,
-        "#7f1d1d",
-      ],
+      "circle-color": buildInterpolateStops(aqMetric, AQ_COLOR_STOPS[aqMetric]),
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": 1.5,
       "circle-opacity": 0.85,
@@ -316,9 +370,9 @@ export function pointCirclePaint(
  * Heatmap underlay for AQ points. Kept visible across municipal zooms so the
  * overlay checkbox has a clear on/off effect (stations stay as circles).
  */
-export function aqHeatmapPaint(): Record<string, unknown> {
+export function aqHeatmapPaint(metric: AqMapMetric = "pm25"): Record<string, unknown> {
   return {
-    "heatmap-weight": pm25HeatmapWeight(),
+    "heatmap-weight": aqHeatmapWeight(metric),
     "heatmap-intensity": [
       "interpolate",
       ["linear"],

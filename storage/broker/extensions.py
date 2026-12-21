@@ -47,3 +47,10 @@ class FacilityType(StrEnum):
     CARE_HOME = "care_home"
     PARK = "park"
     MONITORING_STATION = "monitoring_station"
+
+
+FACILITY_TYPE_VALUES: tuple[str, ...] = tuple(member.value for member in FacilityType)
+
+
+def facility_type_allowed_label() -> str:
+    return ", ".join(FACILITY_TYPE_VALUES)

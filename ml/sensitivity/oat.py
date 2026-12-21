@@ -47,6 +47,10 @@ def _impact_to_dict(output: SensitivityOutput) -> dict[str, Any]:
         "delta_no2": output.delta_no2,
         "delta_pm25_pct": output.delta_pm25_pct,
         "delta_no2_pct": output.delta_no2_pct,
+        "delta_pm10": output.delta_pm10,
+        "delta_o3": output.delta_o3,
+        "delta_pm10_pct": output.delta_pm10_pct,
+        "delta_o3_pct": output.delta_o3_pct,
     }
 
 

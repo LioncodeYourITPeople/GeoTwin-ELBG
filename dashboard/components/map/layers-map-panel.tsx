@@ -35,8 +35,10 @@ import {
 } from "@/lib/layer-indicators";
 import type { RasterLayerItem, RasterLayerListResponse } from "@/lib/layer-types";
 import {
+  AQ_MAP_METRICS,
   referenceVectorLayersForRegion,
   vectorLayerGeometry,
+  type AqMapMetric,
   type ReferenceOverlayKind,
 } from "@/lib/map-layers";
 import type { MapLayerItem, MapLayerListResponse } from "@/lib/map-layer-types";
@@ -300,6 +302,8 @@ type OverlayTogglesProps = {
   setShowAqWfs: (value: boolean) => void;
   showAqHeatmap: boolean;
   setShowAqHeatmap: (value: boolean) => void;
+  aqMapMetric: AqMapMetric;
+  setAqMapMetric: (value: AqMapMetric) => void;
   rasterOpacity: number;
   setRasterOpacity: (value: number) => void;
   mapLayersCount: number;
@@ -321,6 +325,8 @@ function OverlayToggles({
   setShowAqWfs,
   showAqHeatmap,
   setShowAqHeatmap,
+  aqMapMetric,
+  setAqMapMetric,
   rasterOpacity,
   setRasterOpacity,
   mapLayersCount,
@@ -425,6 +431,23 @@ function OverlayToggles({
             />
             {t("show_aq_heatmap")}
           </label>
+          <label className="flex flex-col gap-1 pl-6 text-sm">
+            <span className="text-muted-foreground">{t("aq_map_metric")}</span>
+            <select
+              className="rounded-md border border-input bg-background px-2 py-1 text-sm"
+              value={aqMapMetric}
+              disabled={!showAqWfs}
+              onChange={(event) =>
+                setAqMapMetric(event.target.value as AqMapMetric)
+              }
+            >
+              {AQ_MAP_METRICS.map((metric) => (
+                <option key={metric} value={metric}>
+                  {t(`aq_metric_${metric}`)}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
@@ -455,6 +478,9 @@ export function LayersMapPanel({
   const [vulensPublished, setVulensPublished] = useState(false);
   const [showAqWfs, setShowAqWfs] = useState(false);
   const [showAqHeatmap, setShowAqHeatmap] = useState(false);
+  const [aqMapMetric, setAqMapMetric] = useState<
+    "pm25" | "no2" | "pm10" | "o3"
+  >("pm25");
   const [rasterOpacity, setRasterOpacity] = useState(0.8);
   const [selectedId, setSelectedId] = useState<number | null>(
     initialLayers[0]?.id ?? null,
@@ -589,11 +615,13 @@ export function LayersMapPanel({
         geometry: "point",
         visible: true,
         heatmap: showAqHeatmap,
+        aqMetric: aqMapMetric,
       });
     }
 
     return overlays;
   }, [
+    aqMapMetric,
     regionFilter,
     selectedLayer,
     showAqHeatmap,
@@ -879,6 +907,8 @@ export function LayersMapPanel({
                     setShowAqWfs={setShowAqWfs}
                     showAqHeatmap={showAqHeatmap}
                     setShowAqHeatmap={setShowAqHeatmap}
+                    aqMapMetric={aqMapMetric}
+                    setAqMapMetric={setAqMapMetric}
                     rasterOpacity={rasterOpacity}
                     setRasterOpacity={setRasterOpacity}
                     mapLayersCount={mapLayers.length}

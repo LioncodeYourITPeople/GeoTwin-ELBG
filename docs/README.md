@@ -47,6 +47,8 @@ docs/
 | [Services.md](platform/Services.md) | Local services, ports, Makefile profiles |
 | [Catalog.md](platform/Catalog.md) | DCAT-AP catalog API |
 | [Data-Sharing.md](platform/Data-Sharing.md) | REST ODRL dataspace |
+| [Data-Modeller.md](platform/Data-Modeller.md) | EU LDT Tool 9 — municipality data models |
+| [EDC.md](platform/EDC.md) | EDC / MVD federation on top of REST grants |
 | [Map-Layers.md](platform/Map-Layers.md) | Map / PostGIS / COG tiles |
 | [LDES.md](platform/LDES.md) | Linked Data Event Streams |
 | [Provenance.md](platform/Provenance.md) | W3C PROV-O lineage |

@@ -19,6 +19,7 @@ import {
   fetchHistorizationStatus,
   registerGeotwinSubscriptions,
   seedDemoEntities,
+  seedSyntheticFromDataModeller,
 } from "@/lib/operator-ngsi";
 
 import { JobMonitor } from "./job-monitor";
@@ -60,6 +61,12 @@ export function BrokerSetupTool() {
         } else if (id === "seed") {
           const seeded = (result as { seeded?: number }).seeded ?? 0;
           setSuccess(t("broker_seed_done", { count: seeded }));
+        } else if (id === "seed-synthetic") {
+          const seeded = (result as { seeded?: number }).seeded ?? 0;
+          const warnings = (result as { warnings?: string[] }).warnings ?? [];
+          const warnNote =
+            warnings.length > 0 ? ` ${t("broker_seed_synthetic_warnings", { count: warnings.length })}` : "";
+          setSuccess(t("broker_seed_synthetic_done", { count: seeded }) + warnNote);
         } else if (id === "subscriptions") {
           const registered = (result as { registered?: number }).registered ?? 0;
           setSuccess(t("broker_subscriptions_done", { count: registered }));
@@ -99,7 +106,20 @@ export function BrokerSetupTool() {
           <p className="text-sm text-muted-foreground">{t("broker_status_unavailable")}</p>
         )}
 
+        <p className="text-sm text-muted-foreground">{t("broker_seed_synthetic_hint")}</p>
+
         <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() => void runAction("seed-synthetic", () => seedSyntheticFromDataModeller({}))}
+          >
+            {busy === "seed-synthetic" ? (
+              <LoaderCircle className="size-4 animate-spin" aria-hidden />
+            ) : null}
+            {t("broker_seed_synthetic")}
+          </Button>
           <Button
             type="button"
             variant="secondary"

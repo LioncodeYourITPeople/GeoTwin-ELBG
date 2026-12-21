@@ -104,9 +104,16 @@ def run_downscaling_pipeline(config: DownscaleConfig | None = None) -> Downscale
     predictions_path = output_dir / "neighbourhood_aq.parquet"
     predictions.to_parquet(predictions_path, index=False)
 
-    geojson = grid_to_geojson(predictions, pollutant="pm25")
     geojson_path = output_dir / "neighbourhood_pm25.geojson"
-    geojson_path.write_text(json.dumps(geojson, indent=2), encoding="utf-8")
+    geojson_by_pollutant: dict[str, str] = {}
+    for pollutant in cfg.pollutants:
+        path = output_dir / f"neighbourhood_{pollutant}.geojson"
+        path.write_text(
+            json.dumps(grid_to_geojson(predictions, pollutant=pollutant), indent=2),
+            encoding="utf-8",
+        )
+        geojson_by_pollutant[pollutant] = path.name
+    geojson_path = output_dir / geojson_by_pollutant.get("pm25", next(iter(geojson_by_pollutant.values()), "neighbourhood_pm25.geojson"))
 
     covariate_note = (
         "synthetic DEM/OSM/Sentinel proxies (offline CI)"
@@ -131,6 +138,7 @@ def run_downscaling_pipeline(config: DownscaleConfig | None = None) -> Downscale
             "model": model_result.model_path.name,
             "predictions": predictions_path.name,
             "geojson": geojson_path.name,
+            "geojson_by_pollutant": geojson_by_pollutant,
             "reference": reference_path.name,
         },
         "notes": (

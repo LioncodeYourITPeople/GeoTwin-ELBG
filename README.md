@@ -115,15 +115,17 @@ make postgres.down    # stop container
 
 ### EU LDT Data Modeller
 
-Sidecar for schema modelling and synthetic data. It uses its own Postgres and the Nestos Keycloak realm (`tool9`). Sandanski tokens are not accepted.
+Sidecar for municipality access to GeoTwin NGSI-LD data models (EU LDT Tool 9). Shared Postgres; separate Nestos and Sandanski UIs (`tool9` OIDC).
 
 ```bash
-make data-modeller.up     # UI http://localhost:5001  API http://127.0.0.1:3010
+make data-modeller.up      # Nestos UI :5001, Sandanski UI :5002
+make keycloak.setup        # tool9 in both realms (redirect URIs :5001 / :5002)
+make data-modeller.seed    # import AirQualityObserved, WeatherObserved, POI presets
 make data-modeller.logs
 make data-modeller.down
 ```
 
-`KEYCLOAK_URL` must be `http://localhost:8080` so issued tokens match the issuer Keycloak advertises. Sign in as the Nestos `demo` user. The dashboard link at `/data-modeller` is shown only while the UI answers. Nothing starts this sidecar except `make data-modeller.up`.
+`KEYCLOAK_URL` must be `http://localhost:8080` so issued tokens match the issuer Keycloak advertises. The dashboard `/data-modeller` page links to each UI when the sidecar is up. See [docs/platform/Data-Modeller.md](docs/platform/Data-Modeller.md).
 
 Give Docker at least 4 GB of memory. Keycloak is killed on a 2 GB Docker limit once this sidecar is running next to Scorpio.
 

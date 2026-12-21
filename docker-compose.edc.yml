@@ -1,0 +1,34 @@
+# Eclipse Dataspace Connector overlay (local dev).
+# Not part of default infra.up — use: make edc.up
+#
+# Joins the main Compose project network when merged:
+#   docker compose -f docker-compose.yml -f docker-compose.edc.yml
+#
+# These management stubs mirror Management API v3 paths used by sharing/edc/client.py.
+# For MVD-faithful DSP negotiation, see docker/edc/README.md.
+#
+# When merged with docker-compose.yml, services join the default network; the API
+# container should use http://edc-management-nestos:8181 (not localhost) for EDC_MANAGEMENT_URL.
+
+services:
+  edc-management-nestos:
+    build:
+      context: ./docker/edc/mock
+    image: geotwin-edc-mock:local
+    container_name: geotwin-edc-management-nestos
+    restart: "no"
+    ports:
+      - "127.0.0.1:${EDC_NESTOS_MANAGEMENT_PORT:-19181}:8181"
+    environment:
+      EDC_PARTICIPANT_ID: nestos
+
+  edc-management-sandanski:
+    build:
+      context: ./docker/edc/mock
+    image: geotwin-edc-mock:local
+    container_name: geotwin-edc-management-sandanski
+    restart: "no"
+    ports:
+      - "127.0.0.1:${EDC_SANDANSKI_MANAGEMENT_PORT:-29181}:8181"
+    environment:
+      EDC_PARTICIPANT_ID: sandanski

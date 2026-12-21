@@ -4,6 +4,7 @@ import {
   BarChart3,
   BookOpen,
   Boxes,
+  Building2,
   BrainCircuit,
   ClipboardCheck,
   Database,
@@ -25,7 +26,7 @@ import {
 
 export type DashboardNavMatch = "exact" | "prefix";
 
-export type DashboardNavMinRole = "admin";
+export type DashboardNavMinRole = "admin" | "operator";
 
 export type DashboardNavItem = {
   href: string;
@@ -100,6 +101,15 @@ export const DASHBOARD_NAV_GROUPS: DashboardNavGroup[] = [
         icon: Database,
         tKey: "collected_data",
         tShortKey: "collected_data_short",
+      },
+      {
+        href: "/facilities",
+        label: "Facilities",
+        shortLabel: "Facilities",
+        icon: Building2,
+        tKey: "facilities",
+        tShortKey: "facilities_short",
+        minRole: "operator",
       },
     ],
   },
@@ -339,6 +349,9 @@ function navItemAllowed(item: DashboardNavItem, roles: string[]): boolean {
   }
   if (item.minRole === "admin") {
     return roles.includes("admin");
+  }
+  if (item.minRole === "operator") {
+    return roles.includes("admin") || roles.includes("municipal-employee");
   }
   return true;
 }

@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from db.models.data_share import DataShareGrant
 
 from auth.keycloak_roles import ROLE_ADMIN, ROLE_MUNICIPAL_EMPLOYEE
 from auth.models import User
@@ -97,6 +102,79 @@ async def can_access_dataset(
         )
 
     return AccessDecision(allowed=False, reason="grant_required", dataset_id=dataset_id)
+
+
+async def can_access_dataset_via_transfer_token(
+    session: AsyncSession,
+    token: str,
+    dataset_id: str,
+) -> AccessDecision:
+    from sharing.edc.transfer_token import TransferTokenError, decode_transfer_token
+
+    try:
+        claims = decode_transfer_token(token)
+    except TransferTokenError:
+        return AccessDecision(
+            allowed=False,
+            reason="invalid_transfer_token",
+            dataset_id=dataset_id,
+        )
+
+    if claims.dataset_id != dataset_id:
+        return AccessDecision(
+            allowed=False,
+            reason="transfer_token_dataset_mismatch",
+            dataset_id=dataset_id,
+        )
+
+    result = await session.execute(
+        select(DataShareGrant).where(DataShareGrant.grant_id == claims.grant_id)
+    )
+    grant = result.scalar_one_or_none()
+    if grant is None:
+        return AccessDecision(allowed=False, reason="grant_not_found", dataset_id=dataset_id)
+
+    now = datetime.now(UTC)
+    if grant.revoked_at is not None:
+        return AccessDecision(allowed=False, reason="grant_revoked", dataset_id=dataset_id)
+    if grant.expires_at < now:
+        return AccessDecision(allowed=False, reason="grant_expired", dataset_id=dataset_id)
+    if grant.dataset_id != dataset_id:
+        return AccessDecision(allowed=False, reason="grant_dataset_mismatch", dataset_id=dataset_id)
+    if grant.consumer_pilot.strip().lower() != claims.consumer_pilot:
+        return AccessDecision(
+            allowed=False,
+            reason="transfer_token_pilot_mismatch",
+            dataset_id=dataset_id,
+        )
+
+    return AccessDecision(
+        allowed=True,
+        reason="edc_transfer_grant",
+        dataset_id=dataset_id,
+        grant_id=grant.grant_id,
+    )
+
+
+async def resolve_dataset_access(
+    session: AsyncSession,
+    dataset_id: str,
+    *,
+    user: User | None,
+    authorization: str | None = None,
+    action: str = "read",
+) -> AccessDecision:
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+        if token and token.count(".") == 2:
+            transfer_decision = await can_access_dataset_via_transfer_token(
+                session,
+                token,
+                dataset_id,
+            )
+            if transfer_decision.allowed or transfer_decision.reason != "invalid_transfer_token":
+                return transfer_decision
+    return await can_access_dataset(session, user, dataset_id, action=action)
 
 
 async def can_access_storage_key(

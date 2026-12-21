@@ -19,6 +19,7 @@ from ml.explainability.types import AttributionBundle
 from ml.prediction.config import LstmConfig
 from ml.prediction.export import _load_config, load_scripted_model
 from ml.prediction.io import load_scaler
+from ml.data.schema import PRIMARY_POLLUTANT_COLUMNS, TARGET_COLUMNS_DEFAULT
 from ml.prediction.config import DatasetPaths
 
 logger = logging.getLogger(__name__)
@@ -84,14 +85,19 @@ def resolve_forecast_horizons(
 class ForecastPoint:
     pilot_case: str
     horizon_hours: int
-    pm25: float
-    no2: float
+    pm25: float | None
+    no2: float | None
+    pm10: float | None
+    o3: float | None
     origin_at: datetime
     forecast_at: datetime
     longitude: float
     latitude: float
     municipality: str
     country_code: str
+
+    def pollutant_value(self, name: str) -> float | None:
+        return getattr(self, name, None)
 
 
 @dataclass
@@ -150,7 +156,7 @@ def run_lstm_forecast(
     manifest = _load_prediction_manifest(model_dir)
     config = _load_config(model_dir, LstmConfig())
     feature_columns = tuple(manifest.get("feature_columns", ()))
-    target_columns = tuple(manifest.get("target_columns", ("pm25", "no2")))
+    target_columns = tuple(manifest.get("target_columns", TARGET_COLUMNS_DEFAULT))
     if not feature_columns:
         raise ModelNotFoundError("prediction_manifest.json is missing feature_columns")
 
@@ -212,16 +218,24 @@ def run_lstm_forecast(
                 continue
 
             step_idx = step - 1
-            pm25 = float(predictions[idx, step_idx, target_index["pm25"]])
-            no2 = float(predictions[idx, step_idx, target_index["no2"]])
+            pollutant_values: dict[str, float | None] = {
+                name: None for name in PRIMARY_POLLUTANT_COLUMNS
+            }
+            for name in target_columns:
+                if name in target_index:
+                    pollutant_values[name] = float(
+                        predictions[idx, step_idx, target_index[name]],
+                    )
             forecast_at = _step_to_datetime(origin, step, step_hours=step_hours)
 
             result.forecasts.append(
                 ForecastPoint(
                     pilot_case=pilot_case,
                     horizon_hours=horizon_hours,
-                    pm25=pm25,
-                    no2=no2,
+                    pm25=pollutant_values.get("pm25"),
+                    no2=pollutant_values.get("no2"),
+                    pm10=pollutant_values.get("pm10"),
+                    o3=pollutant_values.get("o3"),
                     origin_at=origin_dt,
                     forecast_at=forecast_at,
                     longitude=float(meta["longitude"]),

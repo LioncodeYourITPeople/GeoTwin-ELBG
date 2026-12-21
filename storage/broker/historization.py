@@ -125,6 +125,44 @@ def _apply_observation_filters(
     return query
 
 
+async def list_latest_entity_payloads(
+    session: AsyncSession,
+    *,
+    entity_type: str,
+    source: str | None = None,
+    entity_id_contains: str | None = None,
+    pilot_cases: tuple[str, ...] | None = None,
+    limit: int = 500,
+) -> list[dict[str, Any]]:
+    """Latest historized payload per entity (PostgreSQL DISTINCT ON entity_id)."""
+    query = select(NgsiObservationHistory).where(
+        NgsiObservationHistory.entity_type == entity_type,
+    )
+    if source:
+        query = query.where(NgsiObservationHistory.source == source)
+    if entity_id_contains:
+        query = query.where(
+            NgsiObservationHistory.entity_id.contains(entity_id_contains),
+        )
+    if pilot_cases:
+        pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
+        query = query.where(pilot_case.in_(pilot_cases))
+    query = (
+        query.distinct(NgsiObservationHistory.entity_id)
+        .order_by(
+            NgsiObservationHistory.entity_id,
+            NgsiObservationHistory.observed_at.desc(),
+        )
+        .limit(max(1, min(limit, 1000)))
+    )
+    result = await session.execute(query)
+    payloads: list[dict[str, Any]] = []
+    for row in result.scalars():
+        if isinstance(row.payload, dict):
+            payloads.append(row.payload)
+    return payloads
+
+
 async def list_observations(
     session: AsyncSession,
     *,
@@ -307,6 +345,8 @@ async def air_quality_kpis_by_pilot(
     pilot_case = NgsiObservationHistory.payload["pilotCase"]["value"].as_string()
     pm25 = cast(NgsiObservationHistory.payload["pm25"]["value"].as_string(), Float)
     no2 = cast(NgsiObservationHistory.payload["no2"]["value"].as_string(), Float)
+    pm10 = cast(NgsiObservationHistory.payload["pm10"]["value"].as_string(), Float)
+    o3 = cast(NgsiObservationHistory.payload["o3"]["value"].as_string(), Float)
 
     query = (
         select(
@@ -315,6 +355,10 @@ async def air_quality_kpis_by_pilot(
             func.max(pm25).label("pm25_max"),
             func.avg(no2).label("no2_avg"),
             func.max(no2).label("no2_max"),
+            func.avg(pm10).label("pm10_avg"),
+            func.max(pm10).label("pm10_max"),
+            func.avg(o3).label("o3_avg"),
+            func.max(o3).label("o3_max"),
             func.count(NgsiObservationHistory.id).label("observations"),
         )
         .where(NgsiObservationHistory.entity_type == "AirQualityObserved")
@@ -332,6 +376,10 @@ async def air_quality_kpis_by_pilot(
             "pm25_max": float(row.pm25_max) if row.pm25_max is not None else None,
             "no2_avg": float(row.no2_avg) if row.no2_avg is not None else None,
             "no2_max": float(row.no2_max) if row.no2_max is not None else None,
+            "pm10_avg": float(row.pm10_avg) if row.pm10_avg is not None else None,
+            "pm10_max": float(row.pm10_max) if row.pm10_max is not None else None,
+            "o3_avg": float(row.o3_avg) if row.o3_avg is not None else None,
+            "o3_max": float(row.o3_max) if row.o3_max is not None else None,
             "observations": int(row.observations or 0),
         }
     return kpis

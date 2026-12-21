@@ -5,7 +5,7 @@ export const MLOPS_MODELS: MlOpsModelInfo[] = [
     id: "lstm-forecast",
     label: "LSTM forecaster",
     tKey: "lstm_label",
-    description: "48–72 h neighbourhood-scale pm25 / no2 forecasts",
+    description: "48–72 h neighbourhood-scale pm25 / no2 / pm10 / o3 forecasts",
     tDescKey: "lstm_desc",
     metricLabel: "Val RMSE",
     tMetricKey: "lstm_metric",

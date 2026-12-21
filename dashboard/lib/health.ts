@@ -18,6 +18,8 @@ type BackendHealthResponse = {
     mode?: string;
     grants_active?: number;
     status?: string;
+    detail?: string | null;
+    participant_id?: string | null;
   };
   sources?: BackendSourceHealth[];
 };
@@ -140,6 +142,9 @@ function mapDependencyStatus(value: string | undefined): ServiceStatus {
   }
   if (value === "not_configured") {
     return "not_configured";
+  }
+  if (value === "degraded" || value === "misconfigured") {
+    return "unavailable";
   }
   return "unavailable";
 }
@@ -292,13 +297,17 @@ function platformServiceChecks(
     },
     {
       id: "dataspace",
-      name: "Internal dataspace",
-      description: "REST-based ODRL policy and cross-pilot share grants",
+      name:
+        payload.dataspace?.mode === "edc"
+          ? "EDC dataspace bridge"
+          : "Internal dataspace",
+      description: "REST ODRL grants with optional Eclipse Dataspace Connector federation",
       status: dataspaceStatus,
       endpoint: sharingEndpoint,
       latencyMs: null,
       message: payload.dataspace
-        ? `Mode ${payload.dataspace.mode ?? "internal"} · ${payload.dataspace.grants_active ?? 0} active grant(s)`
+        ? payload.dataspace.detail ??
+          `Mode ${payload.dataspace.mode ?? "internal"} · ${payload.dataspace.grants_active ?? 0} active grant(s) · ${payload.dataspace.status ?? "unknown"}`
         : dependencyMessage(dataspaceStatus, undefined),
     },
   ];

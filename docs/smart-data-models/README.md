@@ -27,6 +27,8 @@ GeoTwin-ELBG uses [FIWARE Smart Data Models](https://www.fiware.org/smart-data-m
 
 Code registry: `GEOTWIN_SUPPORTED_MODELS` in [`storage/broker/context.py`](../../storage/broker/context.py).
 
+Municipal stewards can browse the same models in the **EU LDT Data Modeller** (Tool 9): [`docs/platform/Data-Modeller.md`](../platform/Data-Modeller.md). Preset imports live in [`data-modeller/presets/geotwin-schemas.json`](../../data-modeller/presets/geotwin-schemas.json).
+
 ## GeoTwin extension namespace
 
 Custom attributes use the GeoTwin namespace (FIWARE-recommended pattern for extensions):

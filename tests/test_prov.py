@@ -80,6 +80,8 @@ def test_forecast_entity_includes_provenance_properties():
         horizon_hours=48,
         pm25=42.0,
         no2=30.0,
+        pm10=None,
+        o3=None,
         origin_at=datetime(2025, 6, 1, tzinfo=UTC),
         forecast_at=datetime(2025, 6, 3, tzinfo=UTC),
         longitude=24.692,

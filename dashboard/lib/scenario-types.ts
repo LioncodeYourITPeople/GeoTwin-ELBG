@@ -31,6 +31,14 @@ export type ImpactSummary = {
   scenario_no2: number;
   delta_no2: number;
   delta_no2_pct: number | null;
+  baseline_pm10?: number;
+  scenario_pm10?: number;
+  delta_pm10?: number;
+  delta_pm10_pct?: number | null;
+  baseline_o3?: number;
+  scenario_o3?: number;
+  delta_o3?: number;
+  delta_o3_pct?: number | null;
   baseline_risk_level: string | null;
   scenario_risk_level: string | null;
   risk_level_change: string | null;

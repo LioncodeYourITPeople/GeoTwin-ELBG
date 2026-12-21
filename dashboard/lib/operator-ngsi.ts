@@ -27,6 +27,32 @@ export async function fetchHistorizationStatus(): Promise<HistorizationStatus> {
   return (await response.json()) as HistorizationStatus;
 }
 
+export type SeedSyntheticResponse = {
+  seeded: number;
+  entity_ids: string[];
+  skipped: number;
+  warnings: string[];
+};
+
+export async function seedSyntheticFromDataModeller(
+  body: {
+    reference_names?: string[] | null;
+    records_per_schema?: number;
+    pilot_case?: "nestos" | "sandanski" | null;
+  } = {},
+): Promise<SeedSyntheticResponse> {
+  const response = await fetch("/api/backend/api/ngsi-ld/seed/synthetic", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || `Synthetic seed failed (${response.status})`);
+  }
+  return (await response.json()) as SeedSyntheticResponse;
+}
+
 export async function seedDemoEntities(): Promise<SeedEntitiesResponse> {
   const response = await fetch("/api/backend/api/ngsi-ld/seed", {
     method: "POST",

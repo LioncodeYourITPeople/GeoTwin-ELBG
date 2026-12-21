@@ -153,7 +153,9 @@ def _prepare_lstm(artifact_dir: Path, body: dict[str, Any]) -> None:
     )
     module.eval()
     example = torch.zeros(1, lookback, n_features)
-    scripted = torch.jit.trace(TorchScriptWrapper(module), example)
+    from ml.prediction.torchscript_compat import jit_trace
+
+    scripted = jit_trace(TorchScriptWrapper(module), example)
     artifact_dir.mkdir(parents=True, exist_ok=True)
     scripted.save(str(artifact_dir / "model_scripted.pt"))
     manifest = {
@@ -161,7 +163,7 @@ def _prepare_lstm(artifact_dir: Path, body: dict[str, Any]) -> None:
         "model_type": "encoder_decoder_lstm",
         "framework": "pytorch",
         "feature_columns": [f"f{i}" for i in range(n_features)],
-        "target_columns": ["pm25", "no2"],
+        "target_columns": ["pm25", "no2", "pm10", "o3"],
         "config": {"lookback_steps": lookback, "forecast_steps": forecast_steps},
     }
     (artifact_dir / "prediction_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")

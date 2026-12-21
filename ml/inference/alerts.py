@@ -14,7 +14,14 @@ from broker.subscriptions import build_threshold_subscription
 from broker.validation import validate_entity_or_raise
 from broker.historization import record_entity_observation
 from ml.data.async_bridge import run_async, run_with_db, run_with_session
-from ml.forest.risk import RiskLevel, RiskThresholds, pollution_risk_index, risk_level_name
+from ml.data.schema import PRIMARY_POLLUTANT_COLUMNS
+from ml.forest.risk import (
+    RiskLevel,
+    RiskThresholds,
+    pollutant_moderate_threshold,
+    pollutant_tier_for_value,
+    risk_level_name,
+)
 from ml.inference.lstm import LstmForecastResult
 from ml.inference.risk import RiskScoreResult
 
@@ -128,15 +135,11 @@ def _evaluate_pollutant(
     if value is None:
         return None
 
-    level = pollution_risk_index(
-        value if pollutant == "pm25" else None,
-        value if pollutant == "no2" else None,
-        thresholds=thresholds,
-    )
-    if level < RiskLevel.HIGH:
+    level = pollutant_tier_for_value(pollutant, value, thresholds=thresholds)
+    if level is None or level < RiskLevel.HIGH:
         return None
 
-    threshold = thresholds.pm25_moderate if pollutant == "pm25" else thresholds.no2_moderate
+    threshold = pollutant_moderate_threshold(pollutant, thresholds=thresholds)
     return ThresholdBreach(
         pilot_case=pilot_case,
         pollutant=pollutant,
@@ -167,7 +170,8 @@ def collect_threshold_breaches(
         for point in forecasts.forecasts:
             attribution = forecasts.attributions.get(point.pilot_case)
             shap_payload = attribution.to_dict() if attribution is not None else None
-            for pollutant, value in (("pm25", point.pm25), ("no2", point.no2)):
+            for pollutant in PRIMARY_POLLUTANT_COLUMNS:
+                value = point.pollutant_value(pollutant)
                 breach = _evaluate_pollutant(
                     point.pilot_case,
                     pollutant,
@@ -190,7 +194,8 @@ def collect_threshold_breaches(
                 continue
             attribution = risk_scores.attributions.get(point.pilot_case)
             shap_payload = attribution.to_dict() if attribution is not None else None
-            for pollutant, value in (("pm25", point.pm25), ("no2", point.no2)):
+            for pollutant in PRIMARY_POLLUTANT_COLUMNS:
+                value = getattr(point, pollutant, None)
                 breach = _evaluate_pollutant(
                     point.pilot_case,
                     pollutant,
@@ -224,8 +229,10 @@ def alert_entity(breach: ThresholdBreach) -> dict[str, Any]:
         country_code=country,
         data_source=DataSource.FORECAST,
         coordinates=(breach.longitude, breach.latitude),
-        pm25=breach.value if breach.pollutant == "pm25" else 0.0,
+        pm25=breach.value if breach.pollutant == "pm25" else None,
         no2=breach.value if breach.pollutant == "no2" else None,
+        pm10=breach.value if breach.pollutant == "pm10" else None,
+        o3=breach.value if breach.pollutant == "o3" else None,
         air_quality_index=min(500, max(0, round(breach.value * 2.5))),
         is_forecast=False,
         date_observed=breach.observed_at,

@@ -7,9 +7,12 @@ order: 30
 
 # Data sharing (REST dataspace)
 
-Cross-pilot sovereign data exchange is implemented in the FastAPI REST layer — no separate Eclipse Dataspace Connector (EDC) service.
+Cross-pilot sovereign data exchange is implemented in the FastAPI REST layer: ODRL
+policies, share requests, grants, and protected distributions. An optional
+**[EDC federation layer](EDC.md)** sits on top for dataspace protocol interoperability
+without replacing REST governance.
 
-**Governance:** ODRL policy templates live in [`catalog/policies/`](../../catalog/policies/). This page is the operational API reference.
+**Governance:** ODRL policy templates live in [`catalog/policies/`](../../catalog/policies/). This page is the operational API reference for REST.
 
 ## Components
 
@@ -20,6 +23,7 @@ Cross-pilot sovereign data exchange is implemented in the FastAPI REST layer —
 | Access decisions | [`sharing/access.py`](../../sharing/access.py) |
 | Share workflow | [`sharing/workflow.py`](../../sharing/workflow.py) |
 | REST API | `GET/POST /api/sharing/*` ([`rest/app/routers/sharing.py`](../../rest/app/routers/sharing.py)) |
+| EDC bridge (optional) | [`sharing/edc/`](../../sharing/edc/) — see [EDC.md](EDC.md) |
 | DB tables | `data_share_requests`, `data_share_grants`, `data_share_audit_events` |
 
 ## Access tiers

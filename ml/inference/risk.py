@@ -54,6 +54,8 @@ class RiskScorePoint:
     vulnerability_score: float
     pm25: float | None
     no2: float | None
+    pm10: float | None
+    o3: float | None
     observed_at: datetime
     longitude: float
     latitude: float
@@ -107,6 +109,8 @@ def run_risk_scoring(
     scaled_latest = scale_features(latest, dataset.feature_columns, dataset.scaler)
     unscaled_pm25 = _pollutant_by_pilot(latest, "pm25")
     unscaled_no2 = _pollutant_by_pilot(latest, "no2")
+    unscaled_pm10 = _pollutant_by_pilot(latest, "pm10")
+    unscaled_o3 = _pollutant_by_pilot(latest, "o3")
 
     scored = score_risk_zones(
         model,
@@ -139,6 +143,8 @@ def run_risk_scoring(
                 vulnerability_score=float(row.vulnerability_score),
                 pm25=unscaled_pm25.get(pilot_case),
                 no2=unscaled_no2.get(pilot_case),
+                pm10=unscaled_pm10.get(pilot_case),
+                o3=unscaled_o3.get(pilot_case),
                 observed_at=observed_at,
                 longitude=float(getattr(row, "longitude", 0.0)),
                 latitude=float(getattr(row, "latitude", 0.0)),

@@ -15,6 +15,22 @@ class SeedEntitiesResponse(BaseModel):
     entity_ids: list[str]
 
 
+class SeedSyntheticRequest(BaseModel):
+    reference_names: list[str] | None = Field(
+        default=None,
+        description="GeoTwin Data Modeller referenceName values; defaults to all three presets.",
+    )
+    records_per_schema: int = Field(default=2, ge=1, le=20)
+    pilot_case: Literal["nestos", "sandanski"] | None = None
+
+
+class SeedSyntheticResponse(BaseModel):
+    seeded: int
+    entity_ids: list[str]
+    skipped: int
+    warnings: list[str]
+
+
 class SubscriptionSetupResponse(BaseModel):
     registered: int
     callback_url: str

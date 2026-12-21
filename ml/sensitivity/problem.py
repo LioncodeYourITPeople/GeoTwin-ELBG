@@ -7,22 +7,48 @@ from typing import Any, Literal
 
 from ml.whatif.interventions import INTERVENTION_TYPES, Intervention
 
-OutputMetric = Literal["delta_pm25", "delta_no2", "delta_pm25_pct", "delta_no2_pct"]
+OutputMetric = Literal[
+    "delta_pm25",
+    "delta_no2",
+    "delta_pm10",
+    "delta_o3",
+    "delta_pm25_pct",
+    "delta_no2_pct",
+    "delta_pm10_pct",
+    "delta_o3_pct",
+]
 
 OUTPUT_METRICS: frozenset[str] = frozenset(
-    {"delta_pm25", "delta_no2", "delta_pm25_pct", "delta_no2_pct"},
+    {
+        "delta_pm25",
+        "delta_no2",
+        "delta_pm10",
+        "delta_o3",
+        "delta_pm25_pct",
+        "delta_no2_pct",
+        "delta_pm10_pct",
+        "delta_o3_pct",
+    },
 )
 
 # Twin-manager / clients often send pollutant ids instead of delta field names.
 _OUTPUT_METRIC_ALIASES: dict[str, OutputMetric] = {
     "pm25": "delta_pm25_pct",
     "no2": "delta_no2_pct",
+    "pm10": "delta_pm10_pct",
+    "o3": "delta_o3_pct",
     "pm25_pct": "delta_pm25_pct",
     "no2_pct": "delta_no2_pct",
+    "pm10_pct": "delta_pm10_pct",
+    "o3_pct": "delta_o3_pct",
     "delta_pm25": "delta_pm25",
     "delta_no2": "delta_no2",
+    "delta_pm10": "delta_pm10",
+    "delta_o3": "delta_o3",
     "delta_pm25_pct": "delta_pm25_pct",
     "delta_no2_pct": "delta_no2_pct",
+    "delta_pm10_pct": "delta_pm10_pct",
+    "delta_o3_pct": "delta_o3_pct",
 }
 
 NUMERIC_PARAM_TYPES = frozenset({"float", "int"})
@@ -38,7 +64,7 @@ def normalize_output_metric(metric: str) -> OutputMetric:
         return key  # type: ignore[return-value]
     raise ValueError(
         f"Unsupported output_metric {metric!r}; expected one of "
-        f"{sorted(OUTPUT_METRICS)} (aliases: pm25, no2)",
+        f"{sorted(OUTPUT_METRICS)} (aliases: pm25, no2, pm10, o3)",
     )
 
 

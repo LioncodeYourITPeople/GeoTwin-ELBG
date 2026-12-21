@@ -4,6 +4,7 @@ from pathlib import Path
 
 # Twin Manager routes default OFF in production; tests expect them on.
 os.environ.setdefault("TWIN_MANAGER_ENABLED", "true")
+os.environ.setdefault("EDC_ENABLED", "false")
 # Avoid exhausting Postgres max_connections during full pytest runs.
 os.environ.setdefault("GEOTWIN_DB_NULLPOOL", "true")
 

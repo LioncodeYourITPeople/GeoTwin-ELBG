@@ -12,13 +12,13 @@ GeoTwin-ELBG publishes its own code, algorithms, and trained models on the [EU L
 Upstream Toolbox components that already live in the Marketplace are not published again:
 
 - VuLens / NEVULA (`eu_ldt_vulnerability_mitigation`) is already a KServe model.
-- The Data Modeller (`eu_ldt_data_modeller`) publishes schemas through its own **Submit to Marketplace** action.
+- The Data Modeller (`eu_ldt_data_modeller`) publishes schemas through its own **Submit to Marketplace** action. GeoTwin NGSI-LD presets are seeded locally; see [Data-Modeller.md](../platform/Data-Modeller.md) for the manual Marketplace checklist.
 
 ## Use case
 
 Nestos (Greece) and Sandanski (Bulgaria) need a neighbourhood view of air-quality health risk over the next two to three days. GeoTwin ingests air quality, weather, Sentinel indicators, OSM, and Eurostat sidecars, then:
 
-1. Forecasts PM2.5 and NO2 with an encoder-decoder LSTM.
+1. Forecasts PM2.5, NO₂, PM10, and O₃ with an encoder-decoder LSTM.
 2. Classifies health risk as low, moderate, or high with a Random Forest that does not see the current pollutant reading.
 3. Downscales CAMS fields, runs what-if and Sobol sensitivity, and checks geographic fairness.
 

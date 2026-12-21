@@ -2,6 +2,7 @@ COMPOSE := docker compose
 DM_COMPOSE := docker compose -f docker-compose.data-modeller.yml
 PART_COMPOSE := docker compose -f docker-compose.participate.yml
 VULENS_COMPOSE := docker compose -f docker-compose.vulens.yml
+EDC_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.edc.yml
 VENV_DIR := .venv
 PYTHON := $(VENV_DIR)/bin/python
 PIP := $(VENV_DIR)/bin/pip
@@ -532,16 +533,23 @@ keycloak.setup: env keycloak.wait ## Update realm/clients via Admin API (optiona
 	$(CURDIR)/scripts/keycloak_setup
 
 .PHONY: data-modeller.up
-data-modeller.up: ## Start EU LDT Data Modeller (UI :5001, API :3010, Postgres :5435)
+data-modeller.up: ## Start EU LDT Data Modeller (Nestos :5001, Sandanski :5002, APIs :3010/:3011)
 	$(DM_COMPOSE) up -d --build
+	# Sidecars use network_mode:service:dm-backend*; recreate so socat shares the live netns (avoids login loop).
+	$(DM_COMPOSE) up -d --force-recreate dm-keycloak-proxy dm-keycloak-proxy-sandanski
 
 .PHONY: data-modeller.down
 data-modeller.down: ## Stop EU LDT Data Modeller
 	$(DM_COMPOSE) stop
 
+.PHONY: data-modeller.seed
+data-modeller.seed: ## Import GeoTwin NGSI-LD schema presets into the Data Modeller
+	$(DM_COMPOSE) up -d --force-recreate dm-keycloak-proxy dm-keycloak-proxy-sandanski
+	$(PYTHON) scripts/seed_data_modeller.py
+
 .PHONY: data-modeller.logs
 data-modeller.logs: ## Tail EU LDT Data Modeller logs
-	$(DM_COMPOSE) logs -f dm-backend dm-frontend dm-postgres
+	$(DM_COMPOSE) logs -f dm-backend dm-frontend dm-backend-sandanski dm-frontend-sandanski dm-postgres
 
 .PHONY: participate.up
 participate.up: ## Start EU LDT Participate (Decidim UI :5010)
@@ -554,6 +562,34 @@ participate.down: ## Stop EU LDT Participate
 .PHONY: participate.logs
 participate.logs: ## Tail EU LDT Participate logs
 	$(PART_COMPOSE) logs -f participate participate-postgres participate-redis
+
+.PHONY: edc.up
+edc.up: ## Start local EDC management stubs (Nestos + Sandanski ports)
+	$(EDC_COMPOSE) up -d --build edc-management-nestos edc-management-sandanski
+
+.PHONY: edc.down
+edc.down: ## Stop EDC management stubs
+	$(EDC_COMPOSE) stop edc-management-nestos edc-management-sandanski
+
+.PHONY: edc.logs
+edc.logs: ## Tail EDC management stub logs
+	$(EDC_COMPOSE) logs -f edc-management-nestos edc-management-sandanski
+
+.PHONY: edc.bootstrap
+edc.bootstrap: env ## Sync restricted DCAT datasets to EDC assets + contract definitions
+	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m sharing.edc.bootstrap
+
+.PHONY: edc.negotiate-dev
+edc.negotiate-dev: env ## Dev smoke: consumer-side contract negotiation against peer stub
+	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m sharing.edc.negotiate_dev
+
+.PHONY: edc.pull-dev
+edc.pull-dev: env ## HttpData smoke: GET protected distribution with transfer JWT (GRANT_ID=...)
+	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m sharing.edc.pull_dev $(GRANT_ID)
+
+.PHONY: edc.verify
+edc.verify: env ## Check EDC config and management API reachability
+	PYTHONPATH=$(PYTHON_LIB_PATH) $(PYTHON) -m sharing.edc.pull_dev verify
 
 .PHONY: vulens.up
 vulens.up: ## Start EU LDT VuLens (inference API :5020)

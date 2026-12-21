@@ -27,6 +27,8 @@ export type VectorOverlayConfig = {
   visible: boolean;
   /** When true and the layer supports it, render a MapLibre heatmap under point circles. */
   heatmap?: boolean;
+  /** AQ station symbology / heatmap property (aq_observations only). */
+  aqMetric?: "pm25" | "no2" | "pm10" | "o3";
 };
 
 export type RasterTileOverlayConfig = {

@@ -1,0 +1,11 @@
+title = "GeoTwin-ELBG gitleaks allowlist"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known false positives and documented local dev Garage config"
+paths = [
+  '''dashboard/components/scenarios/scenario-impact-charts\.tsx''',
+  '''docker/garage/garage\.toml''',
+]

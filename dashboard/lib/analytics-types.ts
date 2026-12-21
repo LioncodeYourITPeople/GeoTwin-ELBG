@@ -18,6 +18,8 @@ export type RegionalComparisonRow = {
   pilot_case: string;
   pm25_avg: number | null;
   no2_avg: number | null;
+  pm10_avg: number | null;
+  o3_avg: number | null;
   observations: number;
   raster_layers: number;
   live_entities: number;

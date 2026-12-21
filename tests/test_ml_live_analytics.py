@@ -85,6 +85,8 @@ def test_require_live_eea_measurements_from_fixture_rows(monkeypatch: pytest.Mon
                 "municipality": "Nestos",
                 "pm25": 14.0,
                 "no2": 20.0,
+                "pm10": 28.0,
+                "o3": 48.0,
                 "data_source": "EEA",
                 "entity_id": "urn:ngsi-ld:AirQualityObserved:eea-aq-gr0101a-20260101T060000Z",
             },
@@ -111,7 +113,7 @@ def test_require_live_eea_measurements_from_fixture_rows(monkeypatch: pytest.Mon
     )
     result = require_live_eea_measurements(lookback_hours=24)
     assert not result.empty
-    assert set(result["pollutant"]) == {"pm25", "no2"}
+    assert set(result["pollutant"]) == {"pm25", "no2", "pm10", "o3"}
     assert (result["data_source"] == "EEA").all()
     assert "cams_baseline" in result.columns
 

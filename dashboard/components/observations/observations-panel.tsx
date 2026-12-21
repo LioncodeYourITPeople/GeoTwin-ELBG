@@ -113,6 +113,7 @@ function AirQualityTable({ items }: { items: FlatObservation[] }) {
         { key: "pm25", label: t("col_pm25"), render: (row) => formatOptionalPollutant(row.pm25) },
         { key: "no2", label: t("col_no2"), render: (row) => formatOptionalPollutant(row.no2) },
         { key: "pm10", label: t("col_pm10"), render: (row) => formatOptionalPollutant(row.pm10) },
+        { key: "o3", label: t("col_o3"), render: (row) => formatOptionalPollutant(row.o3) },
         { key: "air_quality_index", label: t("col_aqi"), render: (row) => formatOptionalPollutant(row.air_quality_index, 0) },
         { key: "data_source", label: t("col_source"), render: (row) => row.data_source ?? row.source },
         {

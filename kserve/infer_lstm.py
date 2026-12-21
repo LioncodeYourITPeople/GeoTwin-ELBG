@@ -23,7 +23,9 @@ def load(artifact_dir: Path) -> tuple[torch.jit.ScriptModule, dict[str, Any]]:
         raise FileNotFoundError(f"TorchScript model not found: {scripted_path}")
     if not manifest_path.is_file():
         raise FileNotFoundError(f"Missing prediction manifest: {manifest_path}")
-    scripted = torch.jit.load(str(scripted_path), map_location="cpu")
+    from ml.prediction.torchscript_compat import jit_load
+
+    scripted = jit_load(str(scripted_path), map_location="cpu")
     scripted.eval()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     return scripted, manifest
