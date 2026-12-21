@@ -533,16 +533,23 @@ keycloak.setup: env keycloak.wait ## Update realm/clients via Admin API (optiona
 	$(CURDIR)/scripts/keycloak_setup
 
 .PHONY: data-modeller.up
-data-modeller.up: ## Start EU LDT Data Modeller (UI :5001, API :3010, Postgres :5435)
+data-modeller.up: ## Start EU LDT Data Modeller (Nestos :5001, Sandanski :5002, APIs :3010/:3011)
 	$(DM_COMPOSE) up -d --build
+	# Sidecars use network_mode:service:dm-backend*; recreate so socat shares the live netns (avoids login loop).
+	$(DM_COMPOSE) up -d --force-recreate dm-keycloak-proxy dm-keycloak-proxy-sandanski
 
 .PHONY: data-modeller.down
 data-modeller.down: ## Stop EU LDT Data Modeller
 	$(DM_COMPOSE) stop
 
+.PHONY: data-modeller.seed
+data-modeller.seed: ## Import GeoTwin NGSI-LD schema presets into the Data Modeller
+	$(DM_COMPOSE) up -d --force-recreate dm-keycloak-proxy dm-keycloak-proxy-sandanski
+	$(PYTHON) scripts/seed_data_modeller.py
+
 .PHONY: data-modeller.logs
 data-modeller.logs: ## Tail EU LDT Data Modeller logs
-	$(DM_COMPOSE) logs -f dm-backend dm-frontend dm-postgres
+	$(DM_COMPOSE) logs -f dm-backend dm-frontend dm-backend-sandanski dm-frontend-sandanski dm-postgres
 
 .PHONY: participate.up
 participate.up: ## Start EU LDT Participate (Decidim UI :5010)

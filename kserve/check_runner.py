@@ -153,7 +153,9 @@ def _prepare_lstm(artifact_dir: Path, body: dict[str, Any]) -> None:
     )
     module.eval()
     example = torch.zeros(1, lookback, n_features)
-    scripted = torch.jit.trace(TorchScriptWrapper(module), example)
+    from ml.prediction.torchscript_compat import jit_trace
+
+    scripted = jit_trace(TorchScriptWrapper(module), example)
     artifact_dir.mkdir(parents=True, exist_ok=True)
     scripted.save(str(artifact_dir / "model_scripted.pt"))
     manifest = {

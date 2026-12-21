@@ -27,6 +27,11 @@ from app.municipal_reports import (
 from app.data_health import build_platform_data_health
 from app.kpi_evidence import KpiEvidenceResponse, build_kpi_evidence
 from app.preflight import build_preflight_report
+from sources.data_modeller.catalog import build_geotwin_catalog
+from sources.data_modeller.client import DataModellerClient
+from sources.data_modeller.config import GEOTWIN_DM_REFERENCE_NAMES
+from sources.data_modeller.sync import build_preset_sync_report
+from sources.exceptions import SourceNotConfiguredError, SourceOperationError
 from db.collected_data_clear import (
     COLLECTED_DATA_CLEAR_PHRASE,
     clear_collected_data,
@@ -36,7 +41,14 @@ from app.schemas.data_health import DataHealthResponse
 from ml.data_health import DataHealthAction, DataHealthCheck, DataHealthReport, PilotDataCoverage
 
 from app.dependencies.database import get_async_session
-from app.dependencies.roles import RequireAdmin, RequireAuthenticated
+from app.dependencies.roles import RequireAdmin, RequireAuthenticated, RequireOperator
+from app.schemas.data_modeller import (
+    DataModellerApproveRequest,
+    DataModellerApproveResponse,
+    DataModellerCatalogItem,
+    DataModellerCatalogResponse,
+    DataModellerPreviewResponse,
+)
 from app.schemas.jobs import JobEnqueueResponse
 from app.routers.backups import router as backups_router
 from tasks.ops import generate_report
@@ -69,6 +81,18 @@ class PreflightCheckItem(BaseModel):
 class PreflightResponse(BaseModel):
     checked_at: str
     checks: list[PreflightCheckItem]
+
+
+class DataModellerPresetStatusItem(BaseModel):
+    reference_name: str
+    status: Literal["in_sync", "missing", "drift", "unreachable"]
+    detail: str | None = None
+
+
+class DataModellerStatusResponse(BaseModel):
+    configured: bool
+    reachable: bool
+    presets: list[DataModellerPresetStatusItem]
 
 
 class CollectedDataPreviewResponse(BaseModel):
@@ -104,6 +128,142 @@ async def read_platform_preflight(
 ) -> PreflightResponse:
     report = await build_preflight_report()
     return PreflightResponse(**report)
+
+
+@router.get("/data-modeller/status", response_model=DataModellerStatusResponse)
+async def read_data_modeller_status(
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> DataModellerStatusResponse:
+    configured, reachable, presets = await build_preset_sync_report()
+    return DataModellerStatusResponse(
+        configured=configured,
+        reachable=reachable,
+        presets=[
+            DataModellerPresetStatusItem(
+                reference_name=item.reference_name,
+                status=item.status,
+                detail=item.detail,
+            )
+            for item in presets
+        ],
+    )
+
+
+def _data_modeller_http_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, SourceNotConfiguredError):
+        return HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        )
+    if isinstance(exc, SourceOperationError):
+        return HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        )
+    raise exc
+
+
+def _validate_reference_name(reference_name: str) -> None:
+    if reference_name not in GEOTWIN_DM_REFERENCE_NAMES:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Unknown reference_name: {reference_name}",
+        )
+
+
+@router.get("/data-modeller/catalog", response_model=DataModellerCatalogResponse)
+async def read_data_modeller_catalog(
+    _user: Annotated[User, Depends(RequireAuthenticated)],
+) -> DataModellerCatalogResponse:
+    try:
+        catalog = await build_geotwin_catalog()
+    except Exception as exc:  # noqa: BLE001
+        raise _data_modeller_http_error(exc) from exc
+    if not catalog.configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Data Modeller is not configured",
+        )
+    return DataModellerCatalogResponse(
+        configured=catalog.configured,
+        reachable=catalog.reachable,
+        items=[
+            DataModellerCatalogItem(
+                reference_name=item.reference_name,
+                name=item.name,
+                schema_id=item.schema_id,
+                is_approved=item.is_approved,
+                evaluation_score=item.evaluation_score,
+                sync_status=item.sync_status,
+                sync_detail=item.sync_detail,
+            )
+            for item in catalog.items
+        ],
+    )
+
+
+@router.get(
+    "/data-modeller/schemas/{reference_name}/preview",
+    response_model=DataModellerPreviewResponse,
+)
+async def preview_data_modeller_schema(
+    reference_name: str,
+    _user: Annotated[User, Depends(RequireOperator)],
+    record_count: int = Query(default=3, ge=1, le=10),
+) -> DataModellerPreviewResponse:
+    _validate_reference_name(reference_name)
+    try:
+        client = DataModellerClient()
+        schema_id = await client.resolve_schema_id(reference_name)
+        if not schema_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Schema not seeded in Data Modeller",
+            )
+        synthetic = await client.generate_records(schema_id, record_count)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _data_modeller_http_error(exc) from exc
+    return DataModellerPreviewResponse(
+        reference_name=reference_name,
+        record_count=record_count,
+        synthetic_data=synthetic,
+    )
+
+
+@router.put(
+    "/data-modeller/schemas/{reference_name}/approve",
+    response_model=DataModellerApproveResponse,
+)
+async def approve_data_modeller_schema(
+    reference_name: str,
+    body: DataModellerApproveRequest,
+    _user: Annotated[User, Depends(RequireAdmin)],
+) -> DataModellerApproveResponse:
+    _validate_reference_name(reference_name)
+    try:
+        client = DataModellerClient()
+        schema_id = await client.resolve_schema_id(reference_name)
+        if not schema_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Schema not seeded in Data Modeller",
+            )
+        result = await client.approve_schema(schema_id, body.evaluation_score)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _data_modeller_http_error(exc) from exc
+    data = result.get("data") if isinstance(result.get("data"), dict) else result
+    is_approved = bool(data.get("isApproved", True)) if isinstance(data, dict) else True
+    score = data.get("evaluationScore") if isinstance(data, dict) else body.evaluation_score
+    return DataModellerApproveResponse(
+        reference_name=reference_name,
+        schema_id=schema_id,
+        is_approved=is_approved,
+        evaluation_score=float(score) if score is not None else float(body.evaluation_score),
+    )
 
 
 @router.get("/collected-data/preview", response_model=CollectedDataPreviewResponse)

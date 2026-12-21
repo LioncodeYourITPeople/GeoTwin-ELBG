@@ -20,6 +20,7 @@ from ml.prediction.config import DatasetPaths, LstmConfig
 from ml.prediction.dataset import load_split_sequences
 from ml.prediction.io import json_default, load_manifest
 from ml.prediction.model import EncoderDecoderLSTM
+from ml.prediction.torchscript_compat import jit_load, jit_trace
 from ml.prediction.train import build_model
 
 if TYPE_CHECKING:
@@ -115,7 +116,7 @@ def export_model_bundle(
     torch.save(state, model_path)
 
     example = torch.zeros(1, config.lookback_steps, sequences.train.n_features)
-    scripted = torch.jit.trace(TorchScriptWrapper(model), example)
+    scripted = jit_trace(TorchScriptWrapper(model), example)
     scripted_path = output_dir / "model_scripted.pt"
     scripted.save(str(scripted_path))
 
@@ -222,4 +223,4 @@ def load_scripted_model(model_dir: Path) -> torch.jit.ScriptModule:
     scripted_path = Path(model_dir) / "model_scripted.pt"
     if not scripted_path.exists():
         raise FileNotFoundError(f"TorchScript model not found: {scripted_path}")
-    return torch.jit.load(str(scripted_path), map_location="cpu")
+    return jit_load(str(scripted_path), map_location="cpu")

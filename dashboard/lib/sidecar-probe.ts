@@ -8,6 +8,13 @@ export function dataModellerUrl(): string {
   ).replace(/\/$/, "");
 }
 
+export function dataModellerSandanskiUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_DATA_MODELLER_SANDANSKI_URL ??
+    "http://localhost:5002"
+  ).replace(/\/$/, "");
+}
+
 export function participateUrl(): string {
   return (
     process.env.NEXT_PUBLIC_PARTICIPATE_URL ?? "http://localhost:5010"
@@ -40,13 +47,15 @@ export async function probeHttp(url: string): Promise<boolean> {
 }
 
 export async function hiddenSidecarHrefs(): Promise<string[]> {
-  const [modellerUp, participateUp, vulensUp] = await Promise.all([
-    probeHttp(dataModellerUrl()),
-    probeHttp(participateUrl()),
-    probeHttp(`${vulensUrl()}/v2/health/ready`),
-  ]);
+  const [modellerNestosUp, modellerSandanskiUp, participateUp, vulensUp] =
+    await Promise.all([
+      probeHttp(dataModellerUrl()),
+      probeHttp(dataModellerSandanskiUrl()),
+      probeHttp(participateUrl()),
+      probeHttp(`${vulensUrl()}/v2/health/ready`),
+    ]);
   const hidden: string[] = [];
-  if (!modellerUp) hidden.push("/data-modeller");
+  if (!modellerNestosUp && !modellerSandanskiUp) hidden.push("/data-modeller");
   if (!participateUp) hidden.push("/participate");
   if (!vulensUp) hidden.push("/vulens");
   return hidden;

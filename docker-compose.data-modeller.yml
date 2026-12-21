@@ -89,6 +89,8 @@ services:
       IE_MOCK: "true"
       MARKETPLACE_MOCK: "true"
       SYNTH_CLI: synth-cli_x86_64-linux
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:${DM_BACKEND_PORT:-3010}:3000"
     depends_on:
@@ -110,7 +112,7 @@ services:
     network_mode: service:dm-backend
     depends_on:
       dm-backend:
-        condition: service_started
+        condition: service_healthy
     restart: "no"
     command:
       - sh
@@ -131,6 +133,111 @@ services:
       - ./docker/data-modeller/silent-renew.html:/usr/share/nginx/html/silent-renew.html:ro
     depends_on:
       dm-backend:
+        condition: service_healthy
+
+  # Reuses geotwin-dm-backend:local from dm-backend — do not duplicate build (parallel export races).
+  dm-backend-sandanski:
+    image: geotwin-dm-backend:local
+    pull_policy: never
+    platform: linux/amd64
+    container_name: geotwin-dm-backend-sandanski
+    restart: "no"
+    environment:
+      PORT: "3000"
+      NODE_ENV: development
+      CONTEXT_URL: /api/v1
+      SWAGGER_GEN_DOC_FILE: "true"
+      JWT_ENABLE_CHECK: "true"
+      JWT_ENABLE_ADMIN_CHECK: "false"
+      AUDIENCE: tool9
+      JWT_EXPECTED_ISSUER: http://localhost:8080/realms/sandanski
+      OIDC_CLIENT_ID: tool9
+      OIDC_TOKEN_ENDPOINT: http://localhost:8080/realms/sandanski/protocol/openid-connect/token
+      HEALTH_AUTH_URL: http://127.0.0.1:3000/api/v1/health/live
+      HEALTH_MONITOR_URL: http://127.0.0.1:3000/api/v1/health/live
+      HEALTH_CLUSTERS_URL: http://127.0.0.1:3000/api/v1/health/live
+      CORS_ENABLED: "true"
+      CORS_ORIGINS: http://localhost:${DM_SANDANSKI_FRONTEND_PORT:-5002},http://127.0.0.1:${DM_SANDANSKI_FRONTEND_PORT:-5002}
+      CORS_CREDENTIALS: "true"
+      CORS_METHODS: GET,POST,PUT,DELETE,OPTIONS,PATCH
+      CORS_EXPOSED_HEADERS: Content-Range,X-Total-Count
+      CSRF_ENABLED: "false"
+      CSRF_SECRET: change-this-in-production
+      CSRF_SAME_SITE: lax
+      CSRF_SECURE: "false"
+      CSRF_URL: /csrf-token
+      CSRF_EXCLUDED_URLS: /documentation,/api/v1/oauth,/api/v1/health
+      DB_USERNAME: ${DM_DB_USER:-postgres}
+      DB_PASSWORD: ${DM_DB_PASSWORD:-datamodeller}
+      DB_NAME: ${DM_DB_NAME:-eu_ldt_dm}
+      DB_HOST: dm-postgres
+      DB_PORT: "5432"
+      DB_DIALECT: postgres
+      DB_SCHEMA: public
+      DB_SSL: "false"
+      DB_MAX_POOL: "20"
+      DB_MIN_POOL: "2"
+      DB_IDLE_POOL: "10000"
+      SEQUELIZE_SEEDER_STORAGE: sequelize
+      SEQUELIZE_SEEDER_STORAGE_TABLE_NAME: SequelizeData
+      SEQUELIZE_MIGRATION_STORAGE: sequelize
+      SEQUELIZE_MIGRATION_STORAGE_TABLE_NAME: SequelizeData
+      LOGGER_LEVEL: info
+      LOGGER_CONSOLE: "true"
+      LOGGER_FILE: "false"
+      CYPHER_SECRET: mysecretkey
+      CYPHER_SALT: randomsalt
+      COOKIE_DOMAIN: localhost
+      COOKIE_SAMESITE: lax
+      COOKIE_SECURE: "false"
+      IE_MOCK: "true"
+      MARKETPLACE_MOCK: "true"
+      SYNTH_CLI: synth-cli_x86_64-linux
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${DM_SANDANSKI_BACKEND_PORT:-3011}:3000"
+    depends_on:
+      dm-postgres:
+        condition: service_healthy
+      # Nestos must finish shared-db migrations/seeders before this process boots.
+      dm-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  dm-keycloak-proxy-sandanski:
+    image: alpine:3.20
+    container_name: geotwin-dm-keycloak-proxy-sandanski
+    network_mode: service:dm-backend-sandanski
+    depends_on:
+      dm-backend-sandanski:
+        condition: service_healthy
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - apk add --no-cache socat && exec socat TCP6-LISTEN:8080,fork,reuseaddr,bind=[::],ipv6only=0 TCP:host.docker.internal:8080
+
+  # Reuses geotwin-dm-frontend:local from dm-frontend — second build tags the same image and fails.
+  dm-frontend-sandanski:
+    image: geotwin-dm-frontend:local
+    pull_policy: never
+    container_name: geotwin-dm-frontend-sandanski
+    restart: "no"
+    ports:
+      - "127.0.0.1:${DM_SANDANSKI_FRONTEND_PORT:-5002}:8080"
+    volumes:
+      - ./docker/data-modeller/config.sandanski.json:/usr/share/nginx/html/config/config.json:ro
+      - ./docker/data-modeller/silent-renew.html:/usr/share/nginx/html/silent-renew.html:ro
+    depends_on:
+      dm-frontend:
+        condition: service_started
+      dm-backend-sandanski:
         condition: service_healthy
 
 volumes:

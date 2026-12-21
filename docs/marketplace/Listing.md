@@ -12,7 +12,7 @@ GeoTwin-ELBG publishes its own code, algorithms, and trained models on the [EU L
 Upstream Toolbox components that already live in the Marketplace are not published again:
 
 - VuLens / NEVULA (`eu_ldt_vulnerability_mitigation`) is already a KServe model.
-- The Data Modeller (`eu_ldt_data_modeller`) publishes schemas through its own **Submit to Marketplace** action.
+- The Data Modeller (`eu_ldt_data_modeller`) publishes schemas through its own **Submit to Marketplace** action. GeoTwin NGSI-LD presets are seeded locally; see [Data-Modeller.md](../platform/Data-Modeller.md) for the manual Marketplace checklist.
 
 ## Use case
 
