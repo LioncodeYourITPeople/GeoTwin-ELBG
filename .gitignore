@@ -1,4 +1,5 @@
 .env
+evidence-pack/
 .venv/
 .geotwin/
 .setup-pids/
