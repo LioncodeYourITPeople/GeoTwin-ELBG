@@ -130,7 +130,7 @@ evidence.pack: install.dev ## Refresh pytest logs, stage redacted docs, dashboar
 	EVIDENCE_PACK_DATE=$$EVIDENCE_DATE \
 	EVIDENCE_API_BASE_URL=$${EVIDENCE_API_BASE_URL:-$${SMOKE_BASE_URL:-http://127.0.0.1:$(BACKEND_PORT)}} \
 	PLAYWRIGHT_MOCK_AUTH=$${PLAYWRIGHT_MOCK_AUTH:-1} \
-	npx playwright test --project=evidence-pack
+	npm run e2e:evidence-pack
 
 .PHONY: db.check
 db.check: env install ## Verify Postgres connectivity

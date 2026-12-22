@@ -148,15 +148,22 @@ test.describe("WP2 OpenAPI (live API)", () => {
   });
 
   test("screenshot openapi docs", async ({ page, request }) => {
-    const probe = await request.get(`${API_BASE}/openapi.json`, {
-      timeout: 10_000,
-      failOnStatusCode: false,
-    });
+    let probe;
+    try {
+      probe = await request.get(`${API_BASE}/openapi.json`, {
+        timeout: 10_000,
+        failOnStatusCode: false,
+      });
+    } catch {
+      test.skip(true, `GeoTwin API not reachable at ${API_BASE}`);
+      return;
+    }
     if (!probe.ok()) {
       test.skip(
         true,
         `GeoTwin API not reachable at ${API_BASE} (GET /openapi.json → ${probe.status()})`,
       );
+      return;
     }
 
     const wp = "WP2_Requirements_Architecture";
