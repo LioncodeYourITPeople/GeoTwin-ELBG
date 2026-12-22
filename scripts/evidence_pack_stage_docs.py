@@ -150,10 +150,13 @@ def main() -> None:
         "Licence: EUPL-1.2\n",
         encoding="utf-8",
     )
-    shutil.copy2(approved, PACK / "WP5_Interfaces_Pilot" / "05_Approved_Outputs" / approved.name)
+    wp5_approved = PACK / "WP5_Interfaces_Pilot" / "05_Approved_Outputs" / approved.name
+    wp5_approved.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(approved, wp5_approved)
 
     updates_idx = PACK / "WP6_Dissemination_Compliance" / "05_Approved_Outputs" / "GeoTwin_LDT_public_updates_index_v01_2026-12-22.md"
     if LDT.is_dir():
+        updates_idx.parent.mkdir(parents=True, exist_ok=True)
         lines = ["# ldt4ssc-geotwin updates (public record)\n"]
         for f in sorted((LDT / "updates").glob("2026-*.md")):
             lines.append(f"- {f.name}\n")

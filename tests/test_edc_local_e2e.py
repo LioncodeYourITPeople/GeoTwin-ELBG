@@ -19,6 +19,13 @@ from sharing.edc.transfer_token import mint_transfer_token
 
 @pytest.fixture
 async def clean_share_tables(fresh_db_engine):
+    from offline_stubs import integration_enabled, postgres_reachable
+
+    if not integration_enabled():
+        pytest.skip("Set GEOTWIN_INTEGRATION=1 for EDC local E2E tests")
+    if not postgres_reachable():
+        pytest.skip("PostgreSQL is not reachable")
+
     from sqlalchemy import text
 
     async with fresh_db_engine.begin() as conn:

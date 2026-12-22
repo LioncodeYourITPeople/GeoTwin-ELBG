@@ -4,7 +4,11 @@ from pathlib import Path
 
 # Twin Manager routes default OFF in production; tests expect them on.
 os.environ.setdefault("TWIN_MANAGER_ENABLED", "true")
-os.environ.setdefault("EDC_ENABLED", "false")
+# `.env` is exported by Make; force the default test profile unless integrating.
+if os.getenv("GEOTWIN_INTEGRATION") != "1":
+    os.environ["EDC_ENABLED"] = "false"
+else:
+    os.environ.setdefault("EDC_ENABLED", "false")
 # Avoid exhausting Postgres max_connections during full pytest runs.
 os.environ.setdefault("GEOTWIN_DB_NULLPOOL", "true")
 
@@ -18,6 +22,14 @@ sys.path.insert(0, str(ROOT / "rest"))
 from geotwin_paths import apply_vendor_env
 
 apply_vendor_env()
+
+
+@pytest.fixture(autouse=True)
+def _offline_postgres_stubs(monkeypatch):
+    """Avoid localhost:5432 connection errors when Postgres is not up locally."""
+    from offline_stubs import apply_offline_patches
+
+    apply_offline_patches(monkeypatch)
 
 
 @pytest.fixture(autouse=True)

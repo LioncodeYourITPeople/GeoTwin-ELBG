@@ -26,6 +26,13 @@ async def clean_share_tables(fresh_db_engine):
     These tests run against the shared dev Postgres; leftover rows from prior
     runs or manual dashboard use would otherwise break isolation assertions.
     """
+    from offline_stubs import integration_enabled, postgres_reachable
+
+    if not integration_enabled():
+        pytest.skip("Set GEOTWIN_INTEGRATION=1 for data-sharing integration tests")
+    if not postgres_reachable():
+        pytest.skip("PostgreSQL is not reachable")
+
     from sqlalchemy import text
 
     async with fresh_db_engine.begin() as conn:
