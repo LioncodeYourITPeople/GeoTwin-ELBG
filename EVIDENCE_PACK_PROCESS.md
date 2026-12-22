@@ -63,6 +63,12 @@ Drive folders may use a simplified WP table. Keep that structure on Drive. In ea
 `03_Evidence_and_Test_Results/`. It updates `GeoTwin_REDaction_verification_v01_<date>.md`
 and fails the Make target if any recorded test command exits non-zero.
 
+Playwright (`PLAYWRIGHT_MOCK_AUTH=1` by default) stubs `/analytics` API responses so
+screenshots do not require a Postgres-backed API for the mock JWT. OpenAPI capture
+still probes `EVIDENCE_API_BASE_URL` (default `http://127.0.0.1:8000`). For a live
+analytics screenshot against the running API, use `EVIDENCE_LIVE_ANALYTICS=1` with
+real dashboard login (`PLAYWRIGHT_MOCK_AUTH=0`).
+
 From repo root with venv available (manual / ad hoc):
 
 ```bash

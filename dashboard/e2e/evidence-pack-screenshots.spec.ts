@@ -2,6 +2,11 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
+import {
+  evidenceUsesLiveAnalytics,
+  installAnalyticsEvidenceMocks,
+} from "./evidence-analytics-fixtures";
+
 const PACK_ROOT = path.resolve(__dirname, "../../evidence-pack/GeoTwin");
 const DATE =
   process.env.EVIDENCE_PACK_DATE ?? new Date().toISOString().slice(0, 10);
@@ -44,7 +49,7 @@ const shots: Shot[] = [
     slug: "analytics",
     route: "/analytics",
     readyHeading: /key indicators|βασικοί δείκτες|ключови показатели/i,
-    timeoutMs: 90_000,
+    timeoutMs: evidenceUsesLiveAnalytics() ? 90_000 : 30_000,
   },
   { wp: "WP5_Interfaces_Pilot", slug: "facilities", route: "/facilities" },
   { wp: "WP5_Interfaces_Pilot", slug: "system_health", route: "/health" },
@@ -73,8 +78,22 @@ const publicShots: Shot[] = [
   { wp: "WP5_Interfaces_Pilot", slug: "login_public", route: "/login" },
 ];
 
+async function dismissOverlayBanners(page: import("@playwright/test").Page) {
+  const cookieAccept = page.getByRole("button", { name: /^accept$/i });
+  if (await cookieAccept.isVisible().catch(() => false)) {
+    await cookieAccept.click();
+  }
+  const aiDismiss = page.getByRole("button", { name: /got it/i });
+  if (await aiDismiss.isVisible().catch(() => false)) {
+    await aiDismiss.click();
+  }
+}
+
 async function capture(page: import("@playwright/test").Page, shot: Shot) {
   const { wp, slug, route, readyHeading, timeoutMs } = shot;
+  if (slug === "analytics" && !evidenceUsesLiveAnalytics()) {
+    await installAnalyticsEvidenceMocks(page);
+  }
   await page.goto(route, { waitUntil: "domcontentloaded" });
   if (readyHeading) {
     await expect(
@@ -92,6 +111,7 @@ async function capture(page: import("@playwright/test").Page, shot: Shot) {
     await page.waitForTimeout(800);
   }
 
+  await dismissOverlayBanners(page);
   await expect(page.getByRole("heading", { name: /not found|404/i })).toHaveCount(0);
 
   const outDir = path.join(PACK_ROOT, wp, "04_Demos_and_Screenshots");
