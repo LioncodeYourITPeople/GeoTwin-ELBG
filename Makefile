@@ -113,6 +113,18 @@ dashboard.e2e: ## Playwright a11y + critical path (builds dashboard; PLAYWRIGHT_
 .PHONY: validate.dashboard
 validate.dashboard: dashboard.e2e ## Alias for dashboard Playwright suite
 
+.PHONY: evidence.pack
+evidence.pack: install ## Stage redacted docs and dashboard screenshots into evidence-pack/
+	$(PYTHON) $(CURDIR)/scripts/evidence_pack_stage_docs.py
+	@mkdir -p \
+		evidence-pack/GeoTwin/WP3_Data_Interoperability/04_Demos_and_Screenshots \
+		evidence-pack/GeoTwin/WP4_AI_Models_Services/04_Demos_and_Screenshots \
+		evidence-pack/GeoTwin/WP5_Interfaces_Pilot/04_Demos_and_Screenshots \
+		evidence-pack/GeoTwin/WP6_Dissemination_Compliance/04_Demos_and_Screenshots
+	@test -f $(DASHBOARD_DIR)/.env.local || cp $(DASHBOARD_DIR)/.env.example $(DASHBOARD_DIR)/.env.local
+	cd $(DASHBOARD_DIR) && npm ci && npm run build && \
+	PLAYWRIGHT_MOCK_AUTH=$${PLAYWRIGHT_MOCK_AUTH:-1} npx playwright test --project=evidence-pack
+
 .PHONY: db.check
 db.check: env install ## Verify Postgres connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \
