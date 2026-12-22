@@ -113,6 +113,25 @@ dashboard.e2e: ## Playwright a11y + critical path (builds dashboard; PLAYWRIGHT_
 .PHONY: validate.dashboard
 validate.dashboard: dashboard.e2e ## Alias for dashboard Playwright suite
 
+.PHONY: evidence.pack
+evidence.pack: install.dev ## Refresh pytest logs, stage redacted docs, dashboard screenshots
+	@EVIDENCE_DATE=$$(date +%Y-%m-%d); \
+	$(PYTHON) $(CURDIR)/scripts/evidence_pack_run_tests.py --date $$EVIDENCE_DATE
+	$(PYTHON) $(CURDIR)/scripts/evidence_pack_stage_docs.py
+	@mkdir -p \
+		evidence-pack/GeoTwin/WP2_Requirements_Architecture/04_Demos_and_Screenshots \
+		evidence-pack/GeoTwin/WP3_Data_Interoperability/04_Demos_and_Screenshots \
+		evidence-pack/GeoTwin/WP4_AI_Models_Services/04_Demos_and_Screenshots \
+		evidence-pack/GeoTwin/WP5_Interfaces_Pilot/04_Demos_and_Screenshots \
+		evidence-pack/GeoTwin/WP6_Dissemination_Compliance/04_Demos_and_Screenshots
+	@test -f $(DASHBOARD_DIR)/.env.local || cp $(DASHBOARD_DIR)/.env.example $(DASHBOARD_DIR)/.env.local
+	@EVIDENCE_DATE=$$(date +%Y-%m-%d); \
+	cd $(DASHBOARD_DIR) && npm ci && npm run build && \
+	EVIDENCE_PACK_DATE=$$EVIDENCE_DATE \
+	EVIDENCE_API_BASE_URL=$${EVIDENCE_API_BASE_URL:-$${SMOKE_BASE_URL:-http://127.0.0.1:$(BACKEND_PORT)}} \
+	PLAYWRIGHT_MOCK_AUTH=$${PLAYWRIGHT_MOCK_AUTH:-1} \
+	npm run e2e:evidence-pack
+
 .PHONY: db.check
 db.check: env install ## Verify Postgres connectivity
 	PYTHONPATH=$(PYTHON_LIB_PATH) \

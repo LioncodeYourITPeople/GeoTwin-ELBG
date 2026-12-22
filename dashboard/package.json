@@ -8,9 +8,10 @@
     "postinstall": "node scripts/copy-maplibre-worker.mjs",
     "start": "next start",
     "lint": "eslint",
-    "a11y": "node scripts/ensure-playwright-browsers.mjs && playwright test",
+    "a11y": "node scripts/ensure-playwright-browsers.mjs && playwright test --project=public --project=authenticated",
     "a11y:install": "playwright install chromium",
-    "e2e": "node scripts/ensure-playwright-browsers.mjs && playwright test",
+    "e2e": "node scripts/ensure-playwright-browsers.mjs && playwright test --project=public --project=authenticated",
+    "e2e:evidence-pack": "node scripts/ensure-playwright-browsers.mjs && playwright test --project=evidence-pack",
     "e2e:critical": "node scripts/ensure-playwright-browsers.mjs && playwright test e2e/critical-path.spec.ts",
     "e2e:build": "npm run build && npm run e2e"
   },

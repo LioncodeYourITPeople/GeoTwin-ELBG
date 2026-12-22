@@ -40,7 +40,7 @@ def test_main_requires_confirm_without_dry_run(monkeypatch: pytest.MonkeyPatch) 
             local_artifact_actions=[],
         )
 
-    monkeypatch.setattr(collected_data_clear, "preview_collected_data", _fake_preview)
+    monkeypatch.setattr(module, "preview_collected_data", _fake_preview)
 
     assert module.main([]) == 1
 

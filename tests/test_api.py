@@ -1,3 +1,5 @@
+import os
+
 from fastapi.testclient import TestClient
 import pytest
 from unittest.mock import AsyncMock, patch
@@ -267,6 +269,7 @@ def test_platform_overview_requires_authentication():
 
 
 @pytest.mark.asyncio
+@pytest.mark.skipif(os.getenv("GEOTWIN_INTEGRATION") != "1", reason="Requires live PostgreSQL")
 async def test_platform_analytics_build(fresh_db_engine):
     from app.platform_analytics import build_platform_analytics
     from db.session import get_async_session
@@ -290,6 +293,7 @@ async def test_platform_analytics_build(fresh_db_engine):
 
 
 @pytest.mark.asyncio
+@pytest.mark.skipif(os.getenv("GEOTWIN_INTEGRATION") != "1", reason="Requires live PostgreSQL")
 async def test_platform_overview_build(fresh_db_engine):
     from app.platform_overview import build_platform_overview
     from db.session import get_async_session

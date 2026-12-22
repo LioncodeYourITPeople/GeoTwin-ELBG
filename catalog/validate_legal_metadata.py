@@ -12,7 +12,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+STORAGE = ROOT / "storage"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(STORAGE))
 
 REQUIRED_FIELDS = (
     "legal_basis",

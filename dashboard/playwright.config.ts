@@ -31,6 +31,14 @@ export default defineConfig({
         storageState: authStatePath,
       },
     },
+    {
+      name: "evidence-pack",
+      testMatch: /evidence-pack-screenshots\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: authStatePath,
+      },
+    },
   ],
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
